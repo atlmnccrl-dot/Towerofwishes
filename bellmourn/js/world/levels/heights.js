@@ -2,6 +2,7 @@
 // balustrade over the lower city far down in the mist: up the Regent's Road past the manors, through
 // the fountain garden, along the long colonnade, across the carriage court of a fallen house, to the
 // palace forecourt where the Pale Regent still holds his last ball. Out by the stair to the cathedral.
+import { palaceDoors, cutStatue } from '../props/sites.js';
 import * as P from '../props/heights.js';
 import { VARIANTS } from '../../game/variants.js';
 
@@ -50,7 +51,9 @@ export default {
         { foes: [{ t: 'hound', x: -6.8, z: -30.6 }, { t: 'hound', x: 7.4, z: -24.6 }, { t: 'gargoyle', x: 0.6, z: -31.4 }, { t: 'knight', x: 6.2, z: -31.6 }] },
       ] },
   ],
-  boss: { type: 'regent', x: -3.5, z: -43.8, face: 0, zone: [-13, -49, 8.6, -35.6], gates: ['courtExit'], opens: ['exitGate', 'courtExit'] },
+  // entries: each boss's own way into this arena (game/entrances.js, props/sites.js)
+  boss: { type: 'regent', x: -3.5, z: -43.8, face: 0, zone: [-13, -49, 8.6, -35.6], gates: ['courtExit'], opens: ['exitGate', 'courtExit'],
+    entries: { regent: { mark: 'palaceDoors', x: -3.55, y: 1.6, z: -52.6 }, ronin: { mark: 'cutStatue', statue: [7.6, -43.8] } } },
   exit: { zone: [5.3, -57.4, 7.9, -54.2], to: 'belfry', requires: 'boss' },
   build(K, ctx) {
     const W = K.M;
@@ -156,6 +159,8 @@ export default {
     P.frontispiece(ctx, -3.55, -52.6, 7, 10.2, { doorY: 1.6 });
     P.dome(ctx, -3.55, -58.2, 10.6, 3.4); // the landmark: the palace dome and its gilded lantern
     P.grandStair(ctx, -3.55, -52.6, 4.6, 8);
+    ctx.marks.palaceDoors = palaceDoors(ctx, K, { x: -3.55, y: 1.6, z: -52.6 }); // the Pale Regent comes out through them and down the stair
+    ctx.marks.cutStatue = cutStatue(ctx, K, { x: 7.6, z: -43.8 }); // a stone warden at the court's edge: the Stilled Ronin's draw goes through it
     for (const x of [-9.37, 2.27]) P.banner(ctx, x, 5, -53.28, '+z', { long: true });
     P.brazier(ctx, -7.4, -49); P.brazier(ctx, 0.3, -49); P.brazier(ctx, -12.6, -34); P.brazier(ctx, 8, -34);
     P.statue(ctx, -12.6, -40.4, Math.PI / 2, { pose: 'sword' }); P.statue(ctx, -12.6, -46.2, Math.PI / 2, { pose: 'angel', headless: true });

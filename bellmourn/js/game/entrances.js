@@ -15,7 +15,7 @@ const easeOut = (k) => 1 - (1 - k) * (1 - k);
 const lerp = (a, b, k) => a + (b - a) * k;
 const once = (st, key, fn) => { if (!st.fired.has(key)) { st.fired.add(key); fn(); } };
 const site = (w, e, what, arg, o = {}) => w.emit('site', { mark: e.entry.mark, do: what, arg, ...o });
-const roar = (w, e, st, F, col = [2.6, 2.0, 1.2], r = 6) => once(st, 'roar', () => { w.emit('bossRoar', { e }); w.emit('shake', { amt: 1.2 }); F((fx) => fx.shockRing(e.x, e.z, r, col, 0.6)); });
+const roar = (w, e, st, F, col = [2.6, 2.0, 1.2], r = 6, quiet = false) => once(st, 'roar', () => { if (!quiet) { w.emit('bossRoar', { e }); w.emit('shake', { amt: 1.2 }); } F((fx) => fx.shockRing(e.x, e.z, r, col, 0.6)); });
 
 // A shot list: each entry is one shot, cut to at its time t: { t, at: [x, y, z] | (B, e) => [x, y, z] (omit: the
 // boss), lift (with the boss: how far above its feet), yaw, pitch, zoom, to: { at, yaw, pitch, zoom, lift } (where
@@ -242,5 +242,149 @@ export const SITE = {
       once(st, 'land', () => { w.emit('site', { snd: [['step', 0.9]], shake: 0.4 }); F((fx) => { fx.dust(H.x, H.z, 30); fx.shockRing(H.x, H.z, 3, [1.6, 1.5, 1.4], 0.4); }); });
       e.leapH = 0;
       if (t < 6.0) st.anim('land', (t - 4.5) * 0.5); else { roar(w, e, st, F, [1.8, 1.7, 1.6], 6); st.anim('roar', t - 6.0); }
+    } },
+
+  // ------------------------------------------------------------------ the Bell Foundry: the Bellfounder
+  // He is in his own furnace. Its mouth blazes; something pounds on the firebrick from inside, and the seams go
+  // white; the furnace's face is blown out across the floor in a spray of bronze and he steps out of the fire.
+  // Molten metal runs after him over the floor. Three strides, a leap, and his bell comes down where he will fight.
+  founder: { kind: 'furnace', dur: 7.0, ownRoar: true, nameAt: 6.0,
+    cam: shots([
+      { t: 0, at: (B) => [B.x + 0.8, 1.9, B.z], yaw: 80, pitch: 10, zoom: 1.5, to: { zoom: 1.75, yaw: 72 }, clear: 5 },           // the furnace, face on
+      { t: 2.05, lift: 0.4, yaw: 32, pitch: 14, zoom: 1.1, to: { yaw: 44, zoom: 1.05 }, clear: 7 },                                // wide and low: out of it, across the floor, the leap
+      { t: 4.75, at: home(1.5), yaw: front(-20), pitch: 7, zoom: 1.9, to: { yaw: front(16), pitch: 15, zoom: 1.5, at: home(2.0) } }, // under him as he rises from the blow
+    ]),
+    finish(w, e) { site(w, e, 'end'); },
+    script(w, e, t, F, st) {
+      const B = e.entry, H = st.home; const out = { x: B.x + 1.4, z: B.z }; const mid = { x: lerp(out.x, H.x, 0.55), z: lerp(out.z, H.z, 0.55) };
+      if (t < 1.9 && st.every(0.06, 'emb')) F((fx) => fx.embers(B.x + 0.4, 1.2 + Math.random(), B.z + (Math.random() - 0.5) * 1.4, 3 + Math.round(t * 3)));
+      for (const [key, at, k] of [['h1', 0.6, 0.8], ['h2', 1.25, 1.3]]) if (t >= at) once(st, key, () => { site(w, e, 'hit', k, { snd: [['boom', 0.5 + 0.2 * k], ['clang', 0.5 * k, 0.03]], shake: 0.35 * k }); F((fx) => fx.emit(B.x + 0.4, 2.0, B.z, { n: Math.round(20 * k), speed: 3, up: 1, vy: 2, life: 0.7, grav: 9, color: [3.2, 1.5, 0.3], size: 1, jit: 1 })); });
+      if (t < 1.9) { e.hidden = true; st.put(B.x - 0.6, B.z); return; }
+      once(st, 'burst', () => { site(w, e, 'burst', null, { snd: [['boom', 1], ['fire', 1], ['hitHeavy', 0.8, 0.05]], shake: 1.3, flash: 0.5 }); site(w, e, 'pour'); F((fx) => { fx.emit(B.x + 0.6, 1.6, B.z, { n: 110, speed: 6, up: 1.5, vy: 3, life: 1.2, grav: 9, color: [3.2, 1.4, 0.3], size: 1, jit: 1 }); fx.mist(B.x + 1, 1.4, B.z, 30, [0.5, 0.3, 0.2]); fx.shockRing(B.x + 0.8, B.z, 4.5, [3, 1.4, 0.4], 0.5); }); });
+      e.hidden = false; const dir = Math.atan2(H.x - out.x, H.z - out.z);
+      if (t < 3.6) { // three strides out of the fire
+        const k = clamp01((t - 1.9) / 1.7); st.put(lerp(B.x - 0.4, mid.x, k), lerp(B.z, mid.z, k)); e.face = dir; st.anim('walk', t * 1.1);
+        if (st.every(0.5, 'stride')) { w.emit('site', { snd: [['step', 1], ['boom', 0.3]], shake: 0.45 }); F((fx) => { fx.dust(e.x, e.z, 10); fx.embers(e.x, 0.3, e.z, 10); }); }
+        if (st.every(0.05, 'burn')) F((fx) => fx.emit(e.x + (Math.random() - 0.5), 1 + Math.random() * 2.4, e.z + (Math.random() - 0.5), { n: 1, speed: 0.3, up: 1, vy: 2.5, life: 0.5, grav: -2, color: [3.2, 1.3, 0.25], size: 1 }));
+        return;
+      }
+      if (t < 4.6) { // the leap
+        const k = clamp01((t - 3.6) / 1.0); st.put(lerp(mid.x, H.x, k), lerp(mid.z, H.z, k)); e.leapH = S(k * Math.PI) * 3.6; e.face = dir; st.anim('leap', 0.75 + k * 0.5, { windup: 0.75, active: 1.3, dur: 1.9 }); return;
+      }
+      st.put(H.x, H.z); e.leapH = 0; let da = H.face - dir; da = Math.atan2(S(da), C(da)); e.face = dir + da * ease(clamp01((t - 4.9) / 0.6));
+      once(st, 'land', () => { w.emit('site', { snd: [['boom', 1], ['bigBell', 0.8, 0.05]], shake: 1.4, flash: 0.4 }); F((fx) => { fx.shockRing(H.x, H.z, 6, [3, 1.4, 0.4], 0.6); fx.emit(H.x, 0.2, H.z, { n: 70, speed: 5, up: 1.2, vy: 2, life: 0.9, grav: 10, color: [3.2, 1.3, 0.25], size: 1 }); fx.debris(H.x, 0.3, H.z, 14, [0.3, 0.28, 0.3], { speed: 5, size: 0.12 }); }); });
+      if (t < 6.0) st.anim('slam', 1.0 + (t - 4.6) * 0.4, { windup: 0.9, active: 1.0, dur: 1.6 }); else { roar(w, e, st, F, [3, 1.4, 0.4], 7); st.anim('roar', t - 6.0); }
+    } },
+
+  // ------------------------------------------------------------------ the Bell Foundry: the Pyre Saint
+  // A martyr's stake stands on the casting floor, a charred shape chained to it. Sparks cross the hall from both
+  // furnaces and the faggots catch; the fire climbs into a column. Inside it the shape lifts its head. The chains
+  // burst; the stake goes down into the fire and she floats up out of it, arms spread, and the floor catches in a
+  // ring round her.
+  pyresaint: { kind: 'pyre', dur: 7.2, ownRoar: true, nameAt: 6.0,
+    cam: shots([
+      { t: 0, at: home(1.8), yaw: 52, pitch: 15, zoom: 1.15, to: { yaw: 40, zoom: 1.3 }, clear: 6 },                                // the stake, and the sparks crossing the hall to it
+      { t: 2.0, at: home(2.2), yaw: front(22), pitch: 6, zoom: 2.2, to: { yaw: front(8), zoom: 2.4 }, clear: 5 },                   // close: in the fire, a head lifts
+      { t: 4.0, at: home(0.5), yaw: front(0), pitch: 66, zoom: 1.2, to: { zoom: 1.35 }, clear: 5 },                                  // from above: she rises; the floor catches in a ring
+      { t: 5.4, at: home(2.6), yaw: front(-16), pitch: 8, zoom: 1.7, to: { yaw: front(14), zoom: 1.45, pitch: 14 }, clear: 6 },      // under her, arms spread
+    ]),
+    finish(w, e) { site(w, e, 'end'); e.crossed = false; e.pillar = false; e.leapH = 0; },
+    script(w, e, t, F, st) {
+      const B = e.entry, H = st.home; st.put(H.x, H.z);
+      // sparks from the two furnaces arc across to the stake
+      if (t < 1.7 && st.every(0.05, 'arc')) F((fx) => { for (const f of B.furnaces) { const k = clamp01(t / 1.5); fx.emit(lerp(f[0], H.x, k), 1.6 + S(k * Math.PI) * 2.6, lerp(f[1], H.z, k), { n: 3, speed: 0.5, life: 0.4, grav: 3, color: [3.4, 1.8, 0.4], size: 1 }); } });
+      if (t >= 1.5) once(st, 'light', () => site(w, e, 'light', null, { snd: [['fire', 1], ['boom', 0.5]], shake: 0.5 }));
+      if (t >= 1.5 && st.every(0.04, 'col')) F((fx) => fx.emit(H.x + (Math.random() - 0.5) * 1.5, 0.3, H.z + (Math.random() - 0.5) * 1.5, { n: 3, speed: 0.4, up: 1, vy: 4 + Math.random() * 4, life: 0.8, grav: -2, color: Math.random() < 0.5 ? [3.4, 1.6, 0.3] : [3, 0.6, 0.12], size: Math.random() < 0.3 ? 2 : 1 }));
+      e.pillar = t > 2.0 && t < 4.0; e.hidden = t < 2.0; e.leapH = 1.3 * ease(clamp01((t - 4.0) / 1.0));
+      if (t < 4.0) { st.anim('pillar', t - 1.0); return; }
+      once(st, 'irons', () => { site(w, e, 'freed', null, { snd: [['clang', 1], ['boom', 0.8], ['fire', 0.8]], shake: 0.9, flash: 0.4 }); F((fx) => { fx.debris(H.x, 1.8, H.z, 12, [0.3, 0.28, 0.26], { speed: 5, size: 0.1 }); fx.shockRing(H.x, H.z, 5, [3.2, 1.4, 0.3], 0.6); }); });
+      for (let i = 0; i < 16; i++) if (t >= 4.5 + i * 0.04) once(st, 'r' + i, () => F((fx) => { const a = i / 16 * TAU; fx.emit(H.x + S(a) * 3.4, 0.2, H.z + C(a) * 3.4, { n: 16, speed: 0.4, up: 1, vy: 4, life: 1.0, grav: -2, color: [3.2, 1.2, 0.2], size: 1 }); }));
+      e.crossed = true; st.anim('cross', t - 4.0);
+      if (t >= 6.0) roar(w, e, st, F, [3.2, 1.3, 0.3], 7);
+      if (t >= 7.1) { e.crossed = false; e.leapH = 0; }
+    } },
+
+  // ------------------------------------------------------------------ the Crown Heights: the Pale Regent
+  // The great doors at the head of the court's stair swing open, and the ballroom's light falls down the steps.
+  // The Regent stands in it a moment, then waltzes down the stair alone, turning, out to the heart of the star in
+  // the paving. There the music stops. Behind, the doors slam.
+  regent: { kind: 'waltz', dur: 7.6, ownRoar: true, nameAt: 6.5,
+    cam: shots([
+      { t: 0, at: (B) => [B.x, B.y + 1.5, B.z], yaw: front(0), pitch: 8, zoom: 1.5, to: { zoom: 1.8 }, clear: 4 },                 // up the stair to the doors: they open
+      { t: 2.3, lift: 0.2, yaw: front(58), pitch: 9, zoom: 1.6, to: { yaw: front(40), zoom: 1.5 }, clear: 6 },                      // beside the stair: down it, turning
+      { t: 4.9, at: home(0.2), yaw: front(0), pitch: 62, zoom: 1.0, to: { zoom: 1.2 }, clear: 5 },                                  // from above: the last turn, on the star
+      { t: 6.0, lift: 0.2, yaw: front(-16), pitch: 8, zoom: 1.9, to: { yaw: front(10), zoom: 1.6, pitch: 13 }, clear: 5 },          // the salute
+    ]),
+    finish(w, e) { site(w, e, 'end'); },
+    script(w, e, t, F, st) {
+      const B = e.entry, H = st.home; const top = { x: B.x, z: B.z + 0.3 }, foot = { x: B.x, z: B.z + 3.5 };
+      if (t >= 0.5) once(st, 'open', () => site(w, e, 'open', null, { snd: [['gate', 1], ['toll', 0.5, 0.3]], shake: 0.25 }));
+      if (t < 1.5) { e.hidden = true; st.put(top.x, top.z); e.leapH = B.y; return; }
+      e.hidden = false;
+      if (t < 2.3) { st.put(top.x, top.z); e.leapH = B.y; e.face = H.face; st.anim('aim', 0.7); return; } // a shape in the light
+      if (t < 4.9) { // down the stair, then out over the court, turning all the way
+        const k = clamp01((t - 2.3) / 2.6); const ks = clamp01(k / 0.5), kc = ease(clamp01((k - 0.5) / 0.5));
+        const steps = Math.min(8, Math.floor(ks * 8 + 0.0001)), sub = ease(clamp01(ks * 8 - steps)); const kk = Math.min(1, (steps + sub) / 8);
+        st.put(lerp(lerp(top.x, foot.x, kk), H.x, kc), lerp(lerp(top.z, foot.z, kk), H.z, kc)); e.leapH = B.y * (1 - kk); e.face = H.face + (t - 2.3) * 5.4; st.anim('walk', t);
+        if (st.every(0.33, 'step')) F((fx) => fx.emit(e.x, 0.1 + e.leapH, e.z, { n: 6, speed: 0.8, life: 0.5, grav: 1, color: [2.2, 1.8, 2.8], size: 1 }));
+        return;
+      }
+      st.put(H.x, H.z); e.leapH = 0;
+      if (t < 5.6) { e.face = H.face + (5.6 - t) * 5.4 * (1 - ease(clamp01((t - 4.9) / 0.7))); st.anim('walk', t); return; }
+      once(st, 'stop', () => { w.emit('musicStop', { e }); site(w, e, 'shut', null, { snd: [['gate', 1], ['boom', 0.9, 0.12]], shake: 0.8 }); F((fx) => fx.shockRing(H.x, H.z, 6, [2.2, 1.8, 2.8], 0.6)); });
+      e.face = H.face;
+      if (t < 6.5) st.anim('cast', 0.55); else { roar(w, e, st, F, [2.2, 1.8, 2.8], 6, true); st.anim('aim', 0.7); }
+    } },
+
+  // ------------------------------------------------------------------ the Crown Heights: the Stilled Ronin
+  // He kneels at the heart of the star in falling petals, and does not look up. He rises without a sound. His hand
+  // finds the hilt. One line of light crosses the whole court. A stone warden at its edge stands a moment longer,
+  // then its upper half slides away along the cut. The click of the blade going home.
+  ronin: { kind: 'kneel', dur: 7.6, ownRoar: true, nameAt: 6.6,
+    cam: shots([
+      { t: 0, at: home(1.0), yaw: front(42), pitch: 20, zoom: 1.0, to: { zoom: 1.15, yaw: front(30) }, clear: 6 },                 // the court in the petals: he kneels
+      { t: 2.0, lift: -0.2, yaw: front(-24), pitch: 6, zoom: 2.6, to: { zoom: 2.3, lift: 0.3 }, clear: 4 },                         // low and close: he rises
+      { t: 3.5, lift: 0.1, yaw: front(88), pitch: 4, zoom: 3.3, to: { zoom: 3.6 }, clear: 4 },                                      // in profile: the hand, the hilt
+      { t: 4.5, at: home(1.2), yaw: front(0), pitch: 10, zoom: 0.92, clear: 7 },                                                    // wide and flat: the cut
+      { t: 5.2, at: (B) => [B.statue[0], 1.5, B.statue[1]], yaw: front(34), pitch: 8, zoom: 2.3, to: { zoom: 2.0 }, clear: 4 },    // the stone warden comes apart
+      { t: 6.4, lift: 0.2, yaw: front(14), pitch: 11, zoom: 1.8, to: { zoom: 1.6 }, clear: 5 },                                     // the blade goes home
+    ]),
+    finish(w, e) { site(w, e, 'end'); e.stance = null; e.drawn = false; },
+    script(w, e, t, F, st) {
+      const H = st.home; st.put(H.x, H.z);
+      if (st.every(0.05, 'petal')) F((fx) => fx.emit(H.x - 7 + Math.random() * 6, 3 + Math.random() * 3, H.z - 5 + Math.random() * 10, { n: 1, speed: 0.3, vx: 2.4, vy: -0.4, life: 2.8, grav: 0.3, color: [2.6, 1.2, 1.6], size: 1, drag: 0.2 }));
+      if (t < 2.4) { st.anim('kneel', 0.6); e.stance = null; return; }
+      if (t < 3.5) { st.anim('rise', 0.6 + (t - 2.4) * 0.4); return; }
+      if (t < 4.6) { e.stance = 'iai'; st.anim('stance', t - 3.5); if (t > 4.2) once(st, 'breath', () => w.emit('site', { snd: [['vanish', 0.5]] })); return; }
+      once(st, 'cut', () => { w.emit('site', { shake: 0.9, flash: 0.8 }); site(w, e, 'cut'); w.emit('iai', { e, x0: H.x - S(H.face + 1.57) * 13, z0: H.z - C(H.face + 1.57) * 13, x1: H.x + S(H.face + 1.57) * 13, z1: H.z + C(H.face + 1.57) * 13, entrance: true }); F((fx) => fx.slashLine(H.x, 1.2, H.z, 26, [3, 3, 3.4], 0.6)); });
+      if (t >= 5.7) once(st, 'slide', () => { w.emit('site', { snd: [['gate', 0.6]] }); });
+      if (t >= 6.1) once(st, 'fall', () => { const B = e.entry; w.emit('site', { snd: [['boom', 0.8], ['hitHeavy', 0.6]], shake: 0.6 }); F((fx) => { fx.dust(B.statue[0], B.statue[1], 24); fx.debris(B.statue[0], 0.4, B.statue[1], 10, [0.55, 0.53, 0.5], { speed: 3, size: 0.1 }); }); });
+      e.stance = null; e.drawn = t < 6.6;
+      if (t < 6.6) st.anim('drawn', Math.min(0.5, t - 4.6)); else { once(st, 'click', () => w.emit('sheathe', { e })); roar(w, e, st, F, [3, 3, 3.4], 5, true); st.anim('sheathe', t - 6.6); }
+    } },
+
+  // ------------------------------------------------------------------ the Belfry: Saint Silence
+  // The Great Bell begins to swing, and makes no sound. Under its mouth, on the boards, stand two pale feet. The
+  // bell stops dead, mid-swing. He stoops out from under it, straightens between the braziers as the lightning
+  // comes, and walks to the heart of the deck with the bell hanging crooked and still behind him.
+  silence: { kind: 'bell', dur: 7.4, ownRoar: true, nameAt: 6.3,
+    cam: shots([
+      { t: 0, at: (B) => [B.bell[0], 3.0, B.bell[1]], yaw: front(-10), pitch: 7, zoom: 1.25, to: { zoom: 1.45, yaw: front(8) }, clear: 4 },   // the Great Bell swings, silent
+      { t: 2.0, at: (B) => [B.bell[0], 0.9, B.bell[1]], yaw: front(22), pitch: 4, zoom: 2.9, to: { zoom: 3.2 }, clear: 3 },                    // under its mouth: feet
+      { t: 3.2, lift: 0.2, yaw: front(-26), pitch: 8, zoom: 1.9, to: { zoom: 1.7, yaw: front(-10) }, clear: 4 },                                // he comes out from under it
+      { t: 4.7, at: (B, e) => [B.bell[0], 1.8, (B.bell[1] + ((e.ai.entr && e.ai.entr.home.z) || 0)) / 2], yaw: front(0), pitch: 12, zoom: 1.05, to: { zoom: 1.2 }, clear: 5 }, // wide: him, and the bell stopped behind him
+      { t: 6.2, cut: false, lift: 0.3, yaw: front(0), pitch: 12, zoom: 1.2, to: { yaw: front(16), zoom: 1.6 }, clear: 5 },
+    ]),
+    finish(w, e) { site(w, e, 'still'); },
+    script(w, e, t, F, st) {
+      const B = e.entry, H = st.home; const under = { x: B.bell[0], z: B.bell[1] }, out = { x: B.bell[0], z: B.bell[1] + 2.6 };
+      if (t >= 0.2) once(st, 'swing', () => site(w, e, 'ring', 0.42, { snd: [['gate', 0.4]] }));
+      if (t < 3.2) { e.hidden = false; st.put(under.x, under.z); e.face = H.face; st.anim('idle', t); if (t > 1.2 && st.every(0.9, 'creak')) w.emit('site', { snd: [['gate', 0.3]] }); return; }
+      once(st, 'still', () => { site(w, e, 'still', null, { snd: [['parry', 0.7], ['vanish', 0.8]], shake: 0.5 }); F((fx) => fx.shockRing(under.x, under.z, 4, [2.6, 2.6, 3], 0.5)); });
+      if (t < 4.4) { const k = ease(clamp01((t - 3.3) / 1.0)); st.put(lerp(under.x, out.x, k), lerp(under.z, out.z, k)); e.face = H.face; st.anim(k < 1 ? 'walk' : 'idle', t); return; }
+      once(st, 'bolt', () => { w.emit('site', { snd: [['thunder', 1]], flash: 0.8, shake: 0.6 }); F((fx) => { if (fx.bolt) fx.bolt(B.bell[0] + 3.4, B.bell[1]); }); });
+      if (t < 6.0) { const k = ease(clamp01((t - 4.6) / 1.4)); st.put(lerp(out.x, H.x, k), lerp(out.z, H.z, k)); e.face = H.face; st.anim(k < 1 ? 'walk' : 'idle', t); return; }
+      st.put(H.x, H.z);
+      if (t < 6.3) st.anim('idle', t); else { roar(w, e, st, F, [2.6, 2.6, 3], 7); st.anim('roar', t - 6.3); }
     } },
 };

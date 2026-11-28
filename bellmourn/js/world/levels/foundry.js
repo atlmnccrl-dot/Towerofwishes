@@ -2,6 +2,7 @@
 // toward you, the furnaces roaring along the back wall), out into the mould yard under the gantry
 // crane, through the casting shed where the pits are still being poured, past the last lamp, to the
 // great casting pit where the Bellfounder keeps the furnaces fed.
+import { furnaceFace, pyreStake } from '../props/sites.js';
 import * as P from '../props/foundry.js';
 import { VARIANTS } from '../../game/variants.js';
 
@@ -46,7 +47,9 @@ export default {
         { foes: [{ t: 'chanter', x: -6.8, z: -35.4 }, { t: 'brute', x: 2, z: -28.2 }, { t: 'bomber', x: 7, z: -35.4 }, { t: 'hushed', x: -2.6, z: -28 }] },
       ] },
   ],
-  boss: { type: 'founder', x: 0.6, z: -51, face: 0, zone: [-8.4, -58.4, 10.8, -42.6], gates: ['arenaGate'], opens: ['exitGate', 'arenaGate'] },
+  // entries: each boss's own way into this arena (game/entrances.js, props/sites.js)
+  boss: { type: 'founder', x: 0.6, z: -51, face: 0, zone: [-8.4, -58.4, 10.8, -42.6], gates: ['arenaGate'], opens: ['exitGate', 'arenaGate'],
+    entries: { founder: { mark: 'furnaceFace', x: -9.4, z: -50.2 }, pyresaint: { mark: 'pyreStake', furnaces: [[-9.2, -45.4], [-9.2, -50.2]] } } },
   exit: { zone: [-16.6, -56.8, -13.6, -54.4], to: 'heights', requires: 'boss' },
   build(K, ctx) {
     const W = K.M; const SOOT = P.SOOT, BRICK = '#2c2a2e';
@@ -193,6 +196,9 @@ export default {
     K.add(ctx, K.box(1.36, 0.4, 2.6), W.ashlar('#4a4650'), -12.2, 4.2, -55.6);
     ctx.marks.exitGate = gateAt(-12.2, -55.6, 2.4, { h: 3.2, swingDir: 1 }, 'z');
     for (const z of [-45.4, -50.2]) P.furnace(ctx, -11.6, z, { flue: 12.5 });
+    // the Bellfounder comes out through the face of the second furnace; the Pyre Saint's stake stands on the floor when she keeps the foundry
+    if (this.boss && this.boss.type === 'pyresaint') ctx.marks.pyreStake = pyreStake(ctx, K, { x: this.boss.x, z: this.boss.z });
+    else ctx.marks.furnaceFace = furnaceFace(ctx, K, { x: -9.4, z: -50.2, run: 6.5 });
     P.channel(ctx, -9.05, -43.6, -9.05, -58.95, { gaps: [-55.6], gapW: 2.4, lights: 2 });
     K.torch(ctx, -11.6, 2.4, -43, '+x');
     // the pit, its side platforms, the crane holding the great bell, the back wall

@@ -425,7 +425,7 @@ export function greatBell(ctx, x, z, opts = {}) {
   add(ctx, box(0.36, 0.3, 0.36), oak, wx, 0.15, z + 1.7);
   solid(ctx, x - fx - 0.3, z - fz - 0.3, x + fx + 0.3, z + fz + 0.3, top);
   solid(ctx, wx - 0.3, z - 1.8, wx + 0.3, z + 1.95, 2);
-  const h = { pivot, a: 0, t: 0, amp: 0, ring(amp = 0.9) { this.amp = Math.max(this.amp, amp); },
+  const h = { pivot, a: 0, t: 0, amp: 0, ring(amp = 0.9) { this.amp = Math.max(this.amp, amp); }, still() { this.amp = Math.min(this.amp, 0.0015); }, end() {}, // still(): stopped dead (Saint Silence's hand)
     update(dt) { if (this.amp < 0.002) { if (this.a) { this.a = 0; pivot.rotation.x = 0; wheel.rotation.x = 0; } return false; } this.t += dt; this.amp *= Math.exp(-dt * 0.12); this.a = Math.sin(this.t * 2.1) * this.amp; pivot.rotation.x = this.a; wheel.rotation.x = this.a; return true; } };
   ctx.anims.push(h);
   return h;

@@ -141,3 +141,105 @@ export function boneGather(ctx, K, o) {
   };
   ctx.anims.push(P); return P;
 }
+
+// ------------------------------------------------------------------ the Bell Foundry: the furnace's face
+// The Bellfounder is in his furnace. The firebrick face of the arena's furnace is real brickwork here: hit(k):
+// it jumps and the seams go white; burst(): it is blown out across the floor and the furnace stands torn open,
+// white-hot inside; pour(): molten bronze runs out of it along the floor. What stays: the open furnace, the
+// cooling bronze on the floor, the bricks where they fell.
+export function furnaceFace(ctx, K, o) {
+  const { x, z, w = 2.1, h = 3.0, run = 7 } = o; const g = piece(ctx); const parts = [];
+  const mats = [M.brick('#5e3226'), M.brick('#54291f')]; const cols = 3, rows = 4, bw = w / cols, bh = h / rows;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const m = dyn(g, K.box(0.3, bh - 0.06, bw - 0.06), mats[(r + c) % 2], x + 0.2, 0.5 + bh / 2 + r * bh, z - w / 2 + bw / 2 + c * bw); parts.push({ m, home: m.position.clone(), hy: (bh - 0.06) / 2, row: r, col: c, v: null }); }
+  const heat = basic(1.0, 0.4, 0.1, { fog: false }); const core = dyn(g, K.box(0.05, h - 0.1, w - 0.1), heat, x + 0.08, 0.5 + h / 2, z, { cast: false });
+  const open = dyn(g, K.box(0.06, h - 0.3, w - 0.3), basic(3.2, 2.0, 0.8, { fog: false }), x + 0.1, 0.5 + h / 2, z, { cast: false }); open.visible = false;
+  const stream = new THREE.Group(); stream.position.set(x + 0.4, 0.05, z); g.add(stream); const sm = new THREE.Mesh(K.box(1, 0.04, 0.7), basic(3.2, 1.5, 0.3, { fog: false })); sm.position.x = 0.5; stream.add(sm); stream.scale.x = 0.001; stream.visible = false;
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(1.3, 20), basic(3.0, 1.3, 0.25, { fog: false })); pool.rotation.x = -Math.PI / 2; pool.position.set(x + 0.4 + run, 0.055, z); pool.scale.setScalar(0.01); pool.visible = false; g.add(pool);
+  ctx.lights.push({ x: x + 1.2, y: 1.6, z, color: 0xff7a28, intensity: 8, dist: 8, flicker: 0.15 });
+  let k0 = 1, flare = 0, jolt = 0, pt = -1, cool = 0, broken = false;
+  const P = {
+    x, z, get broken() { return broken; },
+    hit(k = 1) { if (broken) return; k0 += 0.8 * k; flare = 1; jolt = 0.2; for (const p of parts) { p.home.x += (0.02 + R() * 0.05) * k; p.m.rotation.y += (R() - 0.5) * 0.06 * k; } },
+    burst() { if (broken) return; broken = true; core.visible = false; open.visible = true; for (const p of parts) fling(p, 1, (p.col - 1) * 0.35, 1); },
+    pour() { if (pt >= 0) return; pt = 0; stream.visible = true; pool.visible = true; },
+    end() { if (!broken) { broken = true; core.visible = false; open.visible = true; for (const p of parts) { fling(p, 1, (p.col - 1) * 0.35, 1); } } if (pt < 0) P.pour(); pt = Math.max(pt, 3); },
+    update(dt) {
+      if (!broken) { flare = Math.max(0, flare - dt * 2.5); const hk = k0 * (0.85 + 0.15 * Math.sin(performance.now() * 0.014)) + flare * 3; heat.color.setRGB(hk, hk * 0.42, hk * 0.1); if (jolt > 0) { jolt -= dt; const q = Math.max(0, jolt / 0.2); for (const p of parts) p.m.position.x = p.home.x + Math.sin(jolt * 90 + p.row * 2 + p.col) * 0.03 * q; } }
+      stepChunks(parts, dt);
+      if (pt >= 0) { pt += dt; stream.scale.x = Math.max(0.001, run * ease(clamp01(pt / 1.2))); pool.scale.setScalar(Math.max(0.01, ease(clamp01((pt - 0.9) / 1.2))));
+        if (pt > 5) { cool = Math.min(1, cool + dt * 0.12); const c = 1 - cool * 0.75; sm.material.color.setRGB(3.2 * c, 1.5 * c * c, 0.3 * c); pool.material.color.setRGB(3.0 * c, 1.3 * c * c, 0.25 * c); open.material.color.setRGB(3.2 - cool * 1.4, 2.0 - cool * 1.2, 0.8 - cool * 0.5); } }
+    },
+  };
+  ctx.anims.push(P); return P;
+}
+
+// ------------------------------------------------------------------ the Bell Foundry: the saint's stake
+// When the Pyre Saint keeps the foundry, a martyr's stake stands in the middle of the casting floor: an iron
+// post, a charred shape bound to it with chains, faggots heaped round its foot. light(): it catches; freed(): the
+// chains burst and the stake goes down into the fire. What stays: a ring of ash and embers.
+export function pyreStake(ctx, K, o) {
+  const { x, z } = o; const g = piece(ctx); const iron = M.ironLit(), char = M.flat(0x16120f), wood = M.wood('#3a2a1c');
+  const post = new THREE.Group(); post.position.set(x, 0, z); g.add(post);
+  dyn(post, K.box(0.22, 4.0, 0.22), iron, 0, 2.0, 0); dyn(post, K.box(1.3, 0.16, 0.16), iron, 0, 3.3, 0);
+  const fig = new THREE.Group(); post.add(fig);
+  dyn(fig, K.box(0.5, 1.5, 0.36), char, 0, 1.75, 0.28); dyn(fig, K.box(0.34, 0.36, 0.34), char, 0, 2.72, 0.3); for (const sx of [-1, 1]) dyn(fig, K.box(0.14, 1.0, 0.14), char, sx * 0.5, 2.7, 0.2, { rz: sx * 0.5 });
+  const chains = []; for (let i = 0; i < 6; i++) { const m = dyn(g, K.box(0.9, 0.07, 0.07), iron, x, 1.3 + i * 0.3, z + 0.48, { rz: (i % 2 ? 1 : -1) * 0.25 }); chains.push({ m, hy: 0.04, v: null }); }
+  const fag = new THREE.Group(); fag.position.set(x, 0, z); g.add(fag);
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, d = 0.8 + (i % 3) * 0.25; dyn(fag, K.box(0.14, 0.14, 1.1), wood, Math.cos(a) * d, 0.16 + (i % 2) * 0.14, Math.sin(a) * d, { ry: -a + 0.6, rx: 0.2 }); }
+  const ash = new THREE.Mesh(new THREE.RingGeometry(0.4, 1.9, 24), basic(0.05, 0.04, 0.04)); ash.rotation.x = -Math.PI / 2; ash.position.set(x, 0.04, z); ash.visible = false; g.add(ash);
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20), basic(3.0, 1.2, 0.2, { fog: false, alpha: 0.9 })); glow.rotation.x = -Math.PI / 2; glow.position.set(x, 0.05, z); glow.visible = false; g.add(glow);
+  let lit = false, sink = -1;
+  const P = {
+    x, z,
+    light() { lit = true; glow.visible = true; },
+    freed() { fig.visible = false; for (const c of chains) { const a = R() * Math.PI * 2; fling(c, Math.cos(a), Math.sin(a), 0.8); } sink = 0; ash.visible = true; },
+    end() { post.visible = false; fag.visible = false; fig.visible = false; for (const c of chains) c.m.visible = false; ash.visible = true; glow.visible = false; sink = 9; },
+    update(dt) { stepChunks(chains, dt); if (sink >= 0 && sink < 9) { sink += dt; const k = ease(clamp01(sink / 1.6)); post.position.y = -4.2 * k; fag.scale.setScalar(Math.max(0.01, 1 - k)); glow.material.opacity = 0.9 * (1 - clamp01((sink - 2) / 2)); if (sink > 4) { post.visible = false; fag.visible = false; glow.visible = false; sink = 9; } } },
+  };
+  ctx.anims.push(P); return P;
+}
+
+// ------------------------------------------------------------------ the Crown Heights: the palace doors
+// The great doors at the head of the court's stair. open(): they swing wide and the ballroom's light falls down
+// the steps; shut(): they slam. They are shut again when the fight begins.
+export function palaceDoors(ctx, K, o) {
+  const { x, z, y = 1.6, w = 1.9, h = 3.2 } = o; const g = piece(ctx); const wood = M.wood('#3a2630'), gilt = M.flat(0xc8a040);
+  const light = dyn(g, K.box(w, h, 0.04), basic(3.2, 2.6, 1.6, { fog: false }), x, y + h / 2, z + 0.05, { cast: false }); light.visible = false;
+  const leaves = [];
+  for (const sx of [-1, 1]) { const hinge = new THREE.Group(); hinge.position.set(x + sx * w / 2, y, z + 0.1); g.add(hinge);
+    dyn(hinge, K.box(w / 2, h, 0.09), wood, -sx * w / 4, h / 2, 0); dyn(hinge, K.box(w / 2 - 0.2, 0.08, 0.11), gilt, -sx * w / 4, h * 0.3, 0); dyn(hinge, K.box(w / 2 - 0.2, 0.08, 0.11), gilt, -sx * w / 4, h * 0.72, 0); dyn(hinge, K.box(0.08, 0.3, 0.14), gilt, -sx * (w / 2 - 0.12), h * 0.5, 0.02);
+    leaves.push({ hinge, sx }); }
+  // the light it throws down the stair and out over the court
+  const beam = new THREE.Mesh(new THREE.PlaneGeometry(w + 1.2, 9), basic(3.0, 2.4, 1.4, { fog: false, alpha: 0.22, side: THREE.DoubleSide })); beam.rotation.x = -Math.PI / 2 + 0.2; beam.position.set(x, 0.75, z + 4.4); beam.visible = false; g.add(beam);
+  let a = 0, want = 0, sp = 2.2;
+  const P = {
+    x, z, y,
+    open() { want = 1; sp = 1.6; light.visible = true; beam.visible = true; },
+    shut() { want = 0; sp = 7; },
+    end() { want = 0; a = 0; light.visible = false; beam.visible = false; for (const l of leaves) l.hinge.rotation.y = 0; },
+    update(dt) { if (a === want) return; a += Math.sign(want - a) * Math.min(Math.abs(want - a), dt * sp); const e = ease(a); for (const l of leaves) l.hinge.rotation.y = l.sx * e * 1.9; beam.material.opacity = 0.22 * e; if (a === 0) { light.visible = false; beam.visible = false; } },
+  };
+  ctx.anims.push(P); return P;
+}
+
+// ------------------------------------------------------------------ the Crown Heights: the statue the Ronin cuts
+// A stone warden at the edge of the court, sword grounded. cut(): the Stilled Ronin's draw passes through it; a
+// beat later its upper half slides off along the cut and falls. It lies there for the fight.
+export function cutStatue(ctx, K, o) {
+  const { x, z, face = -Math.PI / 2 } = o; const g = piece(ctx); g.position.set(x, 0, z); g.rotation.y = face; const st = M.ashlar('#8a8680'), dk = M.ashlar('#5e5a58');
+  dyn(g, K.box(1.0, 0.5, 1.0), dk, 0, 0.25, 0); dyn(g, K.box(0.5, 0.9, 0.34), st, 0, 0.95, 0); dyn(g, K.box(0.08, 1.5, 0.08), dk, 0, 1.2, 0.3);
+  const top = new THREE.Group(); top.position.set(0, 1.4, 0); g.add(top);
+  dyn(top, K.box(0.62, 0.8, 0.38), st, 0, 0.4, 0); dyn(top, K.box(0.3, 0.32, 0.3), st, 0, 0.98, 0); for (const sx of [-1, 1]) dyn(top, K.box(0.16, 0.7, 0.16), st, sx * 0.38, 0.4, 0.1); dyn(top, K.box(0.5, 0.1, 0.1), dk, 0, 0.3, 0.3);
+  K.solidCircle(ctx, x, z, 0.6, 2);
+  let t = -1;
+  const P = {
+    x, z,
+    cut() { if (t < 0) t = 0; },
+    end() { t = 9; top.position.set(0.9, 0.3, 0.5); top.rotation.set(1.3, 0.3, 0.9); },
+    update(dt) { if (t < 0 || t >= 9) return; t += dt; const k = clamp01((t - 0.5) / 0.9);
+      if (k <= 0) return; const s = ease(clamp01(k / 0.45)), f = clamp01((k - 0.4) / 0.6);
+      top.position.set(0.5 * s + 0.4 * f, 1.4 - 0.25 * s - 0.85 * f * f, 0.5 * f); top.rotation.set(1.3 * f, 0.3 * f, 0.25 * s + 0.65 * f);
+      if (k >= 1) P.end(); },
+  };
+  ctx.anims.push(P); return P;
+}
