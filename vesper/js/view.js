@@ -163,7 +163,10 @@
   const HELI = R.HELI = { ang: -Math.PI / 4, pitch: 0.5 };
   const hc = Math.cos(HELI.ang), hs = Math.sin(HELI.ang);
   R.hcam = { x: 0, y: 0 };
-  R.Sh = () => R.H / (340 * (R.camFix || R.camK || 1));   // the camera distance option scales the view (camFix: a fight that sets its own)
+  // The fight's scale, in screen pixels per world unit (one sprite pixel). A played fight is drawn at a whole number of
+  // screen pixels per sprite pixel, so the pixel art is crisp (no uneven or blurred pixels); the camera option picks how
+  // close (camK). A fight that sets its own camera (camFix: the summit) and the story films (staged) keep a free scale.
+  R.Sh = () => R.camFix ? R.H / (340 * R.camFix) : R.stagedView ? R.H / 340 : Math.max(1, Math.round(R.H / (340 * (R.camK || 1))));
   R.P = function (x, y, z) {
     const dx = x - R.hcam.x, dy = y - R.hcam.y, Sh = R.Sh();
     const rx = dx * hc - dy * hs, ry = dx * hs + dy * hc;
@@ -718,6 +721,7 @@
       ctx.fillStyle = '#ff2a44'; ctx.fillRect(Math.round(q.x - w / 2), y, Math.round(w * f), Math.max(4, Math.round(4 * R.dpr)));
     }
   }
+  const OUTLINE = '#0c0812';   // every fighter in a played fight is rimmed in near-black: it lifts them off the busy floors
   function drawUnit(ctx, s, u, pass) {
     if (u.def.god) return;
     if (u.def.gate) { if (pass !== 'reflect') drawGate(ctx, s, u); return; }
@@ -745,7 +749,7 @@
     // A ring under each fighter: red for the knight, white for foes, red and white for a boss.
     if (u.alive && !s.staged) { const rw = 13 * sc, rh = rw * HELI.pitch * 0.9; ctx.save(); ctx.lineWidth = (u.def.boss ? 2.4 : 1.6) * R.dpr; ctx.strokeStyle = u === s.hero ? rgba(s.heroDef.color || '#ff2a44', 0.95) : u.soul ? rgba(u.def.color, 0.75) : u.ally ? 'rgba(170,120,255,0.7)' : u.def.boss ? 'rgba(255,120,140,0.8)' : 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(x, y0, rw, rh, 0, 0, 7); ctx.stroke(); if (u === s.hero) { ctx.fillStyle = rgba(s.heroDef.color || '#ff2a44', 0.12); ctx.fill(); } ctx.restore(); }
     const winding = u.state === 'attack' && u.team === 'foe' && u.st < u.atk.wind * u.windMul;
-    const opts = { alpha, flash: u.flash * 0.55 };
+    const opts = { alpha, flash: u.flash * 0.55, outline: s.staged ? null : OUTLINE, outlineA: 0.9 };
     if (u.slowT > 0 && !u.flash) { opts.flash = 0.3; opts.flashCol = '#8fd0ff'; if (Math.random() < 0.15) P({ x: u.x + (Math.random() - 0.5) * 14, y: u.y, z: 10 + Math.random() * 30, vz: 10, life: 0.6, size: 1.4, col: '#d8f0ff', shape: 'sq' }); }
     if (u.def.tint && !opts.flash) { opts.flash = 0.25 + 0.25 * Math.sin(R.t * 12 + u.id); opts.flashCol = u.def.tint; }
     if (u.soul) {
@@ -957,7 +961,7 @@
     const k = VS.arenaOf(s).kind === 'grid' ? 1 : 0.6; R.hcam.x = s.hero.x * k; R.hcam.y = s.hero.y * k;
   };
   // The spell forge's sheets snap to the fight's pixel size while the fight is drawn (A.gridK; assets.js).
-  R.drawFight = function (ctx, s, dt) { VS.A.gridK = R.Sh(); try { return drawFight0(ctx, s, dt); } finally { VS.A.gridK = 0; } };
+  R.drawFight = function (ctx, s, dt) { R.stagedView = !!s.staged; VS.A.gridK = R.Sh(); try { return drawFight0(ctx, s, dt); } finally { VS.A.gridK = 0; } };
   function drawFight0(ctx, s, dt) {
     const st = s.def;
     if (!s.staged) R.follow(s, dt);
@@ -1010,6 +1014,9 @@
     drawFx(ctx, dt);
     R.drawWeather(ctx, st, R.hcam.x * 0.5, R.t, 0.45);
     ctx.restore(); R.baseT = null;
+    // The eye goes to the fight: the edges of the screen fall into shadow around the knight (not in a story film, and
+    // not on the summit, whose god fills the frame).
+    if (!s.staged && !s.god) { const q = R.P(s.hero.x, s.hero.y, 20), g = ctx.createRadialGradient(q.x, q.y, R.H * 0.3, q.x, q.y, Math.max(R.W, R.H) * 0.72); g.addColorStop(0, 'rgba(5,2,9,0)'); g.addColorStop(1, 'rgba(5,2,9,0.55)'); ctx.fillStyle = g; ctx.fillRect(0, 0, R.W, R.H); }
     // Floaters.
     R.floaters = R.floaters.filter((fl) => {
       fl.t += dt; const k = fl.t / (fl.label ? 1.0 : 0.8); if (k >= 1) return false;

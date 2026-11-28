@@ -25,7 +25,7 @@
   M.save = load();
   // Options: sound, the size of all menu text, and the colour-safe cues (blue and orange for the parry
   // and dodge flashes instead of white and red).
-  const applyOpts = () => { const o = M.save.opts; if (VS.I18N && VS.I18N.lang !== (o.lang || VS.I18N.auto())) VS.I18N.set(o.lang || VS.I18N.auto()); AU.sfxVol = o.sfx; AU.setVolume(o.music); document.documentElement.style.setProperty('--ui-scale', o.text || 1); R.safe = !!o.safe; R.camK = { near: 0.82, far: 1.22 }[o.cam] || 1; R.noNumbers = o.nums === false; R.calm = !!o.calm; if (R.kScale !== (o.text || 1)) { R.kScale = o.text || 1; if (R.canvas) R.resize(); } };
+  const applyOpts = () => { const o = M.save.opts; if (VS.I18N && VS.I18N.lang !== (o.lang || VS.I18N.auto())) VS.I18N.set(o.lang || VS.I18N.auto()); AU.sfxVol = o.sfx; AU.setVolume(o.music); document.documentElement.style.setProperty('--ui-scale', o.text || 1); R.safe = !!o.safe; R.camK = { near: 0.66, far: 1.02 }[o.cam] || 0.82; R.noNumbers = o.nums === false; R.calm = !!o.calm; if (R.kScale !== (o.text || 1)) { R.kScale = o.text || 1; if (R.canvas) R.resize(); } };
 
   // ---- input --------------------------------------------------------------------------------------
   // PC: left mouse cuts, right mouse is the heavy, the mouse aims. Keys: J cut, K heavy, Space/Shift dash, E moon, R/F skills.

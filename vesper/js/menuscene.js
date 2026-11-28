@@ -125,6 +125,9 @@
     isoAnim(ctx, 'Candlesfl', T, 8, hx - 34, hy + 2, 12); isoAnim(ctx, 'Candlesfl', T + 0.4, 8, hx + 34, hy + 2, 12);
     actor(ctx, H0.set, 'CrouchIdle', Math.floor(T * 5) % 15, Math.PI * 0.5, hx, hy, 2);
     rise(ctx, T, 40, 97, '#ffd0e0', hx - 50, hx + 50, hy - 100, hy, 1);
+    // The skill tree is laid over the middle of this scene: the middle falls into shadow so its nodes read, and the sky,
+    // the constellations and the floor's edge stay lit around it.
+    { const g = ctx.createRadialGradient(w * 0.5, h * 0.55, h * 0.1, w * 0.5, h * 0.55, w * 0.62); g.addColorStop(0, 'rgba(4,2,10,0.74)'); g.addColorStop(0.6, 'rgba(4,2,10,0.58)'); g.addColorStop(1, 'rgba(4,2,10,0.1)'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); }
     finish(ctx, T);
   }
 

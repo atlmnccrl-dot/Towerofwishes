@@ -118,6 +118,16 @@
     cache.set(k, c);
     return c;
   }
+  // A one-pixel rim around a frame in a solid colour (the fights' outline: the cast stands off the floor). Made once per
+  // frame and colour from the frame's silhouette pressed out in the four directions; kept in the same bounded cache.
+  function outline(img, imgKey, sx, sy, sw, sh, col, px) {
+    const k = imgKey + '|' + sx + '|' + sy + '|ol' + col + px;
+    let c = cache.get(k); if (c) return c;
+    const sil = recolour(img, imgKey, sx, sy, sw, sh, col);
+    c = document.createElement('canvas'); c.width = sw + 2 * px; c.height = sh + 2 * px; const g = c.getContext('2d');
+    g.drawImage(sil, 0, px); g.drawImage(sil, 2 * px, px); g.drawImage(sil, px, 0); g.drawImage(sil, px, 2 * px);
+    cache.set(k, c); return c;
+  }
   A.cacheSize = () => cache.size;
 
   A.dirIndex = (angle) => { let d = Math.round(angle / (Math.PI / 4)); return ((d % 8) + 8) % 8; };
@@ -140,6 +150,7 @@
     const img = s.images[f[0]], key = setId + f[0];
     const dx = Math.round(x + (f[5] - s.anchor[0]) * k), dy = Math.round(y + (f[6] - s.anchor[1]) * k), dw = Math.round(f[3] * k), dh = Math.round(f[4] * k);
     const ga = ctx.globalAlpha; if (o.alpha != null) ctx.globalAlpha = ga * o.alpha;
+    if (o.outline) { const px = s.res || 1, e = Math.max(1, Math.round(k * px)), oa = ctx.globalAlpha; if (o.outlineA != null) ctx.globalAlpha = oa * o.outlineA; ctx.drawImage(outline(img, key, f[1], f[2], f[3], f[4], o.outline, px), 0, 0, f[3] + 2 * px, f[4] + 2 * px, dx - e, dy - e, dw + 2 * e, dh + 2 * e); ctx.globalAlpha = oa; }
     if (o.shade || o.grey) ctx.drawImage(recolour(img, key, f[1], f[2], f[3], f[4], o.shade || 'grey'), 0, 0, f[3], f[4], dx, dy, dw, dh);
     else ctx.drawImage(img, f[1], f[2], f[3], f[4], dx, dy, dw, dh);
     if (o.flash && !o.shade) { const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * Math.min(1, o.flash); ctx.drawImage(recolour(img, key, f[1], f[2], f[3], f[4], o.flashCol || '#fff'), 0, 0, f[3], f[4], dx, dy, dw, dh); ctx.globalAlpha = a0; }

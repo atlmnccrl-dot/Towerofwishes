@@ -460,11 +460,20 @@
   .badge2 { display: flex; align-items: center; gap: 6px; border: 10px solid transparent; border-image: var(--slot-hot) 5 fill / 10px stretch; padding: 0 6px 0 0; font-size: 13px; color: var(--hc); text-shadow: 2px 2px #050307; animation: starpop .45s .6s both; }
   .menu.res-btns { flex-direction: row; gap: 8px; margin-top: auto; }
   .menu.res-btns .btn { flex: 1; align-items: center; text-align: center; }
+  /* The verdict's buttons: the way on (Continue, Try again) takes the whole first row; the others share the second,
+     in smaller type on one or two lines, never a tall stack of single words. */
+  .menu.res-btns { flex-wrap: wrap; }
+  .menu.res-btns .btn:first-child { flex: 1 0 100%; }
+  .menu.res-btns .btn:not(:first-child) { flex: 1 1 0; min-width: 0; justify-content: center; }
+  .menu.res-btns .btn:not(:first-child) .btn-label { font-size: clamp(13px, 2.5vh, 16px); line-height: 1.15; }
+  .menu.res-btns .btn:not(:first-child) .btn-sub { font-size: clamp(10px, 1.9vh, 12px); }
+  .menu.res-btns .btn:only-child, .menu.res-btns .btn:first-child:nth-last-child(2), .menu.res-btns .btn:first-child:nth-last-child(2) ~ .btn { flex: 1 1 0; }
   .res2-right > .menu.res-btns { flex: none; } .res-loot2, .badges { flex-shrink: 1; min-height: 0; overflow: hidden; }
   @media (max-height: 480px), (max-width: 800px) { .res2 { grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); gap: 10px; height: 100%; } .res-hero { width: 96px; height: 96px; } .res2-left h2 { font-size: 46px !important; } .res2 .res-stars .st { width: 28px; height: 28px; }
     .res2-right { border-width: 18px; border-image-width: 18px; gap: 5px; } .res-goals { display: none !important; } .res2 .stat b { font-size: 16px; } .res2 .stat span { font-size: 10px; } .res2 .res-xp .row { font-size: 11px; }
     .res-item { max-width: none; border-width: 7px; border-image-width: 7px; padding: 0; } .res-item span { display: none; } .res-item canvas { width: 28px; height: 28px; } .res-gold { font-size: 16px; } .res-gold .ic { width: 24px; height: 24px; background-size: 192px 192px; background-position: calc(var(--c) * -24px) calc(var(--r) * -24px); }
     .badge2 { font-size: 11px; border-width: 7px; border-image-width: 7px; } .badge2 .ic.sm { width: 16px; height: 16px; background-size: 128px 128px; background-position: calc(var(--c) * -16px) calc(var(--r) * -16px); }
+    .menu.res-btns { flex-wrap: nowrap; } .menu.res-btns .btn:first-child { flex: 1.2 1 0; } .menu.res-btns .btn.gold { flex: 1.5 1 0; } .menu.res-btns .btn:not(:first-child) .btn-label { font-size: 12px; } .menu.res-btns .btn:not(:first-child) .btn-sub { display: none; }
     .menu.res-btns .btn .btn-label { font-size: 15px; } .menu.res-btns .btn { border-width: 9px !important; border-image-width: 9px !important; } }
   ::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-track { background: #12080e; } ::-webkit-scrollbar-thumb { background: #4a3a46; border: 2px solid #12080e; }
   #rotate { font-family: var(--f-display); font-size: 22px; }
@@ -616,6 +625,36 @@
   .screen-roster .btn.card.hero .hero-kit, .screen-roster .btn.card.hero .hero-mast { display: none; }
   .screen-roster .btn.card.hero .btn-sub { font-size: 12px; }
   .screen-roster .menu.center { align-items: flex-start; }
+  /* (2026-11-28) The roster's cards hold their height and the list scrolls, so no card is ever squeezed or cut; each
+     card is the figure, the name, the title, and two lines of who they are at most. */
+  .screen-roster .boon-wrap { overflow: hidden; }
+  .screen-roster .cards.heroes.roster { grid-auto-rows: max-content; flex: 1 1 auto; align-content: start; padding-right: 4px; }
+  .screen-roster .btn.card.hero { border-width: 18px !important; border-image-width: 18px !important; grid-template-columns: 60px minmax(0, 1fr); grid-template-rows: auto auto auto; min-height: 0; padding: 0 2px; overflow: hidden; }
+  .screen-roster .btn.card.hero .hero-fig { width: 60px; height: 60px; align-self: center; }
+  .screen-roster .btn.card.hero .btn-label { font-size: clamp(16px, 3.2vh, 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .screen-roster .btn.card.hero .hero-title { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .screen-roster .btn.card.hero .btn-sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.25; }
+  .screen-roster .btn.card.hero .hero-cur { grid-column: 2; }
+  .screen-roster .btn.card.hero .lockreq { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; grid-column: 2; } .screen-roster .btn.card.hero .lockbar, .screen-roster .btn.card.hero.locked .btn-sub { grid-column: 2; }
+  .screen-roster .btn.card.hero .lockbar { width: 90%; }
+  .screen-roster .looks { margin: 8px 0 6px; justify-content: flex-start; flex: none; }
+  .screen-roster .menu.center { flex: none; }
+  @media (max-height: 480px) {
+    .screen-roster .boon-wrap { padding: 6px 10px; } .screen-roster .boon-wrap .eyebrow { display: none; } .screen-roster .boon-wrap h2 { font-size: 22px; margin: 0 0 2px; } .screen-roster .boon-wrap h2::after { display: none; }
+    .screen-roster .cards.heroes.roster { gap: 5px; }
+    .screen-roster .btn.card.hero { border-width: 10px !important; border-image-width: 10px !important; grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: auto auto; }
+    .screen-roster .btn.card.hero .hero-fig { width: 44px; height: 44px; grid-row: 1 / 3; }
+    .screen-roster .btn.card.hero .btn-sub, .screen-roster .btn.card.hero .hero-cur, .screen-roster .btn.card.hero .lockbar { display: none !important; }
+    .screen-roster .btn.card.hero .btn-label { font-size: 15px; }
+    /* the looks and Back share one row under the list */
+    .screen-roster .boon-wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 8px; }
+    .screen-roster .boon-wrap h2, .screen-roster .cards.heroes.roster { grid-column: 1 / 3; }
+    .screen-roster .looks { margin: 5px 0 0; gap: 6px; } .screen-roster .looks-h { display: none; }
+    .screen-roster .look { min-width: 0; padding: 2px 8px 3px; flex-direction: row; gap: 6px; align-items: center; } .screen-roster .look canvas { width: 30px; height: 30px; }
+    .screen-roster .look span { display: none; } .screen-roster .look b { white-space: nowrap; font-size: 13px; }
+    .screen-roster .btn.card.hero .lockreq { grid-column: 2; } .screen-roster .btn.card.hero.locked .hero-title { display: none; }
+    .screen-roster .menu.center { align-self: end; margin: 0; } .screen-roster .menu.center .btn { border-width: 9px !important; border-image-width: 9px !important; }
+  }
   /* Gear: the forge burns on the left; the gear stands right of it. */
   .screen-gear .gear-wrap { margin: auto 0 auto auto; width: min(980px, 76%); }
   /* Modes: the cards on the left, the Spire and the march on the right. */
