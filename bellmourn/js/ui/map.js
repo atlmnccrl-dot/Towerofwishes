@@ -180,7 +180,7 @@ export class MapScreen extends Screen {
         const lw = Math.round(ui.measure(nm, sc) * clamp(it * 1.2)); ui.rect(Math.round(W / 2 - lw / 2), Math.round(H * 0.3) + 18 + sc * 7 + 3, lw, 2, PAL.blood);
         const boss = (this.map.nodes || []).find((n) => n.kind === 'boss'); if (boss && it > 1.0) ui.text('AT ITS END: ' + (boss.label || ''), W / 2, Math.round(H * 0.3) + 18 + sc * 7 + 10, { align: 'center', color: PAL.dim });
       });
-      if (it > 1.2) ui.text(this.touch ? 'TAP TO SKIP' : 'ANY KEY TO SKIP', W - 6, H - bh - 10, { align: 'right', color: PAL.faint, shadow: false });
+      if (it > 1.2 && !(globalThis.BM && globalThis.BM.game && globalThis.BM.game.autoFilm)) ui.text(this.touch ? 'TAP TO SKIP' : 'ANY KEY TO SKIP', W - 6, H - bh - 10, { align: 'right', color: PAL.faint, shadow: false });
       return;
     }
     // the header over a dark band: the act, then health, tonics, embers and the boons held

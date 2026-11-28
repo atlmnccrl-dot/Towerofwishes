@@ -449,13 +449,13 @@ export class Game {
   autoInput(inp, dt) {
     const S = this.state;
     if (S === 'title' && this.stateT > 0.5) { if ((this.autoRunsDone | 0) >= (this.autoRuns || 1)) return; if (this.run) this.resumeRun(); else this.newRunFlow(); }
-    else if (S === 'screen' && this.screen && this.stateT > 0.35) { if (!this.autoNoScreens) this.autoScreen(); }
+    else if (S === 'screen' && this.screen && this.stateT > 0.35) { if (this.autoScr !== this.screen) { this.autoScr = this.screen; this.autoScrT = 0; } this.autoScrT += dt; if (!this.autoNoScreens && this.autoScrT >= (this.autoPace || 0)) this.autoScreen(); } // autoPace: hold each screen this long first (footage)
     else if (S === 'story') this.storyIdx = (this.storyLines || []).length;
-    else if (S === 'haven' && this.haven && this.haven.ready() && this.stateT > 0.3) this.autoShrine();
+    else if (S === 'haven' && this.haven && this.haven.ready() && this.stateT > Math.max(0.3, this.autoPace || 0)) this.autoShrine();
     else if (S === 'play' && this.world && !this.loading) Object.assign(inp, this.auto(this, dt), { pausePressed: false });
-    else if (S === 'cutscene' && this.cut) { const c = this.cut; if (c.pick) { if (c.pick.t > 0.3) { const want = this.autoChoice(c.pick.key, c.pick.options.map((o) => o.id)); c.choose(Math.max(0, c.pick.options.findIndex((o) => o.id === want))); } } else if (c.strikeS) Object.assign(inp, { attackPressed: true }); else if (c.t > 0.3 && !c.skipping && !(c.outT >= 0)) c.skip(); }
+    else if (S === 'cutscene' && this.cut && !this.autoFilm) { const c = this.cut; if (c.pick) { if (c.pick.t > 0.3) { const want = this.autoChoice(c.pick.key, c.pick.options.map((o) => o.id)); c.choose(Math.max(0, c.pick.options.findIndex((o) => o.id === want))); } } else if (c.strikeS) Object.assign(inp, { attackPressed: true }); else if (c.t > 0.3 && !c.skipping && !(c.outT >= 0)) c.skip(); }
     else if (S === 'credits' && this.stateT > 1.5) Object.assign(inp, { confirm: true });
-    else if (S === 'bossIntro' && this.stateT > 0.6) Object.assign(inp, { confirm: true });
+    else if (S === 'bossIntro' && this.stateT > 0.6 && !this.autoFilm) Object.assign(inp, { confirm: true }); // autoFilm: entrances and scenes play out (footage)
     else if (S === 'dead' && this.stateT > 1.4) Object.assign(inp, { confirm: true });
   }
   // what a sensible player picks on each screen (calls the screen's handlers, as a tap would)
@@ -1665,7 +1665,7 @@ export class Game {
       // its line, in the top bar, in its own colour
       const BL = bossLines(this.boss.type); const la = Math.max(0, ik - 0.35) / 0.65 * k;
       if (BL && BL.intro && la > 0) { const sp = speaker(this.boss.type); const tw = Math.min(W - 24, 252); const ls = ui.wrap('"' + BL.intro + '"', tw).slice(0, 2); ls.forEach((l, i) => ui.text(l, W / 2, Math.max(3, Math.round(bh / 2) - ls.length * 5) + i * 10, { align: 'center', color: sp.color || COL.text, alpha: la, shadow: false })); }
-      if (this.entranceOf(this.boss) && !this.entDoneT && this.stateT > 0.3) ui.text('TAP TO SKIP', W - Math.round(ui.safe.r) - 6, H - bh + 3, { align: 'right', color: '#6a6252', shadow: false });
+      if (this.entranceOf(this.boss) && !this.entDoneT && this.stateT > 0.3 && !this.autoFilm) ui.text('TAP TO SKIP', W - Math.round(ui.safe.r) - 6, H - bh + 3, { align: 'right', color: '#6a6252', shadow: false });
     }
     if (S === 'cutscene' && this.cut) this.cut.draw(ui);
     if (S === 'screen' && this.screen) { try { this.screen.draw(ui, dt); } catch (err) { console.error('bellmourn: screen draw', err); } }

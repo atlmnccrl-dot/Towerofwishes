@@ -371,7 +371,7 @@ export class Cutscene {
       for (let i = 0; i < T.n; i++) { const cx = Math.round(W / 2 + (i - (T.n - 1) / 2) * 12); ui.circle(cx, by + 7 * sc + 11, 3, i < T.i ? COL.gold : '#3a3226'); }
     }
     // SKIP, top right, inside the bar
-    if (!this.pick && this.t > 0.25 && this.outT < 0) {
+    if (!this.pick && this.t > 0.25 && this.outT < 0 && !this.g.autoFilm) { // (not while filming: tools/footage)
       const w = 44, h = Math.max(14, top - 4); const x = W - sr - w - 6, y = Math.max(2, Math.round((top - h) / 2));
       const a0 = ui.g.globalAlpha; ui.g.globalAlpha = a0 * 0.85; ui.frame(x, y, w, h, 'rgba(20,18,16,0.9)', '#5a4a32'); ui.text('SKIP >', x + w / 2, y + Math.round((h - 7) / 2), { align: 'center', color: COL.dim, shadow: false }); ui.g.globalAlpha = a0;
       this.skipRect = { x: x - 6, y: 0, w: w + 12, h: h + y + 6 };
