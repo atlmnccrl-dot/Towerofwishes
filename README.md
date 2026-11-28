@@ -1,0 +1,48 @@
+# The Bleeding Moon - raw marketing footage
+
+1920x1080, 60 fps, H.264 + AAC, recorded from the real game. No edits, no added text. Tap a link to download.
+
+## Gameplay (in playing order)
+- [01_first_mission_vesper.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/gameplay/01_first_mission_vesper.mp4)
+- [02_black_gate_vesper.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/gameplay/02_black_gate_vesper.mp4)
+- [03_upgrades_skills_gear_souls_heroes.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/gameplay/03_upgrades_skills_gear_souls_heroes.mp4)
+- [04_frost_cloister_lys.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/gameplay/04_frost_cloister_lys.mp4)
+- [05_umbral_stair_ember.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/gameplay/05_umbral_stair_ember.mp4)
+- [06_ashen_waste_kestrel_part1.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/gameplay/06_ashen_waste_kestrel_part1.mp4)
+- [06_ashen_waste_kestrel_part2.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/gameplay/06_ashen_waste_kestrel_part2.mp4)
+- [07_winds_throat_rime.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/gameplay/07_winds_throat_rime.mp4)
+- [08_umbral_stair_wisp.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/gameplay/08_umbral_stair_wisp.mp4)
+- [09_boss_gatewarden_vesper.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/gameplay/09_boss_gatewarden_vesper.mp4)
+- [10_boss_hunger_halden.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/gameplay/10_boss_hunger_halden.mp4)
+- [11_boss_first_cut_vesper_part1.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/gameplay/11_boss_first_cut_vesper_part1.mp4)
+- [11_boss_first_cut_vesper_part2.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/gameplay/11_boss_first_cut_vesper_part2.mp4)
+
+## Cinematics
+- [01_Story_The_opening.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/01_Story_The_opening.mp4)
+- [02_Story_Act_II_Cloister_of_Frost.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/02_Story_Act_II_Cloister_of_Frost.mp4)
+- [03_Story_Act_III_The_Umbral_Stair.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/03_Story_Act_III_The_Umbral_Stair.mp4)
+- [04_Story_Act_IV_The_Ashen_Waste.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/04_Story_Act_IV_The_Ashen_Waste.mp4)
+- [05_Story_Act_V_The_Wind_s_Throat.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/05_Story_Act_V_The_Wind_s_Throat.mp4)
+- [06_Story_Act_VI_The_Moon_s_Shadow.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/06_Story_Act_VI_The_Moon_s_Shadow.mp4)
+- [07_Story_Act_VII_Echoes_of_the_Night.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/07_Story_Act_VII_Echoes_of_the_Night.mp4)
+- [08_Story_The_last_hour_his_one_shot.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/08_Story_The_last_hour_his_one_shot.mp4)
+- [09_Story_The_Moon_raises_her.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/09_Story_The_Moon_raises_her.mp4)
+- [10_Story_The_ending.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/10_Story_The_ending.mp4)
+- [11_Guardians_The_Gatewarden.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/11_Guardians_The_Gatewarden.mp4)
+- [12_Guardians_The_Hollow_Twins.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/12_Guardians_The_Hollow_Twins.mp4)
+- [13_Guardians_The_Umbral.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/13_Guardians_The_Umbral.mp4)
+- [14_Guardians_The_Hunger.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/14_Guardians_The_Hunger.mp4)
+- [15_Guardians_The_Pale_Wing.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/15_Guardians_The_Pale_Wing.mp4)
+- [16_Guardians_The_First_Cut.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/16_Guardians_The_First_Cut.mp4)
+- [17_Moon_arts_Vesper_Last_Ditch_Effort.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/17_Moon_arts_Vesper_Last_Ditch_Effort.mp4)
+- [18_Moon_arts_Vesper_Red_Moon.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/18_Moon_arts_Vesper_Red_Moon.mp4)
+- [19_Moon_arts_Lys_Moon_art.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/19_Moon_arts_Lys_Moon_art.mp4)
+- [20_Moon_arts_Kestrel_Moon_art.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/20_Moon_arts_Kestrel_Moon_art.mp4)
+- [21_Moon_arts_Wisp_Moon_art.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/21_Moon_arts_Wisp_Moon_art.mp4)
+- [22_Moon_arts_Rime_Moon_art.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/22_Moon_arts_Rime_Moon_art.mp4)
+- [23_Moon_arts_The_First_Cut_Moon_art.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/23_Moon_arts_The_First_Cut_Moon_art.mp4)
+- [24_Moon_arts_Halden_Moon_art.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/24_Moon_arts_Halden_Moon_art.mp4)
+- [25_Moon_arts_Ember_Moon_art.mp4](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/cinematics/25_Moon_arts_Ember_Moon_art.mp4)
+
+## Audio
+- [BleedingMoon_Audio.zip](https://github.com/atlmnccrl-dot/Towerofwishes/raw/footage/audio/BleedingMoon_Audio.zip) (music, fight sounds, ambience, interface sounds; licences inside)
