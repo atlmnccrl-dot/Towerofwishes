@@ -40,7 +40,7 @@ export default {
         { foes: [{ t: 'gildedknight', x: -2, z: 6 }, { t: 'hollowangel', x: 6.6, z: 7 }, { t: 'choirmask', x: 2, z: 4.6 }] },
       ] },
   ],
-  boss: { type: 'god', x: THRONE.home.x, z: THRONE.home.z, face: 0, zone: [-12.6, -30.6, 16.6, -3], gates: ['throneGate'], opens: ['throneGate'] },
+  boss: { type: 'god', x: THRONE.home.x, z: THRONE.home.z, face: 0, zone: [-12.6, -30.6, 16.6, -3], gates: ['throneGate'], opens: ['throneGate'], entries: { god: {} } }, // His arrival as a film (game/entrances.js)
   exit: { zone: [0.4, 13.6, 3.6, 15], to: 'end', requires: 'boss' },
   build(K, ctx) {
     // ------------------------------------------------ the sky: clouds far below, the sun behind the throne

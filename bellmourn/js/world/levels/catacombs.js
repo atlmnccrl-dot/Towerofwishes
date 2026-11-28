@@ -3,6 +3,7 @@
 // ossuary, the chasm with its one bridge, the hall of sarcophagi under a chandelier of skulls, and the
 // reliquary where the Lich keeps his bier under green witchfire. Beyond it the floor is split, and red
 // light breathes up from below. No sky at all: the torches and the braziers are all the light there is.
+import { bierLid } from '../props/sites.js';
 import * as P from '../props/catacombs.js';
 import { rockFill } from '../props/undercroft.js';
 import { W2, barrier, floorGlow, decal } from '../kit2.js';
@@ -63,7 +64,8 @@ export default {
         { foes: [{ t: 'slime', x: -14.6, z: -26 }, { t: 'slime', x: 2.6, z: -25.4 }, { t: 'bonecaster', x: -7.6, z: -34.6 }, { t: 'cryptspider', x: -5.6, z: -24.2 }] },
       ] },
   ],
-  boss: { type: 'lich', x: 3, z: -50.4, face: 0, zone: [-7.6, -59.6, 13.6, -44.4], gates: ['reliquaryGate'], opens: ['exitGate', 'reliquaryGate'] },
+  boss: { type: 'lich', x: 3, z: -50.4, face: 0, zone: [-7.6, -59.6, 13.6, -44.4], gates: ['reliquaryGate'], opens: ['exitGate', 'reliquaryGate'],
+    entries: { lich: { mark: 'bierLid', bier: [3, 1.7, -57.9], fires: [[-0.8, -54.4], [6.8, -54.4], [-6.4, -45.2], [12.4, -45.2]] } } }, // the boss's own way in (game/entrances.js)
   exit: { zone: [9.2, -63.6, 12.4, -62], to: 'abyss', requires: 'boss' },
   build(K, ctx) {
     // ------------------------------------------------ ground: tomb slabs, the rock beyond
@@ -135,6 +137,7 @@ export default {
     P.vaultWall(ctx, -8.4, -60.4, 14.4, -60.4, { gaps: [{ a0: 9, a1: 12.6, ys: 3.4 }], bay: 4.6, torches: [] });
     P.stub(ctx, 14.4, -60.4, 14.4, -42.8, 0.4, 1.2);
     P.bier(ctx, 3, -57.4);
+    ctx.marks.bierLid = bierLid(ctx, K, { x: 3, z: -57.9, y: 1.7 }); // the lid of Abbot Morrow's bier
     for (const [x, z] of [[-0.8, -54.4], [6.8, -54.4], [-6.4, -45.2], [12.4, -45.2]]) P.witchfire(ctx, x, z);
     P.pillar(ctx, -7, -49.6, { skulls: true }); P.pillar(ctx, -7, -55.6, { skulls: true });
     decal(ctx, 3, -50.4, 11, T.sigil('circle', 96, 103), 0x40ff80, { k: 0.32, pulse: 0.9 });

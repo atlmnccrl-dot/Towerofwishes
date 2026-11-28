@@ -61,7 +61,8 @@ export default {
         { foes: [{ t: 'gildedknight', x: 6.4, z: -30.4 }, { t: 'hollowangel', x: -3.8, z: -22.4 }, { t: 'choirmask', x: 8.4, z: -23.6 }, { t: 'choirmask', x: 2, z: -30.8 }] },
       ] },
   ],
-  boss: { type: 'wheel', x: 4, z: -52, face: 0, zone: [-7.6, -63.6, 15.6, -44.4], gates: ['wheelGate'], opens: ['exitGate', 'wheelGate'] },
+  boss: { type: 'wheel', x: 4, z: -52, face: 0, zone: [-7.6, -63.6, 15.6, -44.4], gates: ['wheelGate'], opens: ['exitGate', 'wheelGate'],
+    entries: { wheel: { bell: [4, -60.2], girdle: 3.4 } } }, // the boss's own way in (game/entrances.js): off the Voice's bell
   exit: { zone: [2.8, -67.6, 6.2, -66], to: 'end', requires: 'boss' },
   build(K, ctx) {
     // ------------------------------------------------ the sky: clouds far below, the Wheel far off

@@ -3,6 +3,7 @@
 // colonnade of a temple older than the city, the avenue of guardian beasts round a dry cistern, and the
 // sinking bowl under the colossus's broken feet, where the Sand Wyrm swims. A hot wind full of sand
 // instead of rain; a low amber moon.
+import { sandBurrow } from '../props/sites.js';
 import * as P from '../props/ashdunes.js';
 import { rockFill } from '../props/undercroft.js';
 import { clouds } from '../props/belfry.js';
@@ -60,7 +61,8 @@ export default {
         { foes: [{ t: 'sandworm', x: 6.8, z: -26.8 }, { t: 'scorpion', x: -1.2, z: -26.4 }, { t: 'scorpion', x: 3, z: -31.8 }, { t: 'mummy', x: 6.2, z: -22.8 }] },
       ] },
   ],
-  boss: { type: 'sandwyrm', x: 4.4, z: -50, face: 0, zone: [-6, -59, 14.5, -41.6], gates: ['bowlGate'], opens: ['exitGate', 'bowlGate'] },
+  boss: { type: 'sandwyrm', x: 4.4, z: -50, face: 0, zone: [-6, -59, 14.5, -41.6], gates: ['bowlGate'], opens: ['exitGate', 'bowlGate'],
+    entries: { sandwyrm: { mark: 'sandBurrow', obelisk: [11.6, -45.4] } } }, // the boss's own way in (game/entrances.js): under the sand
   exit: { zone: [3, -62.6, 6.2, -61], to: 'catacombs', requires: 'boss' },
   build(K, ctx) {
     // ------------------------------------------------ ground: sand, the temple paving under drifts
@@ -128,6 +130,7 @@ export default {
     P.mesa(ctx, -16, -70, 2.6, -61, 6, { face: '+z', solidFace: false }); P.mesa(ctx, 6.6, -70, 20, -61, 6, { face: '+z', solidFace: false });
     P.pylon(ctx, 4.6, -61.2, 3.6, 8.5);
     P.colossalHead(ctx, 13.4, -60.6, -0.6, 1.1);
+    ctx.marks.sandBurrow = sandBurrow(ctx, K, { obelisk: [11.6, -45.4] }); // Ashmaw's mound, and the obelisk it brings down
     P.mesa(ctx, -15, -47.6, -6.8, -40.6, 5, { face: '+x', solidFace: false });
     P.column(ctx, -4.6, -43.2, 5, { broken: 2.6 }); P.column(ctx, 13, -43, 5, { broken: 1.2 }); P.column(ctx, -4.8, -57.4, 5, { broken: 3.6 }); P.column(ctx, 13.4, -56.6, 5, { broken: 1.6 });
     P.dune(ctx, 16.4, -50, 3, 15, 1.0, { solid: false }); P.dune(ctx, 10.6, -41, 4, 1.4, 0.5, { solid: false });

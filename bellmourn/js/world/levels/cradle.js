@@ -76,7 +76,8 @@ export default {
       ] },
   ],
   minibosses: [{ from: 'act3', x: 3, z: -38 }],
-  boss: { type: 'firstfounder', x: 3, z: -100, face: 0, zone: [-15.4, -121.4, 21.4, -86.6], gates: ['cradleGate'], opens: ['exitGate', 'cradleGate'] },
+  boss: { type: 'firstfounder', x: 3, z: -100, face: 0, zone: [-15.4, -121.4, 21.4, -86.6], gates: ['cradleGate'], opens: ['exitGate', 'cradleGate'],
+    entries: { firstfounder: { anvil: [3, -92.6], moulds: [[-12, -112], [18, -112], [-12, -96], [18, -96]] } } }, // the boss's own way in (game/entrances.js): at his anvil
   exit: { zone: [2.6, -127.6, 5.4, -126], requires: 'boss' },
   build(K, ctx) {
     deepFloor(ctx, BOUNDS, 0x080302, { y: -16 });

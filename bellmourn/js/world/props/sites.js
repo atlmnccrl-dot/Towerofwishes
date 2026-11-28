@@ -243,3 +243,131 @@ export function cutStatue(ctx, K, o) {
   };
   ctx.anims.push(P); return P;
 }
+
+// ------------------------------------------------------------------ the Frostmarch: the king in the ice
+// A blister of clear ice on the glacier's face, a giant shape dark inside it, two points of blue where its eyes
+// are. hit(k): cracks run across it; burst(): it comes apart and the slabs skid out over the cirque. What stays:
+// the hollow in the glacier, the slabs where they stopped.
+export function iceTomb(ctx, K, o) {
+  const { x, z, w = 3.6, h = 5.2 } = o; const g = piece(ctx);
+  const ice = new THREE.MeshPhongMaterial({ color: 0x9ccdf0, emissive: 0x123048, specular: 0xffffff, shininess: 90, transparent: true, opacity: 0.62, flatShading: true });
+  dyn(g, K.box(w + 0.5, h + 0.4, 0.2), basic(0.02, 0.04, 0.07), x, (h + 0.4) / 2, z + 0.02, { cast: false }); // the hollow behind
+  const shape = new THREE.Group(); shape.position.set(x, 0, z + 0.45); g.add(shape); const dark = basic(0.03, 0.06, 0.1);
+  dyn(shape, K.box(1.5, 2.2, 0.5), dark, 0, 2.6, 0, { cast: false }); dyn(shape, K.box(0.8, 0.8, 0.5), dark, 0, 4.1, 0, { cast: false }); for (const sx of [-1, 1]) { dyn(shape, K.box(0.55, 2.0, 0.5), dark, sx * 1.05, 2.5, 0, { cast: false }); dyn(shape, K.box(0.6, 1.5, 0.5), dark, sx * 0.42, 0.75, 0, { cast: false }); }
+  const eyes = []; for (const sx of [-1, 1]) eyes.push(dyn(shape, K.box(0.14, 0.1, 0.06), basic(0.2, 0.5, 0.8, { fog: false }), sx * 0.2, 4.2, 0.28, { cast: false }));
+  const parts = []; const cols = 3, rows = 4, bw = w / cols, bh = h / rows;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const m = dyn(g, K.box(bw - 0.03, bh - 0.03, 0.7), ice, x - w / 2 + bw / 2 + c * bw, bh / 2 + r * bh, z + 0.75); parts.push({ m, home: m.position.clone(), hy: 0.35, row: r, col: c, v: null }); }
+  const cracks = []; const cm = basic(2.6, 2.9, 3.2, { fog: false });
+  for (let i = 0; i < 9; i++) { const m = dyn(g, K.box(0.05, 0.6 + (i % 3) * 0.5, 0.03), cm, x + ((i * 0.37) % 1 - 0.5) * (w - 0.6), 0.8 + ((i * 0.61) % 1) * (h - 1.4), z + 1.12, { rz: (i % 2 ? 1 : -1) * (0.4 + (i % 4) * 0.3), cast: false }); m.visible = false; cracks.push(m); }
+  ctx.lights.push({ x, y: 3, z: z + 2.2, color: 0x7ac8ff, intensity: 6, dist: 8 });
+  let hits = 0, broken = false, jolt = 0, glow = 0.3;
+  const P = {
+    x, z, get broken() { return broken; },
+    wake() { glow = 2.6; },
+    hit(k = 1) { if (broken) return; hits++; jolt = 0.2; for (let i = 0; i < Math.min(cracks.length, hits * 3); i++) cracks[i].visible = true; for (const p of parts) { p.home.z += (0.02 + R() * 0.04) * k; p.m.rotation.x += (R() - 0.5) * 0.04; p.m.rotation.y += (R() - 0.5) * 0.04; } },
+    burst() { if (broken) return; broken = true; shape.visible = false; for (const c of cracks) c.visible = false; for (const p of parts) fling(p, (p.col - 1) * 0.5, 1, 0.9); },
+    end() { P.burst(); },
+    update(dt) { for (const e of eyes) { e.material.color.setRGB(0.2 * glow * (0.8 + 0.2 * Math.sin(performance.now() * 0.01)), 0.5 * glow, 0.8 * glow); } if (!broken && jolt > 0) { jolt -= dt; const q = Math.max(0, jolt / 0.2); for (const p of parts) p.m.position.z = p.home.z + Math.sin(jolt * 90 + p.row * 2 + p.col) * 0.03 * q; } stepChunks(parts, dt); },
+  };
+  ctx.anims.push(P); return P;
+}
+
+// ------------------------------------------------------------------ the Ash Dunes: what moves under the sand
+// A mound of sand that races (the entrance moves it: move(x, z), show(on)), and a tall broken obelisk at the
+// bowl's rim that goes over when the mound passes under it (topple()), and lies there for the fight.
+export function sandBurrow(ctx, K, o) {
+  const { obelisk } = o; const g = piece(ctx); const sand = M.flat(0xb89860), dk = M.flat(0x8a6e44);
+  const mound = new THREE.Group(); g.add(mound); mound.visible = false;
+  dyn(mound, K.cyl(0.5, 1.9, 0.5, 9), sand, 0, 0.25, 0); dyn(mound, K.cyl(0.2, 0.9, 0.4, 7), dk, 0.1, 0.62, 0.05);
+  const ob = new THREE.Group(); ob.position.set(obelisk[0], 0, obelisk[1]); g.add(ob); const st = M.ashlar('#8a6a44');
+  dyn(ob, K.box(0.9, 0.5, 0.9), st, 0, 0.25, 0); dyn(ob, K.box(0.62, 5.0, 0.62), st, 0, 3.0, 0); dyn(ob, K.cone(0.44, 0.8, 4), st, 0, 5.9, 0, { ry: Math.PI / 4 }); dyn(ob, K.box(0.64, 0.14, 0.64), M.flat(0xc08040), 0, 4.4, 0);
+  K.solidCircle(ctx, obelisk[0], obelisk[1], 0.6, 3);
+  let ft = -1, dirx = 1, dirz = 0;
+  const P = {
+    obelisk,
+    show(on) { mound.visible = !!on; },
+    move(p) { mound.position.set(p[0], 0, p[1]); mound.rotation.y += 0.2; },
+    topple(dir) { if (ft < 0) { ft = 0; dirx = dir[0]; dirz = dir[1]; ob.rotation.order = 'YXZ'; ob.rotation.y = Math.atan2(dirx, dirz); } },
+    end() { mound.visible = false; if (ft < 0) { ob.rotation.order = 'YXZ'; ob.rotation.y = 0.6; } ft = 9; ob.rotation.x = Math.PI / 2 - 0.06; },
+    update(dt) { if (ft < 0 || ft >= 9) return; ft += dt; const k = clamp01(ft / 1.0); ob.rotation.x = (Math.PI / 2 - 0.06) * k * k; if (k >= 1) ft = 9; },
+  };
+  ctx.anims.push(P); return P;
+}
+
+// ------------------------------------------------------------------ the Catacombs: the abbot's bier
+// The black slab of the bier has a lid. slide(): it grinds aside and tips off the dais; green light stands up out
+// of the open bier. It lies broken by the dais for the fight; the light dies down to a glow.
+export function bierLid(ctx, K, o) {
+  const { x, z, y = 1.7 } = o; const g = piece(ctx); const st = M.ashlar('#5a5048');
+  const lid = new THREE.Group(); lid.position.set(x, y, z); g.add(lid); dyn(lid, K.box(2.9, 0.18, 1.5), st, 0, 0.09, 0); dyn(lid, K.box(1.6, 0.06, 0.2), M.flat(0x2a2620), 0, 0.2, 0); dyn(lid, K.box(0.2, 0.06, 0.9), M.flat(0x2a2620), 0, 0.2, 0);
+  const glowM = basic(0.3, 2.4, 0.9, { fog: false }); const glow = dyn(g, K.box(2.4, 0.04, 1.0), glowM, x, y + 0.02, z, { cast: false }); glow.visible = false;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.9, 9, 10, 1, true), basic(0.3, 2.2, 0.8, { fog: false, alpha: 0.22, side: THREE.DoubleSide })); beam.material.blending = THREE.AdditiveBlending; beam.position.set(x, y + 4.5, z); beam.visible = false; g.add(beam);
+  let t = -1;
+  const P = {
+    x, z, y,
+    slide() { if (t < 0) { t = 0; glow.visible = true; beam.visible = true; } },
+    dim() { beam.visible = false; },
+    end() { t = 9; lid.position.set(x + 2.6, 0.5, z + 1.0); lid.rotation.set(0.2, 0.3, 1.1); glow.visible = true; beam.visible = false; },
+    update(dt) { if (t < 0 || t >= 9) return; t += dt; const a = ease(clamp01(t / 1.2)), f = clamp01((t - 1.0) / 0.6);
+      lid.position.set(x + 1.6 * a + 1.0 * f, y - 1.2 * f * f, z + 0.3 * a + 0.7 * f); lid.rotation.set(0.2 * f, 0.3 * a, 1.1 * f);
+      beam.material.opacity = 0.22 * clamp01(t / 0.6); if (t > 2.2) P.end(); },
+  };
+  ctx.anims.push(P); return P;
+}
+
+// ------------------------------------------------------------------ the Abyss: the eye of the wheel
+// The great wheel that hangs over the ritual circle has a hub. open(): an eye opens in it; shaft(): a column of
+// light falls from it to the seal in the middle of the circle. shut(): the eye closes to a slit and the light goes.
+export function wheelEye(ctx, K, o) {
+  const { x, z, y, seal } = o; const g = piece(ctx); const eye = new THREE.Group(); eye.position.set(x, y, z); g.add(eye);
+  eye.lookAt(x + 0.54, y + 0.64, z + 0.54); // it looks down the camera's usual line, as the wheel does
+  const ringM = basic(3.0, 1.5, 0.4, { fog: false }), irisM = basic(3.2, 0.5, 0.2, { fog: false });
+  const white = new THREE.Mesh(new THREE.CircleGeometry(1.6, 28), basic(2.8, 2.4, 1.6, { fog: false })); eye.add(white);
+  const iris = new THREE.Mesh(new THREE.CircleGeometry(0.85, 22), irisM); iris.position.z = 0.02; eye.add(iris);
+  const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.36, 16), basic(0.02, 0.0, 0.0, { fog: false })); pupil.position.z = 0.04; eye.add(pupil);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 1.85, 32), ringM); ring.position.z = 0.01; eye.add(ring);
+  eye.scale.set(1, 0.02, 1); eye.visible = false;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 2.2, 1, 14, 1, true), basic(3.0, 1.6, 0.5, { fog: false, alpha: 0.2, side: THREE.DoubleSide }));
+  const mid = [(x + seal[0]) / 2, y / 2, (z + seal[1]) / 2]; const L = Math.hypot(x - seal[0], y, z - seal[1]); beam.position.set(mid[0], mid[1], mid[2]); beam.scale.y = L; beam.lookAt(x, y, z); beam.rotateX(Math.PI / 2); beam.visible = false; g.add(beam);
+  let a = 0, want = 0, bt = 0, bon = false;
+  const P = {
+    x, y, z,
+    open() { want = 1; eye.visible = true; },
+    shaft() { bon = true; beam.visible = true; },
+    shut() { want = 0.06; bon = false; },
+    end() { want = 0.06; a = 0.06; eye.visible = true; eye.scale.set(1, 0.06, 1); bon = false; beam.visible = false; },
+    update(dt) { a += (want - a) * Math.min(1, dt * 4); if (eye.visible) { eye.scale.set(1, Math.max(0.02, a), 1); iris.position.x = Math.sin(performance.now() * 0.0013) * 0.3 * a; pupil.position.x = iris.position.x; }
+      bt += (bon ? 1 : -1) * dt * 2; bt = clamp01(bt); beam.material.opacity = 0.2 * bt * (0.85 + 0.15 * Math.sin(performance.now() * 0.01)); if (bt <= 0) beam.visible = false; },
+  };
+  ctx.anims.push(P); return P;
+}
+
+// ------------------------------------------------------------------ the Clockwork Spire: the great hand
+// The great clock behind the chamber has a third hand, as long as the face is wide. sweep(): it races twice round
+// the dial and stops dead at twelve; fall(): it comes forward and down like a drawbridge and bites the deck's
+// edge: a road from the hub of the clock to the chamber; door(): light opens in the hub; lift(): it goes back up.
+export function clockHand(ctx, K, o) {
+  const { x, y, z, deck } = o; const g = piece(ctx); const gilt = M.flat(0xc8a040), dark = M.flat(0x1a1410);
+  const dz = deck - z, L = Math.hypot(dz, y) + 0.3; const down = Math.PI / 2 + Math.atan2(y, dz); // from upright to lying on the deck's edge
+  const pivot = new THREE.Group(); pivot.position.set(x, y, z + 0.5); g.add(pivot); const spin = new THREE.Group(); pivot.add(spin);
+  dyn(spin, K.box(1.3, L, 0.16), dark, 0, L / 2, 0); dyn(spin, K.box(1.0, L - 0.4, 0.2), gilt, 0, L / 2, 0); dyn(spin, K.cone(0.9, 1.6, 4), gilt, 0, L + 0.6, 0, { ry: Math.PI / 4 });
+  for (let i = 1; i < 9; i++) dyn(spin, K.box(1.34, 0.08, 0.24), dark, 0, i * L / 9, 0);
+  const hub = dyn(g, K.cyl(1.2, 1.2, 0.3, 14), dark, x, y, z + 0.5, { rx: Math.PI / 2 });
+  const door = new THREE.Mesh(new THREE.CircleGeometry(0.95, 18), basic(3.2, 2.6, 1.4, { fog: false })); door.position.set(x, y, z + 0.68); door.scale.setScalar(0.01); door.visible = false; g.add(door);
+  let mode = 'idle', t = 0, a = 0, d = 0, dw = 0;
+  const P = {
+    x, y, z, deck, len: L,
+    sweep() { mode = 'sweep'; t = 0; },
+    fall() { mode = 'fall'; t = 0; spin.rotation.z = 0; },
+    door(on) { dw = on ? 1 : 0; door.visible = true; },
+    lift() { mode = 'lift'; t = 0; },
+    end() { mode = 'idle'; a = 0; pivot.rotation.x = 0; spin.rotation.z = 0; dw = 0; d = 0; door.visible = false; },
+    update(dt) {
+      t += dt; d += (dw - d) * Math.min(1, dt * 5); if (door.visible) { door.scale.setScalar(Math.max(0.01, d)); if (!dw && d < 0.02) door.visible = false; }
+      if (mode === 'sweep') { const k = clamp01(t / 1.5); spin.rotation.z = -Math.PI * 4 * (1 - (1 - k) * (1 - k)); if (k >= 1) { spin.rotation.z = 0; mode = 'idle'; } }
+      else if (mode === 'fall') { const k = clamp01(t / 0.9); a = down * k * k; pivot.rotation.x = a; if (k >= 1) mode = 'down'; }
+      else if (mode === 'lift') { const k = ease(clamp01(t / 1.6)); a = down * (1 - k); pivot.rotation.x = a; if (k >= 1) mode = 'idle'; }
+    },
+  };
+  ctx.anims.push(P); return P;
+}

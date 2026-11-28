@@ -78,7 +78,8 @@ export default {
       ] },
   ],
   minibosses: [{ from: 'act2', x: 3, z: -30 }],
-  boss: { type: 'seraph', x: 4, z: -92, face: 0, zone: [-15.4, -107.4, 23.4, -72.6], gates: ['haloGate'], opens: ['exitGate', 'haloGate'] },
+  boss: { type: 'seraph', x: 4, z: -92, face: 0, zone: [-15.4, -107.4, 23.4, -72.6], gates: ['haloGate'], opens: ['exitGate', 'haloGate'],
+    entries: { seraph: { halo: 9 } } }, // the boss's own way in (game/entrances.js): down out of the hanging halo
   exit: { zone: [2.6, -113.6, 5.4, -112], requires: 'boss' },
   build(K, ctx) {
     // ------------------------------------------------ the bronze sea, the slabs of the ring, the ways

@@ -37,6 +37,48 @@ const home = (y = 1.4) => (B, e) => { const h = (e.ai.entr && e.ai.entr.home) ||
 const front = (d = 0) => (B, e) => { const h = (e.ai.entr && e.ai.entr.home) || e; return h.face * 180 / Math.PI + d; };
 
 export const SITE = {
+  // ------------------------------------------------------------------ Gallows Gate: the Gaoler
+  // He breaks out of his gaol (props/gaol.js): the bricked-up door of the gaol-house shudders under three blows from
+  // inside, light in its seams, blocks knocked clean out of it; then it bursts, its own blocks fly across the square,
+  // and he charges out of the dark across the cobbles, skids to a stop where he fights, turns on the warden and roars.
+  gaoler: { kind: 'wall', dur: 5.2, ownRoar: true, nameAt: 3.85,
+    finish(w, e) { w.emit('breach', { mark: e.entry.mark, burst: true, quiet: true }); },
+    cam(t, e) {
+      const B = e.entry;
+      // on the door while he pounds it (from the square's far side, low); then with him as he runs; then round to his face
+      if (t < 1.9) return { zoom: 1.5 + 0.2 * (t / 1.9), yaw: 84 - 6 * (t / 1.9), pitch: 12, at: { x: B.door.x + 0.6, y: 2.1, z: B.door.z } }; // face on: the door, the warden's back below
+      const k = ease(clamp01((t - 1.9) / 1.6)); return { zoom: lerp(1.6, 1.3, k), yaw: lerp(78, 40, ease(clamp01((t - 2.0) / 2.4))), pitch: lerp(12, 20, k) };
+    },
+    script(w, e, t, F, st) {
+      const B = e.entry;
+      const D = B.door, I = B.inside; const BURST = 1.9, RUN = 1.45, STOP = BURST + RUN;
+      // three blows from inside, each harder: the brickwork jumps, mortar dust falls from the lintel
+      for (const [key, at, k] of [['h1', 0.45, 0.7], ['h2', 1.0, 1.0], ['h3', 1.5, 1.5]]) if (t >= at) once(st, key, () => {
+        w.emit('breach', { mark: B.mark, hit: k }); w.emit('shake', { amt: 0.35 * k });
+        F((fx) => { fx.dust(D.x + 0.4, D.z, 10 + 8 * k); fx.emit(D.x + 0.2, 3.7, D.z, { n: Math.round(14 * k), speed: 1.2, life: 0.7, grav: 9, color: [0.5, 0.47, 0.44], size: 1 }); if (k > 1) fx.debris(D.x + 0.3, 2.6, D.z, 5, [0.3, 0.28, 0.32], { ang: Math.PI / 2, speed: 3, size: 0.12 }); });
+      });
+      if (t < BURST) { e.hidden = true; st.put(I.x, I.z); return; }
+      // through: the door's own blocks fly; dust rolls out; he is already running
+      once(st, 'burst', () => {
+        w.emit('breach', { mark: B.mark, burst: true }); w.emit('shake', { amt: 1.6 });
+        F((fx) => { fx.debris(D.x + 0.4, 1.6, D.z, 30, [0.3, 0.28, 0.32], { ang: Math.PI / 2, speed: 9, size: 0.16 }); fx.mist(D.x + 0.6, 1.2, D.z, 60, [0.42, 0.42, 0.46]); fx.mist(D.x + 2, 0.6, D.z, 30, [0.36, 0.36, 0.4]); fx.shockRing(D.x + 0.6, D.z, 5, [1.8, 1.6, 1.4], 0.5); fx.embers(D.x, 1.2, D.z, 24, [3, 1.4, 0.4]); });
+      });
+      e.hidden = false; const dirA = Math.atan2(st.home.x - I.x, st.home.z - I.z);
+      if (t < STOP) {
+        // the charge: flat out, slowing only at the end; cobbles jump under him
+        const k = clamp01((t - BURST) / RUN); const kk = 1 - Math.pow(1 - k, 1.7);
+        st.put(lerp(I.x, st.home.x, kk), lerp(I.z, st.home.z, kk)); e.face = dirA; st.anim('charge', (t - BURST) * 1.2 + 0.85);
+        if (st.every(0.07, 'dust')) F((fx) => fx.dust(e.x, e.z, k > 0.7 ? 10 : 5));
+        if (st.every(0.24, 'step')) w.emit('shake', { amt: 0.4 });
+        if (k > 0.72) once(st, 'skid', () => F((fx) => { fx.mist(e.x, 0.4, e.z, 24, [0.4, 0.4, 0.44]); fx.debris(e.x, 0.3, e.z, 10, [0.34, 0.36, 0.42], { ang: dirA, speed: 5, size: 0.1 }); }));
+        return;
+      }
+      // he stops, turns his lantern on the warden, and roars
+      st.put(st.home.x, st.home.z); const tk = ease(clamp01((t - STOP) / 0.45)); let da = st.home.face - dirA; da = Math.atan2(Math.sin(da), Math.cos(da)); e.face = dirA + da * tk;
+      if (t < STOP + 0.5) st.anim('idle', t - STOP);
+      else { once(st, 'roar', () => { w.emit('bossRoar', { e }); w.emit('shake', { amt: 1.2 }); F((fx) => fx.shockRing(e.x, e.z, 6, [2.6, 1.8, 0.8], 0.6)); }); st.anim('roar', t - STOP - 0.5); }
+    } },
+
   // ------------------------------------------------------------------ Lantern Row: Mother Tallow
   // She is the square's candles. The ring flares, candle after candle, round the stones; seen from above, wax runs
   // in from every one of them and draws a white wheel; in the middle it heaps up taller than a man; the heap splits
@@ -386,5 +428,289 @@ export const SITE = {
       if (t < 6.0) { const k = ease(clamp01((t - 4.6) / 1.4)); st.put(lerp(out.x, H.x, k), lerp(out.z, H.z, k)); e.face = H.face; st.anim(k < 1 ? 'walk' : 'idle', t); return; }
       st.put(H.x, H.z);
       if (t < 6.3) st.anim('idle', t); else { roar(w, e, st, F, [2.6, 2.6, 3], 7); st.anim('roar', t - 6.3); }
+    } },
+
+  // ------------------------------------------------------------------ the Frostmarch: the Hoarfrost King
+  // He stands frozen in the glacier's face, a dark shape in clear ice. Two points of blue wake in it. The ice
+  // cracks, and cracks again; then the whole face of it comes away and he walks out of the glacier, the slabs
+  // skidding before him, across the cirque to the ice, and the wind comes with him.
+  frostgiant: { kind: 'glacier', dur: 7.4, ownRoar: true, nameAt: 6.3,
+    cam: shots([
+      { t: 0, at: (B) => [B.x, 2.8, B.z + 1], yaw: front(-12), pitch: 8, zoom: 1.25, to: { zoom: 1.55, yaw: front(6) }, clear: 5 },     // the shape in the ice; its eyes wake
+      { t: 2.9, lift: 0.5, yaw: front(34), pitch: 11, zoom: 1.2, to: { yaw: front(20), zoom: 1.1 }, clear: 7 },                          // it comes away: out of the glacier, across the cirque
+      { t: 5.6, lift: 0.6, yaw: front(-18), pitch: 7, zoom: 1.7, to: { yaw: front(12), pitch: 14, zoom: 1.4 }, clear: 6 },               // under him: the roar, the wind
+    ]),
+    finish(w, e) { site(w, e, 'end'); },
+    script(w, e, t, F, st) {
+      const B = e.entry, H = st.home; const out = { x: B.x, z: B.z + 2.4 };
+      if (t >= 0.7) once(st, 'wake', () => site(w, e, 'wake', null, { snd: [['toll', 0.4], ['vanish', 0.5]] }));
+      for (const [key, at, k] of [['h1', 1.4, 0.8], ['h2', 2.1, 1.3]]) if (t >= at) once(st, key, () => { site(w, e, 'hit', k, { snd: [['parry', 0.7 * k], ['boom', 0.5 * k, 0.03]], shake: 0.4 * k }); F((fx) => fx.emit(B.x, 2.6, B.z + 1.2, { n: Math.round(22 * k), speed: 2.4, up: 1, life: 0.6, grav: 8, color: [1.8, 2.6, 3], size: 1, jit: 1.5 })); });
+      if (t < 2.8) { e.hidden = true; st.put(B.x, B.z + 0.4); return; }
+      once(st, 'burst', () => { site(w, e, 'burst', null, { snd: [['boom', 1], ['parry', 1], ['hitHeavy', 0.8, 0.05]], shake: 1.3, flash: 0.5 }); F((fx) => { fx.debris(B.x, 2.4, B.z + 1, 34, [0.75, 0.9, 1.0], { ang: 0, speed: 8, size: 0.26 }); fx.mist(B.x, 1.2, B.z + 1.4, 60, [0.8, 0.9, 1]); fx.shockRing(B.x, B.z + 1, 5, [1.4, 2.4, 3], 0.5); }); });
+      e.hidden = false;
+      if (t < 5.4) { // out of the ice, across the snow
+        const k = ease(clamp01((t - 2.9) / 2.5)); const k1 = clamp01(k / 0.2), k2 = clamp01((k - 0.2) / 0.8);
+        st.put(lerp(lerp(B.x, out.x, k1), H.x, k2), lerp(lerp(B.z + 0.4, out.z, k1), H.z, k2)); e.face = Math.atan2(H.x - out.x, H.z - out.z); st.anim('walk', t * 0.9);
+        if (st.every(0.55, 'step')) { w.emit('site', { snd: [['boom', 0.5], ['step', 1]], shake: 0.5 }); F((fx) => { fx.shockRing(e.x, e.z, 2.2, [1.4, 2.4, 3], 0.35); fx.emit(e.x, 0.2, e.z, { n: 18, speed: 2, up: 1, vy: 2, life: 0.6, grav: 8, color: [2.4, 2.8, 3.2], size: 1 }); }); }
+        return;
+      }
+      st.put(H.x, H.z); const a0 = Math.atan2(H.x - out.x, H.z - out.z); let da = H.face - a0; da = Math.atan2(S(da), C(da)); e.face = a0 + da * ease(clamp01((t - 5.4) / 0.5));
+      if (t < 6.3) { st.anim('idle', t); return; }
+      roar(w, e, st, F, [1.4, 2.4, 3], 8); st.anim('roar', t - 6.3);
+      if (st.every(0.04, 'wind')) F((fx) => fx.emit(H.x + (Math.random() - 0.5) * 3, 0.5 + Math.random() * 3.5, H.z, { n: 3, speed: 1, vz: 9 + Math.random() * 5, vx: (Math.random() - 0.5) * 5, life: 0.9, grav: 0.4, color: [2.6, 2.9, 3.2], size: 1 }));
+    } },
+
+  // ------------------------------------------------------------------ the Ash Dunes: Ashmaw
+  // Something moves under the bowl: a mound of sand racing round it, faster than a horse. It goes under the tall
+  // obelisk at the rim and the obelisk comes down. It turns in to the middle, and stops. The sand shivers. Then the
+  // whole middle of the bowl goes up, and it is standing over the warden like a tower before it comes down.
+  sandwyrm: { kind: 'erupt', dur: 7.6, ownRoar: true, nameAt: 6.4,
+    cam: shots([
+      { t: 0, at: home(0.4), yaw: 45, pitch: 56, zoom: 0.78, to: { zoom: 0.86 }, clear: 4 },                                             // from above: the mound races round the bowl
+      { t: 2.2, at: (B) => [B.obelisk[0], 2.6, B.obelisk[1]], yaw: 30, pitch: 12, zoom: 1.4, to: { zoom: 1.25 }, clear: 5 },             // the obelisk: it goes under it
+      { t: 3.7, at: home(0.5), yaw: front(20), pitch: 8, zoom: 1.7, to: { zoom: 1.9 }, clear: 5 },                                       // low on the middle of the bowl: the sand shivers
+      { t: 4.9, cut: false, at: home(0.5), yaw: front(20), pitch: 8, zoom: 1.9, to: { at: home(3.4), zoom: 1.0, pitch: 12, yaw: front(8) }, end: 5.6, clear: 6 }, // up with it
+      { t: 5.6, cut: false, at: home(3.4), yaw: front(8), pitch: 12, zoom: 1.0, to: { at: home(2.0), zoom: 1.2, yaw: front(-10) }, clear: 6 },
+    ]),
+    finish(w, e) { site(w, e, 'end'); },
+    script(w, e, t, F, st) {
+      const B = e.entry, H = st.home; st.put(H.x, H.z); const RAD = 6.2;
+      // the mound's road: once round the bowl, out under the obelisk, then in to the middle
+      const a0 = Math.atan2(B.obelisk[0] - H.x, B.obelisk[1] - H.z);
+      let p = null;
+      if (t < 2.6) { const a = a0 - TAU * (1 - t / 2.6) * 0.9; const r = RAD + (Math.hypot(B.obelisk[0] - H.x, B.obelisk[1] - H.z) - RAD) * ease(clamp01((t - 1.6) / 1.0)); p = [H.x + S(a) * r, H.z + C(a) * r]; }
+      else if (t < 3.7) { const k = ease(clamp01((t - 2.6) / 1.1)); p = [lerp(B.obelisk[0], H.x, k), lerp(B.obelisk[1], H.z, k)]; }
+      if (t >= 0.05) once(st, 'show', () => site(w, e, 'show', true, { snd: [['rise', 0.6]] }));
+      if (p) { site(w, e, 'move', p); if (st.every(0.04, 'spray')) F((fx) => fx.emit(p[0], 0.2, p[1], { n: 5, speed: 1.6, up: 1.5, vy: 1.8, life: 0.6, grav: 9, color: [1.5, 1.1, 0.7], size: 2 })); if (st.every(0.3, 'rumble')) w.emit('shake', { amt: 0.3 }); }
+      if (t >= 2.55) once(st, 'topple', () => { site(w, e, 'topple', [S(a0 + 1.2), C(a0 + 1.2)], { snd: [['boom', 0.8], ['gate', 0.7]], shake: 0.7 }); F((fx) => fx.dust(B.obelisk[0], B.obelisk[1], 30)); });
+      if (t >= 3.5) once(st, 'crash', () => { w.emit('site', { snd: [['boom', 1], ['hitHeavy', 0.7]], shake: 1.0 }); F((fx) => { fx.dust(B.obelisk[0] + S(a0 + 1.2) * 3, B.obelisk[1] + C(a0 + 1.2) * 3, 40); fx.debris(B.obelisk[0] + S(a0 + 1.2) * 3, 0.4, B.obelisk[1] + C(a0 + 1.2) * 3, 14, [0.54, 0.42, 0.27], { speed: 4, size: 0.14 }); }); });
+      if (t >= 3.7) once(st, 'dive', () => site(w, e, 'show', false));
+      if (t < 4.9) { e.hidden = true; e.leapH = -5; if (t > 3.8 && st.every(0.05, 'shiver')) F((fx) => fx.emit(H.x + (Math.random() - 0.5) * 4, 0.05, H.z + (Math.random() - 0.5) * 4, { n: 2, speed: 0.2, up: 1, vy: 1.2 + (t - 3.8) * 2, life: 0.3, grav: 9, color: [1.6, 1.2, 0.8], size: 1 })); return; }
+      e.hidden = false;
+      once(st, 'burst', () => { w.emit('site', { snd: [['boom', 1], ['roar', 0.6], ['hitHeavy', 0.8, 0.05]], shake: 1.5, flash: 0.35 }); F((fx) => { fx.emit(H.x, 0.2, H.z, { n: 140, speed: 3.4, up: 3, vy: 7, life: 1.4, grav: 10, color: [1.6, 1.2, 0.7], colorVar: 0.3, size: 2, jit: 1.5 }); fx.shockRing(H.x, H.z, 7, [2.2, 1.6, 0.8], 0.6); fx.debris(H.x, 0.4, H.z, 20, [0.6, 0.48, 0.3], { speed: 7, size: 0.18 }); }); });
+      const k = clamp01((t - 4.9) / 1.5); e.leapH = k < 0.45 ? lerp(-5, 3.4, easeOut(k / 0.45)) : lerp(3.4, 0, ease((k - 0.45) / 0.55));
+      if (t >= 6.4) { once(st, 'land', () => { w.emit('site', { snd: [['boom', 0.9]], shake: 1.0 }); F((fx) => fx.dust(H.x, H.z, 50)); }); roar(w, e, st, F, [2.2, 1.6, 0.8], 8); }
+      st.anim('roar', t - 4.9);
+      if (st.every(0.05, 'rain')) F((fx) => fx.emit(H.x + (Math.random() - 0.5) * 6, 5 + Math.random() * 2, H.z + (Math.random() - 0.5) * 6, { n: 2, speed: 0.3, life: 0.9, grav: 12, color: [1.5, 1.1, 0.7], size: 1 }));
+    } },
+
+  // ------------------------------------------------------------------ the Catacombs: Abbot Morrow
+  // The four witchfires of the reliquary lean, tear loose from their bowls and go spinning to the circle on the
+  // floor. The lid of the bier grinds aside and falls; green light stands up out of it and goes to join them. They
+  // wheel faster and faster round the seal, and in the middle of them he gathers, and looks up.
+  lich: { kind: 'souls', dur: 7.4, ownRoar: true, nameAt: 6.3,
+    cam: shots([
+      { t: 0, at: home(1.4), yaw: front(-14), pitch: 15, zoom: 0.98, to: { zoom: 1.1, yaw: front(4) }, clear: 6 },                       // the reliquary: the witchfires tear loose
+      { t: 1.7, at: (B) => [B.bier[0], B.bier[1] + 0.2, B.bier[2]], yaw: front(24), pitch: 10, zoom: 2.2, to: { zoom: 1.9 }, clear: 4 }, // the bier: its lid goes
+      { t: 3.3, at: home(0.3), yaw: front(0), pitch: 68, zoom: 1.15, to: { zoom: 1.4 }, clear: 4 },                                       // from above: they wheel in round the seal
+      { t: 5.2, lift: 0.5, yaw: front(-18), pitch: 7, zoom: 1.9, to: { yaw: front(14), pitch: 13, zoom: 1.5 }, clear: 5 },                // in the wheel of them: he gathers
+    ]),
+    finish(w, e) { site(w, e, 'end'); },
+    script(w, e, t, F, st) {
+      const B = e.entry, H = st.home; st.put(H.x, H.z);
+      // the five lights: four witchfires and the bier's, each on its own spiral into the seal
+      const src = [...B.fires.map((f) => [f[0], 1.3, f[1], 0.2]), [B.bier[0], B.bier[1] + 0.6, B.bier[2], 2.2]];
+      if (t < 5.3 && st.every(0.025, 'souls')) F((fx) => { src.forEach((s0, i) => { const tt = t - s0[3]; if (tt < 0) return; const k = clamp01(tt / 3.0); const a = Math.atan2(s0[0] - H.x, s0[2] - H.z) + k * k * 9 + i; const r0 = Math.hypot(s0[0] - H.x, s0[2] - H.z); const r = lerp(r0, 0.5, ease(k)); fx.emit(H.x + S(a) * r, lerp(s0[1], 1.2, k) + S(tt * 5 + i) * 0.2, H.z + C(a) * r, { n: 3, speed: 0.15, life: 0.5, grav: -0.5, color: [0.6, 2.8, 0.7], size: i === 4 ? 2 : 1 }); }); });
+      if (t >= 0.2) once(st, 'tear', () => w.emit('site', { snd: [['vanish', 0.9], ['fire', 0.5]], shake: 0.3 }));
+      if (t >= 2.0) once(st, 'lid', () => site(w, e, 'slide', null, { snd: [['gate', 1], ['rise', 0.6, 0.3]], shake: 0.4 }));
+      if (t >= 3.15) once(st, 'lidfall', () => { w.emit('site', { snd: [['boom', 0.8], ['hitHeavy', 0.5]], shake: 0.7 }); F((fx) => fx.dust(B.bier[0] + 2.6, B.bier[2] + 1, 24)); });
+      if (t >= 3.3) once(st, 'dim', () => site(w, e, 'dim'));
+      if (t < 5.3) { e.hidden = true; return; }
+      e.hidden = false; once(st, 'appear', () => { w.emit('site', { snd: [['boom', 0.8], ['vanish', 1], ['toll', 0.6]], shake: 0.9, flash: 0.45 }); F((fx) => { fx.shockRing(H.x, H.z, 4.5, [0.7, 2.6, 0.6], 0.5); fx.emit(H.x, 1.4, H.z, { n: 80, speed: 3, up: 1, life: 0.9, grav: -1, color: [0.7, 2.8, 0.6], size: 1 }); }); });
+      e.leapH = 0.5 * (1 - ease(clamp01((t - 5.3) / 1.6)));
+      if (t < 6.3) st.anim('cast', 0.3 + (t - 5.3) * 0.3); else { roar(w, e, st, F, [0.7, 2.6, 0.6], 7); st.anim('roar', t - 6.3); }
+    } },
+
+  // ------------------------------------------------------------------ the Abyss: the Hollow Archon
+  // The great wheel over the circle has a hub. An eye opens in it, and looks down. A shaft of its light falls on
+  // the seal. He comes down it out of the eye, arms spread, slowly; the candles of the circle catch one after
+  // another as he lowers. He touches the seal and the ring burns. Above, the eye narrows to a slit and stays.
+  archon: { kind: 'eye', dur: 7.8, ownRoar: true, nameAt: 6.7,
+    cam: shots([
+      { t: 0, at: (B) => [B.eye[0], B.eye[1], B.eye[2]], yaw: 45, pitch: 40, zoom: 1.0, to: { zoom: 1.6 }, clear: 3 },                   // the hub of the wheel: an eye opens
+      { t: 2.2, at: (B, e) => [(B.eye[0] + e.x) / 2, B.eye[1] * 0.45, (B.eye[2] + e.z) / 2], yaw: 45, pitch: 30, zoom: 0.62, to: { zoom: 0.72, at: home(3) }, clear: 4 }, // the wheel, the shaft, him coming down it
+      { t: 5.6, at: home(0.3), yaw: front(0), pitch: 62, zoom: 0.95, to: { zoom: 1.1 }, clear: 4 },                                       // from above: he touches the seal; the ring burns
+      { t: 6.5, lift: 0.5, yaw: front(-16), pitch: 8, zoom: 1.7, to: { yaw: front(12), pitch: 14, zoom: 1.4 }, clear: 6 },
+    ]),
+    finish(w, e) { site(w, e, 'end'); },
+    script(w, e, t, F, st) {
+      const B = e.entry, H = st.home; const n = 30, rad = B.ring || 7.6;
+      if (t >= 0.5) once(st, 'open', () => site(w, e, 'open', null, { snd: [['toll', 0.6], ['vanish', 0.7]], shake: 0.3 }));
+      if (t >= 1.8) once(st, 'shaft', () => site(w, e, 'shaft', null, { snd: [['special', 0.6]] }));
+      if (t < 2.3) { e.hidden = true; st.put(B.eye[0], B.eye[2]); e.leapH = B.eye[1]; return; }
+      e.hidden = false; const k = ease(clamp01((t - 2.3) / 3.3));
+      st.put(lerp(B.eye[0], H.x, k), lerp(B.eye[2], H.z, k)); e.leapH = B.eye[1] * (1 - k) + 0.02;
+      for (let i = 0; i < n; i++) if (t >= 2.6 + i * 0.095) once(st, 'c' + i, () => F((fx) => { const a = i / n * TAU; fx.embers(H.x + S(a) * rad, 0.5, H.z + C(a) * rad, 8, [3, 1.2, 0.3]); }));
+      if (st.every(0.05, 'glow')) F((fx) => fx.emit(e.x + (Math.random() - 0.5) * 1.2, e.leapH + 0.5 + Math.random() * 2.5, e.z + (Math.random() - 0.5) * 1.2, { n: 1, speed: 0.2, life: 0.6, grav: 1, color: [3, 1.6, 0.5], size: 1 }));
+      if (t < 5.6) { st.anim('cast', 0.55); return; }
+      once(st, 'land', () => { site(w, e, 'shut', null, { snd: [['boom', 1], ['fire', 0.9], ['bigBell', 0.5]], shake: 1.1, flash: 0.4 }); F((fx) => { fx.shockRing(H.x, H.z, 7.6, [3, 1.2, 0.3], 0.7); for (let i = 0; i < n; i++) { const a = i / n * TAU; fx.emit(H.x + S(a) * rad, 0.3, H.z + C(a) * rad, { n: 10, speed: 0.4, up: 1, vy: 5, life: 0.8, grav: -1, color: [3.2, 1.3, 0.3], size: 1 }); } }); });
+      e.leapH = 0;
+      if (t < 6.7) st.anim('cast', 0.55); else { roar(w, e, st, F, [3, 1.2, 0.3], 8); st.anim('roar', t - 6.7); }
+    } },
+
+  // ------------------------------------------------------------------ the Weeping Marsh: the Bog Mother
+  // The black water beside the old foundry floor goes still. The drowned bell out in it tolls, once, under the
+  // surface. She comes up out of the water beside it, weed and silt running off her, and wades in; as she comes the
+  // bells sunk in the floor answer her one after another, and when she stands on it they all toll together.
+  bogmother: { kind: 'blackwater', dur: 7.6, ownRoar: true, nameAt: 6.5,
+    cam: shots([
+      { t: 0, at: (B) => [B.water[0], 0.6, B.water[1]], yaw: 282, pitch: 9, zoom: 1.2, to: { zoom: 1.45, yaw: 294 }, clear: 6 },           // out over the black water: it goes still; the drowned bell tolls
+      { t: 2.0, lift: 0.4, yaw: 306, pitch: 8, zoom: 1.6, to: { zoom: 1.4, yaw: 318 }, clear: 6 },                                         // she comes up out of it
+      { t: 4.0, cut: false, lift: 0.4, yaw: 318, pitch: 8, zoom: 1.4, to: { yaw: 386, pitch: 14, zoom: 1.15 }, clear: 7 },           // and in over the floor, the bells answering
+      { t: 6.3, lift: 0.6, yaw: front(-16), pitch: 8, zoom: 1.6, to: { yaw: front(12), pitch: 14, zoom: 1.35 }, clear: 6 },
+    ]),
+    script(w, e, t, F, st) {
+      const B = e.entry, H = st.home; const up = { x: B.water[0], z: B.water[1] }, shore = { x: B.shore[0], z: B.shore[1] };
+      if (t >= 0.9) once(st, 'toll', () => { w.emit('site', { snd: [['bigBell', 0.5], ['splash', 0.4]], shake: 0.3 }); F((fx) => { fx.shockRing(B.bell[0], B.bell[1], 5, [0.6, 1.8, 1.2], 0.7); fx.splash(B.bell[0], B.bell[1], 20); }); });
+      if (t > 1.0 && t < 2.2 && st.every(0.08, 'bub')) F((fx) => fx.emit(up.x + (Math.random() - 0.5) * 2.4, -0.2, up.z + (Math.random() - 0.5) * 2.4, { n: 2, speed: 0.3, up: 1, vy: 1.5, life: 0.5, grav: 6, color: [0.5, 1.0, 0.8], size: 1 }));
+      if (t < 2.0) { e.hidden = true; st.put(up.x, up.z); e.leapH = -4.2; return; }
+      e.hidden = false;
+      once(st, 'surface', () => { w.emit('site', { snd: [['splash', 1], ['rise', 0.8]], shake: 0.6 }); F((fx) => { fx.splash(up.x, up.z, 60); fx.emit(up.x, 0, up.z, { n: 70, speed: 2.4, up: 3, vy: 6, life: 1.1, grav: 10, color: [0.3, 0.7, 0.5], size: 2, jit: 2 }); fx.shockRing(up.x, up.z, 5, [0.5, 1.6, 1.0], 0.5); }); });
+      if (st.every(0.07, 'drip')) F((fx) => fx.emit(e.x + (Math.random() - 0.5) * 2, e.leapH + 1 + Math.random() * 2.6, e.z + (Math.random() - 0.5) * 2, { n: 2, speed: 0.3, life: 0.7, grav: 12, color: [0.3, 0.7, 0.5], size: 1 }));
+      if (t < 4.0) { const k = easeOut(clamp01((t - 2.0) / 1.8)); st.put(up.x, up.z); e.leapH = lerp(-4.2, -1.3, k); e.face = -Math.PI / 2; st.anim('rise', k * 0.9); return; }
+      if (t < 6.3) { // wading in, then over the old floor
+        const k = ease(clamp01((t - 4.0) / 2.3)); const k1 = clamp01(k / 0.35), k2 = clamp01((k - 0.35) / 0.65);
+        st.put(lerp(lerp(up.x, shore.x, k1), H.x, k2), lerp(lerp(up.z, shore.z, k1), H.z, k2)); e.leapH = -1.3 * (1 - k1); let da = H.face + Math.PI / 2; da = Math.atan2(S(da), C(da)); e.face = -Math.PI / 2 + da * ease(k2); st.anim('walk', t);
+        if (st.every(0.4, 'wade')) { w.emit('site', { snd: [['splash', 0.5], ['step', 0.7]], shake: 0.3 }); F((fx) => fx.splash(e.x, e.z, 14)); }
+        (B.bells || []).forEach((b, i) => { if (t >= 4.6 + i * 0.5) once(st, 'b' + i, () => { w.emit('site', { snd: [['toll', 0.7]] }); F((fx) => fx.shockRing(b[0], b[1], 3, [1.6, 2.2, 1.4], 0.6)); }); });
+        return;
+      }
+      st.put(H.x, H.z); e.leapH = 0;
+      if (t < 6.5) { st.anim('idle', t); return; }
+      once(st, 'all', () => { w.emit('site', { snd: [['bigBell', 0.8]] }); F((fx) => { for (const b of [...(B.bells || []), B.bell]) fx.shockRing(b[0], b[1], 4, [1.6, 2.2, 1.4], 0.7); }); });
+      roar(w, e, st, F, [0.6, 1.8, 1.0], 8); st.anim('roar', t - 6.5);
+    } },
+
+  // ------------------------------------------------------------------ the Clockwork Spire: the Clockmaster
+  // Behind the chamber the great clock's longest hand races twice round the dial and stops dead at twelve. Then it
+  // falls: forward and down like a drawbridge, and bites the edge of the deck. A door of light opens in the hub of
+  // the clock. He walks down the hand, unhurried, into his chamber; behind him it lifts back to twelve.
+  clockmaster: { kind: 'clock', dur: 8.0, ownRoar: true, nameAt: 7.0,
+    cam: shots([
+      { t: 0, at: (B) => [B.hub[0], B.hub[1], B.hub[2]], yaw: front(-6), pitch: 12, zoom: 0.72, to: { zoom: 0.8 }, clear: 5 },           // the great clock: the hand races and stops
+      { t: 1.9, at: (B) => [B.hub[0], B.hub[1] * 0.5, (B.hub[2] + B.deck) / 2], yaw: front(64), pitch: 10, zoom: 0.85, to: { zoom: 0.95, yaw: front(52) }, clear: 6 }, // from the side: it falls; he comes down it
+      { t: 5.4, lift: 0.3, yaw: front(30), pitch: 13, zoom: 1.25, to: { yaw: front(16), zoom: 1.15 }, clear: 6 },                        // into the chamber, the hand lifting behind
+      { t: 6.9, lift: 0.3, yaw: front(-14), pitch: 9, zoom: 1.7, to: { yaw: front(10), zoom: 1.45, pitch: 14 }, clear: 5 },
+    ]),
+    finish(w, e) { site(w, e, 'end'); },
+    script(w, e, t, F, st) {
+      const B = e.entry, H = st.home; const hub = { x: B.hub[0], y: B.hub[1], z: B.hub[2] + 0.6 }, foot = { x: B.hub[0], z: B.deck + 0.4 };
+      if (t >= 0.2) once(st, 'sweep', () => site(w, e, 'sweep', null, { snd: [['gate', 0.7], ['clang', 0.4, 0.4], ['clang', 0.4, 0.9]] }));
+      if (t >= 1.7) once(st, 'tock', () => w.emit('site', { snd: [['parry', 0.9], ['toll', 0.5]], shake: 0.4 }));
+      if (t >= 2.0) once(st, 'fall', () => site(w, e, 'fall', null, { snd: [['gate', 1]] }));
+      if (t >= 2.9) once(st, 'bite', () => { w.emit('site', { snd: [['boom', 1], ['clang', 1], ['hitHeavy', 0.7, 0.05]], shake: 1.2, flash: 0.3 }); F((fx) => { fx.sparks(foot.x, 0.3, B.deck, 0, 40, [3, 2.4, 1.2]); fx.dust(foot.x, B.deck + 0.5, 30); fx.shockRing(foot.x, B.deck + 0.6, 4, [1.2, 2, 3], 0.4); }); });
+      if (t >= 3.0) once(st, 'door', () => site(w, e, 'door', true, { snd: [['special', 0.5]] }));
+      if (t < 3.4) { e.hidden = true; st.put(hub.x, hub.z); e.leapH = hub.y; return; }
+      e.hidden = false; e.face = H.face;
+      if (t < 5.6) { const k = clamp01((t - 3.4) / 2.2); st.put(lerp(hub.x, foot.x, k), lerp(hub.z, foot.z, k)); e.leapH = hub.y * (1 - k) + 0.25 * S(k * Math.PI); st.anim('walk', t); if (st.every(0.36, 'tick')) w.emit('site', { snd: [['step', 0.7], ['clang', 0.15]] }); return; }
+      once(st, 'lift', () => { site(w, e, 'lift', null, { snd: [['gate', 0.8]] }); site(w, e, 'door', false); });
+      e.leapH = 0;
+      if (t < 6.8) { const k = ease(clamp01((t - 5.6) / 1.2)); st.put(lerp(foot.x, H.x, k), lerp(foot.z, H.z, k)); st.anim('walk', t); return; }
+      st.put(H.x, H.z);
+      once(st, 'tick', () => { w.emit('site', { snd: [['parry', 0.8], ['toll', 0.6]], shake: 0.5 }); F((fx) => fx.shockRing(H.x, H.z, 8, [1.2, 2, 3], 0.6)); });
+      roar(w, e, st, F, [1.2, 2, 3], 4, true); st.anim(t < 7.4 ? 'cast' : 'idle', t < 7.4 ? 0.55 : t);
+    } },
+
+  // ------------------------------------------------------------------ the Empyrean: the Wheel
+  // The jailer is wound round its prisoner. Light beats in the crack of the Voice's bell, and the ring of bronze
+  // that girdles it begins to turn. It lifts off the bell, drifts out over the floor's rings and comes down in the
+  // middle of them, unfolding wheel within wheel; and then every eye on it opens at once.
+  wheel: { kind: 'unfold', dur: 8.0, ownRoar: true, nameAt: 6.9,
+    cam: shots([
+      { t: 0, at: (B) => [B.bell[0], 4.4, B.bell[1]], yaw: front(-8), pitch: 8, zoom: 0.78, to: { zoom: 0.9, yaw: front(6) }, clear: 4 }, // the Voice's bell: the ring round it turns
+      { t: 2.3, lift: 1.0, yaw: front(40), pitch: 16, zoom: 0.62, to: { zoom: 0.68, yaw: front(26) }, clear: 6 },                          // it lifts off, and drifts out over the floor
+      { t: 4.4, at: home(0.5), yaw: front(0), pitch: 66, zoom: 0.72, to: { zoom: 0.84 }, clear: 4 },                                      // from above: wheel within wheel, over the floor's own rings
+      { t: 6.6, lift: 1.4, yaw: front(-14), pitch: 7, zoom: 1.05, to: { yaw: front(10), zoom: 0.9, pitch: 12 }, clear: 6 },                // under it: the eyes open
+    ]),
+    script(w, e, t, F, st) {
+      const B = e.entry, H = st.home; const bell = { x: B.bell[0], z: B.bell[1] };
+      if (st.every(0.5, 'beat') && t < 2.4) { w.emit('site', { snd: [['toll', 0.35]] }); F((fx) => fx.emit(bell.x, 3 + Math.random() * 3, bell.z + 2.4, { n: 14, speed: 1.6, life: 0.6, grav: 0, color: [3, 2.6, 1.4], size: 1 })); }
+      if (t < 2.3) { st.put(bell.x, bell.z); e.leapH = B.girdle || 3.2; e.face = H.face + t * 0.9; st.anim('unfold', 0.02); return; }
+      once(st, 'lift', () => { w.emit('site', { snd: [['gate', 0.8], ['special', 0.5]], shake: 0.5 }); F((fx) => fx.shockRing(bell.x, bell.z, 6, [3, 2.6, 1.4], 0.6)); });
+      if (t < 4.4) { const k = ease(clamp01((t - 2.3) / 2.1)); st.put(lerp(bell.x, H.x, k), lerp(bell.z, H.z, k)); e.leapH = lerp(B.girdle || 3.2, 0, k) + S(k * Math.PI) * 5; e.face = H.face + (1 - k) * 2; st.anim('unfold', 0.02 + k * 0.3); return; }
+      st.put(H.x, H.z); e.leapH = 0; e.face = H.face; st.anim('unfold', 0.32 + (t - 4.4) * 1.5);
+      if (t > 4.6 && t < 6.6 && st.every(0.45, 'ring')) { w.emit('site', { snd: [['clang', 0.5], ['toll', 0.4]], shake: 0.3 }); F((fx) => fx.shockRing(H.x, H.z, 3 + (t - 4.6) * 3, [3, 2.6, 1.4], 0.5)); }
+      if (t >= 6.9) { once(st, 'eyes', () => { w.emit('site', { snd: [['bigBell', 0.9], ['boom', 0.8]], shake: 1.2, flash: 0.6 }); F((fx) => { fx.shockRing(H.x, H.z, 10, [3, 2.6, 1.4], 0.8); fx.embers(H.x, 3, H.z, 70, [3, 2.6, 1.4]); }); }); roar(w, e, st, F, [3, 2.6, 1.4], 9, true); }
+    } },
+
+  // ------------------------------------------------------------------ the Broken Halo: the Last Seraph
+  // High in the ring of the hanging halo a figure stands folded in its wings, as it has since before the city had a
+  // name. It tips forward and falls. It strikes the floor like a struck bell, kneeling in its own light; then the
+  // wings open, pair by pair, and the halo comes down from its head into its hand.
+  seraph: { kind: 'descend', dur: 7.6, ownRoar: true, nameAt: 6.4,
+    cam: shots([
+      { t: 0, at: (B, e) => [e.x, B.halo - 0.5, e.z], yaw: front(-20), pitch: 5, zoom: 1.5, to: { zoom: 1.9, yaw: front(0) }, clear: 9 },  // up in the halo: a folded figure
+      { t: 2.2, lift: 0.6, yaw: front(34), pitch: 14, zoom: 0.8, to: { zoom: 0.9 }, clear: 9 },                                           // the fall, the whole height of it
+      { t: 3.5, at: home(0.4), yaw: front(0), pitch: 62, zoom: 0.9, to: { zoom: 1.1 }, clear: 5 },                                         // from above: the floor rings like a bell
+      { t: 4.5, lift: 0.5, yaw: front(-20), pitch: 6, zoom: 1.8, to: { yaw: front(14), pitch: 13, zoom: 1.35 }, clear: 6 },                 // under her: the wings, the halo
+    ]),
+    script(w, e, t, F, st) {
+      const B = e.entry, H = st.home; st.put(H.x, H.z);
+      if (t < 2.4) { e.leapH = B.halo - 1.6; st.anim('idle', t); if (st.every(0.12, 'feather')) F((fx) => fx.emit(H.x + (Math.random() - 0.5) * 2, B.halo - 1.4, H.z + (Math.random() - 0.5) * 2, { n: 1, speed: 0.2, life: 2.2, grav: 1.4, color: [3, 2.8, 2.0], size: 1, drag: 0.6 })); return; }
+      if (t < 3.5) { const k = clamp01((t - 2.4) / 1.1); e.leapH = (B.halo - 1.6) * (1 - k * k); st.anim('dive', 0.5); if (st.every(0.03, 'streak')) F((fx) => fx.emit(H.x + (Math.random() - 0.5), e.leapH + 2 + Math.random() * 2, H.z + (Math.random() - 0.5), { n: 2, speed: 0.3, life: 0.5, grav: -1, color: [3, 2.7, 1.6], size: 1 })); return; }
+      e.leapH = 0;
+      once(st, 'land', () => { w.emit('site', { snd: [['bigBell', 1], ['boom', 1], ['hitHeavy', 0.8, 0.05]], shake: 1.5, flash: 0.6 }); F((fx) => { fx.shockRing(H.x, H.z, 9, [3, 2.6, 1.4], 0.8); fx.shockRing(H.x, H.z, 5, [3, 3, 2.4], 0.5); fx.emit(H.x, 0.4, H.z, { n: 90, speed: 4, up: 1.5, vy: 3, life: 1.6, grav: 2, color: [3, 2.8, 2.0], size: 1, drag: 0.8 }); fx.dust(H.x, H.z, 40); }); });
+      if (t < 4.8) { st.anim('kneel', 0.6); return; }
+      for (let i = 0; i < 3; i++) if (t >= 4.9 + i * 0.4) once(st, 'w' + i, () => { w.emit('site', { snd: [['dash', 0.8], ['toll', 0.4]], shake: 0.35 }); F((fx) => fx.emit(H.x, 2 + i * 0.6, H.z, { n: 30, speed: 3 + i, life: 0.8, grav: 1, color: [3, 2.8, 2.0], size: 1, drag: 0.6 })); });
+      if (t < 6.4) st.anim('roar', (t - 4.8) * 0.9); else { roar(w, e, st, F, [3, 2.6, 1.4], 8, true); st.anim('haloblade', (t - 6.4) * 0.6); }
+    } },
+
+  // ------------------------------------------------------------------ the Cradle of Bronze: the First Founder
+  // He is at his anvil with his back to the warden, hammering, as he has for a thousand years; with every blow the
+  // four great moulds of the Cradle beat with molten light. He stops. He turns his head, then all of himself. He
+  // brings the hammer down once on the anvil and a ring of bronze light rolls out across the floor; then one bound
+  // takes him back to the heart of the Cradle.
+  firstfounder: { kind: 'forge', dur: 8.0, ownRoar: true, nameAt: 7.0,
+    cam: shots([
+      { t: 0, at: (B) => [B.anvil[0], 1.8, B.anvil[1]], yaw: 0, pitch: 9, zoom: 1.0, to: { zoom: 1.2, yaw: 12 }, clear: 7 },                // his back, the anvil, the moulds beating with each blow
+      { t: 2.2, at: (B) => [B.anvil[0], 1.5, B.anvil[1]], yaw: 96, pitch: 5, zoom: 2.4, to: { zoom: 2.6 }, clear: 5 },                      // close, from the side: the hammer falls
+      { t: 3.5, lift: 0.9, yaw: 204, pitch: 6, zoom: 2.2, to: { yaw: 188, zoom: 2.0 }, clear: 6 },                                          // his face, as he turns
+      { t: 5.0, at: (B) => [B.anvil[0], 0.4, B.anvil[1]], yaw: 0, pitch: 62, zoom: 0.7, to: { zoom: 0.8 }, clear: 5 },                       // from above: the ring rolls out across the Cradle
+      { t: 6.0, lift: 0.6, yaw: 30, pitch: 13, zoom: 1.0, to: { yaw: front(12), zoom: 1.3 }, clear: 7 },                                     // the bound back; the roar
+    ]),
+    script(w, e, t, F, st) {
+      const B = e.entry, H = st.home; const at = { x: B.anvil[0], z: B.anvil[1] + 1.2 };
+      if (t < 5.9) st.put(at.x, at.z);
+      if (t < 3.2) { // hammering: a blow every 0.55 s, the moulds answering
+        e.face = Math.PI; const beat = Math.floor(t / 0.55); st.anim(t % 0.55 < 0.2 ? 'hammerDown' : 'hammerUp', 0);
+        once(st, 'blow' + beat, () => { w.emit('site', { snd: [['clang', 0.9], ['boom', 0.4, 0.02]], shake: 0.4 }); F((fx) => { fx.sparks(B.anvil[0], 1.3, B.anvil[1], 0, 22, [3, 1.8, 0.5]); fx.embers(B.anvil[0], 1.3, B.anvil[1], 14, [3, 1.4, 0.3]); for (const m of B.moulds || []) fx.emit(m[0], 1.2, m[1], { n: 18, speed: 1.4, up: 1, vy: 3, life: 0.7, grav: 4, color: [3.2, 1.3, 0.25], size: 1 }); }); });
+        return;
+      }
+      if (t < 5.0) { const k = ease(clamp01((t - 3.7) / 1.1)); e.face = Math.PI * (1 - k) + H.face * k; st.anim('hammerUp', 0); return; } // stops; turns
+      if (t < 5.9) { e.face = H.face; st.anim('smash', Math.min(1.4, (t - 5.0) * 1.6));
+        if (t >= 5.45) once(st, 'ring', () => { w.emit('site', { snd: [['bigBell', 1], ['boom', 1], ['clang', 1]], shake: 1.5, flash: 0.5 }); F((fx) => { fx.shockRing(B.anvil[0], B.anvil[1], 12, [3, 1.2, 0.2], 0.9); fx.shockRing(B.anvil[0], B.anvil[1], 6, [3.2, 2, 0.6], 0.6); fx.sparks(B.anvil[0], 1.3, B.anvil[1], 0, 60, [3, 1.8, 0.5]); for (const m of B.moulds || []) fx.emit(m[0], 1.2, m[1], { n: 50, speed: 2, up: 1, vy: 6, life: 1.0, grav: 5, color: [3.2, 1.3, 0.25], size: 1 }); }); });
+        return; }
+      if (t < 6.9) { const k = clamp01((t - 5.9) / 1.0); st.put(lerp(at.x, H.x, k), lerp(at.z, H.z, k)); e.leapH = S(k * Math.PI) * 4.2; e.face = H.face; st.anim('leap', 0.75 + k * 0.5, { windup: 0.75, active: 1.3, dur: 1.9 }); return; }
+      st.put(H.x, H.z); e.leapH = 0;
+      once(st, 'land', () => { w.emit('site', { snd: [['boom', 1], ['hitHeavy', 0.8]], shake: 1.2 }); F((fx) => { fx.shockRing(H.x, H.z, 7, [3, 1.2, 0.2], 0.7); fx.dust(H.x, H.z, 40); }); });
+      roar(w, e, st, F, [3, 1.2, 0.2], 9); st.anim('roar', t - 6.9);
+    } },
+
+  // ------------------------------------------------------------------ the Throne: God
+  // The throne stands empty in the light: the cracked Great Bell, a seat. A column of light comes down on it out of
+  // the sky, and in it a shape sits, and slowly it is Him. The crown of rays opens behind His head one ray at a
+  // time; the six wings open; He lifts both hands, and the whole of heaven tolls once.
+  god: { kind: 'descend', dur: 9.0, ownRoar: true, nameAt: 7.4,
+    cam: shots([
+      { t: 0, at: home(3.2), yaw: front(0), pitch: 6, zoom: 0.5, to: { zoom: 0.62 }, clear: 5 },                                           // the empty throne; the light comes down on it
+      { t: 2.2, at: home(5.6), yaw: front(-14), pitch: 4, zoom: 1.5, to: { zoom: 1.8, yaw: front(8) }, clear: 4 },                          // where a face should be: the crown opens ray by ray
+      { t: 4.6, at: home(4.4), yaw: front(42), pitch: 12, zoom: 0.62, to: { zoom: 0.56, yaw: front(30) }, clear: 6 },                       // the six wings
+      { t: 6.6, at: home(4.6), yaw: front(0), pitch: 5, zoom: 0.8, to: { zoom: 0.7 }, clear: 5 },                                           // He lifts His hands
+      { t: 7.4, at: home(0.5), yaw: front(0), pitch: 60, zoom: 0.46, to: { zoom: 0.52 }, clear: 5, end: 8.2 },                               // from above: heaven tolls
+      { t: 8.2, at: home(4.6), yaw: front(-10), pitch: 5, zoom: 0.72, to: { yaw: front(8), zoom: 0.66 }, clear: 5 },
+    ]),
+    finish(w, e) { e.form = 1; e.crownK = 1; e.wingK = 1; },
+    script(w, e, t, F, st) {
+      const H = st.home; st.put(H.x, H.z);
+      once(st, 'piece', () => F((fx) => fx.setPiece('beam', H.x, H.z, H.face, { life: 7.2, color: [3.2, 2.9, 2.0] })));
+      if (st.every(0.05, 'fall')) F((fx) => { const a = Math.random() * TAU, r = 1 + Math.random() * 4; fx.emit(H.x + S(a) * r, 8 + Math.random() * 4, H.z + C(a) * r, { n: 1, speed: 0.2, vy: -6, life: 1.3, grav: 0, color: [3, 2.7, 1.8], size: Math.random() < 0.3 ? 2 : 1 }); });
+      if (t >= 0.4) once(st, 'col', () => w.emit('site', { snd: [['special', 0.7], ['toll', 0.5]], shake: 0.4 }));
+      e.hidden = t < 1.2; e.form = clamp01((t - 1.2) / 2.2); e.crownK = clamp01((t - 2.6) / 2.0); e.wingK = clamp01((t - 4.7) / 1.7);
+      for (let i = 0; i < 6; i++) if (t >= 2.7 + i * 0.3) once(st, 'ray' + i, () => w.emit('site', { snd: [['lamp', 0.5]] }));
+      for (let i = 0; i < 3; i++) if (t >= 4.8 + i * 0.5) once(st, 'wing' + i, () => { w.emit('site', { snd: [['dash', 0.9], ['toll', 0.4]], shake: 0.4 }); F((fx) => fx.emit(H.x, 4 + i, H.z, { n: 40, speed: 5, life: 0.9, grav: 0.5, color: [3, 2.8, 2.0], size: 1, drag: 0.6 })); });
+      if (t < 6.8) { st.anim('enthroned', t); return; }
+      if (t >= 7.4) once(st, 'toll', () => { w.emit('shake', { amt: 1.4 }); w.emit('toll', { e }); w.emit('site', { snd: [['bigBell', 1], ['boom', 0.8, 0.1]], flash: 0.6 }); F((fx) => { fx.shockRing(H.x, H.z, 14, [3, 2.7, 1.8], 1.0); fx.shockRing(H.x, H.z, 8, [3, 3, 2.4], 0.8); fx.embers(H.x, 4, H.z, 90, [3, 2.6, 1.4]); }); });
+      st.anim('toll', (t - 6.8) * 0.75);
+      if (t > 8.8) { e.form = 1; e.crownK = 1; e.wingK = 1; }
     } },
 };

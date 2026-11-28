@@ -64,7 +64,8 @@ export default {
         { foes: [{ t: 'marshwitch', x: 7.4, z: -30.4 }, { t: 'wisp', x: -3.8, z: -22.4 }, { t: 'wisp', x: 7.2, z: -24.4 }, { t: 'bogtroll', x: 3, z: -30.8 }] },
       ] },
   ],
-  boss: { type: 'bogmother', x: 4, z: -52.6, face: 0, zone: [-6.6, -61.6, 14.6, -43.4], gates: ['motherGate'], opens: ['exitGate', 'motherGate'] },
+  boss: { type: 'bogmother', x: 4, z: -52.6, face: 0, zone: [-6.6, -61.6, 14.6, -43.4], gates: ['motherGate'], opens: ['exitGate', 'motherGate'],
+    entries: { bogmother: { water: [17.4, -53.4], shore: [13.2, -52.6], bell: [17.6, -50], bells: [[13, -47.2], [13.2, -57.2], [9.4, -60]] } } }, // the boss's own way in (game/entrances.js): up out of the black water
   exit: { zone: [2.8, -65.6, 6.2, -64], to: 'spire', requires: 'boss' },
   build(K, ctx) {
     // ------------------------------------------------ water, isles, walkways

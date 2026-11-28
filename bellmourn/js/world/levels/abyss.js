@@ -3,6 +3,7 @@
 // a red void, rivers of fire far below, the first ritual circle, the court of chained altars cut by a river
 // of fire, the brink and the last lamp, and the great circle under the wheel of eyes where the Archon keeps
 // the rite that stilled the bell. Embers rise, ash falls; the dark breathes red.
+import { wheelEye } from '../props/sites.js';
 import * as P from '../props/abyss.js';
 import { W2, barrier } from '../kit2.js';
 import * as T from '../../engine/textures.js';
@@ -62,7 +63,8 @@ export default {
         { foes: [{ t: 'demon', x: -2, z: -30.6 }, { t: 'imp', x: -8.6, z: -20 }, { t: 'imp', x: 4.6, z: -20.4 }, { t: 'seraph', x: 4.6, z: -26.4 }] },
       ] },
   ],
-  boss: { type: 'archon', x: 4, z: -55, face: 0, zone: [-6.6, -63.6, 14.6, -47], gates: ['archonGate'], opens: ['exitGate', 'archonGate'] },
+  boss: { type: 'archon', x: 4, z: -55, face: 0, zone: [-6.6, -63.6, 14.6, -47], gates: ['archonGate'], opens: ['exitGate', 'archonGate'],
+    entries: { archon: { mark: 'wheelEye', eye: [4, 15, -61], ring: 7.6 } } }, // the boss's own way in (game/entrances.js): down out of the wheel's eye
   exit: { zone: [2.8, -67.6, 6.2, -66], to: 'end', requires: 'boss' },
   build(K, ctx) {
     // ------------------------------------------------ the void: rivers of fire far below, rocks hanging in it
@@ -118,6 +120,7 @@ export default {
     P.idol(ctx, 1.6, -63, 3.4, 0); P.idol(ctx, 7.6, -63, 3.4, 0);
     P.bonePile(ctx, 12.4, -57, 0.8, 8); P.bonePile(ctx, -4.4, -53.6, 0.7, 7); K.fallenBody(ctx, 9.6, -52.4, 0.9, 0x1a0c0c); K.droppedSword(ctx, 10.6, -51.8, 2.4);
     P.wheel(ctx, 4, -61, { h: 15 });
+    ctx.marks.wheelEye = wheelEye(ctx, K, { x: 4, y: 15, z: -61, seal: [4, -55] }); // the eye in the wheel's hub
     ctx.marks.exitGate = barrier(ctx, 4.5, -64.6, 3.8, 'x', 'obsidian');
   },
 };

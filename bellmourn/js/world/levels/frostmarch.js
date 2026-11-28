@@ -3,6 +3,7 @@
 // where the waterfall hangs in ice, into the yard of a border chapel whose bell-tower stands locked in
 // ice, up the pass, and into the giant's cirque under the glacier, where the Frost Giant waits.
 // Snow instead of rain; a cold blue moon; the lamps the only warm light.
+import { iceTomb } from '../props/sites.js';
 import * as P from '../props/frostmarch.js';
 import { rockFill } from '../props/undercroft.js';
 import { W2, barrier, floorGlow } from '../kit2.js';
@@ -58,7 +59,8 @@ export default {
         { foes: [{ t: 'yeti', x: -2.8, z: -22.4 }, { t: 'icewraith', x: 7.6, z: -23 }, { t: 'frostwolf', x: 3.4, z: -30.4 }, { t: 'frostwolf', x: 6.4, z: -30.2 }] },
       ] },
   ],
-  boss: { type: 'frostgiant', x: 4.2, z: -50, face: 0, zone: [-6, -58, 14, -40.2], gates: ['cirqueGate'], opens: ['exitGate', 'cirqueGate'] },
+  boss: { type: 'frostgiant', x: 4.2, z: -50, face: 0, zone: [-6, -58, 14, -40.2], gates: ['cirqueGate'], opens: ['exitGate', 'cirqueGate'],
+    entries: { frostgiant: { mark: 'iceTomb', x: -1.6, z: -58.6 } } }, // the boss's own way in (game/entrances.js): out of the glacier
   exit: { zone: [2.8, -61.6, 6.2, -59.8], to: 'ashdunes', requires: 'boss' },
   build(K, ctx) {
     // ------------------------------------------------ ground: snow everywhere, the road trodden darker
@@ -132,6 +134,7 @@ export default {
 
     // ------------------------------------------------ the giant's cirque
     P.glacier(ctx, -14, -66, 2.4, -58.6, 9, '+z'); P.glacier(ctx, 6.6, -66, 18, -58.6, 9, '+z');
+    ctx.marks.iceTomb = iceTomb(ctx, K, { x: -1.6, z: -58.6 }); // the Hoarfrost King, frozen in the glacier's face
     P.glacier(ctx, -14, -58.6, -6.6, -39.4, 7.5, '+x');
     P.rock(ctx, 9.4, -40.4, 1.2, { solid: false }); P.rock(ctx, 12.6, -39.8, 0.9, { solid: false }); P.drift(ctx, 11, -39.6, 4.4, 1.6, 0.6, { solid: false });
     // standing stones ring the frozen lake

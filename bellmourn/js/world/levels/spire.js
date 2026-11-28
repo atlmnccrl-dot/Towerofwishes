@@ -4,6 +4,7 @@
 // turning beside the walks and far below, pistons pumping, steam bursting from the vents, sparks raining
 // from the works above. The gear hall, the pendulum hall, the last deck, and the Clockmaster's chamber with
 // its dial in the floor and the great clock face. Far above, the rim of the Wheel.
+import { clockHand } from '../props/sites.js';
 import * as P from '../props/spire.js';
 import { barrier3, W3 } from '../kit3.js';
 import { VARIANTS } from '../../game/variants.js';
@@ -61,7 +62,8 @@ export default {
         { foes: [{ t: 'chronoknight', x: 6.4, z: -30.4 }, { t: 'gearspider', x: -3.8, z: -22.4 }, { t: 'gearspider', x: 7.6, z: -21.6 }, { t: 'automaton', x: 2, z: -31 }] },
       ] },
   ],
-  boss: { type: 'clockmaster', x: 4, z: -52.6, face: 0, zone: [-6.6, -61.6, 14.6, -43.4], gates: ['clockGate'], opens: ['exitGate', 'clockGate'] },
+  boss: { type: 'clockmaster', x: 4, z: -52.6, face: 0, zone: [-6.6, -61.6, 14.6, -43.4], gates: ['clockGate'], opens: ['exitGate', 'clockGate'],
+    entries: { clockmaster: { mark: 'clockHand', hub: [4.5, 6.6, -69.6], deck: -62 } } }, // the boss's own way in (game/entrances.js): down the great hand of the clock
   exit: { zone: [2.8, -65.6, 6.2, -64], to: 'empyrean', requires: 'boss' },
   build(K, ctx) {
     // ------------------------------------------------ the decks, the catwalks, the drop
@@ -114,6 +116,7 @@ export default {
     // ------------------------------------------------ the Clockmaster's chamber
     P.floorDial(ctx, 4, -52.6, 8);
     P.clockFace(ctx, 4.5, 6.6, -69.6, 7.4);
+    ctx.marks.clockHand = clockHand(ctx, K, { x: 4.5, y: 6.6, z: -69.6, deck: -62 }); // the clock's great hand: the Clockmaster's road down
     P.gear(ctx, -7.6, 1, -50.6, 5, { axis: 'x', speed: 0.09 }); P.gear(ctx, -7.5, 6.6, -44.4, 2.4, { axis: 'x', speed: -0.19 });
     P.gear(ctx, 11.2, 1.4, -62.7, 4.2, { axis: 'z', speed: -0.1 }); P.gear(ctx, -2.6, 1.2, -62.7, 3.2, { axis: 'z', speed: 0.13 });
     for (const [x, z, ph] of [[-5.8, -44.8, 0], [13.8, -44.8, 0.6], [13.8, -60.6, 1.2], [-5.8, -60.6, 0.3]]) P.piston(ctx, x, z, { phase: ph, h: 1.8, r: 0.5 });
