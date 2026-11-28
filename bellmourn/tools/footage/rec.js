@@ -61,7 +61,7 @@ const HELPER = `(() => {
       const n = b.length, L = b.getChannelData(0), R = b.numberOfChannels > 1 ? b.getChannelData(1) : L;
       const buf = new ArrayBuffer(44 + n * 4); const v = new DataView(buf); const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
       w(0, 'RIFF'); v.setUint32(4, 36 + n * 4, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, 48000, true); v.setUint32(28, 48000 * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 4, true);
-      for (let i = 0; i < n; i++) { v.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); v.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
+      for (let i = 0; i < n; i++) { v.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i] * 0.708)) * 32767, true); v.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i] * 0.708)) * 32767, true); } // 3 dB of headroom: the loudest hits would clip
       T._wav = new Uint8Array(buf); return T._wav.length;
     },
     wavChunk(i, n) { const u8 = T._wav.subarray(i, i + n); let s = ''; for (let j = 0; j < u8.length; j += 32768) s += String.fromCharCode.apply(null, u8.subarray(j, j + 32768)); return btoa(s); },
@@ -72,6 +72,7 @@ const HELPER = `(() => {
   fs.mkdirSync(outDir, { recursive: true });
   const name = takeName; const vid = path.join(outDir, name + '.video.mp4'), wavF = path.join(outDir, name + '.pcm'), fin = path.join(outDir, name + '.mp4');
   if (fs.existsSync(fin)) { console.log(name + ': already recorded'); return; }
+  if (fs.existsSync(vid) && Date.now() - fs.statSync(vid).mtimeMs < 180000) { console.log(name + ': being recorded by another worker'); return; }
   // GPU=1: use the machine's graphics card (far faster; this cloud box has none, so the default is the software renderer)
   const b = await chromium.launch({ args: process.env.GPU === '1' ? ['--use-gl=angle', '--ignore-gpu-blocklist', '--enable-gpu', '--autoplay-policy=no-user-gesture-required'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
   const p = await b.newPage({ viewport: { width: shot.w, height: shot.h }, deviceScaleFactor: 1 });
