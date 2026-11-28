@@ -420,9 +420,11 @@ export function setToll(meta, n) { meta.toll = Math.max(0, Math.min(tollsOpen(me
 export const DIFF = {
   foeHp: 1.2, foeDmg: 1.3,          // every foe, before depth
   depthHp: 0.07, depthDmg: 0.035,   // per area cleared in the run
+  midHp: 0.05, midDmg: 0.04,        // more per area cleared past the fifth (from Act II on): the later acts must not coast on Act I's gear
   lateHp: 0.05, lateDmg: 0.03,      // more per area cleared past the eleventh (Acts IV-VI are brutal)
   crowd: 0.22, crowdDepth: 0.02,    // the chance of one more foe in a wave (and per area cleared)
   bossHp: 1.3, bossDmg: 1.25,       // every boss
+  bossMidHp: 0.045, bossMidDmg: 0.035, // a boss from Act II on: more per area cleared past the fifth
   bossHeal: 0.25,                   // a fallen boss gives back this much health (was 40%)
   shrineHeal: 0.3,                  // a shrine's rest (was 40%)
   lampHeal: 0.12,                   // an old lamp (was 20%)
@@ -432,10 +434,10 @@ export const DIFF = {
 const depthOf = (run) => (run && run.stats && Array.isArray(run.stats.areas) ? run.stats.areas.length : 0);
 // how much tougher a regular foe is now: { hp, dmg }
 export function foeScale(run, depth = depthOf(run)) {
-  const T = tollMods(runToll(run)); const late = Math.max(0, depth - 11);
-  return { hp: DIFF.foeHp * T.foeHp * (1 + depth * DIFF.depthHp + late * DIFF.lateHp), dmg: DIFF.foeDmg * T.foeDmg * (1 + depth * DIFF.depthDmg + late * DIFF.lateDmg) };
+  const T = tollMods(runToll(run)); const late = Math.max(0, depth - 11), mid = Math.max(0, depth - 4);
+  return { hp: DIFF.foeHp * T.foeHp * (1 + depth * DIFF.depthHp + mid * DIFF.midHp + late * DIFF.lateHp), dmg: DIFF.foeDmg * T.foeDmg * (1 + depth * DIFF.depthDmg + mid * DIFF.midDmg + late * DIFF.lateDmg) };
 }
-export function bossScale(run) { const T = tollMods(runToll(run)); return { hp: DIFF.bossHp * T.bossHp, dmg: DIFF.bossDmg * T.bossDmg }; }
+export function bossScale(run, depth = depthOf(run)) { const T = tollMods(runToll(run)); const mid = Math.max(0, depth - 4); return { hp: DIFF.bossHp * T.bossHp * (1 + mid * DIFF.bossMidHp), dmg: DIFF.bossDmg * T.bossDmg * (1 + mid * DIFF.bossMidDmg) }; }
 // the chance that a wave brings one more foe (above 1: one more for sure, and the rest as a chance)
 export function crowdChance(run, depth = depthOf(run)) { return DIFF.crowd + depth * DIFF.crowdDepth + tollMods(runToll(run)).crowdAdd; }
 export function bossHealFrac(run, meta) { const T = tollMods(runToll(run)); return T.bossHeal === 0 ? 0 : DIFF.bossHeal + 0.08 * towerLevel(meta, 'mend'); }
