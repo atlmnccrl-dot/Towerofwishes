@@ -2,6 +2,7 @@
 // Wick Market (the stallholders never left), the bridge to the chandlers' quay, the tallow works
 // where the Executioner waits, and over the last bridge Candlemas Square before the Chandlers' Hall,
 // where Mother Tallow keeps every candle burning.
+import { waxWheel } from '../props/sites.js';
 import * as P from '../props/market.js';
 import { VARIANTS } from '../../game/variants.js';
 
@@ -46,7 +47,9 @@ export default {
         { foes: [{ t: 'hushed', x: -16.6, z: -24.6 }, { t: 'hushed', x: -24.6, z: -23.4 }, { t: 'crossbow', x: -21, z: -32 }] },
       ] },
   ],
-  boss: { type: 'tallow', x: -46, z: -31.5, face: Math.PI / 2, zone: [-54.4, -41.2, -36.4, -22.2], gates: ['squareGate'], opens: ['exitGate'] },
+  // entries: each boss's own way into this arena (game/entrances.js, props/sites.js)
+  boss: { type: 'tallow', x: -46, z: -31.5, face: Math.PI / 2, zone: [-54.4, -41.2, -36.4, -22.2], gates: ['squareGate'], opens: ['exitGate'],
+    entries: { tallow: { mark: 'waxWheel', R: 3.2, n: 18 }, smiling: {} } },
   exit: { zone: [-47.65, -46, -46.55, -43.4], to: 'docks', requires: 'boss' },
   build(K, ctx) {
     K.district(ctx, 'market');
@@ -194,6 +197,7 @@ export default {
     K.torch(ctx, -47.65, 2.2, -44.4, '+x');
     P.candelabra(ctx, -53.4, -39.6); P.candelabra(ctx, -53.2, -24); P.candelabra(ctx, -37.6, -39.8); P.candelabra(ctx, -37.4, -23.6);
     P.candleRing(ctx, -46, -31.5, 3.2, 18);
+    ctx.marks.waxWheel = waxWheel(ctx, K, { x: -46, z: -31.5, R: 3.2, n: 18 }); // Mother Tallow rises out of the ring's wax
     P.votiveRack(ctx, -42.6, -40.85, 'x'); P.votiveRack(ctx, -36.25, -35, 'z');
     for (const x of [-53.6, -49.4, -38.6]) P.candles(ctx, x, 0, -41.3, 6);
     for (const x of [-51.5, -47, -43, -39.6]) P.candles(ctx, x, 0, -22.05, 5);

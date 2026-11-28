@@ -1,6 +1,7 @@
 // District III — The Drowned Nave. Through St. Orrin's churchyard, in at the side door of the great
 // cathedral (its west doors buried by the tide), down the flooded nave between the arcades, past the
 // fallen chandelier, to the crossing where the Drowned Deacon preaches to the water.
+import { altarBier } from '../props/sites.js';
 import * as P from '../props/nave.js';
 import { VARIANTS } from '../../game/variants.js';
 
@@ -48,7 +49,9 @@ export default {
         { foes: [{ t: 'warden', x: 0.2, z: -3.4 }, { t: 'ghoul', x: -5.2, z: 1.6 }, { t: 'hushed', x: 5.6, z: 2.6 }, { t: 'crossbow', x: -5.8, z: -4.8 }] },
       ] },
   ],
-  boss: { type: 'deacon', x: 0, z: -29.5, face: 0, zone: [-11.8, -36.4, 11.8, -22.2], gates: ['choirGate'], opens: ['exitGate', 'choirGate'] },
+  // entries: each boss's own way into this arena (game/entrances.js, props/sites.js)
+  boss: { type: 'deacon', x: 0, z: -29.5, face: 0, zone: [-11.8, -36.4, 11.8, -22.2], gates: ['choirGate'], opens: ['exitGate', 'choirGate'],
+    entries: { deacon: { mark: 'altarBier', x: 0, z: -39.6, top: 1.6 }, smiling: {} } },
   exit: { zone: [-16.4, -30.6, -13.8, -27.4], to: 'undercroft', requires: 'boss' },
   build(K, ctx) {
     const W = K.M;
@@ -227,6 +230,7 @@ export default {
     ctx.lights.push({ x: 0, y: 4.2, z: -40.2, color: 0x3ad6c4, intensity: 4, dist: 9 });
     K.torch(ctx, -8.9, 2.4, -41, '+z'); K.torch(ctx, 8.9, 2.4, -41, '+z');
     P.altar(ctx, 0, -39.1);
+    ctx.marks.altarBier = altarBier(ctx, K, { x: 0, z: -39.6, top: 1.6 }); // the Drowned Deacon lies on it
     K.statue(ctx, -4.6, -40.2, 0.3); K.statue(ctx, 4.6, -40.2, -0.3);
     P.candelabrum(ctx, -3.2, -36.6); P.candelabrum(ctx, 3.2, -36.6);
     P.organ(ctx, -8.4, -41, 4.4); // the landmark: the drowned organ in the apse's far corner

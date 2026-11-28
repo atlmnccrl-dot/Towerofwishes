@@ -1251,7 +1251,7 @@ export class Game {
     const bo = opt('bosses5', 'bossOpts'); let O = {}; if (bo) { try { O = bo(B.type, this.levelId) || {}; } catch (e) { O = {}; } }
     const BS = run ? bossScale(run) : { hp: 1, dmg: 1 }; const asc = !!B.ascended || !!(run && tollMods(runToll(run)).ascended && Object.values(ACTS).some((A) => A.boss === this.levelId));
     this.boss = this.world.spawnBoss(B.type, B.x, B.z, { ...O, face: B.face ?? 0, hpMul: (B.hpMul || 1) * (O.hpMul || 1) * Math.max(0.45, Math.min(1.6, hpK)) * BS.hp, dmgMul: (B.dmgMul || 1) * (O.dmgMul || 1) * Math.max(0.6, Math.min(1.3, dK)) * BS.dmg, ascended: asc, choice: run ? run.choice : null, trueForm: (B.type === 'wheel' || B.type === 'god') && run && run.choice === 'sing' });
-    this.boss.entry = B.breakout || null; // the level's own way in for its boss (Gallows Gate: out of the gaol-house)
+    this.boss.entry = (B.entries && B.entries[B.type]) || B.breakout || null; this.entCut = -1; this.entLook = null; // the level's own way in for this boss (props/sites.js; Gallows Gate: out of the gaol-house)
     if (typeof B4.ascendDef === 'function' && asc) { try { B4.ascendDef(this.boss); } catch (err) { console.error(err); } }
     this.bossTonics0 = run ? run.stats.tonics : 0; this.track({ type: 'bossStart', boss: B.type });
     const hold = () => { const b = this.boss; b.state = 'roar'; b.anim = 'idle'; b.t = -2; b.iframes = 99; };
@@ -1291,11 +1291,11 @@ export class Game {
     }
   }
   entranceOf(b) {
-    if (!b) return null; if (b._entrance === undefined) { let E = b.def && b.def.entrance; if (!E && typeof B4.bossEntrance === 'function') { try { E = B4.bossEntrance(b.type); } catch (err) { E = null; } } b._entrance = E && typeof E.step === 'function' && E.dur > 0 ? E : null; }
+    if (!b) return null; if (b._entrance === undefined) { let E = b.def && b.def.entrance; if (!E && typeof B4.bossEntrance === 'function') { try { E = B4.bossEntrance(b.type, b); } catch (err) { E = null; } } b._entrance = E && typeof E.step === 'function' && E.dur > 0 ? E : null; }
     return b._entrance;
   }
   // how far the boss intro is: 0..1 for the name card (after an entrance, or the old roar)
-  introK() { const E = this.entranceOf(this.boss); if (E) return this.entDoneT ? Math.min(1, (this.stateT - this.entDoneT) * 2.5 + 0.3) : Math.max(0, (this.entT / E.dur - 0.6) / 0.4) * 0.8; return this.stateT > 1.2 ? Math.min(1, (this.stateT - 1.2) * 2) : 0; }
+  introK() { const E = this.entranceOf(this.boss); if (E && E.nameAt !== undefined && this.boss.entry) return this.entDoneT ? 1 : (this.entT >= E.nameAt ? 0.8 : 0); if (E) return this.entDoneT ? Math.min(1, (this.stateT - this.entDoneT) * 2.5 + 0.3) : Math.max(0, (this.entT / E.dur - 0.6) / 0.4) * 0.8; return this.stateT > 1.2 ? Math.min(1, (this.stateT - 1.2) * 2) : 0; }
 
   bossDown() {
     const B = this.level.def.boss; this.bossState = 'done'; this.nodeProg().boss = true;
@@ -1392,6 +1392,13 @@ export class Game {
           break;
         }
         case 'bossRoar': snd.play('roar'); break;
+        case 'site': { // an arena's set piece in a boss's entrance (props/sites.js): do: its method; snd: [[name, vol, delay]]
+          const D = this.level && this.level.marks && this.level.marks[ev.mark];
+          if (D && ev.do && typeof D[ev.do] === 'function') { try { D[ev.do](ev.arg, fx); } catch (err) { console.error('bellmourn: site ' + ev.mark + '.' + ev.do, err); } }
+          for (const sd of ev.snd || []) snd.play(sd[0], { vol: sd[1] ?? 1, delay: sd[2] || 0, big: sd[0] === 'thunder' });
+          if (ev.flash) { r.post.flash = ev.flash; this.flashT = 0.08; } if (ev.shake && this.settings.shake !== false) r.shake(ev.shake, ev.shakeT || 0.4);
+          break;
+        }
         case 'trait': { // a warden's trait at work (sim_traits.js): its light, and its name the first times it fires
           const c = ev.col || [2.6, 2.6, 2.6];
           if (ev.r > 0) fx.shockRing(ev.x, ev.z, ev.r, c, 0.45); fx.emit(ev.x, 1.0, ev.z, { n: ev.r > 2 ? 26 : 12, speed: 2, life: 0.45, grav: -0.5, color: c, size: 1 });
@@ -1538,12 +1545,15 @@ export class Game {
       for (const e of w.ents) e.animT += dt; this.view.update(w, dt);
     } else if (w && w.hero) {
       const h = w.hero; target = new THREE.Vector3(h.x + h.vx * 0.18, 0, h.z + h.vz * 0.18);
-      const E = this.state === 'bossIntro' && this.entranceOf(this.boss); let entCam = null;
+      const E = this.state === 'bossIntro' && this.entranceOf(this.boss); let entCam = null, entSnap = false;
       if (E) { // the entrance: the camera stays on the boss (entrance.cam: zoom and offset)
         const c = (typeof E.cam === 'function' ? E.cam(this.entDoneT ? E.dur : (this.entT || 0), this.boss) : E.cam) || {}; const o = c.off || c.offset || [0, 0, 0]; entCam = c; const ox = Array.isArray(o) ? o[0] : (o.x || 0), oy = (Array.isArray(o) ? (o.length > 2 ? o[1] : 0) : (o.y || 0)) + (c.lift || 0), oz = Array.isArray(o) ? (o.length > 2 ? o[2] : o[1]) : (o.z || 0);
         const k = Math.min(1, this.stateT / 0.6); target.lerp(new THREE.Vector3(this.boss.x + ox, 1.6 * (this.boss.def.scale || 1) * 0.6 + oy + (this.boss.leapH || 0) * 0.5, this.boss.z + oz), k * 0.9); zt = (1 + k * ((c.zoom || 1.25) - 1)) * (1 + 0.22 * Math.min(1, (this.introNameT || 0) * 1.5)); // a push in as its name lands
         if (c.at) target = new THREE.Vector3(c.at.x, c.at.y ?? 1.5, c.at.z); // the entrance points the camera itself (the gaol's door)
+        if (c.zoomAbs) zt = c.zoomAbs * (1 + 0.12 * Math.min(1, (this.introNameT || 0) * 1.5));
         if (c.at && this.stateT < 0.15) { this.camFocus.copy(target); this.zoom = zt = c.zoom || zt; } // a hard cut to it
+        this.entLook = (this.entLook || new THREE.Vector3()).copy(target); this.entClear = c.clear || 6;
+        if (c.cut !== undefined && c.cut !== this.entCut) { this.entCut = c.cut; this.camFocus.copy(target); this.zoom = zt; entSnap = true; } // a shot list's cut (entrances.js shots)
       } else if (this.state === 'bossIntro' && this.boss) { const k = Math.min(1, this.stateT / 1.0) * (this.stateT < 3.8 ? 1 : Math.max(0, 1 - (this.stateT - 3.8) / 0.6)); target.lerp(new THREE.Vector3(this.boss.x, 1.6 * (this.boss.def.scale || 1) * 0.6, this.boss.z), k * 0.85); zt = 1 + k * 0.25; }
       if (this.boss && !this.boss.dead && this.state === 'play') target.lerp(new THREE.Vector3(this.boss.x, 0, this.boss.z), 0.2);
       // a colossal boss (God): the camera pulls back and frames the two of them, its eye at His height
@@ -1552,7 +1562,7 @@ export class Game {
       // a boss arrives: a hard cut low under it, sweeping slowly round while it enters and its name lands;
       // a boss falls: in the slow motion the camera drops and swings round the body; the warden falls: it sinks and turns
       let want = null; const C = this.cine || (this.cine = { y: 45, p: 40, on: false });
-      if (this.state === 'bossIntro' && this.boss) { const k = Math.min(1, this.stateT / 6); want = [24 + 42 * k, this.boss.def.colossal ? 12 : 19]; if (entCam && entCam.yaw !== undefined) want = [entCam.yaw, entCam.pitch ?? 19]; if (!C.on) { C.y = want[0]; C.p = want[1]; } }
+      if (this.state === 'bossIntro' && this.boss) { const k = Math.min(1, this.stateT / 6); want = [24 + 42 * k, this.boss.def.colossal ? 12 : 19]; if (entCam && entCam.yaw !== undefined) want = [entCam.yaw, entCam.pitch ?? 19]; if (!C.on || entSnap) { C.y = want[0]; C.p = want[1]; } }
       else if (this.killCam) {
         const K = this.killCam; K.t += dt; const k = Math.min(1, K.t / K.dur); const e = k * k * (3 - 2 * k);
         if (K.t < K.dur) { want = [45 + K.dir * 55 * e, 40 - 23 * Math.min(1, K.t / 0.5)]; target = new THREE.Vector3(K.x, K.h, K.z); zt = K.zoom + 0.25 * e; }
@@ -1582,7 +1592,9 @@ export class Game {
     else if (this.fadeIn !== undefined && this.fadeIn < 1) { this.fadeIn += dt * 1.5; P.fade = Math.max(0, 1 - this.fadeIn); }
     else P.fade = this.state === 'story' && this.storyNext === 'title' ? 1 : (this.state === 'story' ? 0.72 : 0);
     if (this.state === 'dead') P.fade = Math.min(0.6, this.stateT * 0.25);
-    if (w && w.hero) { shared.cutFocus.value.set(w.hero.x, 1, w.hero.z); shared.cutDir.value.copy(r.fwd); }
+    // what stands between the camera and the warden is cut away; in a boss's entrance film, what stands between it and its subject
+    if (this.state === 'bossIntro' && this.entLook) { shared.cutFocus.value.copy(this.entLook); shared.cutDir.value.copy(r.fwd); shared.cutR.value = this.entClear || 6; }
+    else if (w && w.hero) { shared.cutFocus.value.set(w.hero.x, 1, w.hero.z); shared.cutDir.value.copy(r.fwd); shared.cutR.value = 2.6; }
     // a lamp that was just used leaps up for a moment
     for (const f of this.flares) { f.t += dt; f.s.intensity = f.base * (1 + 1.6 * Math.max(0, 1 - f.t / 0.9)); }
     this.flares = this.flares.filter((f) => { if (f.t < 0.9) return true; f.s.intensity = f.base; return false; });

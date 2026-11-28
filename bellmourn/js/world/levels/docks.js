@@ -2,6 +2,7 @@
 // warehouses, the fish market on the quay, the long pier past a ship that came back with no one
 // aboard, the Salt Quay under the warehouse loading decks, and the Graving Quay by the dry dock
 // (a wreck on its keel blocks) where the Harbormaster drags the drowned ashore.
+import { haulChain } from '../props/sites.js';
 import * as P from '../props/docks.js';
 import { VARIANTS } from '../../game/variants.js';
 
@@ -46,7 +47,9 @@ export default {
         { foes: [{ t: 'brute', x: 2.6, z: -28.6 }, { t: 'hound', x: 7.0, z: -31.4 }, { t: 'hound', x: -2.4, z: -22.8 }] },
       ] },
   ],
-  boss: { type: 'harbormaster', x: -0.4, z: -46.5, face: 0, zone: [-9.6, -52.4, 9.4, -36.6], gates: ['dockGate'], opens: ['exitGate'] },
+  // entries: each boss's own way into this arena (game/entrances.js, props/sites.js): up out of the harbour over the east quay; out of the wreck in the dry dock
+  boss: { type: 'harbormaster', x: -0.4, z: -46.5, face: 0, zone: [-9.6, -52.4, 9.4, -36.6], gates: ['dockGate'], opens: ['exitGate'],
+    entries: { harbormaster: { mark: 'haulChain', hook: 8.4, edge: 10, z: -44.2 }, kingcrab: { wreck: { x: -15.4, z: -42 }, pit: -2.6, edge: { x: -9.4, z: -43.5 } } } },
   exit: { zone: [-17.4, -52.6, -14.2, -49.2], to: 'nave', requires: 'boss' },
   build(K, ctx) {
     K.district(ctx, 'docks');
@@ -147,6 +150,7 @@ export default {
     P.wreck(ctx, -15.4, P.PIT_Y + 0.75, -42.0, { len: 9.2, beam: 3.8, depth: 3.0, heel: 0.42, along: 'z' });
     P.sheerLegs(ctx, [-18.6, -35.9], [-12.6, -35.9], [-15.6, 10.5, -39.4], 2.4);
     P.chainRail(ctx, -10.95, -47.4, -10.95, -36.6);
+    ctx.marks.haulChain = haulChain(ctx, K, { x: 8.4, z: -44.2, edge: 10 }); // the Harbormaster's way up out of the harbour
     P.ship(ctx, 1.0, -57.0, { len: 14, beam: 4.4, bow: '+x', masts: [12, 13], lantern: 2.4, sails: ['furl', 'hang', 'bare', 'hang', 'furl', 'hang'],
       moor: [[[5.6, 2.2], [6.0, 0.5, -52.6]], [[-5.6, 2.2], [-4.0, 0.5, -52.6]]] });
     for (const x of [-7.6, -4.0, 2.0, 6.0]) P.bollard(ctx, x, -52.6, x === 2.0);

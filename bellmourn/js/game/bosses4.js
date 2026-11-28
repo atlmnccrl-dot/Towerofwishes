@@ -14,6 +14,7 @@ import { BOSSES2, BOSS_AI2, free, adds, countOf, roarPause, row, around, combo, 
 import { FOES } from './defs.js';
 import { UNITS } from './units.js';
 import { ASCENDED5, ENTRANCES5 } from './bosses5.js';
+import { SITE } from './entrances.js';
 import { interlude } from './interlude.js'; // the bosses leave the fight a while (Isaac-style) and come back changed // the five new bosses' Ascended forms and entrances (merged at the end)
 
 const deg = (d) => (d * Math.PI) / 180;
@@ -679,7 +680,7 @@ export const ENTRANCES = {
   // bricked-up door of the gaol-house shudders under three blows from inside, then bursts: its blocks fly across the
   // square and he charges out of the dark, across the cobbles, and skids to a stop where he fights; he turns on the
   // warden and roars. Anywhere else (an echo of him in another arena) a wall stands where he comes through.
-  gaoler: { kind: 'wall', dur: 5.2, ownRoar: true,
+  gaoler: { kind: 'wall', dur: 5.2, ownRoar: true, nameAt: 3.85,
     // skipped, or over: the door is broken all the same
     finish(w, e) { if (e.entry) w.emit('breach', { mark: e.entry.mark, burst: true, quiet: true }); },
     cam(t, e) {
@@ -848,10 +849,12 @@ export const ENTRANCES = {
     if (t >= 3.6) once(st, 'eyes', () => { w.emit('shake', { amt: 0.8 }); F((fx) => fx.shockRing(st.home.x, st.home.z, 8, [3, 2.6, 1.4], 0.7)); });
   } },
 };
-export function bossEntrance(type) {
-  const E = ENTRANCES[type]; if (!E) return null;
+// In its own arena a boss comes in through what stands there (entrances.js SITE: the level's boss.entries[type],
+// handed to the boss as e.entry); anywhere else, the plain entrance of the table above.
+export function bossEntrance(type, e = null) {
+  const E = (e && e.entry && SITE[type]) || ENTRANCES[type]; if (!E) return null;
   return {
-    kind: E.kind, dur: E.dur, cam: E.cam || null, ownRoar: !!E.ownRoar,
+    kind: E.kind, dur: E.dur, cam: E.cam || null, ownRoar: !!E.ownRoar, nameAt: E.nameAt,
     step(w, e, t, fx) {
       let st = e.ai.entr;
       if (!st || t < st.last - 0.001) {

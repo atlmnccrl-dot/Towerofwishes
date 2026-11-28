@@ -3,6 +3,7 @@
 // effigies, the crypt chapel, and the Ossuary, where the Ossuary Knight keeps the names of the dead.
 // Underground: no rain, the vault lost in the dark above the tall far walls, moonlight only where the
 // street grates far overhead let it fall.
+import { boneGather } from '../props/sites.js';
 import * as P from '../props/undercroft.js';
 import { VARIANTS } from '../../game/variants.js';
 
@@ -64,7 +65,9 @@ export default {
         { foes: [{ t: 'chanter', x: -12.5, z: -19.8 }, { t: 'hound', x: -16.2, z: -11.2 }, { t: 'hound', x: -8.9, z: -11.6 }, { t: 'hushed', x: -16, z: -20.4 }] },
       ] },
   ],
-  boss: { type: 'ossuary', x: 11.4, z: -27, face: -0.96, zone: [2.2, -35.4, 20.6, -18.4], gates: ['ossuaryGate'], opens: ['exitGate', 'ossuaryGate'] },
+  // entries: each boss's own way into this arena (game/entrances.js, props/sites.js)
+  boss: { type: 'ossuary', x: 11.4, z: -27, face: -0.96, zone: [2.2, -35.4, 20.6, -18.4], gates: ['ossuaryGate'], opens: ['exitGate', 'ossuaryGate'],
+    entries: { ossuary: { mark: 'boneGather', shrine: [6.4, 2.2, -36.6] }, hollowmother: { corona: 8.2 } } },
   exit: { zone: [15.3, -41.2, 17.5, -38.2], to: 'foundry', requires: 'boss' },
   build(K, ctx) {
     const W = K.M;
@@ -192,6 +195,8 @@ export default {
     P.skullShrine(ctx, 6.4, -37, 2.8);
     P.nameRing(ctx, 11.4, -26.3, 6);
     P.boneCorona(ctx, 11.4, 8.2, -26.3, 3.4); // the landmark: the corona of bones hung over the ring of names
+    ctx.marks.boneGather = boneGather(ctx, K, { x: 11.4, z: -27, shrine: [6.4, 2.2, -36.6], // the Ossuary Knight: every bone in the hall comes to the ring
+      sources: [[8, 0.4, -36.2], [1.6, 0.4, -30.6], [21, 0.4, -22], [14.6, 0.4, -16.6], [1.9, 0.9, -35.9], [21.2, 0.9, -36], [11.4 + 3.2, 8.0, -26.3], [11.4 - 3.2, 8.0, -26.3], [11.4, 8.0, -26.3 + 3.2], [11.4, 8.0, -26.3 - 3.2]] });
     P.grateLight(ctx, 11.4, -26.3, 4.2);
     for (const [x, z, o] of [[2.8, -35, {}], [11.4, -35, {}], [20, -35, {}], [2.8, -26.3, {}], [2.8, -17.6, {}], [20, -26.3, { broken: 2 }], [11.4, -17.6, { broken: 1.6 }], [20, -17.6, { broken: 1 }]]) P.bonePillar(ctx, x, z, o);
     P.candles(ctx, 3.6, 0.02, -34.2, { n: 5, spread: 0.25, light: true, intensity: 2.8, dist: 6 });
