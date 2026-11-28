@@ -72,7 +72,8 @@ const HELPER = `(() => {
   fs.mkdirSync(outDir, { recursive: true });
   const name = takeName; const vid = path.join(outDir, name + '.video.mp4'), wavF = path.join(outDir, name + '.pcm'), fin = path.join(outDir, name + '.mp4');
   if (fs.existsSync(fin)) { console.log(name + ': already recorded'); return; }
-  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+  // GPU=1: use the machine's graphics card (far faster; this cloud box has none, so the default is the software renderer)
+  const b = await chromium.launch({ args: process.env.GPU === '1' ? ['--use-gl=angle', '--ignore-gpu-blocklist', '--enable-gpu', '--autoplay-policy=no-user-gesture-required'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
   const p = await b.newPage({ viewport: { width: shot.w, height: shot.h }, deviceScaleFactor: 1 });
   const errs = []; p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await p.addInitScript(INIT);
