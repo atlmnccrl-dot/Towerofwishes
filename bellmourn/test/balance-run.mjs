@@ -36,7 +36,8 @@ async function one(browser, i) {
   await p.waitForFunction(() => window.BM && BM.ready, null, { timeout: 180000 });
   const t0 = Date.now(); let res = null; let lastKey = ''; let lastT = Date.now();
   while (Date.now() - t0 < MAXMIN * 60000) {
-    const s = await p.evaluate(() => { const g = BM.game, r = g.run; return { done: g.autoRunsDone | 0, sum: g.lastSummary ? { outcome: g.lastSummary.outcome, act: g.lastSummary.act, areas: g.lastSummary.areas, bosses: g.lastSummary.bosses, depth: g.lastSummary.depth, shards: g.lastSummary.shards, list: (g.lastSummary.stats && g.lastSummary.stats.bosses) || [] } : null, key: g.state + (r ? r.at + ':' + r.act : '') + (g.bossState || ''), area: g.levelId, hp: g.world && g.world.hero ? Math.round(g.world.hero.hp) : 0 }; });
+    // the key: fights won and the boss's health count as progress, so a long area is not a stuck one
+    const s = await p.evaluate(() => { const g = BM.game, r = g.run; return { done: g.autoRunsDone | 0, sum: g.lastSummary ? { outcome: g.lastSummary.outcome, act: g.lastSummary.act, areas: g.lastSummary.areas, bosses: g.lastSummary.bosses, depth: g.lastSummary.depth, shards: g.lastSummary.shards, list: (g.lastSummary.stats && g.lastSummary.stats.bosses) || [] } : null, key: g.state + (r ? r.at + ':' + r.act : '') + (g.bossState || '') + ':' + (g.encs || []).map((e) => e.state[0] + e.wave).join('') + (g.boss && !g.boss.dead ? ':' + Math.round(g.boss.hp / 50) : ''), area: g.levelId, hp: g.world && g.world.hero ? Math.round(g.world.hero.hp) : 0 }; });
     if (s.done >= 1 && s.sum) { res = s.sum; break; }
     if (s.key !== lastKey) { lastKey = s.key; lastT = Date.now(); }
     if (Date.now() - lastT > 5 * 60000) { res = { outcome: 'stuck', at: s.key, area: s.area }; break; }
