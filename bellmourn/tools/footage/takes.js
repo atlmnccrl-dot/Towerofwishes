@@ -60,6 +60,10 @@ const runStart = { ...L, query: 'auto=3&speed=1&hero=warden', max: 110, warm: 0,
 
 const T = {
   test: { ...L, query: 'level=gate&hero=warden', max: 5.1, warm: 1.5, setup: async (T) => { await T.bot(1, 7); } },
+  // the boon offering: the lights kindle round the warden, each is looked at in turn, one is taken
+  'boon-offering': { ...L, query: 'level=market&hero=warden&god=1&seed=5', max: 7, warm: 1, tail: 0.3,
+    setup: (T) => { const g = T.G(); g.card = null; g.autoFilm = true; if (g.run) g.run.rerolls = 2; },
+    pre: (T, t, k) => { const g = T.G(); if (k === 20) g.offerBoon('fight', () => {}); const s = g.screen; if (!s || !s.choose) return; if (k === 120) s.choose(0); if (k === 175) s.choose(1); if (k === 230) s.choose(2); if (k === 290) s.take(2); } },
   // other cinematic sequences
   'title-screen': { ...L, query: '', max: 12, warm: 0 },
   'route-map': { ...L, query: 'level=map&hero=warden', max: 16, warm: 0, setup: async (T) => { await T.autoplay(3); const g = T.G(); g.autoFilm = true; g.autoPace = 7; } },

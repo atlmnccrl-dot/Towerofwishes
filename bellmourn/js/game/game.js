@@ -466,7 +466,9 @@ export class Game {
     if (n === 'SelectScreen') { const ids = (this.meta.unlocked || []).filter((id) => HEROES[id]); h.choose(this.autoHero && ids.includes(this.autoHero) ? this.autoHero : ids[(this.meta.runs | 0) % ids.length]); }
     else if (n === 'TalentScreen') { const av = availableTalents(this.meta, d.hero).filter((t) => !t.locked); if (av.length && !masteryOf(this.meta, d.hero).talents.length) h.pick(av[0].id); h.start(); }
     else if (n === 'MapScreen') { const nx = nextNodes(run); if (!nx.length) return; const want = (k) => nx.find((x) => x.kind === k); const low = run.hp !== null && run.maxHp && run.hp < run.maxHp * 0.5; const pick = (low && (want('shrine') || want('merchant'))) || want('quest') || want('area') || want('boss') || want('event') || want('shrine') || want('merchant') || nx[0]; h.pick(pick.id); }
-    else if (n === 'BoonScreen') { const o = (d.offers || []).slice().sort((a, b) => rarN(b.rarity) - rarN(a.rarity))[0]; if (o) h.pick(o.id); else if (h.skip) h.skip(); }
+    else if (n === 'BoonScreen') { const o = (d.offers || []).slice().sort((a, b) => rarN(b.rarity) - rarN(a.rarity))[0]; const scr = this.screen;
+      if (o && this.autoFilm && scr && scr.take && scr.offers && scr.phase) { if (scr.phase === 'idle') scr.take(Math.max(0, scr.offers.findIndex((x) => x.id === o.id))); } // footage: taken as a player takes it, so its light is seen landing
+      else if (o) h.pick(o.id); else if (h.skip) h.skip(); }
     else if (n === 'EventScreen') { const ch = (d.event && d.event.choices) || []; let best = 0, bs = -1e9; ch.forEach((c, i) => { if (c.disabled) return; const cost = c.cost || {}; const hpLeft = run && run.hp !== null ? run.hp - (cost.hp || 0) : 99; const ok = (!cost.embers || run.embers >= cost.embers) && (!cost.tonic || run.tonics >= cost.tonic) && hpLeft > (run ? run.maxHp * 0.3 : 0); const s = (ok ? 10 : -10) - i * 0.1 + (c.risk ? -1 : 0); if (s > bs) { bs = s; best = i; } }); h.choose(best); }
     else if (n === 'ShrineScreen') this.autoShrine();
     else if (n === 'MerchantScreen') { const st = d.stock || []; const cand = st.filter((it) => it.price <= run.embers && !(run.bought || []).includes(it.id) && !(it.kind === 'tonic' && run.tonics >= this.maxTonics())); const pick = cand.find((it) => it.kind === 'heal' && run.hp < run.maxHp * 0.6) || cand.find((it) => it.kind === 'relic') || cand.find((it) => it.kind === 'boon') || cand.find((it) => it.kind === 'weapon'); if (pick && (this.autoBuys = (this.autoBuys | 0) + 1) < 4) h.buy(pick); else { this.autoBuys = 0; h.leave(); } }
@@ -1573,6 +1575,8 @@ export class Game {
       if (C.on) tView = [C.y, C.p];
       // the tutorial duel runs its own camera (close on the two of them, the gate at the end)
       const tc = this.tutorial && this.tutorial.camera && (this.state === 'play' || this.state === 'screen') ? this.tutorial.camera() : null; if (tc) { target = tc.target; zt = tc.zoom; tView = tc.view || null; if (tc.snap) { this.camFocus.copy(target); this.zoom = zt; } }
+      // a screen that stages itself in the world (the boon offering) points the camera; the warden breathes on
+      const sc = this.state === 'screen' && this.screen && this.screen.worldCam ? this.screen.worldCam(dt) : null; if (sc && !tc) { target = sc.target; zt = sc.zoom; h.animT += dt; }
       this.view.update(w, dt);
     }
     if (target && !this.debugCamHold && this.state !== 'cutscene') this.camFocus.lerp(target, Math.min(1, dt * (this.state === 'play' ? 6 : (this.inHaven ? 2 : (this.levelId === 'map' ? 3.2 : (this.state === 'bossIntro' ? 5 : 2.5))))));

@@ -130,7 +130,7 @@ window.SH_READY = true;
       await step(1.2); await shot('boon-2-idle');
       if (touch) { await tap('card1'); await step(0.2); } else { await hover('card1'); await step(0.2); }
       await shot('boon-3-selected'); await minTarget('boon');
-      if (touch) await tap('take1'); else await tap('card1');
+      if (touch) await tap('take'); else await tap('card1'); // touch: the light was chosen by the first tap, TAKE takes it
       await step(0.25); await shot('boon-4-picked'); await step(0.8);
       const c = await calls(); const want1 = await p.evaluate(() => SH.scr.offers[1].id); check(c.includes('pick:' + want1), dev.tag + ' boon pick handler: ' + c.join(' '));
       await open('boon'); await step(1.6); await tap('reroll'); await step(0.2); await shot('boon-5-reroll'); await step(0.6);
