@@ -31,9 +31,9 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
       - name: Web layer
         run: |
-          pip install --quiet pillow numpy
+          python3 -m pip install --quiet --user pillow numpy || python3 -m pip install --quiet --break-system-packages pillow numpy
           cd vesper/app && npm ci --no-audit --no-fund
-          python3 -I ../tools_build.py --app
+          python3 ../tools_build.py --app
           npx cap sync android
           node configure.js
       - name: Gradle build
