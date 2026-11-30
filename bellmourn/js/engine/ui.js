@@ -16,6 +16,8 @@ const G = {
   '-': [0, 0, 0, 14, 0, 0, 0], ':': [0, 12, 12, 0, 12, 12, 0], '/': [1, 1, 2, 4, 8, 16, 16], '(': [2, 4, 8, 8, 8, 4, 2], ')': [8, 4, 2, 2, 2, 4, 8], '+': [0, 4, 4, 31, 4, 4, 0],
   '%': [24, 25, 2, 4, 8, 19, 3], '&': [12, 18, 20, 8, 21, 18, 13], '>': [8, 4, 2, 1, 2, 4, 8], '<': [2, 4, 8, 16, 8, 4, 2], ' ': [0, 0, 0, 0, 0, 0, 0], '*': [0, 4, 21, 14, 21, 4, 0],
   '=': [0, 0, 31, 0, 31, 0, 0], '[': [14, 8, 8, 8, 8, 8, 14], ']': [14, 2, 2, 2, 2, 2, 14], '—': [0, 0, 0, 31, 0, 0, 0], '#': [10, 10, 31, 10, 31, 10, 10],
+  // currency signs (store prices, localised by Google Play)
+  '_': [0, 0, 0, 0, 0, 0, 31], '$': [4, 15, 20, 14, 5, 30, 4], '€': [7, 8, 30, 8, 30, 8, 7], '£': [6, 9, 8, 28, 8, 8, 31], '¥': [17, 10, 4, 31, 4, 31, 4], '₹': [31, 2, 31, 2, 28, 4, 2], '₩': [17, 17, 21, 31, 21, 10, 10], '\u00a0': [0, 0, 0, 0, 0, 0, 0], '\u202f': [0, 0, 0, 0, 0, 0, 0],
 };
 
 // three-letter codes for the abilities on badges and buttons
@@ -26,6 +28,8 @@ export const abbr = (id) => (ABILITIES[id] && ABILITIES[id].short) || ABBR[id] |
 export const COL = { text: '#d8cfbc', dim: '#8a8478', red: '#c8242a', blood: '#8a1418', gold: '#e8b860', ember: '#ff9a40', ice: '#9cc8e8', dark: '#0a0c10', panel: 'rgba(8,10,14,0.82)', white: '#f2ece0' };
 
 const cache = new Map();
+// can the pixel font draw this text (after upper-casing)? A store price in a script it lacks falls back (store.js)
+export function fontHas(text) { for (const ch of String(text).toUpperCase()) if (!G[ch]) return false; return true; }
 function glyphCanvas(text, color, shadow) {
   const k = text + '|' + color + '|' + shadow; if (cache.has(k)) return cache.get(k);
   const s = text.toUpperCase(); const w = Math.max(1, s.length * 6 - 1 + (shadow ? 1 : 0)), h = 7 + (shadow ? 1 : 0);

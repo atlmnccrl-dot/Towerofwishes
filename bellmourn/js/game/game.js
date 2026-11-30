@@ -35,12 +35,20 @@ import { Duel } from './tutorial.js';
 import { buildMapScene } from '../world/mapscene.js';
 import { WEAPON_FX } from '../actors/arms.js';
 import { Haven } from './haven.js';
+import { Platform } from '../platform/index.js';
+import { rewardedOffer } from '../platform/policy.js';
+import { ADS } from '../platform/config.js';
+import { wornLook, looksFor } from './looks.js';
+import { productById, regaliaProduct } from '../platform/catalog.js';
+import { challengeUnlocks, CHALLENGES } from './challenges.js';
+import { masteryLevel } from './run.js';
 import { buildHaven } from '../world/haven.js';
 
 const QUALITY = [{ label: 'SHARP', h: 200 }, { label: 'BALANCED', h: 175 }, { label: 'FAST', h: 150 }];
 const BUTTONS = [1.15, 1.3, 1.5]; // touch button sizes (ui.touchScale)
 const BUTTON_LABEL = { 1.15: 'SMALL', 1.3: 'MEDIUM', 1.5: 'LARGE' };
 const ABILITY_MODES = [{ id: 'attack', label: 'ON ATTACK' }, { id: 'auto', label: 'AUTO' }];
+const PRIVACY_URL = ''; // the game's privacy policy (a public web page): set it before the store listing goes public
 const SAVE_KEY = 'bellmourn.save.v2', SET_KEY = 'bellmourn.settings.v1', META_KEY = 'bellmourn.meta.v3', RUN_KEY = 'bellmourn.run.v3';
 function load(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
 function store(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* private mode */ } }
@@ -184,7 +192,18 @@ export class Game {
     const base = heroStats(statSave(run.hero === id ? run : { ...run, hero: id }, this.meta), id);
     const s = applyRunStats(base, run.hero === id ? run : { ...run, hero: id, talents: [] }, this.meta);
     const bm = opt('boons', 'boonMods'); if (bm && this.run && run.hero === id) { try { s.boons = bm(this.run); } catch (e) { console.error('bellmourn: boonMods', e); } }
+    s.lookId = this.previewLook && this.previewLook.hero === id ? this.previewLook.id : this.lookOf(id); // the wardrobe (looks.js)
     return s;
+  }
+  // the wardrobe: the colours the challenges have given a warden, and the look they wear (owned, else their own)
+  freeLooks(heroId) { try { return (challengeUnlocks(this.meta).colours || {})[heroId] || []; } catch (e) { return []; } }
+  owns(ent) { return !!(Platform.store && Platform.store.owns(ent)); }
+  lookOf(heroId) { return wornLook(heroId, (this.meta.looks || {})[heroId], this.freeLooks(heroId), (e) => this.owns(e)); }
+  setLook(heroId, lookId) { this.meta.looks = { ...(this.meta.looks || {}), [heroId]: lookId }; this.persistMeta(); }
+  // what the store owns changed (a purchase, a restore, a refund): the warden on screen is dressed again
+  onPlatformChange() {
+    const w = this.world, h = w && w.hero; if (!h || !h.stats) return; const want = this.heroStats(h.heroId).lookId; if (h.stats.lookId === want) return;
+    if (this.state === 'play' && this.run) this.refreshHero(); else if (this.levelId === 'gate') this.titleScene(h.heroId, w.ents.length <= 1);
   }
   // a run-shaped stand-in for the title and the select screen (no run in progress)
   titleRun(heroId) { const id = heroId || (this.meta && this.meta.lastHero) || 'warden'; return { hero: HEROES[id] ? id : 'warden', tier: 0, talents: [], boons: [], echoes: [], relics: [], curses: [], weapon: null, flags: {}, embers: 0, mercy: 0 }; }
@@ -505,10 +524,12 @@ export class Game {
   title(dt, inp) {
     this.sound.setMusic('title');
     // PROPOSAL: the title's items
-    this.titleItems = [this.run ? { label: 'CONTINUE RUN', id: 'cont' } : null, { label: 'NEW RUN', id: 'new' },  { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, { label: 'CREDITS', id: 'credits' }].filter(Boolean);
+    this.titleItems = [this.run ? { label: 'CONTINUE RUN', id: 'cont' } : null, { label: 'NEW RUN', id: 'new' },  { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, Platform.mode !== 'none' ? { label: 'SHOP', id: 'shop' } : null, { label: 'CREDITS', id: 'credits' }, Platform.dev.on ? { label: 'DEVELOPER', id: 'dev' } : null].filter(Boolean);
     const p = this.menuInput(inp, this.titleItems);
     if (p >= 0) {
       const id = this.titleItems[p].id;
+      if (id === 'shop') { this.openShop(); return; }
+      if (id === 'dev') { this.openDev(); return; }
       if (id === 'new') { if (this.run) { this.finishRun('quit', () => this.newRunFlow()); return; } this.newRunFlow(); }
       else if (id === 'cont') this.resumeRun();
       else { this.back = 'title'; this.go(id); }
@@ -541,10 +562,33 @@ export class Game {
     const meta = this.meta;
     this.openScreen('SelectScreen', { meta }, {
       choose: (heroId) => { if (!HEROES[heroId] || !(meta.unlocked || []).includes(heroId)) { this.sound.play('ui'); return; } this.sound.play('uiOk'); meta.lastHero = heroId; this.persistMeta(); this.talentFlow(heroId); },
-      preview: (heroId) => { if (HEROES[heroId] && this.world && this.levelId === 'gate' && (!this.world.hero || this.world.hero.heroId !== heroId || this.world.ents.length > 1)) this.titleScene(heroId, true); },
+      preview: (heroId) => { if (HEROES[heroId] && this.world && this.levelId === 'gate' && (!this.world.hero || this.world.hero.heroId !== heroId || this.world.ents.length > 1 || this.world.hero.stats.lookId !== this.lookOf(heroId))) this.titleScene(heroId, true); },
+      // the wardrobe: a warden's looks (their own, the challenge colours, the regalia), worn here for every run
+      looks: (heroId) => looksFor(heroId, this.freeLooks(heroId), (e) => this.owns(e)).map((L) => ({ ...L, product: L.premium ? regaliaProduct(heroId) : null, worn: this.lookOf(heroId) === L.id, challenge: L.premium ? null : ((CHALLENGES.find((c) => c.reward && c.reward.colour && c.reward.colour.hero === heroId && c.reward.colour.id === L.id) || {}).title || null) })),
+      wear: (heroId, lookId) => { this.setLook(heroId, lookId); if (this.world && this.levelId === 'gate') this.titleScene(heroId, true); },
+      shop: Platform.mode !== 'none' ? (productId) => this.openShop(productId, () => this.newRunFlow()) : null,
       challenges: () => this.openScreen('ChallengesScreen', { meta }, { back: () => this.newRunFlow() }),
       codex: () => this.openScreen('CodexScreen', { meta }, { back: () => this.newRunFlow() }),
       back: () => { this.closeScreen(); if (this.levelId === 'gate' && this.world) this.titleScene(); this.go('title'); },
+    });
+  }
+  // the shop (js/ui/store.js), from the title: the warden at the gate wears what is looked at
+  openShop(focus = null, onBack = null) {
+    const back = () => { this.previewLook = null; if (onBack) { onBack(); return; } this.closeScreen(); if (this.levelId === 'gate' && this.world) this.titleScene(); this.go('title'); };
+    this.openScreen('StoreScreen', { platform: Platform, focus }, {
+      preview: (heroId, lookId) => { this.previewLook = lookId ? { hero: heroId, id: lookId } : null; if (HEROES[heroId] && this.world && this.levelId === 'gate') this.titleScene(heroId, true); },
+      buy: async (id) => { const r = await Platform.store.buy(id); if (r.status === 'purchased') { const p = productById(id); if (p && p.hero && p.look) this.setLook(p.hero, p.look); } return r; },
+      restore: () => Platform.store.restore(),
+      wear: (heroId, lookId) => this.setLook(heroId, lookId),
+      back,
+    });
+  }
+  // the developer tools (js/ui/dev.js): developer builds only
+  openDev() {
+    if (!Platform.dev.on) return;
+    this.openScreen('DevScreen', { platform: Platform }, {
+      back: () => { this.closeScreen(); this.go('title'); },
+      jump: (levelId, boss) => { try { this.persist(); } catch (e) { /* */ } location.href = 'index.html?level=' + levelId + '&god=1&hero=' + (this.meta.lastHero || 'warden') + (boss ? '&boss=1' : ''); },
     });
   }
   // the Bell Tower: what the shards build for every run to come. From the title, the select screen and the end
@@ -769,10 +813,14 @@ export class Game {
       },
       reroll: () => {
         if ((run.rerolls | 0) <= 0) { this.sound.play('ui'); return false; }
-        run.rerolls--; this.rerollN++; roll(); this.sound.play('uiOk'); if (this.screen && this.screen.open) this.screen.open({ run, offers }, handlers); this.screenData = { run, offers }; return true;
+        run.rerolls--; this.rerollN++; roll(); this.sound.play('uiOk'); if (this.screen && this.screen.open) this.screen.open(data(), handlers); this.screenData = data(); return true;
       },
+      // a rewarded ad for one more reroll (once an offer): true when it was earned (the screen then rerolls)
+      adReroll: async () => { const r = await Platform.ads.showRewarded('boonReroll'); if (!r.ok) { this.ui.toast(r.reason === 'not-ready' ? 'THE AD IS STILL ON ITS WAY' : 'NO AD COULD BE SHOWN', { color: COL.dim, life: 1.6 }); return false; } adUsed++; run.rerolls = (run.rerolls | 0) + 1; return true; }, // PROPOSAL
     };
-    this.openScreen('BoonScreen', { run, offers, source }, handlers);
+    let adUsed = 0; const data = () => ({ run, offers, source, adReroll: () => !this.auto && rewardedOffer('boonReroll', adUsed) && Platform.ads.offerable() }); // asked each frame (consent may answer late)
+    if (Platform.ads.offerable()) Platform.ads.preload('rewarded');
+    this.openScreen('BoonScreen', data(), handlers);
   }
   maxTonics() { const h = this.world && this.world.hero; return h && h.stats ? h.stats.maxTonics : this.heroStats().maxTonics; }
 
@@ -907,7 +955,18 @@ export class Game {
     this.autoRunsDone = (this.autoRunsDone | 0) + 1; this.lastSummary = summary;
     if (outcome === 'quit' && then) { then(); return; }
     this.r.post.desat = 0; this.r.post.dawn = 0;
-    this.openScreen('SummaryScreen', { summary, meta: this.meta }, { done: () => { this.closeScreen(); this.toTitle(); } });
+    try { Platform.ads.runFinished(outcome); } catch (e) { /* */ }
+    // the optional double: the whole run's mastery experience again, for a rewarded ad (once, on this summary)
+    const runXp = (summary.masteryXp | 0) + (run.xpGiven | 0); const hero = run.hero; let doubled = false;
+    const adDouble = () => !doubled && runXp > 0 && !this.auto && rewardedOffer('masteryDouble', 0) && Platform.ads.offerable(); // asked each frame
+    if (adDouble()) Platform.ads.preload('rewarded');
+    this.openScreen('SummaryScreen', { summary, meta: this.meta, adDouble, runXp }, {
+      done: async () => { this.closeScreen(); this.go('loading'); this.r.post.fade = 1; try { await Platform.ads.maybeInterstitial(); } catch (e) { /* */ } this.toTitle(); },
+      adDouble: async () => {
+        if (doubled) return 0; const r = await Platform.ads.showRewarded('masteryDouble'); if (!r.ok) { this.ui.toast(r.reason === 'not-ready' ? 'THE AD IS STILL ON ITS WAY' : 'NO AD COULD BE SHOWN', { color: COL.dim, life: 1.6 }); return 0; } // PROPOSAL
+        doubled = true; const m = this.meta.mastery[hero] = this.meta.mastery[hero] || { xp: 0, level: 0, talents: [] }; m.xp = (m.xp | 0) + runXp; m.level = masteryLevel(m.xp); this.persistMeta(); return runXp;
+      },
+    });
   }
   async toTitle() { this.token++; this.timers = []; this.leaveHaven(); this.go('loading'); await this.loadLevel('gate', { fromStart: true }); this.titleScene(); this.go('title'); }
 
@@ -1063,7 +1122,11 @@ export class Game {
   settingsMenu(dt, inp) {
     const s = this.settings;
     this.setItems = [{ label: 'SOUND', value: s.sound ? 'ON' : 'OFF' }, { label: 'MUSIC', value: String(Math.round(s.music * 10)) }, { label: 'SCREEN SHAKE', value: s.shake ? 'ON' : 'OFF' }, { label: 'PIXELS', value: QUALITY[s.quality || 0].label },
-      { label: 'BUTTONS', value: BUTTON_LABEL[s.touchScale] || 'MEDIUM' }, { label: 'ABILITIES', value: (ABILITY_MODES.find((m) => m.id === s.abilityMode) || ABILITY_MODES[0]).label }, { label: 'BACK' }];
+      { label: 'BUTTONS', value: BUTTON_LABEL[s.touchScale] || 'MEDIUM' }, { label: 'ABILITIES', value: (ABILITY_MODES.find((m) => m.id === s.abilityMode) || ABILITY_MODES[0]).label },
+      // the store and privacy (Android): restore what was bought; the consent choices, where the law asks for them
+      Platform.native ? { label: 'RESTORE PURCHASES', id: 'restore', value: this.restoring ? '...' : '' } : null, Platform.privacyRequired() ? { label: 'PRIVACY OPTIONS', id: 'privacy', value: '' } : null,
+      PRIVACY_URL ? { label: 'PRIVACY POLICY', id: 'policy', value: '' } : null, { label: 'BACK' }].filter(Boolean); // PROPOSAL
+    const extra = this.setItems.filter((it) => it.id);
     const n = this.setItems.length; let pick = -1, side = inp.left ? -1 : (inp.right ? 1 : 0);
     if (inp.up) { this.sel = (this.sel + n - 1) % n; this.sound.play('ui'); }
     if (inp.down) { this.sel = (this.sel + 1) % n; this.sound.play('ui'); }
@@ -1072,6 +1135,11 @@ export class Game {
     if (pick < 0 && side && this.sel < n - 1) pick = this.sel;
     if (pick < 0) { if (inp.back) this.go(this.back || 'title'); return; }
     const d = side || 1; this.sound.play(pick === n - 1 ? 'ui' : 'uiOk');
+    const it = this.setItems[pick];
+    if (it && it.id === 'restore') { if (!this.restoring) { this.restoring = true; Platform.store.restore().then((r) => { this.restoring = false; this.ui.toast(r.ok ? (r.owned.length ? 'PURCHASES RESTORED' : 'NOTHING TO RESTORE ON THIS ACCOUNT') : 'THE STORE DID NOT ANSWER. TRY AGAIN LATER', { color: r.ok ? COL.gold : COL.dim, life: 2.4 }); }); } return; } // PROPOSAL
+    if (it && it.id === 'privacy') { Platform.showPrivacyOptions(); return; }
+    if (it && it.id === 'policy') { Platform.openUrl(PRIVACY_URL); return; }
+    if (extra.includes(it)) return;
     if (pick === 0) { s.sound = !s.sound; this.sound.setEnabled(s.sound); }
     if (pick === 1) { const was = s.music; s.music = side ? Math.max(0, Math.min(1, was + d * 0.1)) : (was >= 0.95 ? 0 : was + 0.1); s.music = Math.round(s.music * 10) / 10; this.sound.setMusicVol(s.music); }
     if (pick === 2) s.shake = !s.shake;
@@ -1102,14 +1170,36 @@ export class Game {
 
   // Death ends the run: a moment of silence, then the summary.
   dead(dt, inp) {
+    if (this.adBusy) return; // an ad is up (the revive): the world waits
     this.world.update(dt * 0.35, NO_INPUT); this.handleEvents(this.world.drain());
     this.r.post.desat = Math.min(0.85, this.stateT * 0.5);
     if (this.stateT > 1.0 && !this.deathSlow) { this.deathSlow = true; this.sound.setMusic('none'); }
+    // the optional revive (a rewarded ad): offered once a run; the run waits for the choice instead of ending by itself
+    this.reviveItems = this.reviveOffered() ? [{ label: Platform.ads.ready('rewarded') ? 'RISE AGAIN  (WATCH AN AD)' : 'RISE AGAIN  (AD LOADING...)', id: 'revive' }, { label: 'END THE RUN', id: 'end' }] : null; // PROPOSAL
+    if (this.reviveItems) {
+      if (this.stateT < 1.6) return; if (!this.reviveShown) { this.reviveShown = true; this.sel = 0; Platform.ads.preload('rewarded'); }
+      const p = this.menuInput(inp, this.reviveItems); if (p < 0) return;
+      if (this.reviveItems[p].id === 'revive') { this.adRevive(); return; }
+      this.deathSlow = false; this.reviveShown = false; this.r.post.desat = 0; this.finishRun('death'); return;
+    }
     if (this.stateT > 3.6 || (this.stateT > 1.6 && (inp.confirm || inp.taps.length))) {
       this.deathSlow = false; this.r.post.desat = 0;
       if (this.duelOn) { const h = this.world.hero; h.dead = false; h.hp = h.maxHp; h.state = 'idle'; h.anim = 'idle'; this.go('play'); return; } // the tutorial duel cannot be lost
       this.finishRun('death');
     }
+  }
+  // the revive ad: once a run, when an ad can be had at all (not in the tutorial duel, not in a browser)
+  reviveOffered() { const run = this.run; return !!(run && !this.duelOn && !this.auto && rewardedOffer('revive', run.adRevives | 0) && Platform.ads && Platform.ads.offerable()); }
+  async adRevive() {
+    if (!Platform.ads.ready('rewarded')) { Platform.ads.preload('rewarded'); this.ui.toast('THE AD IS STILL ON ITS WAY. A MOMENT...', { color: COL.dim, life: 1.6 }); return; } // PROPOSAL
+    this.adBusy = true; const r = await Platform.ads.showRewarded('revive'); this.adBusy = false;
+    if (!r.ok || this.state !== 'dead' || !this.run) { if (!r.ok) this.ui.toast(r.reason === 'closed-early' ? 'THE BELL STAYS SILENT' : 'NO AD COULD BE SHOWN', { color: COL.dim, life: 1.8 }); return; } // PROPOSAL
+    // the reward: rise where you fell, at half health, with a moment's grace and the foes thrown back
+    const run = this.run; run.adRevives = (run.adRevives | 0) + 1; this.persist();
+    const h = this.world.hero; h.dead = false; h.deadT = 0; h.hp = Math.max(1, Math.round(h.maxHp * ADS.rewarded.revive.hpFrac)); h.state = 'idle'; h.anim = 'idle'; h.iframes = 2.5;
+    for (const f of this.world.ents) if (f.team === 'foe' && !f.dead) { const dx = f.x - h.x, dz = f.z - h.z, d = Math.hypot(dx, dz) || 1; if (d < 5) { f.vx = (f.vx || 0) + dx / d * 9; f.vz = (f.vz || 0) + dz / d * 9; } }
+    this.deathSlow = false; this.reviveShown = false; this.r.post.desat = 0; this.sound.play('bigBell'); this.fx.shockRing(h.x, h.z, 5, [3, 2.6, 1.6], 0.7); this.fx.embers(h.x, 1, h.z, 50, [3, 2.6, 1.6]);
+    this.ui.toast('THE BELL GIVES YOU BACK', { color: COL.gold, big: true, life: 2.5 }); this.sound.setMusic(this.boss && !this.boss.dead ? 'boss' : 'combat'); this.go('play'); // PROPOSAL
   }
 
   // ------------------------------------------------------------------ play
@@ -1525,7 +1615,7 @@ export class Game {
   renderFrame(dt) {
     const r = this.r, w = this.world;
     let target = null; let zt = 1; let tView = null; // tView: the tutorial's camera angle [yaw, pitch] in degrees, in its cinematic beats
-    const titleish = this.state === 'title' || (this.state === 'screen' && !this.run && this.levelId === 'gate') || (this.state === 'controls' || this.state === 'settings') && this.back === 'title' || (this.state === 'credits' && this.back === 'title') || (this.state === 'story' && (this.storyNext === 'prologue' || this.storyNext === 'gate'));
+    const titleish = this.state === 'title' || (this.state === 'screen' && (!this.run || this.screenName === 'StoreScreen' || this.screenName === 'DevScreen') && this.levelId === 'gate') || (this.state === 'controls' || this.state === 'settings') && this.back === 'title' || (this.state === 'credits' && this.back === 'title') || (this.state === 'story' && (this.storyNext === 'prologue' || this.storyNext === 'gate'));
     if (this.state === 'cutscene' && this.cut) {
       // a scene runs the camera; its puppets are drawn with the world (which stands still, breathing)
       const cs = this.cut; target = cs.camPos.clone(); zt = cs.zoom; this.camFocus.copy(target); this.zoom = zt;
@@ -1535,6 +1625,7 @@ export class Game {
       this.titleCam = (this.titleCam || 0) + dt; target = new THREE.Vector3(-0.8 + Math.sin(this.titleCam * 0.12) * 0.8, 0, -1.6 + Math.cos(this.titleCam * 0.1) * 0.5);
       // the select screen: close and low on the warden standing at the gate, turning slowly round them
       if (this.screenName === 'SelectScreen' && w && w.hero) { const h = w.hero; target = new THREE.Vector3(h.x, 0.95, h.z); zt = 2.9; tView = [45 + Math.sin(this.titleCam * 0.35) * 14, 16]; }
+      if (this.screenName === 'StoreScreen' && w && w.hero) { const h = w.hero; target = new THREE.Vector3(h.x, 0.95, h.z).addScaledVector(r.right, -1.15); zt = 2.6; tView = [45 + Math.sin(this.titleCam * 0.3) * 12, 15]; } // the warden stands right of the list
       if (w) { this.view.update(w, dt); for (const e of w.ents) e.animT += dt; }
     } else if (this.levelId === 'map' && this.mapCam && w) {
       // the route (world/mapscene.js): the map screen directs the camera; the warden's walk is its own
@@ -1680,7 +1771,8 @@ export class Game {
     if (S === 'dead') {
       // PROPOSAL: the run ends
       const a = Math.min(1, this.stateT * 0.8); ui.text('YOU FELL', W / 2, Math.round(H * 0.36), { align: 'center', scale: 3, color: '#b01c22', alpha: a }); ui.text(this.duelOn ? 'RISE, WARDEN' : 'THE RUN ENDS HERE', W / 2, Math.round(H * 0.36) + 28, { align: 'center', color: COL.dim, alpha: Math.max(0, a - 0.3) });
-      if (this.stateT > 1.6) ui.text(this.inputMode === 'touch' ? 'TAP TO GO ON' : 'ENTER TO GO ON', W / 2, Math.round(H * 0.36) + 46, { align: 'center', color: '#7a7262', alpha: Math.min(1, (this.stateT - 1.6) * 2) * (0.7 + 0.3 * Math.sin(this.t * 4)) });
+      if (this.stateT > 1.6 && this.reviveItems) { const w = 170, gap = 4, y0 = Math.round(H * 0.36) + 44; const h = this.menuHeight(2, H - 8 - y0, gap); this.menuRects = ui.buttons(this.reviveItems, this.sel, Math.round(W / 2 - w / 2), y0, w, h, gap); }
+      else if (this.stateT > 1.6) ui.text(this.inputMode === 'touch' ? 'TAP TO GO ON' : 'ENTER TO GO ON', W / 2, Math.round(H * 0.36) + 46, { align: 'center', color: '#7a7262', alpha: Math.min(1, (this.stateT - 1.6) * 2) * (0.7 + 0.3 * Math.sin(this.t * 4)) });
     }
   }
 

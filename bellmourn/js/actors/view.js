@@ -12,6 +12,7 @@ import { poseFor, mix, FLASK_T } from './anims.js';
 import { makeBeast } from './beasts.js';
 import { HEROES, WEAPONS } from '../game/heroes.js';
 import { WEAPON_FX, ARMOR_STYLE } from './arms.js';
+import { applyLook } from '../game/looks.js';
 import { AFFIXES } from '../game/heroes.js';
 import * as T from '../engine/textures.js';
 import { installElements } from '../engine/fx_elements.js';
@@ -29,6 +30,7 @@ const HEAL_TINT = 0x8cff5a; // warm green
 // elemental foes (sim.js spawnFoe opts.element): a tint over the body and an aura in the element's colour
 const EL_HEX = { fire: 0xff6a20, frost: 0x70d0ff, poison: 0x80e040, storm: 0xffe070, blood: 0xff2030, holy: 0xfff0b0, void: 0xb050ff };
 const ICE_TINT = 0x4aa8ff;
+const hexRgb = (h) => [((h >> 16) & 255) / 255 * 2.6, ((h >> 8) & 255) / 255 * 2.6, (h & 255) / 255 * 2.6];
 
 export class ActorView {
   constructor(scene, fx) {
@@ -41,14 +43,16 @@ export class ActorView {
     if (e.team === 'hero') {
       // the warden as equipped: the weapon's own model (arms.js) and the armor tier over their clothes
       const H = HEROES[e.heroId] || HEROES.warden; const wid = e.stats && e.stats.weapon; const W = WEAPONS[wid]; const at = (e.stats && e.stats.armorTier) | 0;
-      return { ...H.look, ...(W && W.look ? W.look : {}), model: wid, armor: at ? { tier: at, style: ARMOR_STYLE[e.heroId] } : null };
+      // the look they wear (the wardrobe, looks.js) over their own colours
+      const base = { ...H.look, ...(W && W.look ? W.look : {}), model: wid, armor: at ? { tier: at, style: ARMOR_STYLE[e.heroId] } : null };
+      return applyLook(base, e.heroId, e.stats && e.stats.lookId);
     }
     return { ...e.def.look, scale: (e.def.scale || e.def.look.scale || 1) * (e.elite ? 1.15 : 1) };
   }
 
   rigFor(e) {
     let v = this.map.get(e.id);
-    const key = e.team === 'hero' ? e.heroId + ':' + (e.stats && e.stats.weapon) + ':' + ((e.stats && e.stats.armorTier) | 0) : e.type + (e.elite || '') + (e.element || '');
+    const key = e.team === 'hero' ? e.heroId + ':' + (e.stats && e.stats.weapon) + ':' + ((e.stats && e.stats.armorTier) | 0) + ':' + ((e.stats && e.stats.lookId) || '') : e.type + (e.elite || '') + (e.element || '');
     if (v && v.key === key) return v;
     if (v) { this.scene.remove(v.rig.root); this._dropAura(v); }
     const look = this.lookFor(e);
@@ -56,6 +60,7 @@ export class ActorView {
     rig.root.position.set(e.x, 0, e.z); rig.root.rotation.y = e.face;
     this.scene.add(rig.root);
     v = { rig, e, key, pose: null, from: null, blend: 1, anim: null, lastX: e.x, lastZ: e.z };
+    if (e.team === 'hero' && look.aura) { this._aura(v, look.aura); v.look = { trail: look.trail || null, motes: look.motes ? hexRgb(look.motes) : null }; } // a regalia's glow at the feet
     if (e.elite) this._aura(v, AFFIXES[e.elite].color);
     if (e.element && EL_HEX[e.element]) this._aura(v, EL_HEX[e.element], true);
     this.map.set(e.id, v); return v;
@@ -131,7 +136,8 @@ export class ActorView {
       const sw = SWING[e.anim];
       const swL = SWING_L[e.anim];
       // a warden's weapon lights its own swing: its trail colour, sparks of its element off the blade (arms.js)
-      const WF = e.heroId && e.stats ? WEAPON_FX[e.stats.weapon] : null;
+      const WF0 = e.heroId && e.stats ? WEAPON_FX[e.stats.weapon] : null; const WF = v.look && v.look.trail ? { ...(WF0 || {}), trail: v.look.trail } : WF0; // a regalia's own trail
+      if (v.look && v.look.motes && vis && !e.dead && Math.random() < dt * 7) this.fx.emit(e.x + (Math.random() - 0.5) * 0.7, 0.08, e.z + (Math.random() - 0.5) * 0.7, { n: 1, speed: 0.15, up: 0.2, vy: 1.1, life: 1.0, grav: -0.6, color: v.look.motes, size: 1 });
       if (swL && e.team === 'hero' && rig.tipL && e.animT >= swL[0] && e.animT <= swL[1] && vis) {
         rig.j.haL.getWorldPosition(this.tmpA); rig.tipL.getWorldPosition(this.tmpB); this.fx.trail(e.id + 0.5, this.tmpA, this.tmpB, WF ? WF.trail : [2.8, 0.5, 0.5]);
       }

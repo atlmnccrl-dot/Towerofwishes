@@ -7,6 +7,7 @@ import { Input } from './engine/input.js';
 import { Sound } from './engine/audio.js';
 import { ActorView } from './actors/view.js';
 import { Game } from './game/game.js';
+import { Platform } from './platform/index.js';
 
 const r = new PixelRenderer(document.getElementById('game'));
 const atmos = new Atmos(r);
@@ -19,10 +20,14 @@ input.onAny = () => sound.unlock();
 const game = new Game({ r, atmos, fx, view, ui, input, sound });
 window.BM = { r, game, ready: false, frames: 0 };
 await game.start();
+// ads, the store and consent (Android); nothing at all in a plain browser
+try { Platform.init(game); Platform.subscribe(() => game.onPlatformChange()); } catch (e) { console.error('bellmourn: platform', e); }
+BM.platform = Platform;
 BM.ready = true;
 let last = performance.now(); let slowT = 0, targetH = [200, 175, 150][game.settings.quality || 0];
 function loop(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+  if (Platform.ads && Platform.ads.open) { requestAnimationFrame(loop); return; } // an ad is up: the game holds still
   try { game.update(dt); } catch (e) { console.error(e); }
   BM.frames++; BM.fps = BM.fps ? BM.fps * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05 : 60;
   // dynamic resolution: on a struggling device use bigger pixels (fewer to shade)

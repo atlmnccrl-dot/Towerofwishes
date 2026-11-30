@@ -26,10 +26,19 @@ export class SelectScreen extends Screen {
   unlockChallenges(id) { return challengeList().filter((c) => { const r = rewardOf(c); return r.kind === 'hero' && r.id === id; }); }
   turn(d) {
     const n = this.ids.length; const i = (this.idx + d + n) % n; if (i === this.idx) return;
-    this.idx = i; this.changeT = 0; this.dir = d; this.navT[d < 0 ? 'prev' : 'next'] = 0; this.sound('ui'); this.sound('swing', { vol: 0.5 });
+    this.idx = i; this.changeT = 0; this.dir = d; this.lookNote = null; this.navT[d < 0 ? 'prev' : 'next'] = 0; this.sound('ui'); this.sound('swing', { vol: 0.5 });
     this.call('preview', this.ids[i]); this.flourishT = 0.18;
   }
-  onDir(dir) { if (dir[0]) { this.turn(dir[0]); this.focusId = 'begin'; return true; } return false; }
+  onDir(dir) { if (dir[0]) { this.turn(dir[0]); this.focusId = 'begin'; return true; } if (dir[1] && this.open_(this.ids[this.idx])) { this.cycleLook(dir[1]); return true; } return false; }
+  // the wardrobe (looks.js through game.js): a strip of swatches; up/down steps through the looks worn
+  looks() { const f = this.handlers.looks; return typeof f === 'function' ? (f(this.ids[this.idx]) || []) : []; }
+  cycleLook(d) { const L = this.looks().filter((x) => x.unlocked); if (L.length < 2) return; const i = Math.max(0, L.findIndex((x) => x.worn)); this.wearLook(L[(i + d + L.length) % L.length]); }
+  wearLook(L) { if (!L) return; this.call('wear', this.ids[this.idx], L.id); this.sound('uiOk'); this.lookNote = L.name; this.lookNoteT = 0; this.flourishT = 0.05; }
+  tapLook(L) {
+    if (L.unlocked) { this.wearLook(L); return; }
+    if (L.premium && typeof this.handlers.shop === 'function' && L.product) { this.sound('ui'); this.call('shop', L.product); return; }
+    this.sound('block'); this.lookNote = L.premium ? L.name + ': IN THE SHOP (ANDROID APP)' : 'EARNED BY THE CHALLENGE ' + (L.challenge ? String(L.challenge).toUpperCase() : ''); this.lookNoteT = 0; // PROPOSAL
+  }
   onTap(id) {
     if (id === 'prev') { this.turn(-1); return; }
     if (id === 'next') { this.turn(1); return; }
@@ -37,6 +46,7 @@ export class SelectScreen extends Screen {
     if (id === 'begin') { this.begin(); return; }
     if (id.startsWith('dot:')) { const i = +id.slice(4); if (i !== this.idx) this.turn(i - this.idx); return; }
     if (id.startsWith('btn:')) { this.sound('uiOk'); this.call(id.slice(4)); }
+    if (id.startsWith('look:')) { const L = this.looks()[+id.slice(5)]; if (L) this.tapLook(L); return; }
   }
   begin() {
     const id = this.ids[this.idx]; if (!this.open_(id)) { this.deny(this.items.find((x) => x.id === 'begin')); this.sound('ui'); return; }
@@ -50,7 +60,7 @@ export class SelectScreen extends Screen {
   onUpdate(dt, inp) {
     if (inp.dragX) { this.drag += inp.dragX; if (Math.abs(this.drag) > 30) { this.turn(this.drag < 0 ? 1 : -1); this.drag = 0; } } else if (!this.pointer) this.drag = 0;
     if (inp.wheel) this.turn(inp.wheel > 0 ? 1 : -1);
-    this.changeT += dt; this.navT.prev += dt; this.navT.next += dt;
+    this.changeT += dt; this.navT.prev += dt; this.navT.next += dt; this.lookNoteT = (this.lookNoteT || 0) + dt;
     // the newcomer flourishes their weapon, then stands; a locked warden stands as a black shape
     const h = this.figure(); const id = this.ids[this.idx];
     if (h) {
@@ -105,6 +115,14 @@ export class SelectScreen extends Screen {
           bar(ui, Math.round(cx - 26 + Math.min(ui.measure(L[0] || ''), tw - 50) / 2 + 6), fy + 2, 40, 2, p.n / p.of, p.done ? PAL.ok : PAL.gold); fy += 10; }
       }
     });
+    // the wardrobe: a swatch per look over the foot (worn: ringed in gold; locked: dim, a lock; regalia: a gold frame)
+    if (!lock) { const L = this.looks(); if (L.length > 1) { const sw = 11, gap = 3; const tw = L.length * (sw + gap) - gap; const sx = Math.round(W / 2 - tw / 2), sy = footY - 17;
+      L.forEach((lk, i) => { const x = sx + i * (sw + gap); const st = this.hit('look:' + i, x - 1, sy - 2, sw + 2, sw + 4, { nav: false, tick: false }); const [a, b] = (lk.swatch || [0x444444, 0x222222]).map((c) => '#' + c.toString(16).padStart(6, '0'));
+        ui.rect(x - 1, sy - 1, sw + 2, sw + 2, lk.worn ? PAL.goldHi : (lk.premium ? PAL.goldLo : PAL.ironK)); alpha(ui, lk.unlocked ? 1 : 0.35, () => { ui.rect(x, sy, sw, sw, a); ui.rect(x, sy + sw - 4, sw, 4, b); });
+        if (lk.premium) { ui.rect(x + sw - 3, sy, 3, 3, PAL.gold); }
+        if (!lk.unlocked) icon(ui, 'lock', x + 2, sy + 2, PAL.soft, { outline: false });
+        if (st.hover && !this.lookNote) { this.lookHover = lk; } });
+      const nt = this.lookNote && (this.lookNoteT || 0) < 2.2 ? this.lookNote : (L.find((x) => x.worn) || L[0]).name; ui.text(fit(ui, nt, Math.max(40, W / 2 - tw / 2 - 30)), sx + tw + 6, sy + 2, { align: 'left', color: this.lookNote && (this.lookNoteT || 0) < 2.2 ? PAL.goldHi : PAL.faint, shadow: false }); } }
     // the buttons along the foot
     const bh = 16; const by = B.B - bh;
     const btns = [['challenges', 'CHALLENGES', 'cup'], ['codex', 'CODEX', 'book']]; // PROPOSAL

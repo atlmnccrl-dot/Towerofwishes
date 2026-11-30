@@ -41,7 +41,12 @@ export class SummaryScreen extends Screen {
       return { lv: L, frac: b > a ? (cur - a) / (b - a) : 1, leveled: L > MC.masteryLevel(before) }; }
     const L = S.masteryLevel ?? 1; const up = !!S.levelUp && k >= 1; return { lv: up || !S.levelUp ? L : L - 1, frac: S.levelUp ? k : null, leveled: up };
   }
-  onTap(id) { if (this.t < this.tDone) { this.t = this.tDone + 0.01; return; } if (id === 'done' && !this.sent) { this.sent = true; this.sound('uiOk'); this.call('done'); } }
+  onTap(id) {
+    if (this.t < this.tDone) { this.t = this.tDone + 0.01; return; }
+    if (id === 'done' && !this.sent && !this.adWait) { this.sent = true; this.sound('uiOk'); this.call('done'); }
+    // the optional double (a rewarded ad): the run's mastery again; the bar fills once more
+    if (id === 'double' && !this.adWait && !this.doubled) { this.adWait = true; Promise.resolve(this.call('adDouble')).then((gain) => { this.adWait = false; if (gain > 0) { this.doubled = true; this.S.masteryXp = (this.S.masteryXp || 0) + gain; this.tMastery = this.t; this.sounded.delete('lvl'); this.sound('upgrade'); this.pop('+' + gain + ' XP', this.ui.w / 2, this.ui.h / 2, PAL.goldHi, 1.6); } }); }
+  }
   onTapNothing() { if (this.t < this.tDone) this.t = this.tDone + 0.01; }
   once(k, fn) { if (!this.sounded.has(k)) { this.sounded.add(k); fn(); } }
   render(ui) {
@@ -110,7 +115,8 @@ export class SummaryScreen extends Screen {
         if (face && sx > 0.6) { this.drawUnlock(ui, u, x, ry, w, th); }
         else if (!face) icon(ui, 'bell', cx, ry + th / 2, PAL.goldLo, { center: true }); });
     }
-    if (t > this.tDone) { const bw = 80, bh = 18; const k = ease.out(clamp((t - this.tDone) / 0.3)); alpha(ui, k, () => { const st = this.hit('done', B.R - bw, B.B - bh, bw, bh); button(ui, { x: B.R - bw, y: B.B - bh, w: bw, h: bh }, 'DONE', st, { primary: true }); }); } // PROPOSAL
+    if (t > this.tDone) { const bw = 80, bh = 18; const k = ease.out(clamp((t - this.tDone) / 0.3)); alpha(ui, k, () => { const st = this.hit('done', B.R - bw, B.B - bh, bw, bh); button(ui, { x: B.R - bw, y: B.B - bh, w: bw, h: bh }, 'DONE', st, { primary: true });
+      if ((typeof this.data.adDouble === 'function' ? this.data.adDouble() : this.data.adDouble) && !this.doubled) { const dw = 132; const sd = this.hit('double', B.R - bw - 6 - dw, B.B - bh, dw, bh); button(ui, { x: B.R - bw - 6 - dw, y: B.B - bh, w: dw, h: bh }, this.adWait ? 'ONE MOMENT...' : 'DOUBLE MASTERY', sd, { icon: (u, x, y) => icon(u, 'star', x, y, PAL.goldHi), cost: { n: 'AD', col: PAL.goldHi } }); } }); } // PROPOSAL
     else this.hit('skip', 0, 0, ui.w, ui.h, { nav: false, tick: false, small: true });
   }
   drawUnlock(ui, u, x, y, w, h) {

@@ -72,8 +72,10 @@ export class BoonScreen extends Screen {
   defOf(o) { return o.def || boonDef(o.id) || { name: o.id, res: 'ember', slot: 'passive', tier: 1, kind: 'boon', desc: '' }; }
   rerollState() {
     const d = this.data, run = d.run || {}; const free = d.rerolls ?? d.freeRerolls ?? run.rerolls ?? 0; const cost = d.rerollCost ?? null;
-    const can = typeof this.handlers.reroll === 'function' && (free > 0 || (cost !== null && (run.embers ?? 0) >= cost));
-    return { free, cost, can, show: typeof this.handlers.reroll === 'function' };
+    const paid = typeof this.handlers.reroll === 'function' && (free > 0 || (cost !== null && (run.embers ?? 0) >= cost));
+    // none left: one more for a rewarded ad, when the game offers it (d.adReroll, handlers.adReroll)
+    const ad = !paid && !!(typeof d.adReroll === 'function' ? d.adReroll() : d.adReroll) && typeof this.handlers.adReroll === 'function';
+    return { free, cost, can: paid || ad, ad, show: typeof this.handlers.reroll === 'function' };
   }
   // where everything stands: the header, the lights over the warden, the words under them, the foot row
   layout(ui) {
@@ -133,7 +135,8 @@ export class BoonScreen extends Screen {
       try { g.fx.shockRing(h.x, h.z, 3.2, c, 0.6); g.fx.embers(h.x, 1, h.z, 40, c); g.fx.emit(h.x, 1.2, h.z, { n: 30, speed: 2.4, life: 0.6, grav: -1, color: c, size: 1 }); if (g.r.shake && (!g.settings || g.settings.shake !== false)) g.r.shake(0.25, 0.3); } catch (e) { /* the page still works without them */ } }
   }
   doReroll() {
-    const rs = this.rerollState(); if (!rs.can || this.phase !== 'idle') { this.deny(this.items.find((x) => x.id === 'reroll')); return; }
+    const rs = this.rerollState(); if (!rs.can || this.phase !== 'idle' || this.adWait) { this.deny(this.items.find((x) => x.id === 'reroll')); return; }
+    if (rs.ad) { this.adWait = true; Promise.resolve(this.call('adReroll')).then((ok) => { this.adWait = false; if (ok && this.phase === 'idle') this.doReroll(); }); return; } // the ad is watched first, then the reroll
     this.phase = 'out'; this.phaseT = 0; this.sound('dash');
     if (this.lights && this.pts) this.offers.forEach((x, j) => { if (this.pts[j]) this.lights.gutter(j, this.pts[j]); });
   }
@@ -167,8 +170,8 @@ export class BoonScreen extends Screen {
     ui.text(title, B.L, B.T + 4, { color: PAL.soft, shadow: false }); const sx = B.L + ui.measure(title) + 8; if ((run.boons || []).length) drawBoonStrip(ui, run, sx, B.T + 5, { t });
     const takeW = 96; const stTake = this.hit('take', B.R - takeW, L.footY, takeW, L.bh); // registered first: confirm lands on it, not on the reroll
     const rs = this.rerollState(); let rx = B.R;
-    if (rs.show) { const rh = 16; const costTxt = rs.free > 0 ? (rs.free > 1 ? 'X' + rs.free : 'FREE') : String(rs.cost ?? '0'); const rw = ui.measure('REROLL') + ui.measure(costTxt) + 46; const st = this.hit('reroll', rx - rw, B.T, rw, rh, { disabled: !rs.can });
-      button(ui, { x: rx - rw, y: B.T, w: rw, h: rh }, 'REROLL', st, { icon: (u, x, y) => icon(u, 'reroll', x, y, rs.can ? PAL.text : PAL.faint), cost: rs.free > 0 ? { n: rs.free > 1 ? 'X' + rs.free : 'FREE', col: PAL.ok } : (rs.cost !== null ? { icon: COST_ICON.embers, n: rs.cost, ok: (run.embers ?? 0) >= rs.cost } : { n: '0', ok: false }) }); rx -= rw + 6; }
+    if (rs.show) { const rh = 16; const costTxt = rs.ad ? 'AD' : (rs.free > 0 ? (rs.free > 1 ? 'X' + rs.free : 'FREE') : String(rs.cost ?? '0')); const rw = ui.measure('REROLL') + ui.measure(costTxt) + 46; const st = this.hit('reroll', rx - rw, B.T, rw, rh, { disabled: !rs.can });
+      button(ui, { x: rx - rw, y: B.T, w: rw, h: rh }, 'REROLL', st, { icon: (u, x, y) => icon(u, 'reroll', x, y, rs.can ? PAL.text : PAL.faint), cost: rs.ad ? { n: this.adWait ? '...' : 'AD', col: PAL.goldHi } : rs.free > 0 ? { n: rs.free > 1 ? 'X' + rs.free : 'FREE', col: PAL.ok } : (rs.cost !== null ? { icon: COST_ICON.embers, n: rs.cost, ok: (run.embers ?? 0) >= rs.cost } : { n: '0', ok: false }) }); rx -= rw + 6; }
     icon(ui, 'ember', rx - ui.measure(String(run.embers ?? 0)) - 10, B.T + 5, PAL.ember); ui.text(String(run.embers ?? 0), rx, B.T + 5, { align: 'right', color: PAL.goldHi });
     const S = this.place(L); if (this.lights && r && this.lightsT !== this.t) this.setLights(S, dt); // (the camera hook has usually placed them already)
     // ---- the lights and their words
