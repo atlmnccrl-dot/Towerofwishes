@@ -19,13 +19,36 @@
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "appId": "com.yourstudio.bleedingmoon",
+    "appId": "com.bledinkstudios.bleedingmoon",
     "productName": "The Bleeding Moon",
-    "files": ["main.js", "preload.js", "steam.json", "www/**/*", "node_modules/steamworks.js/**/*"],
-    "asarUnpack": ["node_modules/steamworks.js/**/*"],
-    "directories": { "output": "release", "buildResources": "build" },
-    "win": { "target": "dir", "icon": "../app/assets/icon-only.png" },
-    "linux": { "target": "dir", "icon": "../app/assets/icon-only.png", "category": "Game" },
-    "mac": { "target": "dir", "icon": "../app/assets/icon-only.png", "category": "public.app-category.action-games" }
-  }
+    "files": [
+      "main.js",
+      "preload.js",
+      "steam.json",
+      "www/**/*",
+      "node_modules/steamworks.js/**/*"
+    ],
+    "asarUnpack": [
+      "node_modules/steamworks.js/**/*"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": "dir",
+      "icon": "../app/assets/icon-only.png"
+    },
+    "linux": {
+      "target": "dir",
+      "icon": "../app/assets/icon-only.png",
+      "category": "Game"
+    },
+    "mac": {
+      "target": "dir",
+      "icon": "../app/assets/icon-only.png",
+      "category": "public.app-category.action-games"
+    }
+  },
+  "author": "Bledink Studios"
 }

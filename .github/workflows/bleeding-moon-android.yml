@@ -1,0 +1,66 @@
+# The Bleeding Moon - Android build (Google Play internal testing).
+# Builds the store app from the vesper branch on GitHub's runners (which carry the Android SDK):
+#   - app-release.aab   for Google Play (signed with the upload key when the four secrets below exist, else unsigned)
+#   - app-debug.apk     for installing straight onto a phone (test ads work; Play purchases need the Play-installed build)
+# The files land on the branch `android-builds` (replaced on every build, so the repository does not grow) and as
+# workflow artifacts. Secrets (Settings -> Secrets and variables -> Actions), all optional:
+#   UPLOAD_KEYSTORE_B64   the upload keystore (.jks), base64-encoded
+#   UPLOAD_KEYSTORE_PASS  its store password
+#   UPLOAD_KEY_ALIAS      the key's alias
+#   UPLOAD_KEY_PASS       the key's password
+name: The Bleeding Moon - Android build
+on:
+  workflow_dispatch:
+  push:
+    branches: [vesper]
+    paths: ['vesper/js/**', 'vesper/index.html', 'vesper/app/**', 'vesper/tools_build.py', 'assets/pixel/**', 'assets/spell/**', '.github/workflows/bleeding-moon-android.yml']
+permissions:
+  contents: write
+concurrency: { group: bleeding-moon-android, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Android SDK packages
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - name: Web layer
+        run: |
+          pip install --quiet pillow numpy
+          cd vesper/app && npm ci --no-audit --no-fund
+          python3 -I ../tools_build.py --app
+          npx cap sync android
+          node configure.js
+      - name: Gradle build
+        run: cd vesper/app/android && chmod +x gradlew && ./gradlew --no-daemon -q bundleRelease assembleDebug
+      - name: Sign the bundle (when the upload key is configured)
+        env:
+          KS_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.UPLOAD_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.UPLOAD_KEY_PASS }}
+        run: |
+          AAB=vesper/app/android/app/build/outputs/bundle/release/app-release.aab
+          mkdir -p out && cp vesper/app/android/app/build/outputs/apk/debug/app-debug.apk out/BleedingMoon-debug.apk
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > upload.jks
+            jarsigner -keystore upload.jks -storepass "$KS_PASS" -keypass "$KEY_PASS" -sigalg SHA256withRSA -digestalg SHA-256 "$AAB" "$KEY_ALIAS" > /dev/null
+            rm -f upload.jks; cp "$AAB" out/BleedingMoon-release-signed.aab
+          else
+            cp "$AAB" out/BleedingMoon-release-UNSIGNED.aab
+          fi
+          { echo "commit: $GITHUB_SHA"; echo "built: $(date -u +%FT%TZ)"; grep -E "versionCode|versionName|applicationId" vesper/app/android/app/build.gradle; } > out/BUILD_INFO.txt
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: bleeding-moon-android, path: out/, retention-days: 30 }
+      - name: Publish to the android-builds branch
+        run: |
+          cd out && git init -q && git checkout -q -b android-builds
+          git -c user.name="android-build" -c user.email="actions@users.noreply.github.com" add -A
+          git -c user.name="android-build" -c user.email="actions@users.noreply.github.com" commit -q -m "Android build of ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-builds

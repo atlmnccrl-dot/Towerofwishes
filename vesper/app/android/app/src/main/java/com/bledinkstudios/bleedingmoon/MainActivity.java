@@ -1,4 +1,4 @@
-package com.yourstudio.bleedingmoon;
+package com.bledinkstudios.bleedingmoon;
 
 import com.getcapacitor.BridgeActivity;
 

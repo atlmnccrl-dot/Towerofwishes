@@ -10,7 +10,7 @@ const ids = JSON.parse(fs.readFileSync(path.join(__dirname, 'store-ids.json'), '
 const man = path.join(__dirname, 'android/app/src/main/AndroidManifest.xml');
 if (fs.existsSync(man)) {
   let s = fs.readFileSync(man, 'utf8');
-  s = s.replace(/\s*<meta-data android:name="com\.google\.android\.gms\.ads\.APPLICATION_ID"[^>]*\/>/g, '');
+  s = s.replace(/\s*<meta-data\s+android:name="com\.google\.android\.gms\.ads\.APPLICATION_ID"[\s\S]*?\/>/g, '');
   s = s.replace(/(<application[^>]*>)/, `$1\n        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${ids.admobAppIdAndroid}"/>`);
   if (!/android:screenOrientation=/.test(s)) s = s.replace(/android:name="\.MainActivity"/, 'android:name=".MainActivity"\n            android:screenOrientation="sensorLandscape"');
   if (!/com\.android\.vending\.BILLING/.test(s)) s = s.replace(/<uses-permission android:name="android\.permission\.INTERNET" \/>/, '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="com.android.vending.BILLING" />');

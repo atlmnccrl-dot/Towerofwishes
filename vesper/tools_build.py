@@ -64,7 +64,8 @@ def main():
     shutil.copytree(os.path.join(HERE, 'icons'), os.path.join(OUT, 'icons'))
     A = os.path.join(REPO, 'assets'), os.path.join(OUT, 'assets')
     # Whole folders Vesper loads from.
-    for d in ('fx', 'cbfx', 'iso', 'music', 'tiles', 'ui', 'vfx'): shutil.copytree(os.path.join(A[0], d), os.path.join(A[1], d))
+    # (The store apps leave out the old Crowd Breaker sheets: the spell forge plays every effect they named.)
+    for d in ('fx', 'iso', 'music', 'tiles', 'ui', 'vfx', 'spell', 'forge') + (() if APP else ('cbfx',)): shutil.copytree(os.path.join(A[0], d), os.path.join(A[1], d))
     os.makedirs(os.path.join(A[1], 'sfx'))
     shutil.copytree(os.path.join(A[0], 'sfx', 'fight'), os.path.join(A[1], 'sfx', 'fight')); shutil.copytree(os.path.join(A[0], 'sfx', 'amb'), os.path.join(A[1], 'sfx', 'amb'))
     for f in re.findall(r"'([a-z_0-9]+)'", open(os.path.join(HERE, 'js', 'audio.js')).read()):
@@ -81,9 +82,7 @@ def main():
     saved = sum(palettize(os.path.join(A[1], 'pixel', f)) for f in os.listdir(os.path.join(A[1], 'pixel')) if f.endswith('.png'))
     print(f'palette sheets: {saved / 1e6:.0f} MB saved, losslessly')
     if APP:   # the stores cap an app's size (Google Play: 200 MB): the sheets go to lossless WebP
-        n_webp = webp_all(os.path.join(A[1], 'pixel')) + webp_all(os.path.join(A[1], 'cbfx'))
-        cb = os.path.join(A[1], 'cbfx', 'cb.json'); import json as _j; d = _j.load(open(cb))
-        if all(os.path.exists(os.path.join(A[1], 'cbfx', f'cb_{i}.webp')) for i in range(d['pages'])): d['ext'] = '.webp'; _j.dump(d, open(cb, 'w'), separators=(',', ':'))
+        n_webp = webp_all(os.path.join(A[1], 'pixel'))
         print(f'webp sheets: {n_webp}')
         size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(OUT) for f in fs)
         print(f'{OUT}: {n} character files, {size / 1e6:.0f} MB (now: cd vesper/app && npx cap sync)'); return
