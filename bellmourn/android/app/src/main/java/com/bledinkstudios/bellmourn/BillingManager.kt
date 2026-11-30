@@ -37,14 +37,23 @@ class BillingManager(private val activity: MainActivity, private val bridge: Nat
         .enableAutoServiceReconnection()
         .build()
     private var connected = false
+    private var connecting = false
+    private val waiting = mutableListOf<() -> Unit>()
 
+    /** Connect once; calls made while connecting wait for it (and run, connected or not: their own call then reports why). */
     fun connect(then: (() -> Unit)? = null) {
         if (connected) { then?.invoke(); return }
+        then?.let { waiting.add(it) }
+        if (connecting) return
+        connecting = true
         client.startConnection(object : BillingClientStateListener {
             override fun onBillingSetupFinished(billingResult: BillingResult) {
-                main.post { connected = billingResult.responseCode == BillingClient.BillingResponseCode.OK; then?.invoke() }
+                main.post {
+                    connecting = false; connected = billingResult.responseCode == BillingClient.BillingResponseCode.OK
+                    val run = waiting.toList(); waiting.clear(); run.forEach { it() }
+                }
             }
-            override fun onBillingServiceDisconnected() { main.post { connected = false } } // the library reconnects on the next call
+            override fun onBillingServiceDisconnected() { main.post { connected = false; connecting = false } } // the library reconnects on the next call
         })
     }
 
