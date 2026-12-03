@@ -54,7 +54,7 @@ export class SummaryScreen extends Screen {
     backdrop(ui, t, { veil: this.data.veil, tint: dead ? '#3a0c10' : '#4a3410', moteCol: dead ? '#ff7060' : '#ffe0a0' });
     // PROPOSAL titles
     const ending = String(S.outcome || '').startsWith('ending:') ? S.outcome.slice(7) : null;
-    const title = ending ? ({ dawn: 'THE DAWN', silence: 'SILENCE', song: 'THE NEW SONG' }[ending] || 'THE END') : 'THE RUN ENDS';
+    const title = S.title || (ending ? ({ dawn: 'THE DAWN', silence: 'SILENCE', song: 'THE NEW SONG' }[ending] || 'THE END') : 'THE RUN ENDS');
     const sub = (HEROES[S.hero] ? HEROES[S.hero].name + '  ' : '') + (S.act ? 'ACT ' + (ROMAN[S.act] || S.act) : '');
     header(ui, B.L, B.T, title, sub, { color: ending ? PAL.goldHi : PAL.text, rule: ending ? PAL.gold : PAL.blood });
     const W = B.R - B.L; const lw = Math.round(W * 0.42); const top = B.T + 23;

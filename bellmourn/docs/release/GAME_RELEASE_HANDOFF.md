@@ -1,6 +1,6 @@
 # GAME_RELEASE_HANDOFF: Bellmourn (Bledink Studios)
 
-Prepared 30 November 2026 from the repository as committed on branch `claude/loving-faraday-bpstaz`
+Prepared 30 November 2026, updated 3 December 2026 for version 1.1.0 (co-op Phase One), from the repository as committed on branch `claude/loving-faraday-bpstaz`
 (GitHub `atlmnccrl-dot/towerofwishes`, folder `bellmourn/`). Restore point before this work: git tag
 `restore/pre-monetization`.
 
@@ -91,7 +91,7 @@ No analytics SDK, no crash reporting SDK, no Firebase, no accounts, no backend.
 |---|---|
 | Application name | Bellmourn |
 | Package name (applicationId) | `com.bledinkstudios.bellmourn` **NEEDS YOU: confirm it.** It can never change after the first upload. |
-| Version name / code | 1.0.0 (internal build shows `1.0.0-internal`) / **1** (`android/gradle.properties`) |
+| Version name / code | **1.1.0** (internal build shows `1.1.0-internal`) / **2** (`android/gradle.properties`). versionCode 1 was the first delivered bundle; always upload a higher code. |
 | compileSdk / targetSdk | 36 / 36 (Android 16: Google Play's requirement for new apps from 31 Aug 2026) |
 | minSdk | 24 (Android 7.0), the ads SDK's minimum |
 | Architectures | No native code of its own: one bundle runs on arm64-v8a, armeabi-v7a, x86_64 (64-bit compliant) |
@@ -154,7 +154,7 @@ No analytics SDK, no crash reporting SDK, no Firebase, no accounts, no backend.
 | In-app purchases | **Yes** (Google Play Billing; one-time, non-consumable) |
 | Accounts / sign-in | No. No authentication providers. |
 | Users communicate with each other | No |
-| Online multiplayer | No |
+| Online multiplayer | **Local co-op only** (two players on the same Wi-Fi or hotspot, a direct connection between the two phones; no internet, no server, no accounts, no chat). |
 | User-generated content | No |
 | Internet required | No for play; yes for ads and purchases |
 | Randomised paid rewards (loot boxes) | **No.** Nothing random is sold. (Boons are random but free and in-run only.) |
@@ -181,6 +181,7 @@ No analytics SDK, no crash reporting SDK, no Firebase, no accounts, no backend.
 | `ACCESS_NETWORK_STATE` | app / ads SDK | Ads: know whether a network is available |
 | `com.google.android.gms.permission.AD_ID` | app / ads SDK | Read the advertising ID for ads |
 | `com.android.vending.BILLING` | Play Billing | In-app purchases |
+| `ACCESS_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE` | app (co-op) | Local co-op: read this phone's Wi-Fi address and let network service discovery (mDNS) through. Normal permissions, no prompt. |
 | `READ_BASIC_PHONE_STATE` | ads SDK (Next-Gen) | Declared by Google's ads SDK (basic, non-identifying phone state); not a runtime permission |
 | `WAKE_LOCK`, `FOREGROUND_SERVICE` | AndroidX WorkManager (used by the ads SDK) | Background work scheduling by the SDK; the app itself starts no foreground service. No `FOREGROUND_SERVICE_<TYPE>` permission is declared. |
 | `…DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | AndroidX core | Internal, app-private |
@@ -319,9 +320,11 @@ discount it automatically). Nothing is pay-to-win: Regalia are cosmetic only (ve
 
 ## N. Android build instructions and AAB location
 
-Delivered files: `Bellmourn-1.0.0-internal-vc1.aab` (upload this one now), `Bellmourn-1.0.0-production-vc1.aab`
+Delivered files (latest): `Bellmourn-1.1.0-internal-vc2.aab` (upload this one), `Bellmourn-1.1.0-production-vc2.aab`
 (the public variant, same versionCode: upload only one of them; bump the code for the other), and
-`Bellmourn-1.0.0-internal.apk` (signed release APK for sideloading test ads with `adb install`).
+`Bellmourn-1.1.0-internal.apk` (signed release APK for sideloading with `adb install`; two phones with this APK can
+play co-op without Play). `jarsigner` warns that the upload certificate is self-signed and untimestamped: normal for
+an upload key. Earlier: 1.0.0 / versionCode 1.
 
 Build it yourself (Linux, macOS or Windows; JDK 17+ and the Android SDK with platform 36):
 
@@ -425,3 +428,55 @@ Changed:
 5. Publish `app-ads.txt` on your developer website.
 
 Until step 4, the delivered build shows only Google's test ads, which is the correct setup for internal testing.
+
+
+---
+
+## R. Co-op (version 1.1.0, Phase One of the co-op expansion)
+
+**What it is:** two players, each on their own phone, each playing their own Warden at full strength (their own
+movement, attacks, dash, abilities, ultimate, tonics), together in one expedition: **The Lantern Watch**
+(Lantern Row: its fights and Mother Tallow). PROPOSAL names.
+
+**How to play:** title > CO-OP > one phone HOST A GAME, the other JOIN A GAME (both on the same Wi-Fi, or the guest on
+the host's mobile hotspot). The guest taps the host's game in the list, picks a warden with the arrows, taps READY;
+the host taps BEGIN.
+
+**Architecture (implemented):**
+- The host's phone runs the one real game (the existing fixed-step simulation, encounters, boss, rewards); the guest
+  sends its controls (30/s, presses never lost) and shows the host's world from snapshots (20/s, deltas of every
+  entity, projectiles, hazards, zones and events; positions eased between snapshots). Host-authoritative, so the
+  two phones cannot drift apart. (`js/net/session.js`, `js/net/codec.js`)
+- Transport on Android: the host opens a TCP server and announces it with Network Service Discovery
+  (`_bellmourn._tcp`); the guest discovers and connects directly. No server, no internet, no account.
+  (`android/.../NetManager.kt`, `js/net/transport.js`). The web build has no co-op (browsers cannot open local
+  network connections); developer builds can test co-op between two tabs of one browser.
+- Simulation: `world.spawnPartner` (a whole warden driven by network input), foes and bosses choose between both
+  wardens with no preference (the existing target logic), projectiles, hazards and melee hit both.
+- **Down, not out:** a warden who falls while the other stands is DOWN; standing beside them for 2.5 s raises them at
+  40% health. Two raises per area (shared). When both are down the expedition ends. A soft tether keeps the wardens
+  within 14 m; the camera frames both.
+- Rewards: each player earns mastery for their own warden on their own phone. The single-player run is never
+  touched (co-op runs are never saved over it).
+- Leaving: either player can leave from the pause menu; if the guest leaves, the host plays on alone; if the host
+  leaves, the guest returns to the title.
+
+**Tested:** simulation (33 checks: two wardens vs a pack and the Gaoler, both deal damage and are hunted, the fall,
+the raise, raises spent, both falling ends it, the tether, presses used once, single player unchanged, snapshots
+mirror the world within 1.5 m and stay small); two browser pages over the developer channel: lobby, start, guest
+controls its own warden in the host's world (positions match within a few centimetres), down and raise, the end,
+each side's summary, the guest's mastery saved, the single-player run untouched, no errors; the whole single-player
+run test still passes.
+
+**Not tested:** two physical phones (NSD discovery, Wi-Fi and hotspot behaviour, latency feel); the Android
+transport has only been compiled.
+
+**Not yet built (later phases, see the co-op brief):** boons and events in co-op (boon screens would stop both
+players; they are skipped), reconnection after a dropped connection, client-side prediction for the guest's own
+warden (on Wi-Fi it should feel close, untested), 3-4 players, a co-op campaign beyond one area, co-op boss
+mechanics, adaptive enemies, persistent rivals, destructible scenery. Some delayed boss attacks still aim at the
+host's warden (they choose their target when they land, after the targeting swap).
+
+**Privacy note:** co-op sends gameplay state and the chosen warden directly between the two phones on the local
+network. Nothing goes to Bledink Studios or any server. Whether Play's Data safety form counts this as "sharing" is
+UNKNOWN / VERIFY.

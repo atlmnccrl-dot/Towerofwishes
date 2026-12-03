@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- The advertising ID, used by the Google Mobile Ads SDK (declared by the SDK as well; listed here so it is visible). -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
+    <!-- Co-op on the local network: read the Wi-Fi address and let discovery (mDNS) through. Normal permissions. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />

@@ -22,7 +22,7 @@ import { BOSS_AI2, BOSSES2 } from './bosses2.js';
 import './content.js'; // add-on content (Acts IV-VI, interludes): self-registering modules
 import { FOES, BOSSES } from './defs.js';
 import { UNITS } from './units.js';
-import { HEROES, heroStats, AFFIX_LIST, RELICS, ECHOES, WEAPONS, armorName, ARMOR_DESC } from './heroes.js';
+import { HEROES, HERO_ORDER, heroStats, AFFIX_LIST, RELICS, ECHOES, WEAPONS, armorName, ARMOR_DESC } from './heroes.js';
 import { noteKill, noteSeen, trueEndingReady } from './progress.js';
 import {
   freshMeta, upgradeMeta, migrateSave, newRun, nextNodes, enterNode, completeNode, advanceAct, actOver, currentNode, endRun, statSave, applyRunStats,
@@ -42,6 +42,11 @@ import { wornLook, looksFor } from './looks.js';
 import { productById, regaliaProduct } from '../platform/catalog.js';
 import { challengeUnlocks, CHALLENGES } from './challenges.js';
 import { masteryLevel } from './run.js';
+import { CoopSession } from '../net/session.js';
+import { makeTransport } from '../net/transport.js';
+import { apply as netApply, interp as netInterp } from '../net/codec.js';
+import { heroColour as heroColourOf } from '../ui/portraits.js';
+const COOP_LEVEL = 'market'; // the co-op expedition's area (Lantern Row and Mother Tallow): PROPOSAL
 import { buildHaven } from '../world/haven.js';
 
 const QUALITY = [{ label: 'SHARP', h: 200 }, { label: 'BALANCED', h: 175 }, { label: 'FAST', h: 150 }];
@@ -235,6 +240,11 @@ export class Game {
     this.sound.setRain(def.ambience?.rain ?? 1);
     this.r.post.dawn = 0;
     this.loading = false;
+    if (opts.visualOnly) { // a co-op guest: the place without its people (the host's snapshots bring them)
+      this.world = new World({ solids: L.solids, bounds: def.bounds, seed: 5 }); this.encs = []; this.boss = null; this.bossState = 'done'; this.hints = []; this.touches = []; this.tutorial = null; this.flares = [];
+      for (const [name, g] of Object.entries(L.marks)) if (g && g.set) { const o = (def.gatesOpen || []).includes(name); g.set(o); g.t = o ? 1 : 0; g.update(0.0001); }
+      return;
+    }
     this.spawnWorld(opts);
   }
 
@@ -281,6 +291,7 @@ export class Game {
     if (opts.at) { sx = opts.at.x; sz = opts.at.z; face = opts.at.face ?? face; }
     const hero = w.spawnHero(sx, sz, { ...this.heroStats(), face });
     this.fitRunHero(hero); this.gearCheck(hero);
+    if (this.coop && this.coop.isHost && this.run && this.run.coop) this.coopSpawnPartners(w, hero);
     const tier = def.tier || 0;
     const loose = []; for (const f of (def.foes || []).filter(knownOrWarn)) { const m = w.spawnFoe(f.t, f.x, f.z, { tier: f.tier ?? tier, rise: false, face: f.face, elite: this.eliteFor(f, tier), element: this.elementFor(f), aggro: !!(f.wander && this.runDepth() >= 3) }); if (f.wander && this.runDepth() >= 3) { m.wander = true; m.ai.aggro = true; } loose.push(m); } // a wandering elite (C) comes looking for the warden
     this.encs = (def.encounters || []).map((e) => ({ ...e, state: prog.encs.includes(e.id) ? 'done' : 'idle', wave: -1, mine: [], delay: 0 }));
@@ -384,9 +395,9 @@ export class Game {
   }
 
   // the meta and the run are saved separately: closing the app mid-run resumes it (RUN_KEY), dying clears it
-  persist() { this.keepHero(); if (this.run) store(RUN_KEY, this.run); store(META_KEY, this.meta); }
+  persist() { this.keepHero(); if (this.run && !this.run.coop) store(RUN_KEY, this.run); store(META_KEY, this.meta); } // a co-op run never touches the single-player save
   persistMeta() { store(META_KEY, this.meta); }
-  clearRun() { this.run = null; try { localStorage.removeItem(RUN_KEY); } catch (e) { /* */ } this.syncSave(); }
+  clearRun() { const coop = this.run && this.run.coop; this.run = null; if (!coop) { try { localStorage.removeItem(RUN_KEY); } catch (e) { /* */ } } this.syncSave(); }
   saveSettings() { store(SET_KEY, this.settings); this.meta.settings = { ...this.settings }; this.persistMeta(); }
 
   // ------------------------------------------------------------------ state machine
@@ -440,7 +451,7 @@ export class Game {
     this.t += dt; this.stateT += dt;
     const inp = this.input.frame();
     if (this.auto) this.autoInput(inp, dt);
-    this.input.playing = this.state === 'play';
+    this.input.playing = this.state === 'play' || this.state === 'coopc';
     this.ui.touchMode = inp.touch;
     this.inputMode = inp.touch ? 'touch' : (this.input.padUsed ? 'pad' : 'key');
     if (inp.taps.length || inp.confirm || inp.attackPressed) this.sound.unlock();
@@ -452,6 +463,7 @@ export class Game {
     else if (S === 'screen') this.screenUpdate(dt, inp);
     else if (S === 'story') this.story(dt, inp);
     else if (S === 'play') this.play(dt, inp);
+    else if (S === 'coopc') this.coopGuest(dt, inp);
     else if (S === 'pause') this.pauseMenu(dt, inp);
     else if (S === 'haven') this.haven.update(dt, inp);
     else if (S === 'dead') this.dead(dt, inp);
@@ -460,6 +472,8 @@ export class Game {
     else if (S === 'settings') this.settingsMenu(dt, inp);
     else if (S === 'credits') this.credits(dt, inp);
     else if (S === 'cutscene') this.cutUpdate(dt, inp);
+    // co-op host: the world to each guest, 20 times a second, whatever the state (an entrance, a fall, a pause)
+    if (this.coop && this.coop.isHost && this.world && this.run && this.run.coop) this.coop.hostTick(dt, this.world, { st: S, boss: this.boss && !this.boss.dead ? this.boss.id : null });
     this.renderFrame(dt);
   }
 
@@ -524,11 +538,12 @@ export class Game {
   title(dt, inp) {
     this.sound.setMusic('title');
     // PROPOSAL: the title's items
-    this.titleItems = [this.run ? { label: 'CONTINUE RUN', id: 'cont' } : null, { label: 'NEW RUN', id: 'new' },  { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, Platform.mode !== 'none' ? { label: 'SHOP', id: 'shop' } : null, { label: 'CREDITS', id: 'credits' }, Platform.dev.on ? { label: 'DEVELOPER', id: 'dev' } : null].filter(Boolean);
+    this.titleItems = [this.run ? { label: 'CONTINUE RUN', id: 'cont' } : null, { label: 'NEW RUN', id: 'new' },  { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, this.coopOffered() ? { label: 'CO-OP', id: 'coop' } : null, Platform.mode !== 'none' ? { label: 'SHOP', id: 'shop' } : null, { label: 'CREDITS', id: 'credits' }, Platform.dev.on ? { label: 'DEVELOPER', id: 'dev' } : null].filter(Boolean);
     const p = this.menuInput(inp, this.titleItems);
     if (p >= 0) {
       const id = this.titleItems[p].id;
       if (id === 'shop') { this.openShop(); return; }
+      if (id === 'coop') { this.openCoop(); return; }
       if (id === 'dev') { this.openDev(); return; }
       if (id === 'new') { if (this.run) { this.finishRun('quit', () => this.newRunFlow()); return; } this.newRunFlow(); }
       else if (id === 'cont') this.resumeRun();
@@ -572,6 +587,113 @@ export class Game {
       back: () => { this.closeScreen(); if (this.levelId === 'gate' && this.world) this.titleScene(); this.go('title'); },
     });
   }
+  // ------------------------------------------------------------------ co-op (js/net): two wardens, two phones
+  // The host's phone runs the one real game; the guest's shows the host's snapshots and sends its hands. The
+  // expedition: Lantern Row with its fights and Mother Tallow (COOP_LEVEL), both wardens at full strength,
+  // raises between them (sim.js _coopStep), its own rewards. The single-player run waits, untouched and saved.
+  coopOffered() { if (this.coopTr === undefined) { try { this.coopTr = makeTransport(Platform); } catch (e) { this.coopTr = null; } } return !!this.coopTr; }
+  coopName() { return HEROES[this.meta.lastHero] ? HEROES[this.meta.lastHero].name : 'WARDEN'; }
+  openCoop() {
+    if (!this.coopOffered()) return; const meta = this.meta;
+    if (!this.coopTr || this.coopTr.closedOnce) this.coopTr = makeTransport(Platform);
+    const hero = (meta.unlocked || []).includes(meta.lastHero) ? meta.lastHero : (meta.unlocked || ['warden'])[0];
+    const me = () => ({ name: this.coopName(), hero: this.coopHero || hero, look: this.lookOf(this.coopHero || hero), mastery: masteryOf(meta, this.coopHero || hero).level });
+    this.coopHero = this.coopHero || hero;
+    this.openScreen('CoopScreen', { session: () => this.coop, transportKind: this.coopTr.kind }, {
+      host: () => { this.coop = new CoopSession(this, this.coopTr, 'host', me()); this.coop.startHosting(); },
+      find: () => { this.coop = new CoopSession(this, this.coopTr, 'guest', me()); this.coop.find(); },
+      join: (g) => this.coop && this.coop.join(g),
+      hero: (d) => { const U = HERO_ORDER.filter((id) => (meta.unlocked || []).includes(id)); const i = Math.max(0, U.indexOf(this.coopHero)); this.coopHero = U[(i + d + U.length) % U.length]; if (this.coop) this.coop.setHero(this.coopHero, this.lookOf(this.coopHero)); },
+      ready: (on) => this.coop && this.coop.setReady(on),
+      start: () => this.coopHostStart(),
+      back: () => this.coopLeave(),
+    });
+  }
+  // the host begins the expedition
+  async coopHostStart() {
+    const S = this.coop; if (!S || !S.isHost || !S.allReady()) return;
+    this.soloRun = this.run; // the single-player run waits (it stays saved: persist() never writes a co-op run)
+    const run = newRun(this.meta, S.me.hero, (Date.now() >>> 0)); run.coop = true; run.at = 'coop:' + COOP_LEVEL; this.run = run; this.syncSave();
+    this.noScenesWas = this.noScenes; this.noScenes = true; // the story's scenes are single-player moments
+    S.sendStart(); this.closeScreen(); this.go('loading');
+    await this.loadLevel(COOP_LEVEL);
+    this.ui.toast('THE LANTERN WATCH', { color: COL.gold, big: true, life: 3 }); this.go('play'); // PROPOSAL: the expedition's name
+  }
+  // each guest's warden: their own warden and look, the run's gear tier (as the host's), full strength
+  partnerStats(heroId, lookId) { const run = this.run; const r2 = { ...run, hero: heroId, talents: [], boons: [], weapon: null }; const s = applyRunStats(heroStats(statSave(r2, this.meta), heroId), r2, this.meta); s.lookId = lookId || null; return s; }
+  coopSpawnPartners(w, hero) {
+    const S = this.coop; w.coop = { raises: 2 }; let i = 0;
+    for (const P of S.peers.values()) { if (!P.hero || !HEROES[P.hero]) continue; i++; const e = w.spawnPartner(P.hero, hero.x + 1.4 * i, hero.z + 0.8, { ...this.partnerStats(P.hero, P.look), face: hero.face }); e.iframes = 2.5; e.netName = P.name; P.ent = e; }
+    S.sendLevel(this.levelId, hero);
+  }
+  coopPeerLost(P) {
+    const w = this.world; if (P && P.ent && w) { w.ents = w.ents.filter((e) => e !== P.ent); w.allies = w.allies.filter((e) => e !== P.ent); }
+    if (this.run && this.run.coop) this.ui.toast('YOUR PARTNER IS GONE. THE WATCH GOES ON', { color: COL.dim, big: true, life: 3 }); // PROPOSAL
+  }
+  // the end of the expedition (the area cleared, or both wardens down): rewards, the summary, home
+  coopEnd(outcome) {
+    const run = this.run, S = this.coop; if (!run || this.coopEnding) return; this.coopEnding = true;
+    const won = outcome === 'victory'; const kills = (this.world && this.world.stats.kills) | 0;
+    const xp = Math.round(kills * 1.5 + (this.bossState === 'done' ? 80 : 0) + (won ? 60 : 0)); // each warden earns it on their own phone
+    const m = this.meta.mastery[run.hero] = this.meta.mastery[run.hero] || { xp: 0, level: 0, talents: [] }; m.xp = (m.xp | 0) + xp; m.level = masteryLevel(m.xp); this.persistMeta();
+    const bosses = this.bossState === 'done' && this.level && this.level.def.boss ? [this.level.def.boss.type] : [];
+    if (S) S.sendEnd(outcome, xp, { kills, bosses, won });
+    this.openScreen('SummaryScreen', { summary: this.coopSummary(won, xp, run.hero, kills, bosses), meta: this.meta }, { done: () => this.coopLeave() });
+  }
+  // the summary's shape for an expedition (the screen reads a run's stats)
+  coopSummary(won, xp, hero, kills, bosses) {
+    const run = { hero, boons: [], stats: { kills, freed: kills, areas: won ? [COOP_LEVEL] : [], bosses, boons: 0 } };
+    return { title: won ? 'THE WATCH HOLDS' : 'THE WATCH HAS FALLEN', outcome: won ? 'victory' : 'death', lines: [won ? 'THE LANTERN WATCH HOLDS' : 'THE WATCH HAS FALLEN', '+' + xp + ' MASTERY'], masteryXp: xp, hero, act: 1, depth: 1, run, stats: run.stats }; // PROPOSAL
+  }
+  // leave co-op (either side, any time): close the session, give back the single-player run, the title
+  coopLeave() {
+    const S = this.coop; this.coop = null; this.coopEnding = false; if (S) S.close(); this.coopTr = undefined;
+    const wasCoop = this.run && this.run.coop; if (wasCoop) { this.run = this.soloRun || null; this.soloRun = null; this.syncSave(); this.noScenes = this.noScenesWas; }
+    this.closeScreen(); this.toTitle();
+  }
+  // ---- the guest
+  coopGuestStart() { this.closeScreen(); this.go('loading'); this.r.post.fade = 1; }
+  async coopGuestLevel(m) { this.coopYou = m.you; this.coopHostEnt = m.host; await this.loadLevel(m.id, { visualOnly: true }); this.world.hero = null; this.go('coopc'); this.ui.toast('THE LANTERN WATCH', { color: COL.gold, big: true, life: 3 }); } // PROPOSAL
+  coopGuest(dt, inp) {
+    const S = this.coop, w = this.world; if (!S || !w) return;
+    if (inp.pausePressed) { this.go('pause'); return; }
+    S.sendInput(inp);
+    const now = performance.now() / 1000;
+    if (S.snaps.length > 40) S.snaps.splice(0, S.snaps.length - 40);
+    while (S.snaps.length) { const snap = S.snaps.shift(); const evs = netApply(w, snap, now); this.coopVisuals(evs); this.coopHostState = snap.st; this.coopBossId = snap.boss; }
+    netInterp(w, dt, now, 0.055);
+    if (w.byId) { const me = w.byId.get(this.coopYou); if (me && w.hero !== me) w.hero = me; }
+    this.boss = this.coopBossId && w.byId ? w.byId.get(this.coopBossId) || null : null; this.bossState = this.boss && !this.boss.dead ? 'fight' : 'done';
+    this.sound.setMusic(this.boss && !this.boss.dead ? 'boss' : 'explore');
+  }
+  // what the guest sees and hears of the host's events (looks and sounds only: the game itself is the host's)
+  coopVisuals(evs) {
+    const fx = this.fx, snd = this.sound, me = this.world.hero;
+    for (const ev of evs) {
+      switch (ev.type) {
+        case 'hit': if (ev.x !== undefined) { fx.sparks(ev.x, 1, ev.z, ev.ang || 0, ev.heavy ? 14 : 8); snd.play(ev.heavy ? 'hitHeavy' : 'hit', { vol: ev.src === me ? 1 : 0.6 }); if (ev.dst === me) { this.r.post.hurt = Math.min(1, (this.r.post.hurt || 0) + 0.5); snd.play('heroHurt', { vol: 0.7 }); } if (this.ui.floatText && ev.dmg) { const p = this.r.project(new THREE.Vector3(ev.x, 1.8, ev.z)); this.ui.floatText(String(Math.round(ev.dmg)), p.x, p.y, ev.dst && ev.dst.team === 'hero' ? '#ff6a5a' : '#ffe0a0'); } } break;
+        case 'kill': snd.play('foeDie', { vol: 0.7 }); if (ev.e) fx.mist(ev.e.x, 0.8, ev.e.z, 14, [0.4, 0.42, 0.5]); break;
+        case 'swing': snd.play('swing', { vol: ev.e === me ? 0.9 : 0.5 }); break;
+        case 'shoot': snd.play('bolt', { vol: 0.5 }); break;
+        case 'dash': if (ev.e === me) snd.play('dash'); break;
+        case 'perfect': snd.play('perfect'); break;
+        case 'special': snd.play('special', { vol: 0.8 }); break;
+        case 'projHit': if (ev.x !== undefined) fx.sparks(ev.x, 1, ev.z, 0, 5); break;
+        case 'wardenDown': snd.play('death', { vol: 0.7 }); this.ui.toast(ev.e === me ? 'YOU ARE DOWN: YOUR PARTNER CAN RAISE YOU' : 'YOUR PARTNER IS DOWN: STAND BESIDE THEM', { color: COL.red, big: true, life: 3 }); break; // PROPOSAL
+        case 'wardenRaised': snd.play('bigBell', { vol: 0.6 }); if (ev.e) fx.embers(ev.e.x, 1, ev.e.z, 40, [3, 2.6, 1.6]); this.ui.toast(ev.e === me ? 'YOU RISE' : 'YOUR PARTNER RISES', { color: COL.gold, big: true, life: 2 }); break; // PROPOSAL
+        case 'heroDeath': snd.play('death'); break;
+        case 'bossDown': case 'phase': snd.play('bigBell', { vol: 0.7 }); break;
+      }
+    }
+  }
+  coopGuestEnd(m) {
+    const S = this.coop; const hero = (S && S.me.hero) || this.meta.lastHero; const xp = m.xp | 0;
+    const mm = this.meta.mastery[hero] = this.meta.mastery[hero] || { xp: 0, level: 0, talents: [] }; mm.xp = (mm.xp | 0) + xp; mm.level = masteryLevel(mm.xp); this.persistMeta();
+    const won = m.outcome === 'victory';
+    this.openScreen('SummaryScreen', { summary: this.coopSummary(won, xp, hero, m.kills | 0, m.bosses || []), meta: this.meta }, { done: () => this.coopLeave() });
+  }
+  coopHostLost() { if (this.state === 'coopc' || this.state === 'pause') { this.ui.toast('THE HOST IS GONE', { color: COL.red, big: true, life: 2.5 }); this.after(2.2, () => this.coopLeave()); } } // PROPOSAL
+
   // the shop (js/ui/store.js), from the title: the warden at the gate wears what is looked at
   openShop(focus = null, onBack = null) {
     const back = () => { this.previewLook = null; if (onBack) { onBack(); return; } this.closeScreen(); if (this.levelId === 'gate' && this.world) this.titleScene(); this.go('title'); };
@@ -790,6 +912,7 @@ export class Game {
   }
   // out through the exit after the boss: health and tonics kept, the node done
   finishArea() {
+    if (this.run && this.run.coop) { this.coopEnd('victory'); return; } // co-op: the expedition's one area
     if (this.leaving) return; this.leaving = true; this.fadeOut = 0; this.keepHero();
     const n = this.node; this.track({ type: 'areaClear', area: n && n.area, node: n });
     this.after(0.65, () => { this.leaving = false; if (!n || n.kind === 'road') { this.openMap(); return; } this.nodeDone({ boss: this.areaBoss, echo: this.areaBoss }); this.areaBoss = null; });
@@ -797,6 +920,7 @@ export class Game {
 
   // ---- boons (B): after each cleared fight, a trial, some events, a boss
   offerBoon(source, then, o = {}) {
+    if (this.run && this.run.coop) { then(); return; } // co-op: no boon screens yet (they would stop both players)
     const run = this.run; const ob = opt('boons', 'offerBoons');
     let offers = [];
     const roll = () => { const rng = rngOf(hashSeed(run.seed, run.at || 'road', source, (run.stats.boons | 0), this.rerollN | 0)); try { offers = ob ? (ob(run, rng, Math.max(2, Math.round(curseMod(run, 'boonChoicesAdd', boonChoices(run, this.meta)))), { source, luck: towerLevel(this.meta, 'luck'), minRarity: o.minRarity, res: o.res, rarityBoost: 0.15 * towerLevel(this.meta, 'luck'), locked: lockedOf(this.meta), act: run.act, hero: run.hero, heroId: run.hero, abilities: (HEROES[run.hero].abilities || []).slice(0, 2) }) || []) : []; } catch (err) { console.error('bellmourn: offerBoons', err); offers = []; } };
@@ -947,6 +1071,7 @@ export class Game {
 
   // ---- the end of a run: the summary, then the title (the run is gone; meta keeps what it earned)
   finishRun(outcome, then = null) {
+    if (this.run && this.run.coop) { this.coopEnd(outcome); return; }
     const run = this.run; if (!run) { if (then) then(); else this.go('title'); return; }
     this.keepHero();
     if (String(outcome).startsWith('ending:')) { const n = currentNode(run); if (n && !run.cleared.includes(n.id)) completeNode(run, { boss: this.areaBoss || n.boss, echo: this.areaBoss || n.boss }); } // the last area counts
@@ -1159,9 +1284,10 @@ export class Game {
 
   pauseMenu(dt, inp) {
     // PROPOSAL: ABANDON RUN ends the run here (it counts as a run: its summary, its shards)
-    this.pauseItems = [{ label: 'RESUME', id: 'resume' }, { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, this.run && !this.duelOn ? { label: 'ABANDON RUN', id: 'abandon' } : null, { label: 'QUIT TO TITLE', id: 'quit' }].filter(Boolean);
+    this.pauseItems = this.coop ? [{ label: 'RESUME', id: 'resume' }, { label: 'SETTINGS', id: 'settings' }, { label: 'LEAVE CO-OP', id: 'leaveCoop' }] : [{ label: 'RESUME', id: 'resume' }, { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, this.run && !this.duelOn ? { label: 'ABANDON RUN', id: 'abandon' } : null, { label: 'QUIT TO TITLE', id: 'quit' }].filter(Boolean);
     const p = this.menuInput(inp, this.pauseItems); const id = p >= 0 ? this.pauseItems[p].id : null;
-    if (inp.pausePressed || inp.back || id === 'resume') { this.go(this.inHaven ? 'haven' : 'play'); return; }
+    if (inp.pausePressed || inp.back || id === 'resume') { this.go(this.inHaven ? 'haven' : (this.coop && !this.coop.isHost ? 'coopc' : 'play')); return; }
+    if (id === 'leaveCoop') { this.coopLeave(); return; }
     if (id === 'controls') { this.back = 'pause'; this.go('controls'); }
     if (id === 'settings') { this.back = 'pause'; this.go('settings'); }
     if (id === 'abandon') { this.token++; this.timers = []; this.finishRun('quit'); }
@@ -1189,7 +1315,7 @@ export class Game {
     }
   }
   // the revive ad: once a run, when an ad can be had at all (not in the tutorial duel, not in a browser)
-  reviveOffered() { const run = this.run; return !!(run && !this.duelOn && !this.auto && rewardedOffer('revive', run.adRevives | 0) && Platform.ads && Platform.ads.offerable()); }
+  reviveOffered() { const run = this.run; return !!(run && !run.coop && !this.duelOn && !this.auto && rewardedOffer('revive', run.adRevives | 0) && Platform.ads && Platform.ads.offerable()); }
   async adRevive() {
     if (!Platform.ads.ready('rewarded')) { Platform.ads.preload('rewarded'); this.ui.toast('THE AD IS STILL ON ITS WAY. A MOMENT...', { color: COL.dim, life: 1.6 }); return; } // PROPOSAL
     this.adBusy = true; const r = await Platform.ads.showRewarded('revive'); this.adBusy = false;
@@ -1211,8 +1337,10 @@ export class Game {
     if (this.debug && this.debug.god && w.hero) { w.hero.hp = w.hero.maxHp; }
     if (this.tutorial && (inp.confirm || inp.taps.length) && this.tutorial.tap) this.tutorial.tap();
     const ts = (this.timeScale || 1) * (this.tutorial && this.tutorial.timeK ? this.tutorial.timeK() : 1);
+    if (this.coop && this.coop.isHost) for (const P of this.coop.peers.values()) if (P.ent) P.ent.netInp = this.coop.takeInput(P); // co-op: each guest's own hands
     w.update(dt * ts, this.tutorial && this.tutorial.filter ? this.tutorial.filter(inp) : inp);
     const evs = w.drain();
+    if (this.coop) this.coop.queueEvents(evs);
     this.handleEvents(evs);
     if (this.tutorial) this.tutorial.update(dt, evs, inp);
     this.allyStep(dt);
@@ -1582,6 +1710,8 @@ export class Game {
         case 'allyDown': snd.play('foeDie', { vol: 0.6 }); if (ev.e) { fx.mist(ev.e.x, 0.8, ev.e.z, 16, [0.4, 0.4, 0.45]); if (HEROES[ev.e.heroId]) this.ui.toast(HEROES[ev.e.heroId].name + ' FALLS BACK', { color: COL.dim, life: 2 }); } break; // PROPOSAL
         case 'shake': if (this.settings.shake) r.shake(ev.amt * 0.5, 0.22); break;
         case 'heroDeath': snd.play('death'); this.go('dead'); break;
+        case 'wardenDown': snd.play('death', { vol: 0.7 }); this.ui.toast(ev.e === hero ? 'YOU ARE DOWN: YOUR PARTNER CAN RAISE YOU' : 'YOUR PARTNER IS DOWN: STAND BESIDE THEM', { color: COL.red, big: true, life: 3 }); break; // PROPOSAL
+        case 'wardenRaised': snd.play('bigBell', { vol: 0.6 }); fx.embers(ev.e.x, 1, ev.e.z, 40, [3, 2.6, 1.6]); this.ui.toast(ev.e === hero ? 'YOU RISE' : 'YOUR PARTNER RISES', { color: COL.gold, big: true, life: 2 }); break; // PROPOSAL
         case 'block': fx.sparks(ev.x, 1.1, ev.z, Math.random() * 6, 10); snd.play('block'); break;
         case 'summon': snd.play('rise'); break;
         case 'storm': this.atmos.flash(1); break;
@@ -1638,6 +1768,8 @@ export class Game {
       for (const e of w.ents) e.animT += dt; this.view.update(w, dt);
     } else if (w && w.hero) {
       const h = w.hero; target = new THREE.Vector3(h.x + h.vx * 0.18, 0, h.z + h.vz * 0.18);
+      // co-op: the camera frames every standing warden, drawing back as they part
+      if (this.coop && w.humans) { const L = [...new Set(w.humans())].filter((o) => o && !o.dead); if (L.length > 1) { const mx = L.reduce((a, o) => a + o.x, 0) / L.length, mz = L.reduce((a, o) => a + o.z, 0) / L.length; const sp = Math.max(...L.map((o) => Math.hypot(o.x - mx, o.z - mz))); target.set(mx, 0, mz); zt = Math.min(zt, Math.max(0.74, 1 - Math.max(0, sp - 3) * 0.035)); } }
       const E = this.state === 'bossIntro' && this.entranceOf(this.boss); let entCam = null, entSnap = false;
       if (E) { // the entrance: the camera stays on the boss (entrance.cam: zoom and offset)
         const c = (typeof E.cam === 'function' ? E.cam(this.entDoneT ? E.dur : (this.entT || 0), this.boss) : E.cam) || {}; const o = c.off || c.offset || [0, 0, 0]; entCam = c; const ox = Array.isArray(o) ? o[0] : (o.x || 0), oy = (Array.isArray(o) ? (o.length > 2 ? o[1] : 0) : (o.y || 0)) + (c.lift || 0), oz = Array.isArray(o) ? (o.length > 2 ? o[2] : o[1]) : (o.z || 0);
@@ -1670,7 +1802,7 @@ export class Game {
       const sc = this.state === 'screen' && this.screen && this.screen.worldCam ? this.screen.worldCam(dt) : null; if (sc && !tc) { target = sc.target; zt = sc.zoom; h.animT += dt; }
       this.view.update(w, dt);
     }
-    if (target && !this.debugCamHold && this.state !== 'cutscene') this.camFocus.lerp(target, Math.min(1, dt * (this.state === 'play' ? 6 : (this.inHaven ? 2 : (this.levelId === 'map' ? 3.2 : (this.state === 'bossIntro' ? 5 : 2.5))))));
+    if (target && !this.debugCamHold && this.state !== 'cutscene') this.camFocus.lerp(target, Math.min(1, dt * (this.state === 'play' || this.state === 'coopc' ? 6 : (this.inHaven ? 2 : (this.levelId === 'map' ? 3.2 : (this.state === 'bossIntro' ? 5 : 2.5))))));
     if (this.zoomPunch) { zt = Math.max(zt, this.zoomPunch); this.zoomPunch = Math.max(1, this.zoomPunch - dt * 0.6); if (this.zoomPunch <= 1.001) this.zoomPunch = 0; }
     if (this.debugZoom) zt = this.debugZoom;
     if (this.state !== 'cutscene') this.zoom += (zt - this.zoom) * Math.min(1, dt * (this.inHaven ? 1.6 : 5)); r.setZoom(Math.abs(this.zoom - 1) < 0.004 ? 1 : this.zoom);
@@ -1729,13 +1861,14 @@ export class Game {
       ui.text('TAP / ENTER', W / 2, H - 16, { align: 'center', color: '#5a564e', alpha: 0.5 + Math.sin(this.t * 3) * 0.3 });
     }
     if (this.inHaven && this.haven && ['haven', 'pause', 'controls', 'settings'].includes(S)) this.haven.draw(ui, dt, S === 'haven');
-    else if (['play', 'pause', 'bossIntro', 'dead'].includes(S) && this.world && this.world.hero) {
+    else if (['play', 'pause', 'bossIntro', 'dead', 'coopc'].includes(S) && this.world && this.world.hero) {
       const hs = this.hs || (this.hs = {}); if (hs.world !== this.world) { hs.hpGhost = undefined; hs.bossGhost = undefined; }
       const run = this.run; const lv = this.save.heroes[this.save.hero];
       const echo = !(this.boss && this.bossState === 'fight') && (this.miniLive || []).find((b) => !b.dead); const hb = this.boss && this.bossState === 'fight' ? this.boss : (echo || null);
-      Object.assign(hs, { world: this.world, boss: hb, bossPhases: hb && !hb.mini ? (BOSS_AI[hb.type] || BOSS_AI2[hb.type] || {}).phases : null, toll: run ? runToll(run) : 0, embersShown: this.embersShown, prompt: S === 'play' ? this.prompt : null, padMode: this.inputMode === 'pad', noToasts: S === 'pause', level: lv ? lv.level : 1, xpFrac: 0, points: 0, run, boons: run ? run.boons : [], act: run ? run.act : 0, duel: !!this.duelOn });
+      Object.assign(hs, { world: this.world, boss: hb, bossPhases: hb && !hb.mini ? (BOSS_AI[hb.type] || BOSS_AI2[hb.type] || {}).phases : null, toll: run ? runToll(run) : 0, embersShown: this.embersShown, prompt: S === 'play' ? this.prompt : null, coopMeter: S === 'coopc' && this.world.hero ? this.world.hero.meter : null, padMode: this.inputMode === 'pad', noToasts: S === 'pause', level: lv ? lv.level : 1, xpFrac: 0, points: 0, run, boons: run ? run.boons : [], act: run ? run.act : 0, duel: !!this.duelOn });
       ui.toastY = S === 'play' && this.tutorial && this.tutBottom ? this.tutBottom + 3 : 0;
       if (S !== 'bossIntro' && !(this.tutorial && this.tutorial.hideHud && this.tutorial.hideHud())) ui.hud(hs, dt);
+      if (this.coop) this.coopOverlay(ui, W, H);
       if (S === 'play' && this.gearNews) this.gearStep(dt, ui, W, H);
       if (this.card && S === 'play') {
         this.card.t += dt * (this.world.combat ? 4 : 1); const c = this.card; const a = Math.min(1, c.t * 1.5, Math.max(0, (4.5 - c.t) * 1.2));
@@ -1774,6 +1907,20 @@ export class Game {
       if (this.stateT > 1.6 && this.reviveItems) { const w = 170, gap = 4, y0 = Math.round(H * 0.36) + 44; const h = this.menuHeight(2, H - 8 - y0, gap); this.menuRects = ui.buttons(this.reviveItems, this.sel, Math.round(W / 2 - w / 2), y0, w, h, gap); }
       else if (this.stateT > 1.6) ui.text(this.inputMode === 'touch' ? 'TAP TO GO ON' : 'ENTER TO GO ON', W / 2, Math.round(H * 0.36) + 46, { align: 'center', color: '#7a7262', alpha: Math.min(1, (this.stateT - 1.6) * 2) * (0.7 + 0.3 * Math.sin(this.t * 4)) });
     }
+  }
+
+  // co-op over the HUD: each other warden's name over their head, a fallen warden's raise bar, the host's pauses
+  coopOverlay(ui, W, H) {
+    const w = this.world; if (!w || !w.humans) return; const me = w.hero;
+    for (const o of new Set(w.humans())) {
+      if (!o) continue; const p = this.r.project(new THREE.Vector3(o.x, 2.35, o.z)); if (p.x < -20 || p.x > W + 20 || p.y < -20 || p.y > H + 20) continue;
+      if (o !== me && !o.dead) { const nm = (HEROES[o.heroId] || {}).name || ''; ui.text(nm, Math.round(p.x), Math.round(p.y) - 6, { align: 'center', color: heroColourOf(o.heroId), shadow: '#000' }); }
+      if (o.dead && o.downed) { const k = Math.min(1, (o.raiseT || 0) / 2.5); const bw = 30, x = Math.round(p.x - bw / 2), y = Math.round(p.y + 6);
+        ui.text(o === me ? 'DOWN' : 'RAISE ME', Math.round(p.x), y - 9, { align: 'center', color: k > 0 ? COL.gold : COL.red, shadow: '#000' }); // PROPOSAL
+        ui.rect(x - 1, y - 1, bw + 2, 5, '#000'); ui.rect(x, y, bw, 3, '#2a1014'); ui.rect(x, y, Math.round(bw * k), 3, COL.gold); }
+    }
+    if (!this.coop.isHost && this.coopHostState === 'pause') ui.text('THE HOST HAS PAUSED', W / 2, Math.round(H * 0.3), { align: 'center', scale: 2, color: COL.white }); // PROPOSAL
+    if (this.world.coop && this.coop.isHost && (this.world.coop.raises | 0) < 2) ui.text('RAISES LEFT ' + (this.world.coop.raises | 0), W - 6, H - 30, { align: 'right', color: COL.dim }); // PROPOSAL
   }
 
   // ---- menus: one look everywhere (ui.button): framed buttons at least 18 px tall (about 40 points on a

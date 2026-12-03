@@ -52,7 +52,11 @@ export class World {
     this.stats = { hits: 0, kills: 0, perfects: 0, damageTaken: 0, crits: 0, abilities: 0, boon: {}, allyKills: 0 };
     this.fxq = []; // looks for the view (sim_boons.js): drained by the view, capped, never read by the sim
     this.allies = []; this.allyAI = opts.allyAI || null;
+    // co-op (js/net): wardens played by other people. coop: { raises } (the shared raises left this area) or null
+    this.coop = null;
   }
+  // every warden a person plays: the player's own and the co-op partners (alive or down)
+  humans() { const m = this.main; return [...new Set([m, ...this.allies.filter((a) => a.human)])].filter(Boolean); }
   // the warden the player plays (world.hero is swapped for a moment while a foe that hunts an ally thinks)
   get main() { return this._realHero || this.hero; }
   heroTeam() { const m = this.main; const L = m && !m.dead ? [m] : []; for (const a of this.allies) if (!a.dead) L.push(a); return L; }
@@ -105,6 +109,15 @@ export class World {
     const bot = makeBot(1, 977 + e.id, { self: e });
     e.think = opts.think || (this.allyAI && this.allyAI[heroId]) || ALLY_AI_REG[heroId] || ((w, a, dt) => bot(w, dt));
     this.allies.push(e); this.emit('spawn', { e, ally: true }); return e;
+  }
+  // A warden played by another person (co-op, js/net): the whole warden at full strength (not a modest helper),
+  // with its own tonics, ultimate meter, boons and traits. Its input arrives over the network: the session sets
+  // e.netInp each frame (presses are buffered like the player's and used once). Foes hunt it like the player.
+  spawnPartner(heroId, x, z, stats = {}) {
+    const e = this._heroEnt(x, z, { ...stats, heroId });
+    e.ally = true; e.human = true; e.type = 'ally'; e.inp = NONE; e.netInp = null; e.raiseT = 0; e.downed = false;
+    e.think = (w, a) => { const i = a.netInp; a.netInp = null; if (i) { a.lastNet = { ...i }; return i; } const L = a.lastNet; if (!L) return NONE; const held = { ...L }; for (const k of PRESS) held[k + 'Pressed'] = false; return held; };
+    this.allies.push(e); this.emit('spawn', { e, ally: true, partner: true }); return e;
   }
   _allyStep(e, h) {
     let inp = null;
@@ -181,7 +194,7 @@ export class World {
       this._status(e, h);
       if (e.dead) continue;
       if (e === hero) { this._hero(e, h); if (e.B) this._boonTick(e, h); if (e.T) this._trTick(e, h); }
-      else if (e.ally) this._allyStep(e, h);
+      else if (e.ally) { this._allyStep(e, h); if (e.human) { if (e.B) this._boonTick(e, h); if (e.T) this._trTick(e, h); } }
       else if (e.boss) this._foe(e, h, true);
       else this._foe(e, h, false);
     }
@@ -190,8 +203,9 @@ export class World {
     this._hazards(h);
     this._zones(h);
     this._boonWorld(h);
+    if (this.coop) this._coopStep(h);
     if (this.allies.length) this.allies = this.allies.filter((a) => this.ents.includes(a));
-    const dead = this.ents.filter((e) => e.dead && e !== hero);
+    const dead = this.ents.filter((e) => e.dead && e !== hero && !e.human);
     if (dead.length > 14) { const old = new Set(dead.sort((a, b) => b.deadT - a.deadT).slice(0, dead.length - 14)); this.ents = this.ents.filter((e) => !old.has(e)); }
     this.combat = this.foes().some((f) => f.ai.aggro);
   }
@@ -972,6 +986,15 @@ export class World {
   }
 
   _heroDown(e) {
+    // co-op: a warden who falls while another person's warden still stands is DOWN (raised by standing beside them);
+    // when the last one falls the run ends (heroDeath, as alone). Saint's Bone still answers first.
+    if (this.coop && (e.human || e === this.main)) {
+      if (e.revives > 0) { e.revives--; e.hp = Math.round(e.maxHp * 0.3); e.iframes = 2; e.state = 'idle'; e.anim = 'idle'; this.emit('revive', { e }); return true; }
+      e.hp = 0; e.dead = true; e.downed = true; e.state = 'dead'; e.anim = 'die'; e.animT = 0; e.deadT = 0; e.status = {}; e.raiseT = 0; e.atk = null;
+      const standing = this.humans().filter((o) => o !== e && !o.dead);
+      if (standing.length) { this.emit('wardenDown', { e }); return true; }
+      this.emit('heroDeath', { e: this.main, coop: true }); this.slow(1.2, 0.25); return true;
+    }
     if (e.ally || e !== this.main) { // an ally falls: out of this fight
       e.hp = 0; e.dead = true; e.state = 'dead'; e.anim = 'die'; e.animT = 0; e.deadT = 0; e.status = {}; this.emit('allyDown', { e }); return true;
     }
@@ -1014,6 +1037,27 @@ export class World {
     }
   }
 
+  // co-op: raising the fallen and keeping the party together
+  //  - a downed warden rises after RAISE_T seconds with a standing warden beside them (within RAISE_R), at 40%
+  //    health and briefly untouchable; each raise spends one of the area's shared raises (coop.raises);
+  //  - a soft tether: wardens are held within TETHER of each other (the camera frames both)
+  _coopStep(h) {
+    const C = this.coop, hs = this.humans(); const RAISE_T = C.raiseTime || 2.5, RAISE_R = 1.8, TETHER = C.tether || 14;
+    for (const d of hs) {
+      if (!d.dead || !d.downed) continue;
+      const helper = hs.find((o) => o !== d && !o.dead && Math.hypot(o.x - d.x, o.z - d.z) < RAISE_R);
+      if (helper && (C.raises | 0) > 0) {
+        d.raiseT += h; d.raiser = helper.id;
+        if (d.raiseT >= RAISE_T) { C.raises--; d.dead = false; d.downed = false; d.hp = Math.round(d.maxHp * 0.4); d.iframes = 2; d.state = 'idle'; d.anim = 'idle'; d.animT = 0; d.raiseT = 0; d.raiser = null; this.emit('wardenRaised', { e: d, by: helper }); }
+      } else { d.raiseT = Math.max(0, d.raiseT - h * 2); d.raiser = null; }
+    }
+    const up = hs.filter((o) => !o.dead);
+    if (up.length > 1) for (const a of up) for (const b of up) {
+      if (a === b) continue; const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz);
+      if (d > TETHER) { const k = (d - TETHER) / d * 0.5; this._push(a, -dx * k, -dz * k); } // collision-aware
+    }
+  }
+
   _nearestFoe(e, range = 99) { let best = null, bd = range; for (const f of this.foes()) { const d = dist(e, f); if (d < bd && !f.hidden) { bd = d; best = f; } } return best; }
 
   // ------------------------------------------------------------------ foes
@@ -1029,7 +1073,7 @@ export class World {
     const main = this.hero; const ai = e.ai;
     if (ai.tg && !ai.tg.dead && this.t < (ai.tgT || 0) && (ai.tg === main || this.allies.includes(ai.tg))) return ai.tg;
     let best = main && !main.dead ? main : null, bs = best ? dist(e, best) : Infinity;
-    for (const a of this.allies) { if (a.dead || a.untargetable) continue; const d = dist(e, a) * (boss ? 2.2 : 1.3); if (d < bs) { bs = d; best = a; } }
+    for (const a of this.allies) { if (a.dead || a.untargetable) continue; const d = dist(e, a) * (a.human ? 1 : (boss ? 2.2 : 1.3)); if (d < bs) { bs = d; best = a; } } // co-op partners: no preference
     ai.tg = best; ai.tgT = this.t + 1.2 + this.rand() * 0.8; return best;
   }
   _foeThink(e, h, boss) {

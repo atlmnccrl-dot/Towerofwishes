@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var consent: ConsentManager
     private lateinit var ads: AdsManager
     private lateinit var billing: BillingManager
+    private lateinit var net: NetManager
     private var ready = false
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -78,6 +79,7 @@ class MainActivity : ComponentActivity() {
         ads = AdsManager(this, bridge, consent)
         billing = BillingManager(this, bridge)
         bridge.ads = ads; bridge.consent = consent; bridge.billing = billing
+        net = NetManager(this, bridge) { js -> web.evaluateJavascript(js, null) }; bridge.net = net
         setContentView(web)
         ViewCompat.setOnApplyWindowInsetsListener(web) { _, insets -> lastInsets = insets; pushInsets(); insets }
         web.loadUrl(GAME_URL)
@@ -122,6 +124,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         billing.end()
+        net.close()
         web.removeJavascriptInterface("BMNative")
         web.destroy()
         super.onDestroy()

@@ -11,6 +11,7 @@ export { TowerScreen, ChallengesScreen, TalentScreen } from './meta.js';
 export { CodexScreen } from './codex.js';
 export { StoreScreen } from './store.js';
 export { DevScreen } from './dev.js';
+export { CoopScreen } from './coop.js';
 export { drawBoonStrip } from './hud.js';
 export { drawVignette, SCENE_KEYS } from './vignettes.js';
 export { provide, loadData, DATA } from './data.js';

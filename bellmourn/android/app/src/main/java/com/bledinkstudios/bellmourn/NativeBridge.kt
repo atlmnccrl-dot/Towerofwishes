@@ -20,6 +20,7 @@ class NativeBridge(private val activity: MainActivity, private val web: WebView)
     lateinit var ads: AdsManager
     lateinit var consent: ConsentManager
     lateinit var billing: BillingManager
+    lateinit var net: NetManager
 
     @JavascriptInterface
     fun info(): String = JSONObject()
@@ -31,7 +32,12 @@ class NativeBridge(private val activity: MainActivity, private val web: WebView)
         .put("dev", BuildConfig.DEV_TOOLS)
         .put("ads", JSONObject().put("testMode", BuildConfig.USE_TEST_ADS).put("sdk", "Google Mobile Ads Next-Gen 1.7.0"))
         .put("billing", JSONObject().put("library", "Play Billing 9.1.0").put("verifies", BuildConfig.PLAY_LICENSE_KEY.isNotBlank()))
+        .put("net", JSONObject().put("lan", true))
         .toString()
+
+    /** Co-op: a message to a connected peer (called many times a second, so not through post()). */
+    @JavascriptInterface
+    fun netSend(peer: String, text: String) { if (::net.isInitialized) net.send(peer, text) }
 
     @JavascriptInterface
     fun post(json: String) {
@@ -55,6 +61,11 @@ class NativeBridge(private val activity: MainActivity, private val web: WebView)
             "billing.products" -> billing.products(toList(a.optJSONArray("ids")), { d -> ok(id, d) }, { code, m -> fail(id, code, m) })
             "billing.restore" -> billing.restore({ d -> ok(id, d) }, { code, m -> fail(id, code, m) })
             "billing.buy" -> billing.buy(a.optString("id"), { ok(id, JSONObject().put("status", "launched")) }, { code, m -> fail(id, code, m) })
+            "net.host" -> net.host(a.optString("name", "WARDEN"), { d -> ok(id, d) }, { code, m -> fail(id, code, m) })
+            "net.discover" -> net.discover({ ok(id) }, { code, m -> fail(id, code, m) })
+            "net.stopDiscover" -> { net.stopDiscover(); ok(id) }
+            "net.join" -> net.join(a.optString("host"), a.optInt("port"), { ok(id) }, { code, m -> fail(id, code, m) })
+            "net.close" -> { net.close(); ok(id) }
             "app.openUrl" -> { val u = a.optString("url"); if (u.startsWith("https://")) activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))); ok(id) }
             "app.minimize" -> { activity.moveTaskToBack(true); ok(id) }
             else -> fail(id, "unknown-command", cmd)
