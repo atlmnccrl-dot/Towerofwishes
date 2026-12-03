@@ -91,8 +91,8 @@
   function streak(ctx, y, k, color) {
     const g = ctx.createLinearGradient(0, 0, W, 0);
     g.addColorStop(0, 'rgba(255,20,40,0)'); g.addColorStop(0.5, color || `rgba(255,30,50,${0.9 * k})`); g.addColorStop(1, 'rgba(255,20,40,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, y - 2, W, 4);
-    ctx.globalAlpha = 0.35 * k; ctx.fillRect(0, y - 9, W, 18); ctx.globalAlpha = 1;
+    ctx.fillStyle = g; ctx.fillRect(-E.OX, y - 2, W + 2 * E.OX, 4);
+    ctx.globalAlpha = 0.35 * k; ctx.fillRect(-E.OX, y - 9, W + 2 * E.OX, 18); ctx.globalAlpha = 1;
     const c = ctx.createRadialGradient(W / 2, y, 0, W / 2, y, 60);
     c.addColorStop(0, `rgba(255,120,120,${k})`); c.addColorStop(1, 'rgba(255,30,50,0)');
     ctx.fillStyle = c; ctx.fillRect(W / 2 - 60, y - 60, 120, 120);
@@ -105,7 +105,7 @@
     const l = layer((ctx, t) => {
       const k = Math.min(1, t / 160), out = Math.max(0, (t - 980) / 200);
       const a = 1 - out;
-      ctx.globalAlpha = a * 0.75; ctx.fillStyle = '#05040c'; ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = a * 0.75; ctx.fillStyle = '#05040c'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
       ctx.globalAlpha = a;
       // diagonal band
       ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(-0.12);
@@ -156,7 +156,7 @@
     opt = opt || {};
     const shown = [];
     const l = layer((ctx, t) => {
-      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#000'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
       if (opt.bg) opt.bg(ctx, t);
       for (const w of shown) {
         const k = Math.min(1, (E.t - w.t0) / 220);
@@ -188,7 +188,7 @@
     const void1 = layer((ctx, t) => {
       const g = ctx.createRadialGradient(W / 2, H * 0.45, 80, W / 2, H * 0.5, W * 0.7);
       g.addColorStop(0, '#f6f3fa'); g.addColorStop(0.6, '#b9b4c4'); g.addColorStop(1, '#2a2834');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = g; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
       const sc = 2.3 + t / 9000;
       silhouette(ctx, 'varric', W / 2 + 40, H + 260, sc, '#07060b');
       streak(ctx, H + 260 - 318 * sc, streakK * (0.75 + 0.25 * Math.sin(t / 60)));
@@ -214,7 +214,7 @@
       ? ['Now in Ronan’s hands.', 'He came for it anyway.', 'He carries grave-iron instead.']
       : ['Previously at the Merchant.', 'You didn’t buy it…', 'now he has it.'];
     const call = layer((ctx, t) => {
-      ctx.fillStyle = '#08070c'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#08070c'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
       const k = Math.min(1, t / 600);
       lineArt(ctx, 'ch_varric_weapon_mask', 470 + (1 - k) * -60, H / 2 + 10, 2.6, -0.5);
       ctx.strokeStyle = 'rgba(244,240,255,0.85)'; ctx.lineWidth = 2;
@@ -232,11 +232,11 @@
     drop(call);
     // 4. the eyes
     const eye = layer((ctx, t) => {
-      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#000'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
       const z = 1 + t / 3000;
       const w = 1400 * z, h = w * VARRIC_EYES[3] / VARRIC_EYES[2];
       eyes(ctx, 'por_varric_panel', VARRIC_EYES, W / 2 - w / 2, H / 2 - h / 2, w, h, 0.15 + 0.15 * Math.sin(t / 80));
-      if (t > 450) { ctx.globalCompositeOperation = 'difference'; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
+      if (t > 450) { ctx.globalCompositeOperation = 'difference'; ctx.fillStyle = '#fff'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H); }
     });
     snd('drone_hit');
     await wait(620);
@@ -266,7 +266,7 @@
     for (let i = 0; i < 6; i++) S.rubble.push({ k: i, x: v.x - 420 + i * 150 + Math.random() * 40, y: v.y + 20 - Math.random() * 40, vy: -40 - Math.random() * 40, rot: 0, vr: (Math.random() - 0.5) * 0.8, s: 1.1 + Math.random() * 0.6, a: 1 });
     E.tween(S.scr, { moon: 1, grade: 0.35 }, 1600);
     const aura = S.play('flame_aura', v.x - 30, v.y + 14, { scale: 1.7, ay: 1, loop: true, alpha: 0, layer: 'back', glow: 1.6, light: { c: 'magenta', r: 520, i: 0.65, floor: v.y } });
-    E.tween(aura, { alpha: 0.9 }, 1200);
+    E.tween(aura, { alpha: 0.32 }, 1200);
     await wait(1300);
     // the eyes and the name, as words in the dark
     const kl = await kinetic([
@@ -281,7 +281,7 @@
     const title = layer((ctx, t) => {
       const k = Math.min(1, t / 400), out = Math.max(0, (t - 1900) / 400);
       ctx.globalAlpha = (1 - out);
-      ctx.fillStyle = 'rgba(5,4,12,0.45)'; ctx.fillRect(0, H * 0.32, W, 230);
+      ctx.fillStyle = 'rgba(5,4,12,0.45)'; ctx.fillRect(-E.OX, H * 0.32, W + 2 * E.OX, 230);
       streak(ctx, H * 0.32 + 115, k * (1 - out));
       caText(ctx, 'THE UNRETURNED KING', W / 2, H * 0.32 + 92, 96, '#ff2a3d', { spread: 14 * (1 - k) + 3, alpha: k * (1 - out), glow: 'rgba(255,0,40,0.6)' });
       caText(ctx, 'VARRIC', W / 2, H * 0.32 + 172, 30, '#f4f0ff', { font: CAPS, weight: 700, spread: 0, alpha: k * (1 - out) });
@@ -337,7 +337,7 @@
     const owner = G.st.skybreakerOwner;
     const card = layer((ctx, t) => {
       const k = Math.min(1, t / 700);
-      ctx.fillStyle = `rgba(5,4,12,${0.55 * k})`; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = `rgba(5,4,12,${0.55 * k})`; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
       streak(ctx, H * 0.36, k * 0.8);
       caText(ctx, 'VICTORY', W / 2, H * 0.36 - 10, 140, '#f4f0ff', { spread: 10 * (1 - k) + 2, alpha: k });
       const k2 = Math.min(1, Math.max(0, (t - 700) / 500));
@@ -357,7 +357,7 @@
     snd('drone_hit');
     const card = layer((ctx, t) => {
       const k = Math.min(1, t / 900);
-      ctx.fillStyle = `rgba(0,0,0,${0.55 * k})`; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = `rgba(0,0,0,${0.55 * k})`; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
       caText(ctx, 'FALLEN', W / 2, H * 0.38, 130, '#d9142c', { spread: 8 * (1 - k) + 2, alpha: k });
       ctx.globalAlpha = k; ctx.font = `italic 400 28px ${SERIF}`; ctx.textAlign = 'center'; ctx.fillStyle = '#cfc8dc';
       ctx.fillText('Nothing is lost.', W / 2, H * 0.38 + 86);

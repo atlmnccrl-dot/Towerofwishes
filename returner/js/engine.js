@@ -2,7 +2,8 @@
 (function (root) {
   'use strict';
   const W = 1672, H = 941;          // the reference composition, 1:1
-  const E = root.E = { W, H, t: 0, dt: 0, speed: 1, paused: false, img: {}, fx: {}, anims: {}, rigs: {}, snd: {} };
+  const PAD = 300;                  // extra plate on each side (assets/bg/courtyard_wide.png)
+  const E = root.E = { W, H, VW: W, OX: 0, PAD, t: 0, dt: 0, speed: 1, paused: false, img: {}, fx: {}, anims: {}, rigs: {}, snd: {} };
 
   // ---- canvas -------------------------------------------------------------
   E.init = function (canvas) {
@@ -11,13 +12,19 @@
     E.ctx.imageSmoothingEnabled = false;
     E.off = document.createElement('canvas'); E.off.width = 512; E.off.height = 512;
     E.octx = E.off.getContext('2d'); E.octx.imageSmoothingEnabled = false;
+    // The canvas takes the screen's shape: height stays 941, width grows with the screen
+    // (16:9 up to about 2.4:1). Game coordinates keep the reference's 1672 px in the middle;
+    // E.OX is how far the screen reaches past them on each side.
     const fit = () => {
       const vw = window.innerWidth, vh = window.innerHeight;
-      const k = Math.min(vw / W, vh / H);
-      canvas.style.width = Math.floor(W * k) + 'px'; canvas.style.height = Math.floor(H * k) + 'px';
+      const VW = Math.round(Math.max(W, Math.min(W + 2 * PAD, H * vw / vh)) / 2) * 2;
+      if (VW !== E.VW || canvas.width !== VW) { E.VW = VW; E.OX = (VW - W) / 2; canvas.width = VW; canvas.height = H; E.ctx.imageSmoothingEnabled = false; }
+      const k = Math.min(vw / VW, vh / H);
+      canvas.style.width = Math.floor(VW * k) + 'px'; canvas.style.height = Math.floor(H * k) + 'px';
       E.viewScale = k;
     };
-    window.addEventListener('resize', fit); fit();
+    window.addEventListener('resize', fit); window.addEventListener('orientationchange', () => setTimeout(fit, 250)); fit();
+    E.fit = fit;
   };
 
   // ---- assets ----------------------------------------------------------------
@@ -29,7 +36,7 @@
   E.load = async function (onProgress) {
     const list = [];
     const add = (key, src) => list.push([key, src]);
-    add('bg', 'assets/bg/courtyard.png');
+    add('bg', 'assets/bg/courtyard.png'); add('bg_wide', 'assets/bg/courtyard_wide.png');
     for (const f of ['boss_panel', 'menu_panel', 'menu_highlight', 'menu_arrow', 'info_panel', 'card_panel', 'bar_hp_full', 'bar_sp_full',
       'bar_track', 'pip_dim', 'pip_full', 'pip_empty', 'timeline', 'context_panel', 'icon_attack', 'icon_skills', 'icon_techniques',
       'icon_items', 'icon_defend', 'icon_skybreaker', 'lunge_art']) add('ui_' + f, 'assets/ui/' + f + '.png');
@@ -104,7 +111,7 @@
   const I = E.input = { handlers: [], keys: {} };
   function toCanvas(ev) {
     const r = E.cv.getBoundingClientRect();
-    return { x: (ev.clientX - r.left) / r.width * W, y: (ev.clientY - r.top) / r.height * H };
+    return { x: (ev.clientX - r.left) / r.width * E.VW - E.OX, y: (ev.clientY - r.top) / r.height * H };   // game coordinates
   }
   E.bindInput = function () {
     E.cv.addEventListener('pointerdown', ev => { ev.preventDefault(); E.audio.unlock(); const p = toCanvas(ev); I.emit('down', p, ev); });

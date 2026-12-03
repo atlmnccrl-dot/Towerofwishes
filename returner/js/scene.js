@@ -21,7 +21,7 @@
       id, sheet: opt.sheet, weapon: opt.weapon || null, rig: E.rigs[opt.rig || id], x: 0, y: 0, ox: 0, oy: 0, air: 0, rot: 0, sx: 1, sc: 1,
       wRot: 0, wOx: 0, wOy: 0, alpha: 1, flash: 0, flashColor: '#ffffff', sil: null, trail: false, trailColor: opt.trailColor || '#c32f63',
       hidden: false, fps: opt.fps || 7, phase: Math.random() * 10, ghosts: [], lastGhost: 0, glowColor: null, glow: 0, weaponGlow: opt.weaponGlow || null,
-      shadow: opt.shadow || 1, hurt: 0, hx: 0, hy: 0,
+      shadow: opt.shadow || 1, hurt: 0, hx: 0, hy: 0, stx: 0, sq: 0,
     });
     this.anim = E.anims[this.sheet];
   }
@@ -64,15 +64,22 @@
     }
   };
 
+  // squash and stretch, about the feet: stx > 0 stretches along the ground (dashes),
+  // sq > 0 squashes (landing, anticipation, taking a hit), sq < 0 stretches upward (in the air)
+  Actor.prototype.squash = function () {
+    const sq = this.sq + 0.12 * this.hurt * this.hurt * this.hurt - Math.min(0.07, this.air / 700);
+    return [(1 + this.stx) * (1 + sq * 0.6), (1 - this.stx * 0.45) * (1 - sq)];
+  };
   Actor.prototype.transform = function (ctx, reflect) {
     const x = Math.round(this.x + this.ox + this.hx), y = Math.round(this.y + this.oy + this.hy);
+    const [kx, ky] = this.squash();
     if (reflect) {
       ctx.translate(x, y + this.air * 0.9);
-      ctx.scale(this.sx * this.sc, -this.sc * 0.82);
+      ctx.scale(this.sx * this.sc * kx, -this.sc * 0.82 * ky);
     } else {
       ctx.translate(x, y - this.air);
       ctx.rotate(this.rot);
-      ctx.scale(this.sx * this.sc, this.sc);
+      ctx.scale(this.sx * this.sc * kx, this.sc * ky);
     }
   };
 
@@ -216,7 +223,7 @@
   }
   function newLeaf(anywhere) {
     // leaves come from the crimson tree (upper left) and drift right/down
-    return { x: anywhere ? Math.random() * W : -20 + Math.random() * 600, y: anywhere ? Math.random() * H * 0.8 : 40 + Math.random() * 250,
+    return { x: anywhere ? -E.OX + Math.random() * (W + 2 * E.OX) : -E.OX - 20 + Math.random() * 600, y: anywhere ? Math.random() * H * 0.8 : 40 + Math.random() * 250,
       vx: 18 + Math.random() * 30, vy: 22 + Math.random() * 26, p: Math.random() * 10, f: Math.random() * 8 | 0, sc: Math.random() < 0.3 ? 2 : 1.5, wob: 1 + Math.random() };
   }
   function drawAmbienceBack(ctx) {
@@ -244,7 +251,7 @@
     for (const l of S.leaves) {
       l.x += (l.vx + Math.sin(E.t / 700 * l.wob + l.p) * 26) * dt / 1000;
       l.y += l.vy * dt / 1000;
-      if (l.x > W + 30 || l.y > H + 30) Object.assign(l, newLeaf(false));
+      if (l.x > W + E.OX + 30 || l.y > H + 30) Object.assign(l, newLeaf(false));
       if (!li) continue;
       const fr = Math.floor(E.t / 120 + l.p) % 8;
       ctx.drawImage(li, fr * 8, 0, 8, 8, Math.round(l.x), Math.round(l.y), Math.round(8 * l.sc), Math.round(8 * l.sc));
@@ -308,11 +315,12 @@
     for (const L of S.persistentLights) { const l = L(); if (l) S.lights.push(l); }
     const c = S.cam;
     ctx.save();
-    ctx.fillStyle = '#0b0a16'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#0b0a16'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
     // camera (clamped to the plate)
     const z = Math.max(1, c.z);
-    const hw = W / 2 / z, hh = H / 2 / z;
-    const cx = Math.min(W - hw, Math.max(hw, c.cx)), cy = Math.min(H - hh, Math.max(hh, c.cy));
+    // clamp to the widened plate: the view reaches E.OX past the reference on each side
+    const hw = (W / 2 + E.OX) / z, hh = H / 2 / z, px = E.img.bg_wide ? E.PAD : E.OX;
+    const cx = Math.min(W + px - hw, Math.max(hw - px, c.cx)), cy = Math.min(H - hh, Math.max(hh, c.cy));
     const sh = c.shake * 14;
     ctx.translate(W / 2 + (Math.random() - 0.5) * sh, H / 2 + (Math.random() - 0.5) * sh);
     if (c.rot) ctx.rotate(c.rot);
@@ -321,11 +329,11 @@
 
     const impact = S.scr.impact > 0;
     if (!impact) {
-      ctx.drawImage(E.img.bg, 0, 0);
+      if (E.img.bg_wide) ctx.drawImage(E.img.bg_wide, -E.PAD, 0); else ctx.drawImage(E.img.bg, 0, 0);
       drawAmbienceBack(ctx);
       for (const r of S.rubble) drawRubble(ctx, r);
     } else {
-      ctx.fillStyle = S.scr.impactStyle === 1 ? '#f4f0ff' : '#06050a'; ctx.fillRect(-50, -50, W + 100, H + 100);
+      ctx.fillStyle = S.scr.impactStyle === 1 ? '#f4f0ff' : '#06050a'; ctx.fillRect(-E.PAD - 50, -50, W + 2 * E.PAD + 100, H + 100);
     }
     // collect lights from effects before drawing actors (positions known)
     for (const inst of S.fx) if (inst.light && !inst.done) { /* lights pushed while drawing; pre-pass for actors */ }
@@ -356,20 +364,20 @@
 
     // ---- screen space -----------------------------------------------------------
     const scr = S.scr;
-    if (scr.grade > 0) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = scr.grade; ctx.fillStyle = scr.gradeColor; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    if (scr.grade > 0) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = scr.grade; ctx.fillStyle = scr.gradeColor; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H); ctx.restore(); }
     if (scr.vignette > 0) {
       const g = ctx.createRadialGradient(W / 2, H * 0.48, H * 0.35, W / 2, H * 0.5, H * 1.0);
       g.addColorStop(0, 'rgba(8,6,20,0)'); g.addColorStop(1, `rgba(8,6,20,${scr.vignette})`);
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = g; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
     }
-    if (scr.mono > 0) { ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = scr.mono; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
-    if (scr.dark > 0) { ctx.fillStyle = scr.darkColor; ctx.globalAlpha = scr.dark; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+    if (scr.mono > 0) { ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = scr.mono; ctx.fillStyle = '#000'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H); ctx.restore(); }
+    if (scr.dark > 0) { ctx.fillStyle = scr.darkColor; ctx.globalAlpha = scr.dark; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H); ctx.globalAlpha = 1; }
     if (scr.speed > 0) drawSpeedLines(ctx, scr);
     if (scr.letterbox > 0) {
       const h = Math.round(scr.letterbox * 92);
-      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, h); ctx.fillRect(0, H - h, W, h);
+      ctx.fillStyle = '#000'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, h); ctx.fillRect(-E.OX, H - h, W + 2 * E.OX, h);
     }
-    if (scr.flash > 0) { ctx.globalAlpha = Math.min(1, scr.flash); ctx.fillStyle = scr.flashColor; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+    if (scr.flash > 0) { ctx.globalAlpha = Math.min(1, scr.flash); ctx.fillStyle = scr.flashColor; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H); ctx.globalAlpha = 1; }
   };
 
   function drawShadow(ctx, a) {

@@ -25,7 +25,9 @@
     const h = a.home();
     a.trail = true;
     if (hop) tw(a, { air: 40 }, ms / 2, 'out').then(() => tw(a, { air: 0 }, ms / 2, 'in'));
+    a.stx = 0.12; tw(a, { stx: 0 }, ms, 'in');
     await tw(a, { x: h.x, y: h.y, ox: 0, oy: 0, rot: 0, wRot: 0 }, ms, 'inout');
+    a.sq = 0.08; tw(a, { sq: 0 }, 180, 'out');
     a.trail = false;
   }
 
@@ -66,7 +68,12 @@
     snd('dash', { vary: 0.1, vol: 0.7 });
     a.trail = true;
     if (opt.lines !== false) { S.scr.speedAng = Math.atan2(y - a.y, x - a.x); scr({ speed: 0.55 }, 80); }
+    // anticipation squash, stretch through the dash, squash on the plant, settle
+    await tw(a, { sq: 0.1 }, 60, 'out');
+    tw(a, { sq: 0, stx: 0.24 }, ms * 0.35, 'out');
     await tw(a, { x, y, ox: 0 }, ms, opt.ease || 'in');
+    a.stx = 0; a.sq = 0.13;
+    tw(a, { sq: -0.03 }, 90, 'out').then(() => tw(a, { sq: 0 }, 140, 'inout'));
     scr({ speed: 0 }, 160);
     a.trail = false;
   }

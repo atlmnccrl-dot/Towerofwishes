@@ -331,18 +331,18 @@
   U.draw = function (ctx, st) {
     if (!st) return;
     drawCues(ctx);
-    drawBoss(ctx, st);
-    drawTurn(ctx, st);
-    drawCards(ctx, st);
-    drawMenu(ctx);
-    drawInfo(ctx, st);
-    drawContext(ctx);
+    // panels hug the real screen edges on wide screens: left ones move left by E.OX, right ones right
+    const L = -E.OX, R = E.OX;
+    ctx.save(); ctx.translate(L, 0); drawBoss(ctx, st); drawCards(ctx, st); drawMenu(ctx); ctx.restore();
+    ctx.save(); ctx.translate(R, 0); drawTurn(ctx, st); drawContext(ctx); ctx.restore();
+    ctx.save(); ctx.translate(Math.round(R * 0.5), 0); drawInfo(ctx, st); ctx.restore();
     drawDefense(ctx);
   };
 
   // hit testing (canvas coords)
   U.hitMenu = function (p) {
     if (U.show.menu < 0.9) return -1;
+    p = { x: p.x + E.OX, y: p.y };            // the menu is drawn E.OX further left
     const sub = U.menu.mode !== 'root';
     const rows = sub ? U.menu.items.map((_, i) => 563 + i * 38) : ROWS;
     if (p.x < 48 || p.x > 298) return -1;
@@ -350,6 +350,7 @@
     return -1;
   };
   U.hitCard = function (p) {
+    p = { x: p.x + E.OX, y: p.y };
     for (const [id, dx] of Object.entries(CARD_X)) if (p.x >= 40 + dx && p.x <= 412 + dx && p.y >= 770 && p.y <= 912) return id;
     return null;
   };

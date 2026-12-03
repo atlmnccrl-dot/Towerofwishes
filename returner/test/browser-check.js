@@ -13,7 +13,8 @@ const srv = http.createServer((q, r) => {
 (async () => {
   const port = srv.address().port;
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1672, height: 941 } });
+  const [vw, vh] = (process.env.VIEW || '1672x941').split('x').map(Number);   // e.g. VIEW=844x390 for an iPhone in landscape
+  const page = await browser.newPage({ viewport: { width: vw, height: vh }, deviceScaleFactor: vw < 1000 ? 2 : 1 });
   const errors = [];
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.type() + ': ' + m.text()); });
   page.on('pageerror', e => errors.push('pageerror: ' + e.message + '\n' + e.stack));
