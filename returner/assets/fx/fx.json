@@ -1,0 +1,266 @@
+{
+ "spark_gold": {
+  "w": 72,
+  "h": 72,
+  "frames": 14,
+  "fps": 24,
+  "loop": false,
+  "scale": 3
+ },
+ "spark_crimson": {
+  "w": 72,
+  "h": 72,
+  "frames": 14,
+  "fps": 24,
+  "loop": false,
+  "scale": 3
+ },
+ "spark_cyan": {
+  "w": 72,
+  "h": 72,
+  "frames": 14,
+  "fps": 24,
+  "loop": false,
+  "scale": 3
+ },
+ "spark_white": {
+  "w": 56,
+  "h": 56,
+  "frames": 10,
+  "fps": 24,
+  "loop": false,
+  "scale": 3
+ },
+ "slash_silver": {
+  "w": 110,
+  "h": 80,
+  "frames": 11,
+  "fps": 24,
+  "loop": false,
+  "scale": 3
+ },
+ "slash_gold": {
+  "w": 150,
+  "h": 100,
+  "frames": 12,
+  "fps": 24,
+  "loop": false,
+  "scale": 3
+ },
+ "slash_crimson": {
+  "w": 110,
+  "h": 80,
+  "frames": 11,
+  "fps": 24,
+  "loop": false,
+  "scale": 3
+ },
+ "wave_gold": {
+  "w": 70,
+  "h": 110,
+  "frames": 8,
+  "fps": 18,
+  "loop": true,
+  "scale": 3
+ },
+ "wave_crimson": {
+  "w": 70,
+  "h": 110,
+  "frames": 8,
+  "fps": 18,
+  "loop": true,
+  "scale": 3
+ },
+ "sigil_cyan": {
+  "w": 72,
+  "h": 72,
+  "frames": 24,
+  "fps": 20,
+  "loop": true,
+  "scale": 3
+ },
+ "sigil_gold": {
+  "w": 72,
+  "h": 72,
+  "frames": 24,
+  "fps": 20,
+  "loop": true,
+  "scale": 3
+ },
+ "shockwave_gold": {
+  "w": 180,
+  "h": 70,
+  "frames": 14,
+  "fps": 24,
+  "loop": false,
+  "scale": 3
+ },
+ "shockwave_violet": {
+  "w": 180,
+  "h": 70,
+  "frames": 14,
+  "fps": 24,
+  "loop": false,
+  "scale": 3
+ },
+ "pillar_gold": {
+  "w": 56,
+  "h": 200,
+  "frames": 14,
+  "fps": 24,
+  "loop": false,
+  "scale": 3
+ },
+ "pillar_crimson": {
+  "w": 56,
+  "h": 200,
+  "frames": 14,
+  "fps": 24,
+  "loop": false,
+  "scale": 3
+ },
+ "cracks_gold": {
+  "w": 160,
+  "h": 64,
+  "frames": 18,
+  "fps": 20,
+  "loop": false,
+  "scale": 3
+ },
+ "embers": {
+  "w": 64,
+  "h": 110,
+  "frames": 24,
+  "fps": 16,
+  "loop": true,
+  "scale": 3
+ },
+ "flame_aura": {
+  "w": 64,
+  "h": 110,
+  "frames": 16,
+  "fps": 14,
+  "loop": true,
+  "scale": 3
+ },
+ "flame_gold": {
+  "w": 64,
+  "h": 110,
+  "frames": 16,
+  "fps": 14,
+  "loop": true,
+  "scale": 3
+ },
+ "explosion_gold": {
+  "w": 140,
+  "h": 120,
+  "frames": 16,
+  "fps": 22,
+  "loop": false,
+  "scale": 3
+ },
+ "smoke": {
+  "w": 96,
+  "h": 72,
+  "frames": 18,
+  "fps": 18,
+  "loop": false,
+  "scale": 3
+ },
+ "lightning_violet": {
+  "w": 60,
+  "h": 180,
+  "frames": 10,
+  "fps": 24,
+  "loop": false,
+  "scale": 3
+ },
+ "lightning_cyan": {
+  "w": 60,
+  "h": 180,
+  "frames": 10,
+  "fps": 24,
+  "loop": false,
+  "scale": 3
+ },
+ "parry_star": {
+  "w": 64,
+  "h": 64,
+  "frames": 10,
+  "fps": 26,
+  "loop": false,
+  "scale": 3
+ },
+ "motes_cyan": {
+  "w": 56,
+  "h": 72,
+  "frames": 16,
+  "fps": 18,
+  "loop": false,
+  "scale": 3
+ },
+ "motes_gold": {
+  "w": 56,
+  "h": 72,
+  "frames": 16,
+  "fps": 18,
+  "loop": false,
+  "scale": 3
+ },
+ "barrier_cyan": {
+  "w": 110,
+  "h": 90,
+  "frames": 16,
+  "fps": 14,
+  "loop": true,
+  "scale": 3
+ },
+ "cross_slash": {
+  "w": 80,
+  "h": 80,
+  "frames": 12,
+  "fps": 26,
+  "loop": false,
+  "scale": 3
+ },
+ "cross_crimson": {
+  "w": 80,
+  "h": 80,
+  "frames": 12,
+  "fps": 26,
+  "loop": false,
+  "scale": 3
+ },
+ "blood_spray": {
+  "w": 80,
+  "h": 64,
+  "frames": 12,
+  "fps": 22,
+  "loop": false,
+  "scale": 3
+ },
+ "gravity_well": {
+  "w": 96,
+  "h": 72,
+  "frames": 20,
+  "fps": 18,
+  "loop": true,
+  "scale": 3
+ },
+ "impact_ring": {
+  "w": 64,
+  "h": 64,
+  "frames": 10,
+  "fps": 26,
+  "loop": false,
+  "scale": 3
+ },
+ "impact_ring_gold": {
+  "w": 64,
+  "h": 64,
+  "frames": 10,
+  "fps": 26,
+  "loop": false,
+  "scale": 3
+ }
+}
