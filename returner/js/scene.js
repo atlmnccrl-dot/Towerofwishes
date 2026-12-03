@@ -211,13 +211,13 @@
   // ---- ambience -----------------------------------------------------------------
   const FALLS = [[653, 53, 740, 175], [800, 265, 855, 360], [1160, 265, 1235, 350], [40, 200, 150, 335], [1395, 270, 1440, 350]];
   function initAmbience() {
-    for (let i = 0; i < 26; i++) S.leaves.push(newLeaf(true));
+    for (let i = 0; i < 20; i++) S.leaves.push(newLeaf(true));
     for (let i = 0; i < 40; i++) S.motes.push({ x: Math.random() * W, y: 120 + Math.random() * 600, s: Math.random() * 0.4 + 0.2, p: Math.random() * 10 });
   }
   function newLeaf(anywhere) {
     // leaves come from the crimson tree (upper left) and drift right/down
     return { x: anywhere ? Math.random() * W : -20 + Math.random() * 600, y: anywhere ? Math.random() * H * 0.8 : 40 + Math.random() * 250,
-      vx: 18 + Math.random() * 30, vy: 22 + Math.random() * 26, p: Math.random() * 10, f: Math.random() * 8 | 0, sc: Math.random() < 0.3 ? 4 : 3, wob: 1 + Math.random() };
+      vx: 18 + Math.random() * 30, vy: 22 + Math.random() * 26, p: Math.random() * 10, f: Math.random() * 8 | 0, sc: Math.random() < 0.3 ? 2 : 1.5, wob: 1 + Math.random() };
   }
   function drawAmbienceBack(ctx) {
     // moon breathing glow
@@ -247,7 +247,7 @@
       if (l.x > W + 30 || l.y > H + 30) Object.assign(l, newLeaf(false));
       if (!li) continue;
       const fr = Math.floor(E.t / 120 + l.p) % 8;
-      ctx.drawImage(li, fr * 8, 0, 8, 8, Math.round(l.x), Math.round(l.y), 8 * l.sc, 8 * l.sc);
+      ctx.drawImage(li, fr * 8, 0, 8, 8, Math.round(l.x), Math.round(l.y), Math.round(8 * l.sc), Math.round(8 * l.sc));
     }
   }
   function drawMotes(ctx) {

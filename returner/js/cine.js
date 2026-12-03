@@ -1,0 +1,370 @@
+/* Cinematics, built from the techniques in the reference edits:
+ *  - silhouette on a white void with a red horizontal lens streak, red serif name with
+ *    chromatic fringing (the Frieren "slayer" edit)
+ *  - monochrome line-art callout of a weapon with a leader line and annotation
+ *  - extreme pixel close-up of the eyes, kinetic words appearing beside the face with one
+ *    word in red (the HxH edit), posterised black/white impact frames, white-outs
+ *  - giant condensed title words behind the action ("WINGS")
+ *  - cut-in panels with speed lines for techniques
+ */
+(function (root) {
+  'use strict';
+  const E = root.E, S = root.Scene, W = E.W, H = E.H;
+  const C = root.Cine = { layers: [], skip: false };
+  const snd = (n, o) => E.audio.play(n, o);
+  const SERIF = '"Playfair Display"', PIX = '"Pixelify Sans"', CAPS = 'Cinzel';
+
+  function layer(draw, ms) { const l = { draw, t0: E.t, until: ms ? E.t + ms : Infinity }; C.layers.push(l); return l; }
+  function drop(l) { C.layers = C.layers.filter(x => x !== l); }
+  C.draw = function (ctx) {
+    for (const l of C.layers.slice()) {
+      if (E.t > l.until) { drop(l); continue; }
+      ctx.save(); l.draw(ctx, E.t - l.t0, l); ctx.restore();
+    }
+  };
+  const wait = ms => C.skip ? Promise.resolve() : E.wait(ms);
+
+  // ---- text with chromatic fringing --------------------------------------------------
+  function caText(ctx, s, x, y, size, color, opt) {
+    opt = opt || {};
+    ctx.font = `${opt.weight || 900} ${size}px ${opt.font || SERIF}`;
+    ctx.textAlign = opt.align || 'center'; ctx.textBaseline = 'middle';
+    const sp = opt.spread == null ? 4 : opt.spread;
+    ctx.save();
+    if (opt.scaleX) { ctx.translate(x, y); ctx.scale(opt.scaleX, 1); x = 0; y = 0; }
+    if (sp > 0) {
+      ctx.globalCompositeOperation = opt.dark ? 'source-over' : 'lighter';
+      ctx.globalAlpha = (opt.alpha == null ? 1 : opt.alpha) * 0.7;
+      ctx.fillStyle = 'rgba(255,40,60,0.9)'; ctx.fillText(s, x - sp, y);
+      ctx.fillStyle = 'rgba(40,220,255,0.75)'; ctx.fillText(s, x + sp, y);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.globalAlpha = opt.alpha == null ? 1 : opt.alpha;
+    if (opt.glow) { ctx.shadowColor = opt.glow; ctx.shadowBlur = 24; }
+    ctx.fillStyle = color; ctx.fillText(s, x, y);
+    ctx.restore();
+  }
+  C.caText = caText;
+
+  // draw one character's frame as a flat silhouette (or outline) at screen coords
+  function charImage(id, p2) {
+    const sheet = id === 'varric' ? (p2 ? 'varric_p2_idle' : 'varric_idle') : id + '_idle';
+    return { img: E.img['ch_' + sheet], a: E.anims[sheet], r: E.rigs[id] };
+  }
+  function silhouette(ctx, id, x, y, sc, color, p2, outline) {
+    const { img, a, r } = charImage(id, p2); if (!img) return;
+    const o = document.createElement('canvas'); o.width = a.w; o.height = a.h;
+    const oc = o.getContext('2d'); oc.imageSmoothingEnabled = false;
+    const f = Math.floor(E.t / 160) % a.frames;
+    oc.drawImage(img, f * a.w, 0, a.w, a.h, 0, 0, a.w, a.h);
+    oc.globalCompositeOperation = 'source-atop'; oc.fillStyle = color; oc.fillRect(0, 0, a.w, a.h);
+    ctx.imageSmoothingEnabled = false;
+    const dx = x - (r.foot[0] + a.pad) * sc, dy = y - (r.foot[1] + a.pad) * sc;
+    if (outline) {
+      for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(o, dx + ox * sc, dy + oy * sc, a.w * sc, a.h * sc);
+      oc.globalCompositeOperation = 'source-atop'; oc.fillStyle = outline; oc.fillRect(0, 0, a.w, a.h);
+      ctx.drawImage(o, dx, dy, a.w * sc, a.h * sc);
+    } else ctx.drawImage(o, dx, dy, a.w * sc, a.h * sc);
+  }
+  // weapon line-art: white outline, black fill
+  function lineArt(ctx, imgKey, x, y, sc, rot) {
+    const img = E.img[imgKey]; if (!img) return;
+    const o = document.createElement('canvas'); o.width = img.width + 4; o.height = img.height + 4;
+    const oc = o.getContext('2d'); oc.imageSmoothingEnabled = false;
+    for (const [ox, oy] of [[0, 2], [4, 2], [2, 0], [2, 4]]) oc.drawImage(img, ox, oy);
+    oc.globalCompositeOperation = 'source-in'; oc.fillStyle = '#f4f0ff'; oc.fillRect(0, 0, o.width, o.height);
+    oc.globalCompositeOperation = 'destination-out'; oc.drawImage(img, 2, 2);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(o, -o.width * sc / 2, -o.height * sc / 2, o.width * sc, o.height * sc);
+    ctx.restore();
+  }
+  // extreme close-up of a portrait's eyes (pixel-chunky, like the anime eye shots)
+  function eyes(ctx, key, crop, x, y, w, h, tint) {
+    const img = E.img[key]; if (!img) return;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, crop[0], crop[1], crop[2], crop[3], x, y, w, h);
+    if (tint) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = tint; ctx.fillStyle = '#ff2050'; ctx.fillRect(x, y, w, h); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+  }
+  const VARRIC_EYES = [22, 22, 40, 18];   // in the 81x72 panel portrait
+
+  // red horizontal lens streak
+  function streak(ctx, y, k, color) {
+    const g = ctx.createLinearGradient(0, 0, W, 0);
+    g.addColorStop(0, 'rgba(255,20,40,0)'); g.addColorStop(0.5, color || `rgba(255,30,50,${0.9 * k})`); g.addColorStop(1, 'rgba(255,20,40,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, y - 2, W, 4);
+    ctx.globalAlpha = 0.35 * k; ctx.fillRect(0, y - 9, W, 18); ctx.globalAlpha = 1;
+    const c = ctx.createRadialGradient(W / 2, y, 0, W / 2, y, 60);
+    c.addColorStop(0, `rgba(255,120,120,${k})`); c.addColorStop(1, 'rgba(255,30,50,0)');
+    ctx.fillStyle = c; ctx.fillRect(W / 2 - 60, y - 60, 120, 120);
+  }
+
+  // ---- technique cut-in -------------------------------------------------------------------
+  const EYE_CROPS = { ronan: [20, 30, 80, 34], lys: [25, 34, 75, 30], baird: [22, 34, 80, 30] };
+  C.cutIn = async function (id, title, sub, color, partner) {
+    snd('riser', { vol: 0.8 }); snd('ting', { vol: 0.6 });
+    const l = layer((ctx, t) => {
+      const k = Math.min(1, t / 160), out = Math.max(0, (t - 980) / 200);
+      const a = 1 - out;
+      ctx.globalAlpha = a * 0.75; ctx.fillStyle = '#05040c'; ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = a;
+      // diagonal band
+      ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(-0.12);
+      const bh = 300 * E.EASE.out(k);
+      ctx.fillStyle = color; ctx.fillRect(-W, -bh / 2, W * 2, bh);
+      ctx.fillStyle = '#05040c'; ctx.fillRect(-W, -bh / 2 + 10, W * 2, bh - 20);
+      // speed lines inside the band
+      ctx.beginPath(); ctx.rect(-W, -bh / 2 + 10, W * 2, bh - 20); ctx.clip();
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      for (let i = 0; i < 40; i++) { const y = ((i * 97) % 280) - 140, x = ((i * 331 + t * 3.2) % (W * 2)) - W; ctx.fillRect(x, y, 260, 2); }
+      // the portrait: eyes, enormous
+      const crop = EYE_CROPS[id], img = E.img['por_' + id + '_card'];
+      const slide = (1 - E.EASE.out(Math.min(1, t / 260))) * -500 + t * 0.04;
+      if (img) { ctx.imageSmoothingEnabled = false; ctx.drawImage(img, crop[0], crop[1], crop[2], crop[3], -W / 2 + 40 + slide, -bh / 2 + 10, 840, (bh - 20)); }
+      if (partner) {
+        const c2 = EYE_CROPS[partner], i2 = E.img['por_' + partner + '_card'];
+        const s2 = (1 - E.EASE.out(Math.min(1, Math.max(0, t - 120) / 260))) * 500 - t * 0.04;
+        if (i2) { ctx.save(); ctx.translate(W / 2 - 40 + s2, 0); ctx.scale(-1, 1); ctx.drawImage(i2, c2[0], c2[1], c2[2], c2[3], 0, -bh / 2 + 10, 620, bh - 20); ctx.restore(); }
+      }
+      ctx.restore();
+      const tk = Math.min(1, Math.max(0, (t - 180) / 220));
+      caText(ctx, title, W / 2 + 120, H / 2 - 20, 92, '#fff4f8', { alpha: tk * a, spread: 6 * (1 - tk) + 2, glow: color });
+      caText(ctx, sub, W / 2 + 120, H / 2 + 56, 26, '#ffd6e4', { font: CAPS, weight: 700, alpha: tk * a, spread: 0 });
+    }, 1200);
+    await E.wait(1050);
+    S.flash('#ffffff', 0.5, 160);
+    await E.wait(150);
+  };
+
+  // ---- giant word behind the action --------------------------------------------------------
+  C.bigWord = function (word, color, ms) {
+    layer((ctx, t) => {
+      const k = t / ms; const a = k < 0.15 ? k / 0.15 : Math.max(0, 1 - (k - 0.6) / 0.4);
+      const sc = 1 + k * 0.08;
+      ctx.globalAlpha = a * 0.9;
+      ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(sc * 0.55, sc * 1.25);
+      ctx.font = `900 ${word.length > 6 ? 300 : 380}px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(255,40,60,0.6)'; ctx.fillText(word, -8, 0);
+      ctx.fillStyle = 'rgba(40,220,255,0.5)'; ctx.fillText(word, 8, 0);
+      ctx.fillStyle = '#f4f0ff'; ctx.fillText(word, 0, 0);
+      ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = color; ctx.globalAlpha = a * 0.35; ctx.fillRect(-W * 2, -H, W * 4, H * 2);
+      ctx.restore();
+    }, ms);
+  };
+
+  // ---- kinetic words beside a close-up (one at a time, chosen words in red) ------------------
+  async function kinetic(lines, opt) {
+    opt = opt || {};
+    const shown = [];
+    const l = layer((ctx, t) => {
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      if (opt.bg) opt.bg(ctx, t);
+      for (const w of shown) {
+        const k = Math.min(1, (E.t - w.t0) / 220);
+        const blur = (1 - k) * 18;
+        caText(ctx, w.s, w.x, w.y, w.size, w.red ? '#ff2a3d' : '#f4f0ff', { font: SERIF, weight: 700, spread: blur * 0.6 + (w.red ? 3 : 0), alpha: k, align: 'left' });
+      }
+    });
+    for (const line of lines) {
+      for (const w of line.words) {
+        shown.push(Object.assign({ t0: E.t }, w));
+        snd('drone_hit', { vol: 0.25, rate: 1.6 });
+        await wait(w.hold || 300);
+      }
+      await wait(line.pause || 500);
+      if (line.clear) shown.length = 0;
+    }
+    return l;
+  }
+
+  // ---- boss introduction ---------------------------------------------------------------------
+  C.bossIntro = async function (G) {
+    C.skip = false;
+    const owner = G.st.skybreakerOwner;
+    S.scr.dark = 1; HUD.show.top = 0; HUD.show.turn = 0; HUD.show.cards = 0;
+    snd('wind', { vol: 0.6 });
+    await wait(500);
+    // 1. white void, his silhouette, the red streak across his eyes
+    let streakK = 0;
+    const void1 = layer((ctx, t) => {
+      const g = ctx.createRadialGradient(W / 2, H * 0.45, 80, W / 2, H * 0.5, W * 0.7);
+      g.addColorStop(0, '#f6f3fa'); g.addColorStop(0.6, '#b9b4c4'); g.addColorStop(1, '#2a2834');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      const sc = 2.3 + t / 9000;
+      silhouette(ctx, 'varric', W / 2 + 40, H + 260, sc, '#07060b');
+      streak(ctx, H + 260 - 318 * sc, streakK * (0.75 + 0.25 * Math.sin(t / 60)));
+    });
+    snd('bell', { vol: 0.9 });
+    await E.tween({}, {}, 1);
+    await wait(500);
+    streakK = 1; snd('drone_hit', { vol: 0.9 });
+    await wait(700);
+    // 2. the name
+    const name = layer((ctx, t) => {
+      const k = Math.min(1, t / 500);
+      caText(ctx, 'VARRIC', W / 2, H * 0.30, 170, '#d9142c', { spread: 18 * (1 - k) + 3, alpha: k, glow: 'rgba(255,0,30,0.6)' });
+      const k2 = Math.min(1, Math.max(0, (t - 600) / 400));
+      caText(ctx, 'THE RETURNER', W / 2, H * 0.30 + 118, 44, '#2a0a12', { font: CAPS, weight: 700, spread: 0, alpha: k2, dark: true });
+    });
+    snd('impact_big', { vol: 0.6 });
+    await wait(1700);
+    drop(void1); drop(name);
+    // 3. Skybreaker, as a line drawing with its note (the world remembers)
+    S.flash('#ffffff', 0.7, 200);
+    const lines = owner === 'player'
+      ? ['Now in Ronan’s hands.', 'He came for it anyway.', 'He carries grave-iron instead.']
+      : ['Previously at the Merchant.', 'You didn’t buy it…', 'now he has it.'];
+    const call = layer((ctx, t) => {
+      ctx.fillStyle = '#08070c'; ctx.fillRect(0, 0, W, H);
+      const k = Math.min(1, t / 600);
+      lineArt(ctx, 'ch_varric_weapon', 470 + (1 - k) * -60, H / 2 + 10, 2.6, -0.5);
+      ctx.strokeStyle = 'rgba(244,240,255,0.85)'; ctx.lineWidth = 2;
+      const lk = Math.min(1, Math.max(0, (t - 300) / 400));
+      ctx.beginPath(); ctx.moveTo(640, 360); ctx.lineTo(640 + 140 * lk, 300); ctx.lineTo(640 + 140 * lk + 120 * lk, 300); ctx.stroke();
+      const tk = Math.min(1, Math.max(0, (t - 500) / 400));
+      caText(ctx, 'SKYBREAKER', 930, 300, 64, '#f4f0ff', { align: 'left', spread: 3 * (1 - tk), alpha: tk });
+      ctx.globalAlpha = tk;
+      ctx.font = `italic 400 28px ${SERIF}`; ctx.textAlign = 'left'; ctx.fillStyle = '#d8d2e6';
+      lines.forEach((s, i) => { const kk = Math.min(1, Math.max(0, (t - 800 - i * 450) / 300)); ctx.globalAlpha = kk; ctx.fillStyle = i === 2 && owner !== 'player' ? '#ff4f7a' : '#d8d2e6'; ctx.fillText(s, 932, 360 + i * 40); });
+      ctx.globalAlpha = 1;
+    });
+    snd('ting');
+    await wait(2700);
+    drop(call);
+    // 4. the eyes
+    const eye = layer((ctx, t) => {
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      const z = 1 + t / 3000;
+      const w = 1400 * z, h = w * VARRIC_EYES[3] / VARRIC_EYES[2];
+      eyes(ctx, 'por_varric_panel', VARRIC_EYES, W / 2 - w / 2, H / 2 - h / 2, w, h, 0.15 + 0.15 * Math.sin(t / 80));
+      if (t > 450) { ctx.globalCompositeOperation = 'difference'; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
+    });
+    snd('drone_hit');
+    await wait(620);
+    drop(eye);
+    S.flash('#ffffff', 1, 420);
+    S.scr.dark = 0;
+    C.skip = false;
+  };
+
+  // ---- phase two ---------------------------------------------------------------------------------
+  C.phaseTwo = async function (G) {
+    const v = S.actors.varric, M = root.Moves;
+    HUD.show.menu = 0; HUD.show.info = 0;
+    E.audio.stopMusic(400);
+    // he staggers, then drives Skybreaker into the courtyard
+    await E.tween(v, { oy: 18, rot: 0.08, wRot: 0.4 }, 500, 'out');
+    M.cam(v.x - 40, v.y - 160, 1.25, 900);
+    await wait(500);
+    snd('whoosh', { rate: 0.6 });
+    await E.tween(v, { wRot: -1.0, oy: 26 }, 260, 'in');
+    snd('crack'); snd('impact_big'); S.shake(0.9); E.stop(150);
+    const cracks = S.play('cracks_gold', v.x - 60, v.y + 14, { scale: 3.2, layer: 'back', light: { c: 'gold', r: 700, i: 1, floor: v.y + 10 } });
+    S.play('shockwave_gold', v.x - 60, v.y + 10, { scale: 2.6, layer: 'back' });
+    // silence; the wind rises; stone lifts
+    await wait(900);
+    snd('wind', { vol: 0.9 }); snd('riser');
+    for (let i = 0; i < 6; i++) S.rubble.push({ k: i, x: v.x - 420 + i * 150 + Math.random() * 40, y: v.y + 20 - Math.random() * 40, vy: -40 - Math.random() * 40, rot: 0, vr: (Math.random() - 0.5) * 0.8, s: 1.1 + Math.random() * 0.6, a: 1 });
+    E.tween(S.scr, { moon: 1, grade: 0.35 }, 1600);
+    const aura = S.play('flame_aura', v.x - 20, v.y + 12, { scale: 2.6, ay: 1, loop: true, alpha: 0, light: { c: 'magenta', r: 600, i: 1, floor: v.y } });
+    E.tween(aura, { alpha: 0.9 }, 1200);
+    await wait(1300);
+    // the eyes and the name, as words in the dark
+    const kl = await kinetic([
+      { words: [{ s: 'THE', x: 1000, y: 360, size: 72 }, { s: 'UNRETURNED', x: 1000, y: 450, size: 72, red: true, hold: 500 }, { s: 'KING', x: 1000, y: 540, size: 72, hold: 500 }], pause: 500 },
+    ], { bg: (ctx, t) => { const w = 900, h = w * VARRIC_EYES[3] / VARRIC_EYES[2]; eyes(ctx, 'por_varric_panel', VARRIC_EYES, 40, H / 2 - h / 2, w, h, 0.25); } });
+    drop(kl);
+    // armour fractures: the reveal
+    S.flash('#ffffff', 1, 500); S.impactFrame(110, 0); snd('shatter'); snd('boom');
+    v.sheet = 'varric_p2_idle'; v.anim = E.anims[v.sheet];
+    v.weapon = 'varric_weapon_p2';
+    await E.tween(v, { oy: 0, rot: 0, wRot: 0 }, 300);
+    const title = layer((ctx, t) => {
+      const k = Math.min(1, t / 400), out = Math.max(0, (t - 1900) / 400);
+      ctx.globalAlpha = (1 - out);
+      ctx.fillStyle = 'rgba(5,4,12,0.45)'; ctx.fillRect(0, H * 0.32, W, 230);
+      streak(ctx, H * 0.32 + 115, k * (1 - out));
+      caText(ctx, 'THE UNRETURNED KING', W / 2, H * 0.32 + 92, 96, '#ff2a3d', { spread: 14 * (1 - k) + 3, alpha: k * (1 - out), glow: 'rgba(255,0,40,0.6)' });
+      caText(ctx, 'VARRIC', W / 2, H * 0.32 + 172, 30, '#f4f0ff', { font: CAPS, weight: 700, spread: 0, alpha: k * (1 - out) });
+    }, 2400);
+    snd('drone_hit');
+    // three spectral blades take their orbit
+    G.blades = [];
+    for (let i = 0; i < 3; i++) {
+      const b = S.prop({ img: 'ch_varric_weapon_p2', x: v.x, y: v.y - 160, rot: -2.2, sc: 0.42, alpha: 0, glow: 0.5, orbit: true, k: i, light: true });
+      G.blades.push(b); E.tween(b, { alpha: 0.85 }, 500);
+      snd('blade_hum', { vol: 0.4 });
+      await wait(200);
+    }
+    await wait(1700);
+    M.camHome(700);
+    HUD.boss.name = 'Varric — The Unreturned King';
+    HUD.boss.wields = G.st.skybreakerOwner === 'varric' ? 'Skybreaker (Unstable)' : 'Grave-Iron (Unstable)';
+    G.setContext({ icon: 'skybreaker', title: 'Phase Two', sub: 'The Unreturned King', lines: ['Blades halve your Break.', 'Sever them or shatter them.'] }, 4200);
+    await wait(500);
+    E.tween(aura, { alpha: 0.45 }, 800);
+    G.phaseAura = aura;
+  };
+
+  // ---- The King Returns (his ultimate) -----------------------------------------------------------
+  C.kingReturns = async function () {
+    const l = await kinetic([
+      { words: [{ s: 'THE', x: 220, y: 440, size: 84 }, { s: 'KING', x: 430, y: 440, size: 84 }, { s: 'RETURNS', x: 690, y: 440, size: 84, red: true, hold: 700 }], pause: 400 },
+    ], { bg: (ctx, t) => { const w = 700, h = w * VARRIC_EYES[3] / VARRIC_EYES[2]; eyes(ctx, 'por_varric_panel', VARRIC_EYES, W - w - 40, 80, w, h, 0.4); } });
+    drop(l);
+    S.flash('#ffffff', 1, 300);
+  };
+
+  // ---- victory / defeat ---------------------------------------------------------------------------
+  C.victory = async function (G) {
+    const v = S.actors.varric;
+    E.audio.stopMusic(600);
+    HUD.show.menu = 0; HUD.show.info = 0; HUD.show.defense = 0;
+    S.impactFrame(140, 1); S.flash('#ffffff', 1, 600); snd('boom');
+    await wait(300);
+    root.Moves.cam(v.x - 40, v.y - 160, 1.25, 900);
+    await E.tween(v, { oy: 24, rot: 0.12 }, 900, 'inout');
+    // Skybreaker leaves his hand and stands in the stone
+    const wkey = v.weapon; v.weapon = null;
+    const blade = S.prop({ img: 'ch_' + wkey, x: v.x - 120, y: v.y - 150, rot: 0, sc: 1, alpha: 1, glow: 0.3, ax: 0.98, ay: 0.13 });
+    snd('whoosh', { rate: 0.7 });
+    await E.tween(blade, { y: v.y - 40, x: v.x - 230, rot: -1.0 }, 420, 'in');
+    snd('clang'); S.play('spark_gold', v.x - 230, v.y + 20, { scale: 1.4, light: { c: 'gold', r: 360, i: 1 } });
+    (G.blades || []).forEach(b => E.tween(b, { alpha: 0 }, 600));
+    if (G.phaseAura) E.tween(G.phaseAura, { alpha: 0 }, 900);
+    E.tween(S.scr, { moon: 0, grade: 0 }, 1500);
+    await E.tween(v, { alpha: 0 }, 1400, 'in');
+    snd('bell');
+    const owner = G.st.skybreakerOwner;
+    const card = layer((ctx, t) => {
+      const k = Math.min(1, t / 700);
+      ctx.fillStyle = `rgba(5,4,12,${0.55 * k})`; ctx.fillRect(0, 0, W, H);
+      streak(ctx, H * 0.36, k * 0.8);
+      caText(ctx, 'VICTORY', W / 2, H * 0.36 - 10, 140, '#f4f0ff', { spread: 10 * (1 - k) + 2, alpha: k });
+      const k2 = Math.min(1, Math.max(0, (t - 700) / 500));
+      ctx.globalAlpha = k2; ctx.font = `italic 400 30px ${SERIF}`; ctx.textAlign = 'center'; ctx.fillStyle = '#d8d2e6';
+      ctx.fillText(owner === 'varric' ? 'Skybreaker recovered.' : 'Skybreaker stays with Ronan.', W / 2, H * 0.36 + 90);
+      ctx.globalAlpha = 1;
+    });
+    if (owner === 'varric') G.setContext({ icon: 'skybreaker', title: 'Skybreaker', sub: '(Recovered)', lines: ['You didn’t buy it…', 'you took it back.'] }, 0);
+    await E.wait(1600);
+    return card;
+  };
+
+  C.defeat = async function (G) {
+    E.audio.stopMusic(600);
+    HUD.show.menu = 0; HUD.show.info = 0; HUD.show.defense = 0;
+    await E.tween(S.scr, { mono: 1, dark: 0.35 }, 900);
+    snd('drone_hit');
+    const card = layer((ctx, t) => {
+      const k = Math.min(1, t / 900);
+      ctx.fillStyle = `rgba(0,0,0,${0.55 * k})`; ctx.fillRect(0, 0, W, H);
+      caText(ctx, 'FALLEN', W / 2, H * 0.38, 130, '#d9142c', { spread: 8 * (1 - k) + 2, alpha: k });
+      ctx.globalAlpha = k; ctx.font = `italic 400 28px ${SERIF}`; ctx.textAlign = 'center'; ctx.fillStyle = '#cfc8dc';
+      ctx.fillText('Nothing is lost.', W / 2, H * 0.38 + 86);
+      ctx.globalAlpha = 1;
+    });
+    await E.wait(1200);
+    return card;
+  };
+  C.drop = drop; C.layer = layer;
+})(window);

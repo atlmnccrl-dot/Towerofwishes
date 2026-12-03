@@ -1,0 +1,484 @@
+/* Game flow: title, the merchant (who ends up holding Skybreaker), the Varric encounter,
+ * victory/defeat, settings and saving. */
+(function (root) {
+  'use strict';
+  const E = root.E, S = root.Scene, B = root.Battle, M = root.Moves, C = root.Cine, U = root.HUD;
+  const W = E.W, H = E.H;
+  const SAVE_KEY = 'returner.save.v1', SET_KEY = 'returner.settings.v1';
+
+  function load(k, d) { try { return Object.assign({}, d, JSON.parse(localStorage.getItem(k) || '{}')); } catch (e) { return Object.assign({}, d); } }
+  function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
+
+  const G = root.G = {
+    screen: 'loading', st: null, defWin: null, blades: [], pendingPhase: false, queueCounter: null,
+    save: load(SAVE_KEY, { skybreakerOwner: null, wins: 0, seenIntro: false }),
+    settings: load(SET_KEY, { anim: 1, assist: 'ring', flashes: true, shake: 1, auto: false, skipIntro: false, music: 0.55, sfx: 0.9 }),
+    ctxTimer: 0,
+  };
+  M.bind(G);
+
+  G.applySettings = function () {
+    S.settings.flashes = G.settings.flashes; S.settings.shake = G.settings.shake;
+    E.audio.vol.music = G.settings.music; E.audio.vol.sfx = G.settings.sfx; E.audio.setVol();
+    store(SET_KEY, G.settings);
+  };
+
+  G.varricWeapon = function () {
+    if (!G.st) return 'varric_weapon';
+    if (G.st.skybreakerOwner === 'player') return 'varric_weapon_iron';
+    return G.st.phase === 2 ? 'varric_weapon_p2' : 'varric_weapon';
+  };
+  G.music = function () { E.audio.playMusic(G.st && G.st.phase === 2 ? 'music_p2' : 'music_p1', 1200); };
+
+  G.setContext = function (c, ms) { U.setContext(c); G.ctxTimer = ms ? E.t + ms : 0; G.ctxSticky = !ms; };
+
+  G.refresh = function () {
+    const st = G.st; if (!st) return;
+    const v = st.actors.varric, tags = [];
+    if (v.broken) tags.push({ t: 'BROKEN', c: '#ffd27a' });
+    if (v.stance === 'reversal') tags.push({ t: 'REVERSAL STANCE', c: '#ffd27a' });
+    if (v.charge) tags.push({ t: v.charge === 'king' ? 'THE KING RETURNS' : 'SKYBREAK CHARGING', c: '#ff5f97' });
+    if (v.blades) tags.push({ t: 'BLADES ×' + v.blades, c: '#ffb86b' });
+    if (v.weaken) tags.push({ t: 'WEAKENED', c: '#8fe6ff' });
+    U.boss.tags = tags;
+    // keep spectral blade props in step with the rules
+    while (G.blades.length > v.blades) M.shatterBlade();
+    U.setTurnOrder(B.preview(st, 4));
+    // sticky context (charges) clears when its condition is gone
+    if (G.ctxSticky && !v.charge && U.context && /Skybreak|King Returns/.test(U.context.title)) { U.setContext(null); G.ctxSticky = false; }
+  };
+
+  // ---- set up the field ---------------------------------------------------------------
+  function setupActors() {
+    S.actors = {}; S.fx = []; S.props = []; S.rubble = []; S.pops = [];
+    const owner = G.st.skybreakerOwner;
+    S.addActor('varric', { sheet: 'varric_idle', weapon: owner === 'player' ? 'varric_weapon_iron' : 'varric_weapon', fps: 6, trailColor: '#ffc04a' });
+    S.addActor('ronan', { sheet: 'ronan_idle', weapon: owner === 'player' ? 'ronan_weapon_skybreaker' : 'ronan_weapon', fps: 7, trailColor: '#c32f63' });
+    S.addActor('baird', { sheet: 'baird_idle', fps: 5, trailColor: '#ffd27a' });
+    S.addActor('lys', { sheet: 'lys_idle', fps: 6, trailColor: '#59d4ff' });
+    // Skybreaker lights the courtyard (as in the reference: the gold reflection on the stone)
+    S.persistentLights = [() => {
+      const v = S.actors.varric; if (!v || !v.weapon || v.weapon === 'varric_weapon_iron' || v.alpha < 0.5) return null;
+      const tip = v.weaponTip(), c = v.center();
+      const x = (tip.x * 2 + c.x) / 3 - 40, y = (tip.y * 2 + c.y) / 3;
+      const p2 = !!(G.st && G.st.phase === 2);
+      return { x, y, r: 360, i: 0.55 + 0.1 * Math.sin(E.t / 400), c: p2 ? [255, 130, 190] : [255, 196, 90], floor: v.y + 30 };
+    }, () => {
+      // the point of the blade rests on wet stone: a hot pool of light there
+      const v = S.actors.varric; if (!v || !v.weapon || v.weapon === 'varric_weapon_iron' || v.alpha < 0.5) return null;
+      const tip = v.weaponTip(); const p2 = !!(G.st && G.st.phase === 2);
+      return { x: tip.x, y: tip.y, r: 170, i: 0.75 + 0.12 * Math.sin(E.t / 260), c: p2 ? [255, 120, 180] : [255, 205, 110], floor: tip.y + 8 };
+    }, () => {
+      const r = S.actors.ronan; if (!r || r.weapon !== 'ronan_weapon_skybreaker') return null;
+      const tip = r.weaponTip(); return { x: tip.x - 40, y: tip.y, r: 240, i: 0.45, c: [255, 196, 90], floor: r.y + 20 };
+    }];
+    // Lys keeps her targeting sigil raised on the staff (as in the reference)
+    const sig = S.play('reticle_cyan', 0, 0, { scale: 1, loop: true, layer: 'front', glow: 1.6, light: { c: 'cyan', r: 170, i: 0.8 } });
+    sig.follow = () => {
+      const l = S.actors.lys, down = !l || l.hidden || (G.st && G.st.actors.lys.ko) || G.cine;
+      sig.alpha += ((down ? 0 : 0.95) - sig.alpha) * Math.min(1, E.dt / 200);
+      return { x: l.x + l.ox + 43 * l.sc, y: l.y + l.oy - l.air - 207 * l.sc };
+    };
+    sig.alpha = 0;
+    S.scr.moon = 0; S.scr.grade = 0; S.scr.mono = 0; S.scr.dark = 0; S.scr.letterbox = 0;
+    U.boss.name = 'Varric — The Returner';
+    U.boss.wields = owner === 'player' ? 'Grave-Iron' : 'Skybreaker';
+    G.blades = []; G.pendingPhase = false; G.phaseAura = null; G.sigilStance = null; G.chargeFx = null;
+  }
+
+  // ---- the merchant: the choice the world remembers --------------------------------------
+  async function merchant() {
+    G.screen = 'merchant';
+    return new Promise(res => {
+      G.merchantChoice = res;
+      U.setMenu([{ label: 'Leave it', icon: 'defend' }, { label: 'Buy it', icon: 'items' }], 'root', 0);
+    });
+  }
+
+  // ---- battle -----------------------------------------------------------------------------------
+  G.startBattle = async function () {
+    const owner = G.save.skybreakerOwner || await merchant();
+    G.save.skybreakerOwner = owner; store(SAVE_KEY, G.save);
+    G.st = B.create({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner });
+    setupActors();
+    G.screen = 'battle';
+    U.show.menu = 0; U.show.info = 0; U.show.defense = 0; U.setContext(null);
+    if (!(G.settings.skipIntro && G.save.seenIntro)) {
+      G.cine = true;
+      await C.bossIntro(G);
+      G.cine = false;
+      G.save.seenIntro = true; store(SAVE_KEY, G.save);
+    }
+    E.audio.ambient('amb_wind', 0.35);
+    G.music();
+    U.turnSlots = [];
+    G.refresh();
+    E.tween(U.show, { top: 1, turn: 1, cards: 1 }, 500, 'out');
+    if (owner === 'varric') G.setContext({ icon: 'skybreaker', title: 'Skybreaker', sub: '(Previously at Merchant)', lines: ['You didn’t buy it…', 'now he has it.'] }, 6000);
+    else G.setContext({ icon: 'skybreaker', title: 'Skybreaker', sub: '(Bought at Merchant)', lines: ['It is in Ronan’s hands.', 'He came for it anyway.'] }, 6000);
+    await E.wait(600);
+    await loop();
+  };
+
+  async function loop() {
+    const st = G.st;
+    while (!st.over) {
+      G.refresh();
+      const a = B.nextActor(st);
+      B.beginTurn(st, a);
+      G.refresh();
+      if (a.side === 'party') {
+        U.active = a.id;
+        const choice = G.settings.auto ? B.autoChoice(st, a.id) : await command(a);
+        U.active = a.id;
+        E.tween(U.show, { menu: 0, info: 0 }, 220, 'in');
+        E.speed = G.settings.anim;
+        if (choice.item) {
+          if (B.useItem(st, a.id, choice.item, choice.target)) await M.item(a.id, choice.item, choice.target);
+        } else {
+          if (B.canUse(st, a.id, choice.key) !== true) choice.key = 'defend';
+          const plan = B.planPlayer(st, a.id, choice.key, choice.target);
+          if (choice.key !== 'defend') G.setContext(null);
+          await M.player(plan);
+          if (!plan._finished) B.finishPlayerAction(st, plan);
+        }
+        E.speed = 1;
+        U.active = null;
+      } else {
+        U.active = null;
+        await E.wait(250);
+        const plan = B.planEnemy(st);
+        G.refresh();
+        await M.enemy(plan);
+        B.finishEnemyAction(st, plan);
+        if (!st.actors.varric.stance && G.sigilStance && plan.key !== 'silent_reversal') { S.kill(G.sigilStance); G.sigilStance = null; }
+      }
+      G.refresh();
+      if (G.pendingPhase && !st.over) {
+        G.pendingPhase = false;
+        G.cine = true;
+        if (G.sigilStance) { S.kill(G.sigilStance); G.sigilStance = null; }
+        if (G.chargeFx) { G.chargeFx.forEach(S.kill); G.chargeFx = null; }
+        await C.phaseTwo(G);
+        B.enterPhase2(st);
+        G.cine = false;
+        G.refresh();
+        G.music();
+      }
+      await E.wait(160);
+    }
+    if (st.over === 'win') {
+      const card = await C.victory(G);
+      if (st.skybreakerOwner === 'varric') G.save.skybreakerOwner = 'player';
+      G.save.wins++; store(SAVE_KEY, G.save);
+      endMenu(card, true);
+    } else {
+      const card = await C.defeat(G);
+      endMenu(card, false);
+    }
+  }
+
+  function endMenu(card, won) {
+    G.screen = 'end'; G.endCard = card;
+    U.setMenu([{ label: won ? 'Fight again' : 'Retry', icon: 'attack' }, { label: 'Title', icon: 'defend' }], 'root', 0);
+    E.tween(U.show, { menu: 1 }, 300, 'out');
+    U.info = null;
+  }
+
+  // ---- player command (menus) -------------------------------------------------------------------
+  const ROOT = [{ label: 'Attack', icon: 'attack', cat: 'attack' }, { label: 'Skills', icon: 'skills', cat: 'skills' },
+    { label: 'Techniques', icon: 'techniques', cat: 'techniques' }, { label: 'Items', icon: 'items', cat: 'items' }, { label: 'Defend', icon: 'defend', cat: 'defend' }];
+  const CAT_INFO = {
+    skills: { name: 'Skills', desc: ['Spend {SP} on stronger arts.'] },
+    techniques: { name: 'Techniques', desc: ['Signature powers and', '{combinations} with allies.', 'Need full {diamonds}.'] },
+    items: { name: 'Items', desc: ['Tonics, ethers and', 'the {Ember of Return}.'] },
+  };
+  const COLOR = { ronan: [195, 47, 99], lys: [53, 154, 226], baird: [255, 196, 90] };
+  const ACT_FX = { lunge: 'slash_silver', severing_arc: 'cross_crimson', thread_cut: 'cross_slash', hundred_seams: 'cross_crimson', sigil_bolt: 'sigil_cyan',
+    ward: 'barrier_cyan', hex_stillness: 'lightning_cyan', mend: 'motes_cyan', echo_burial: 'spark_cyan', shield_bash: 'impact_ring', intercept: 'impact_ring_gold',
+    earthbreaker: 'shockwave_violet', debt_of_flesh: 'flame_aura', rising_verdict: 'slash_silver', prism_lock: 'barrier_cyan', defend: 'impact_ring' };
+
+  function actionInfo(id, key) {
+    const act = B.ACTIONS[key];
+    const meta = [];
+    if (act.sp) meta.push(act.sp + ' SP');
+    if (act.pipCost) meta.push(act.pipCost + ' ' + B.PARTY[id].pipName);
+    if (act.combo) meta.push('Partner ' + act.partnerSp + ' SP');
+    meta.push(act.kind === 'phys' ? 'Physical' : act.kind === 'mag' ? 'Magic' : 'Support');
+    if (act.brk) meta.push('Break ' + (act.brk >= 28 ? '+++' : act.brk >= 15 ? '++' : '+'));
+    return { key, name: act.name, desc: act.desc, meta: meta.join('  ·  '), icon: act.menu === 'attack' ? 'attack' : act.menu === 'defend' ? 'defend' : act.menu === 'skills' ? 'skills' : 'techniques',
+      owner: act.combo ? act.owner : id, fx: ACT_FX[key], color: COLOR[act.owner || id] || [200, 160, 255] };
+  }
+
+  function rootInfo(id, sel) {
+    const cat = ROOT[sel].cat;
+    if (cat === 'attack') return actionInfo(id, Object.keys(B.ACTIONS).find(k => B.ACTIONS[k].owner === id && B.ACTIONS[k].menu === 'attack'));
+    if (cat === 'defend') return actionInfo(id, 'defend');
+    const ci = CAT_INFO[cat];
+    return { name: ci.name, desc: ci.desc, icon: cat, owner: id, color: COLOR[id] };
+  }
+
+  function subItems(id, cat) {
+    const st = G.st;
+    if (cat === 'items') {
+      return Object.entries(B.ITEMS).map(([k, it]) => ({ label: it.name, cost: '×' + st.items[k], ok: st.items[k] > 0, item: k, costCol: '#ffd27a' }))
+        .concat([{ label: 'Back', back: true }]);
+    }
+    const list = Object.entries(B.ACTIONS).filter(([k, a]) => a.menu === cat && (a.owner === id || a.partner === id));
+    return list.map(([k, a]) => {
+      const ok = B.canUse(st, id, k) === true;
+      const cost = a.pipCost ? a.pipCost + '◆' : a.combo ? 'Combo' : a.sp ? a.sp + ' SP' : '';
+      return { label: a.name, cost, ok, key: k, costCol: a.pipCost ? '#fff4f8' : a.combo ? '#ffd27a' : '#8fe6ff' };
+    }).concat([{ label: 'Back', back: true }]);
+  }
+
+  function command(a) {
+    return new Promise(resolve => {
+      const id = a.id;
+      let mode = 'root', sel = G.lastSel && G.lastSel[id] || 0;
+      const show = () => {
+        if (mode === 'root') { U.setMenu(ROOT, 'root', sel); U.info = rootInfo(id, sel); }
+        else {
+          const items = subItems(id, mode); U.setMenu(items, mode, sel);
+          const it = items[U.menu.sel];
+          if (it.back) U.info = { name: 'Back', desc: ['Return to the main menu.'], icon: 'defend', owner: id, color: COLOR[id] };
+          else if (it.item) { const im = B.ITEMS[it.item]; U.info = { name: im.name, desc: im.desc, icon: 'items', owner: id, fx: im.sp ? 'motes_cyan' : 'motes_gold', color: [255, 196, 90], meta: 'Held: ' + G.st.items[it.item] }; }
+          else U.info = actionInfo(id, it.key);
+        }
+      };
+      show();
+      E.tween(U.show, { menu: 1, info: 1 }, 260, 'out');
+      E.audio.play('ui_move', { vol: 0.5 });
+
+      const pickAlly = (filter) => new Promise(res => {
+        const ids = ['ronan', 'lys', 'baird'].filter(filter);
+        if (!ids.length) return res(null);
+        U.targetPick = { ids, sel: ids.includes(id) ? id : ids[0] };
+        G.pickResolve = (v) => { U.targetPick = null; G.pickResolve = null; res(v); };
+      });
+
+      const confirm = async () => {
+        if (mode === 'root') {
+          const cat = ROOT[sel].cat;
+          E.audio.play('ui_ok', { vol: 0.6 });
+          if (cat === 'attack') { const k = rootInfo(id, sel).key; return done({ key: k }); }
+          if (cat === 'defend') return done({ key: 'defend' });
+          (G.lastSel = G.lastSel || {})[id] = sel;
+          mode = cat; sel = 0; show(); return;
+        }
+        const items = subItems(id, mode), it = items[U.menu.sel];
+        if (it.back) return back();
+        if (it.ok === false) { E.audio.play('ui_back', { vol: 0.5 }); return; }
+        E.audio.play('ui_ok', { vol: 0.6 });
+        if (it.item) {
+          const im = B.ITEMS[it.item];
+          const t = await pickAlly(x => im.revive ? G.st.actors[x].ko : !G.st.actors[x].ko);
+          if (!t) return;
+          return done({ item: it.item, target: t });
+        }
+        const act = B.ACTIONS[it.key];
+        if (act.target === 'ally') {
+          const t = await pickAlly(x => !G.st.actors[x].ko);
+          if (!t) return;
+          return done({ key: it.key, target: t });
+        }
+        done({ key: it.key });
+      };
+      const back = () => { if (U.targetPick) { G.pickResolve(null); return; } if (mode !== 'root') { E.audio.play('ui_back', { vol: 0.5 }); sel = ROOT.findIndex(r => r.cat === mode); mode = 'root'; show(); } };
+      const move = d => { const n = U.menu.items.length; sel = (U.menu.sel + d + n) % n; E.audio.play('ui_move', { vol: 0.35 }); show(); };
+
+      const off = E.input.on((type, p) => {
+        if (G.screen !== 'battle' || G.settingsOpen) return;
+        if (U.targetPick) {
+          const tp = U.targetPick;
+          if (type === 'key') {
+            const i = tp.ids.indexOf(tp.sel);
+            if (p === 'ArrowLeft' || p === 'a') tp.sel = tp.ids[(i - 1 + tp.ids.length) % tp.ids.length];
+            else if (p === 'ArrowRight' || p === 'd') tp.sel = tp.ids[(i + 1) % tp.ids.length];
+            else if (p === 'Enter' || p === ' ' || p === 'z') G.pickResolve(tp.sel);
+            else if (p === 'Escape' || p === 'Backspace' || p === 'x') G.pickResolve(null);
+            return true;
+          }
+          if (type === 'down') { const c = U.hitCard(p); if (c && tp.ids.includes(c)) G.pickResolve(c); else if (U.hitMenu(p) < 0) G.pickResolve(null); return true; }
+          return;
+        }
+        if (type === 'key') {
+          if (p === 'ArrowUp' || p === 'w') move(-1);
+          else if (p === 'ArrowDown' || p === 's') move(1);
+          else if (p === 'Enter' || p === ' ' || p === 'z') confirm();
+          else if (p === 'Escape' || p === 'Backspace' || p === 'x') back();
+          return true;
+        }
+        if (type === 'move' && root.matchMedia && root.matchMedia('(hover: hover)').matches) {
+          const i = U.hitMenu(p); if (i >= 0 && i !== U.menu.sel) { sel = i; show(); }
+        }
+        if (type === 'down') {
+          const i = U.hitMenu(p);
+          if (i >= 0) { if (i === U.menu.sel) confirm(); else { sel = i; E.audio.play('ui_move', { vol: 0.35 }); show(); } return true; }
+        }
+      });
+      function done(c) { off(); if (mode === 'root') (G.lastSel = G.lastSel || {})[id] = sel; resolve(c); }
+    });
+  }
+
+  // ---- input routing outside menus ----------------------------------------------------------------
+  E.input.on((type, p) => {
+    if (G.settingsOpen) return;
+    // the pause/settings button (top centre)
+    if (type === 'down' && p.x > 800 && p.x < 872 && p.y < 64 && (G.screen === 'battle' || G.screen === 'title')) { openSettings(); return true; }
+    if (type === 'key' && (p === 'p' || p === 'Escape') && G.screen === 'battle' && !U.show.menu) { openSettings(); return true; }
+    if (G.screen === 'battle') {
+      if (G.cine && type === 'down' || G.cine && type === 'key' && (p === 'Enter' || p === ' ')) { if (!C.skip) { C.skip = true; } return true; }
+      if (type === 'key') {
+        if (p === 'j' || p === ' ' || p === 'J') { if (G.defWin || U.show.defense > 0.5) { M.press('parry'); return true; } }
+        if (p === 'k' || p === 'Shift' || p === 'K') { if (G.defWin || U.show.defense > 0.5) { M.press('dodge'); return true; } }
+      }
+      if (type === 'down') { const d = U.hitDefense(p); if (d) { M.press(d); return true; } }
+    }
+    if (G.screen === 'title' || G.screen === 'merchant' || G.screen === 'end') return menuScreen(type, p);
+  });
+
+  function menuScreen(type, p) {
+    let pick = -1;
+    if (type === 'key') {
+      const n = U.menu.items.length;
+      if (p === 'ArrowUp' || p === 'w') { U.menu.sel = (U.menu.sel - 1 + n) % n; E.audio.play('ui_move', { vol: 0.35 }); }
+      if (p === 'ArrowDown' || p === 's') { U.menu.sel = (U.menu.sel + 1) % n; E.audio.play('ui_move', { vol: 0.35 }); }
+      if (p === 'Enter' || p === ' ' || p === 'z') pick = U.menu.sel;
+    }
+    if (type === 'move' && root.matchMedia && root.matchMedia('(hover: hover)').matches) { const i = U.hitMenu(p); if (i >= 0) U.menu.sel = i; }
+    if (type === 'down') { const i = U.hitMenu(p); if (i >= 0) { if (i === U.menu.sel) pick = i; else U.menu.sel = i; } }
+    if (pick < 0) return true;
+    E.audio.play('ui_ok', { vol: 0.6 });
+    const label = U.menu.items[pick].label;
+    if (G.screen === 'title') {
+      if (label === 'Begin') { E.tween(U.show, { menu: 0 }, 200); G.screen = 'battle-wait'; G.startBattle(); }
+      else if (label === 'Settings') openSettings();
+    } else if (G.screen === 'merchant') {
+      E.tween(U.show, { menu: 0 }, 200);
+      G.screen = 'battle-wait';
+      G.merchantChoice(label === 'Buy it' ? 'player' : 'varric');
+    } else if (G.screen === 'end') {
+      if (G.endCard) C.drop(G.endCard);
+      E.tween(U.show, { menu: 0 }, 200);
+      U.setContext(null);
+      if (label === 'Title') toTitle(); else { G.screen = 'battle-wait'; G.startBattle(); }
+    }
+    return true;
+  }
+
+  function toTitle() {
+    G.screen = 'title'; G.st = null;
+    setupTitleScene();
+    U.setMenu([{ label: 'Begin', icon: 'attack' }, { label: 'Settings', icon: 'techniques' }], 'root', 0);
+    E.tween(U.show, { menu: 1, top: 0, turn: 0, cards: 0 }, 400, 'out');
+    E.audio.stopMusic(800);
+  }
+  function setupTitleScene() {
+    G.st = B.create({ skybreakerOwner: G.save.skybreakerOwner || 'varric' });
+    setupActors();
+    G.titleSt = G.st; G.st = null;
+  }
+
+  // ---- settings (DOM panel styled after the interface) ------------------------------------------------
+  function openSettings() {
+    G.settingsOpen = true; E.paused = G.screen === 'battle';
+    const el = document.getElementById('settings');
+    const s = G.settings;
+    const opt = (name, key, choices) => `<div class="row"><span>${name}</span><div class="seg">${choices.map(([v, l]) => `<button data-k="${key}" data-v='${JSON.stringify(v)}' class="${JSON.stringify(s[key]) === JSON.stringify(v) ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
+    el.innerHTML = `<div class="panel"><h2>Settings</h2>
+      ${opt('Animation speed', 'anim', [[1, '1×'], [1.5, '1.5×'], [2, '2×']])}
+      ${opt('Defence timing', 'assist', [['ring', 'Ring cue'], ['wide', 'Wide windows'], ['off', 'No cue'], ['auto', 'Automatic']])}
+      ${opt('Flashes', 'flashes', [[true, 'On'], [false, 'Reduced']])}
+      ${opt('Camera shake', 'shake', [[1, 'Full'], [0.4, 'Reduced'], [0, 'Off']])}
+      ${opt('Party control', 'auto', [[false, 'Manual'], [true, 'Full auto']])}
+      ${opt('Intro', 'skipIntro', [[false, 'Always play'], [true, 'Skip if seen']])}
+      ${opt('Music', 'music', [[0, 'Off'], [0.3, 'Low'], [0.55, 'Mid'], [0.8, 'High']])}
+      ${opt('Sound', 'sfx', [[0, 'Off'], [0.5, 'Low'], [0.9, 'High']])}
+      <div class="row"><span>World state</span><div class="seg"><span class="note">Skybreaker: ${G.save.skybreakerOwner === 'player' ? 'yours' : G.save.skybreakerOwner === 'varric' ? 'Varric’s' : 'at the merchant'}</span><button id="resetWorld">Reset</button></div></div>
+      <p class="keys">Menus: arrows + Enter, Esc back · Defence: J / Space parry, K / Shift dodge · P pause</p>
+      <p class="credits">Art: the author's own reference, cut and animated in tools/. Fonts: Chakra Petch, Pixelify Sans, Playfair Display, Cinzel (SIL OFL). Effects and sounds generated by tools/bake_fx.py and tools/make_sfx.py.</p>
+      <div class="foot">${G.screen === 'battle' ? '<button id="restart">Restart fight</button><button id="quit">Title</button>' : ''}<button id="close">Close</button></div></div>`;
+    el.style.display = 'flex';
+    el.onclick = ev => {
+      const b = ev.target.closest('button'); if (!b) return;
+      if (b.dataset.k) { G.settings[b.dataset.k] = JSON.parse(b.dataset.v); G.applySettings(); openSettings(); return; }
+      if (b.id === 'resetWorld') { G.save.skybreakerOwner = null; G.save.seenIntro = false; store(SAVE_KEY, G.save); openSettings(); return; }
+      if (b.id === 'close') return closeSettings();
+      if (b.id === 'restart' || b.id === 'quit') { closeSettings(); location.hash = b.id === 'restart' ? '#fight' : ''; location.reload(); }
+    };
+  }
+  function closeSettings() { G.settingsOpen = false; E.paused = false; document.getElementById('settings').style.display = 'none'; }
+
+  // ---- per-frame ---------------------------------------------------------------------------------
+  function update(dt) {
+    S.update(dt);
+    if (G.ctxTimer && E.t > G.ctxTimer) { G.ctxTimer = 0; U.setContext(null); }
+    // spectral blades orbit him
+    const v = S.actors.varric;
+    if (v) G.blades.forEach((b, i) => {
+      if (!b.orbit) return;
+      const a = E.t / 1400 + i * Math.PI * 2 / 3;
+      const tx = v.x - 40 + Math.cos(a) * 190, ty = v.y - 210 + Math.sin(a) * 60 - v.air;
+      b.x += (tx - b.x) * Math.min(1, dt / 200); b.y += (ty - b.y) * Math.min(1, dt / 200);
+      b.rot += ((-2.25 + Math.sin(a) * 0.15) - b.rot) * Math.min(1, dt / 300);
+    });
+    if (U.show.defense > 0 && !G.defWin) { /* keep buttons while the move plays */ }
+  }
+
+  function drawTitle(ctx) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(8,6,20,0.35)'; ctx.fillRect(0, 0, W, H);
+    C.caText(ctx, 'SKYBREAKER', W / 2 + 120, 230, 120, '#f4f0ff', { spread: 3, glow: 'rgba(255,190,90,0.5)' });
+    C.caText(ctx, 'VARRIC  —  THE RETURNER', W / 2 + 120, 318, 30, '#ffd6e4', { font: 'Cinzel', weight: 700, spread: 0 });
+    U.txt(ctx, 'Working title · first encounter build', W / 2 + 120, 360, 16, '#a99fb8', { align: 'center' });
+    ctx.restore();
+  }
+  function drawMerchant(ctx) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(6,5,14,0.72)'; ctx.fillRect(0, 0, W, H);
+    C.caText(ctx, 'THE MERCHANT', W / 2 + 150, 170, 64, '#f4f0ff', { spread: 2 });
+    ctx.save(); ctx.translate(W / 2 + 150 - 330, 260); ctx.scale(1.8, 1.8); ctx.drawImage(E.img.ui_context_panel, 0, 0); ctx.restore();
+    const ic = E.img.ui_icon_skybreaker;
+    ctx.save(); ctx.translate(W / 2 + 150 - 300, 282); ctx.scale(1.8, 1.8); ctx.drawImage(ic, 0, 0);
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3 + 0.25 * Math.sin(E.realT / 300); ctx.drawImage(ic, 0, 0); ctx.restore();
+    U.txt(ctx, 'Skybreaker', W / 2 + 150 - 120, 312, 40, '#efe6ee');
+    U.txt(ctx, '(At the Merchant)', W / 2 + 150 - 120, 360, 26, '#a99fb8');
+    U.txt(ctx, 'Buy it, and it is Ronan’s.', W / 2 + 150 - 120, 420, 28, '#ff5f97');
+    U.txt(ctx, 'Leave it, and someone else', W / 2 + 150 - 120, 460, 28, '#ff5f97');
+    U.txt(ctx, 'may come for it.', W / 2 + 150 - 120, 496, 28, '#ff5f97');
+    ctx.restore();
+  }
+
+  function draw() {
+    const ctx = E.ctx;
+    if (G.screen === 'loading') return;
+    S.draw(ctx, E.dt);
+    if (G.screen === 'title') drawTitle(ctx);
+    if (G.screen === 'merchant') drawMerchant(ctx);
+    U.draw(ctx, G.st || G.titleSt);
+    C.draw(ctx);
+    // pause button
+    if (G.screen === 'battle' || G.screen === 'title') {
+      ctx.save(); ctx.globalAlpha = 0.75; ctx.fillStyle = 'rgba(22,20,42,0.8)'; ctx.fillRect(812, 14, 48, 40);
+      ctx.strokeStyle = '#c9a6c8'; ctx.lineWidth = 2; ctx.strokeRect(813, 15, 46, 38);
+      ctx.fillStyle = '#efe6ee'; ctx.fillRect(828, 24, 6, 20); ctx.fillRect(840, 24, 6, 20); ctx.restore();
+    }
+  }
+
+  // ---- boot ----------------------------------------------------------------------------------------
+  G.boot = async function () {
+    E.init(document.getElementById('game'));
+    E.bindInput();
+    const bar = document.getElementById('loadbar');
+    try { await Promise.all(['500 24px "Pixelify Sans"', '500 24px "Chakra Petch"', '600 24px "Chakra Petch"', '900 64px "Playfair Display"', '700 30px Cinzel', 'italic 400 28px "Playfair Display"'].map(f => document.fonts.load(f))); } catch (e) {}
+    await E.load(k => { if (bar) bar.style.width = Math.round(k * 100) + '%'; });
+    document.getElementById('loading').style.display = 'none';
+    S.init();
+    G.applySettings();
+    E.start(update, draw);
+    if (location.hash === '#fight') { location.hash = ''; G.screen = 'battle-wait'; setupTitleScene(); G.startBattle(); }
+    else toTitle();
+  };
+  G.update = update;
+})(window);

@@ -87,13 +87,15 @@
   E.start = function (update, draw) {
     const tick = (now) => {
       const real = Math.min(50, now - (last || now)); last = now;
-      if (!E.paused) {
-        if (E.hitstop > 0) { E.hitstop -= real; E.dt = 0; }
-        else { E.dt = real * E.speed * E.slowmo; E.t += E.dt; stepTweens(); update(E.dt); }
-      }
-      E.realT = now;
-      draw();
       requestAnimationFrame(tick);
+      try {
+        if (!E.paused) {
+          if (E.hitstop > 0) { E.hitstop -= real; E.dt = 0; }
+          else { E.dt = real * E.speed * E.slowmo; E.t += E.dt; stepTweens(); update(E.dt); }
+        }
+        E.realT = now;
+        draw();
+      } catch (e) { if (!E.errored) { E.errored = true; console.error(e); } }
     };
     requestAnimationFrame(tick);
   };

@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const E = root.E, W = E.W, H = E.H;
-  const FONT = '"Pixelify Sans"';
+  const FONT = '"Chakra Petch"';
   const COL = { text: '#efe6ee', dim: '#a99fb8', pink: '#ff5f97', crimson: '#f0457a', gold: '#ffd27a', cyan: '#8fe6ff', shadow: '#120d20' };
 
   const U = root.HUD = {
@@ -43,30 +43,30 @@
     ctx.drawImage(img('boss_panel'), 18, 12);
     const por = E.img.por_varric_panel; if (por) ctx.drawImage(por, 30, 20);
     if (st.phase === 2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + 0.15 * Math.sin(E.t / 300); ctx.fillStyle = '#ff3d8a'; ctx.fillRect(30, 20, 81, 72); ctx.restore(); }
-    txt(ctx, U.boss.name, 126, 43, 24, COL.text);
-    ctx.font = `500 20px ${FONT}`;
-    txt(ctx, 'Wields:', 126, 74, 20, COL.dim);
-    const wx = 126 + ctx.measureText('Wields: ').width + 2;
-    txt(ctx, U.boss.wields, wx, 74, 20, COL.crimson);
-    // HP and Break, slim, along the panel's lower edge
+    txt(ctx, U.boss.name, 129, 43, U.boss.name.length > 24 ? 23 : 26, COL.text);
+    ctx.font = `500 22px ${FONT}`;
+    txt(ctx, 'Wields:', 129, 75, 22, COL.dim);
+    const wx = 129 + ctx.measureText('Wields: ').width + 2;
+    txt(ctx, U.boss.wields, wx, 75, 22, COL.crimson);
+    // HP and Break: slim strips just under the panel
     const v = st.actors.varric;
     const hpK = v.hp / v.maxHp;
     U._hpShow = U._hpShow == null ? hpK : U._hpShow + (hpK - U._hpShow) * 0.06;
-    ctx.fillStyle = 'rgba(10,6,20,0.8)'; ctx.fillRect(124, 85, 296, 5);
-    ctx.fillStyle = '#ffd6e4'; ctx.fillRect(124, 85, 296 * U._hpShow, 5);
-    ctx.fillStyle = '#c32f63'; ctx.fillRect(124, 85, 296 * hpK, 5);
+    ctx.fillStyle = 'rgba(10,6,20,0.85)'; ctx.fillRect(28, 104, 394, 6);
+    ctx.fillStyle = '#ffd6e4'; ctx.fillRect(28, 104, 394 * U._hpShow, 6);
+    ctx.fillStyle = '#c32f63'; ctx.fillRect(28, 104, 394 * hpK, 6);
     const bk = v.broken ? 1 : v.brk / v.brkMax;
-    ctx.fillStyle = 'rgba(10,6,20,0.8)'; ctx.fillRect(124, 91, 296, 3);
-    ctx.fillStyle = v.broken ? (Math.floor(E.t / 120) % 2 ? '#fff4c0' : '#ffb03a') : '#e8b45a'; ctx.fillRect(124, 91, 296 * bk, 3);
+    ctx.fillStyle = 'rgba(10,6,20,0.85)'; ctx.fillRect(28, 111, 394, 3);
+    ctx.fillStyle = v.broken ? (Math.floor(E.t / 120) % 2 ? '#fff4c0' : '#ffb03a') : '#e8b45a'; ctx.fillRect(28, 111, 394 * bk, 3);
     // status tags under the panel
     let x = 24;
     for (const tag of U.boss.tags) {
       ctx.font = `600 17px ${FONT}`;
       const w = ctx.measureText(tag.t).width + 26;
-      ctx.fillStyle = 'rgba(22,20,42,0.88)'; ctx.fillRect(x, 104, w, 26);
-      ctx.strokeStyle = tag.c; ctx.lineWidth = 2; ctx.strokeRect(x + 1, 105, w - 2, 24);
-      ctx.fillStyle = tag.c; ctx.save(); ctx.translate(x + 11, 117); ctx.rotate(Math.PI / 4); ctx.fillRect(-3.5, -3.5, 7, 7); ctx.restore();
-      txt(ctx, tag.t, x + 20, 117, 17, tag.c, { weight: 600, shadow: false });
+      ctx.fillStyle = 'rgba(22,20,42,0.88)'; ctx.fillRect(x, 122, w, 26);
+      ctx.strokeStyle = tag.c; ctx.lineWidth = 2; ctx.strokeRect(x + 1, 123, w - 2, 24);
+      ctx.fillStyle = tag.c; ctx.save(); ctx.translate(x + 11, 135); ctx.rotate(Math.PI / 4); ctx.fillRect(-3.5, -3.5, 7, 7); ctx.restore();
+      txt(ctx, tag.t, x + 20, 135, 17, tag.c, { weight: 600, shadow: false });
       x += w + 8;
     }
     ctx.restore();
@@ -150,12 +150,11 @@
     ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.3); ctx.translate(0, (1 - k) * 200);
     ctx.drawImage(img('info_panel'), 868, 584);
     const ic = img('icon_' + (inf.icon || 'attack')); if (ic) ctx.drawImage(ic, 898, 612);
-    txt(ctx, inf.name, 938, 628, inf.name.length > 18 ? 20 : 24, COL.text);
+    txt(ctx, inf.name, 944, 627, inf.name.length > 18 ? 20 : 24, COL.text);
     // a thin rule under the name, as in the reference
     ctx.fillStyle = 'rgba(200,180,220,0.35)'; ctx.fillRect(904, 646, 250, 2);
-    let y = 668;
-    for (const line of inf.desc || []) { rich(ctx, line, 904, y, 19, '#d9cfe2', COL.pink); y += 26; }
-    if (inf.meta) txt(ctx, inf.meta, 904, 735, 15, COL.dim);
+    let y = 664;
+    for (const line of inf.desc || []) { rich(ctx, line, 904, y, 20, '#d9cfe2', COL.pink); y += 23.5; }
     // diamond illustration
     ctx.save();
     ctx.beginPath(); ctx.moveTo(1245, 607); ctx.lineTo(1309, 671); ctx.lineTo(1245, 735); ctx.lineTo(1181, 671); ctx.closePath(); ctx.clip();
@@ -214,7 +213,7 @@
       const a = st.actors[id], dx = CARD_X[id];
       const c = U.cards[id] || (U.cards[id] = { lift: 0, hp: a.hp, flash: 0 });
       const act = U.active === id, pick = U.targetPick && U.targetPick.ids.includes(id);
-      c.lift += ((act || (pick && U.targetPick.sel === id) ? 1 : 0) - c.lift) * Math.min(1, E.dt / 80);
+      c.lift += ((pick && U.targetPick.sel === id ? 1 : 0) - c.lift) * Math.min(1, E.dt / 80);
       c.hp += (a.hp - c.hp) * Math.min(1, E.dt / 500);
       if (c.flash > 0) c.flash -= E.dt / 400;
       ctx.save(); ctx.translate(0, -c.lift * 10);
@@ -227,26 +226,27 @@
         ctx.strokeStyle = pick ? COL.cyan : '#ff6f9f'; ctx.lineWidth = 3; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 10;
         ctx.strokeRect(39 + dx, 774, 112, 112); ctx.shadowBlur = 0;
       }
-      txt(ctx, 'Lv ' + a.lv, 172 + dx, 801, 20, COL.text);
-      txt(ctx, 'HP', 172 + dx, 828, 20, COL.text);
+      txt(ctx, 'Lv ' + a.lv, 171 + dx, 801, 22, COL.text);
+      txt(ctx, 'HP', 171 + dx, 828, 22, COL.text);
       ctx.font = `500 15px ${FONT}`;
       const hpS = Math.round(c.hp) + ' / ' + a.maxHp;
-      txt(ctx, hpS, 368 + dx, 828, 20, a.hp < a.maxHp * 0.25 ? COL.crimson : COL.text, { align: 'right' });
-      ctx.font = `500 20px ${FONT}`; const hw = ctx.measureText(hpS).width;
-      txt(ctx, 'HP', 364 + dx - hw - 4, 829, 14, COL.dim, { align: 'right' });
+      txt(ctx, hpS, 357 + dx, 828, 23, a.hp < a.maxHp * 0.25 ? COL.crimson : COL.text, { align: 'right' });
+      ctx.font = `500 23px ${FONT}`; const hw = ctx.measureText(hpS).width;
+      txt(ctx, 'HP', 357 + dx - hw - 5, 830, 16, COL.dim, { align: 'right' });
       bar(ctx, 'bar_hp_full', 172 + dx, 838, 196, a.hp / a.maxHp, c.hp / a.maxHp);
       if (a.barrier > 0) { ctx.fillStyle = 'rgba(143,230,255,0.85)'; ctx.fillRect(172 + dx, 836, Math.min(196, 196 * a.barrier / a.maxHp), 3); }
-      txt(ctx, 'SP', 172 + dx, 866, 20, COL.text);
+      txt(ctx, 'SP', 171 + dx, 866, 22, COL.text);
       const spS = a.sp + ' / ' + a.maxSp;
-      txt(ctx, spS, 368 + dx, 866, 20, COL.text, { align: 'right' });
-      ctx.font = `500 20px ${FONT}`; const sw = ctx.measureText(spS).width;
-      txt(ctx, 'SP', 364 + dx - sw - 4, 867, 14, COL.dim, { align: 'right' });
+      txt(ctx, spS, 357 + dx, 866, 23, COL.text, { align: 'right' });
+      ctx.font = `500 23px ${FONT}`; const sw = ctx.measureText(spS).width;
+      txt(ctx, 'SP', 357 + dx - sw - 5, 868, 16, COL.dim, { align: 'right' });
       bar(ctx, 'bar_sp_full', 172 + dx, 877, 196, a.sp / a.maxSp);
       // special-resource diamonds
       for (let i = 0; i < 3; i++) {
-        const full = i < a.pips, ready = a.pips >= 3;
-        const pi = img(full ? (ready ? 'pip_full' : 'pip_dim') : 'pip_empty');
+        // filled = white, the one building = blue outline, the rest empty
+        const pi = img(i < a.pips ? 'pip_full' : i === a.pips ? 'pip_dim' : 'pip_empty');
         if (pi) ctx.drawImage(pi, 52 + dx + i * 22, 890);
+        if (a.pips >= 3 && pi) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.3 * Math.sin(E.realT / 180 + i); ctx.drawImage(pi, 52 + dx + i * 22, 890); ctx.restore(); }
       }
       // stance tags above the card
       const tags = [];
@@ -276,10 +276,10 @@
         ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.25 * Math.sin(E.realT / 260); ctx.drawImage(ic, 1314, 778); ctx.restore();
       } else ctx.drawImage(ic, 1340, 812, 40, 40);
     }
-    txt(ctx, c.title, 1420, 795, 24, COL.text);
-    if (c.sub) txt(ctx, c.sub, 1420, 824, 18, COL.dim);
-    let y = c.sub ? 860 : 840;
-    for (const l of c.lines || []) { txt(ctx, l, 1420, y, 21, c.lineColor || COL.crimson); y += 30; }
+    txt(ctx, c.title, 1414, 793, 24, COL.text);
+    if (c.sub) txt(ctx, c.sub, 1414, 820, 18, COL.dim);
+    let y = c.sub ? 857 : 840;
+    for (const l of c.lines || []) { txt(ctx, l, 1420, y, 22, c.lineColor || COL.crimson); y += 25; }
     ctx.restore();
   }
 

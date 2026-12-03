@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Skybreaker — Varric, The Returner</title>
+<style>
+  @font-face { font-family: 'Chakra Petch'; src: url('assets/fonts/ChakraPetch-Medium.ttf') format('truetype'); font-weight: 400 500; }
+  @font-face { font-family: 'Chakra Petch'; src: url('assets/fonts/ChakraPetch-SemiBold.ttf') format('truetype'); font-weight: 600 900; }
+  @font-face { font-family: 'Pixelify Sans'; src: url('assets/fonts/PixelifySans.ttf') format('truetype'); font-weight: 400 700; }
+  @font-face { font-family: 'Playfair Display'; src: url('assets/fonts/PlayfairDisplay.ttf') format('truetype'); font-weight: 400 900; }
+  @font-face { font-family: 'Cinzel'; src: url('assets/fonts/Cinzel.ttf') format('truetype'); font-weight: 400 900; }
+  html, body { margin: 0; height: 100%; background: #05040a; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  body { display: flex; align-items: center; justify-content: center; font-family: 'Chakra Petch', sans-serif; color: #efe6ee; }
+  #game { display: block; image-rendering: pixelated; image-rendering: crisp-edges; background: #000; }
+  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #05040a; z-index: 5; }
+  #loading .t { font-size: 22px; letter-spacing: 6px; color: #c9a6c8; }
+  #loading .bar { width: 320px; height: 8px; border: 2px solid #6b4f72; background: #120f1e; }
+  #loadbar { height: 100%; width: 0; background: linear-gradient(90deg, #8a1f44, #c32f63); }
+  #rotate { display: none; position: fixed; inset: 0; background: #05040a; z-index: 9; align-items: center; justify-content: center; font-size: 22px; color: #c9a6c8; text-align: center; padding: 20px; }
+  @media (orientation: portrait) and (max-width: 900px) { #rotate { display: flex; } }
+  #settings { display: none; position: fixed; inset: 0; z-index: 6; background: rgba(5, 4, 12, 0.72); align-items: center; justify-content: center; }
+  #settings .panel { width: min(760px, 94vw); max-height: 92vh; overflow: auto; background: #15122a; border: 3px solid #8a6a8e; box-shadow: 0 0 0 3px #2a2140, 0 20px 60px #000; padding: 18px 24px; }
+  #settings h2 { margin: 0 0 12px; font-family: 'Playfair Display', serif; font-weight: 900; font-size: 34px; color: #f4f0ff; letter-spacing: 1px; }
+  #settings .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #2c2444; font-size: 18px; }
+  #settings .seg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+  #settings button { font: inherit; font-size: 16px; color: #d9cfe2; background: #1f1a36; border: 2px solid #4a3c62; padding: 5px 12px; cursor: pointer; }
+  #settings button.on { background: #8a1f44; border-color: #e0567f; color: #fff; }
+  #settings .note { color: #ffd27a; font-size: 16px; }
+  #settings .keys, #settings .credits { font-size: 14px; color: #a99fb8; margin: 10px 0 0; }
+  #settings .foot { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="loading"><div class="t">LOADING</div><div class="bar"><div id="loadbar"></div></div></div>
+<div id="settings"></div>
+<div id="rotate">Turn your device sideways to play.</div>
+<script src="js/battle.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/moves.js"></script>
+<script src="js/cine.js"></script>
+<script src="js/game.js"></script>
+<script>G.boot();</script>
+</body>
+</html>

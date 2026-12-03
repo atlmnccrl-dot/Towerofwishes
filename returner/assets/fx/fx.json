@@ -87,6 +87,14 @@
   "loop": true,
   "scale": 3
  },
+ "reticle_cyan": {
+  "w": 26,
+  "h": 26,
+  "frames": 16,
+  "fps": 12,
+  "loop": true,
+  "scale": 3
+ },
  "shockwave_gold": {
   "w": 180,
   "h": 70,

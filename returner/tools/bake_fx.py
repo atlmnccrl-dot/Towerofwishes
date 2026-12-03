@@ -499,6 +499,23 @@ def impact_ring(seed=18):
                 fr.px(cx + math.cos(a) * (R - k), cy + math.sin(a) * (R - k), (1 - t) * (1 - k * 0.3), 1 - t ** 2)
     return draw
 
+def reticle(seed=19):
+    """Lys's raised reticle (small, drawn at 1:1 art pixels): ring, four corner ticks, hot centre."""
+    def draw(fr, i, n):
+        cx, cy = fr.w / 2 - 0.5, fr.h / 2 - 0.5
+        pulse = 0.5 + 0.5 * math.sin(i / n * math.tau)
+        R = 6.5 + 0.5 * pulse
+        for s in range(64):
+            a = s / 64 * math.tau
+            fr.px(cx + math.cos(a) * R, cy + math.sin(a) * R, 0.5 + 0.12 * pulse)
+        rot = math.pi / 4 + i / n * math.tau / 8
+        for q in range(4):
+            a = rot + q * math.pi / 2
+            fr.line(cx + math.cos(a) * (R + 2), cy + math.sin(a) * (R + 2), cx + math.cos(a) * (R + 4.5), cy + math.sin(a) * (R + 4.5), 0.66, 0.5)
+        fr.disc(cx, cy, 1.2 + 0.6 * pulse, 0.9)
+        fr.line(cx, cy - 3, cx, cy + 3, 0.62); fr.line(cx - 3, cy, cx + 3, cy, 0.62)
+    return draw
+
 # ---------------------------------------------------------------------------
 if __name__ == '__main__':
     bake('spark_gold', 72, 72, 14, spark_burst(1), 'gold')
@@ -512,6 +529,7 @@ if __name__ == '__main__':
     bake('wave_crimson', 70, 110, 8, crescent_wave(9), 'crimson', fps=18, loop=True, glow=1.4)
     bake('sigil_cyan', 72, 72, 24, sigil(), 'cyan', fps=20, loop=True)
     bake('sigil_gold', 72, 72, 24, sigil(4), 'gold', fps=20, loop=True)
+    bake('reticle_cyan', 26, 26, 16, reticle(), 'cyan', fps=12, loop=True, glow=1.8, glow_r=2.0)
     bake('shockwave_gold', 180, 70, 14, shockwave(), 'gold')
     bake('shockwave_violet', 180, 70, 14, shockwave(5), 'violet')
     bake('pillar_gold', 56, 200, 14, pillar(), 'gold', glow=1.5, glow_r=4)
