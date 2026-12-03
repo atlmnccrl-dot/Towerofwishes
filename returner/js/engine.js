@@ -134,8 +134,8 @@
         const r = await fetch('assets/sfx/' + n + '.ogg');
         if (!r.ok) return;
         A.buf[n] = await A.ctx.decodeAudioData(await r.arrayBuffer());
-      } catch (e) { /* Safari without ogg: try m4a */
-        try { const r = await fetch('assets/sfx/' + n + '.m4a'); if (r.ok) A.buf[n] = await A.ctx.decodeAudioData(await r.arrayBuffer()); } catch (e2) {}
+      } catch (e) { /* Safari without ogg: try mp3 */
+        try { const r = await fetch('assets/sfx/' + n + '.mp3'); if (r.ok) A.buf[n] = await A.ctx.decodeAudioData(await r.arrayBuffer()); } catch (e2) {}
       }
     }));
   };

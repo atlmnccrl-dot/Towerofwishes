@@ -5,7 +5,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const out = process.argv[2] || '/tmp/returner-shots', TURNS = +(process.argv[3] || 8), BUY = process.argv[4] === 'buy';
 fs.mkdirSync(out, { recursive: true });
 const rootDir = path.join(__dirname, '..');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json', '.ttf': 'font/ttf', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json', '.ttf': 'font/ttf', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg' };
 const srv = http.createServer((q, r) => {
   const f = path.join(rootDir, decodeURIComponent(q.url.split(/[?#]/)[0]) === '/' ? 'index.html' : decodeURIComponent(q.url.split(/[?#]/)[0]));
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' }); r.end(d); });

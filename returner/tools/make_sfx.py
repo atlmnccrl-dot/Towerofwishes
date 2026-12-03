@@ -1,11 +1,11 @@
-"""Synthesise the sound set (assets/sfx/*.ogg and *.m4a for Safari).
+"""Synthesise the sound set (assets/sfx/*.ogg and *.mp3 for Safari).
 
 Everything is generated here from noise, oscillators and envelopes, so there is nothing to
 license. The two music loops are placeholders: a slow dark drone-and-pulse bed for phase one
 and a heavier, faster one for phase two. Replace them with real tracks when they exist
 (same file names).
 
-Run: python3 tools/make_sfx.py      (needs numpy and ffmpeg with libvorbis and aac)
+Run: python3 tools/make_sfx.py      (needs numpy and ffmpeg with libvorbis and libmp3lame)
 """
 import os, subprocess, wave
 import numpy as np
@@ -56,7 +56,7 @@ def write(name, x, stereo=False):
     with wave.open(path, 'wb') as w:
         w.setnchannels(2 if stereo else 1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(data.tobytes())
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', path, '-c:a', 'libvorbis', '-q:a', '4', os.path.join(OUT, name + '.ogg')], check=True)
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', path, '-c:a', 'aac', '-b:a', '128k', os.path.join(OUT, name + '.m4a')], check=True)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', path, '-c:a', 'libmp3lame', '-q:a', '4', os.path.join(OUT, name + '.mp3')], check=True)
     os.remove(path)
     print('wrote', name)
 
