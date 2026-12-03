@@ -5,7 +5,7 @@
   const E = root.E, W = E.W, H = E.H;
   const S = root.Scene = {
     cam: { cx: W / 2, cy: H / 2, z: 1, shake: 0, shakeT: 0, rot: 0 },
-    actors: {}, fx: [], pops: [], lights: [], leaves: [], motes: [], rubble: [],
+    actors: {}, fx: [], pops: [], lights: [], leaves: [], motes: [], rubble: [], props: [],
     scr: { flash: 0, flashColor: '#ffffff', dark: 0, darkColor: '#05040c', letterbox: 0, speed: 0, speedAng: 0, speedRadial: false,
       impact: 0, impactStyle: 0, moon: 0, grade: 0, gradeColor: 'rgba(195,47,99,1)', vignette: 0.55, sepia: 0, mono: 0, uiFade: 1, bars: 0 },
     settings: { flashes: true, shake: 1 },
@@ -133,6 +133,7 @@
   };
 
   Actor.prototype.update = function () {
+    if (this.depth !== false) this.sc = (this.baseSc || 1) * (1 + (this.y - this.rig.home[1]) * 0.0009);
     if (this.trail && E.t - this.lastGhost > 34) {
       this.lastGhost = E.t;
       this.ghosts.push({ t: E.t, p: { x: this.x, y: this.y, ox: this.ox, oy: this.oy, air: this.air, rot: this.rot } });
@@ -343,7 +344,9 @@
       ctx.restore();
     } else {
       for (const a of sorted) a.draw(ctx);
-      for (const inst of S.fx) if (inst.layer === 'front' || inst.layer === 'top') drawFx(ctx, inst);
+      for (const inst of S.fx) if (inst.layer === 'front') drawFx(ctx, inst);
+      for (const p of S.props) drawProp(ctx, p);
+      for (const inst of S.fx) if (inst.layer === 'top') drawFx(ctx, inst);
       drawMotes(ctx);
       drawLeaves(ctx, dt);
     }
@@ -379,6 +382,19 @@
     ctx.translate(a.x + a.ox, a.y + a.oy); ctx.scale(1, 0.22); ctx.translate(-(a.x + a.ox), -(a.y + a.oy));
     ctx.fillStyle = g; ctx.fillRect(a.x + a.ox - w, a.y + a.oy - w, w * 2, w * 2);
     ctx.restore();
+  }
+
+  // props: free sprites (spectral blades, the echo), with optional additive glow
+  S.prop = function (o) { const p = Object.assign({ x: 0, y: 0, rot: 0, sc: 1, alpha: 1, glow: 0, glowColor: '#ffc04a', ax: 0.5, ay: 0.5, trail: [] }, o); S.props.push(p); return p; };
+  S.unprop = function (p) { S.props = S.props.filter(q => q !== p); };
+  function drawProp(ctx, p) {
+    const img = E.img[p.img]; if (!img || p.alpha <= 0) return;
+    const w = img.width * p.sc, h = img.height * p.sc;
+    ctx.save(); ctx.translate(Math.round(p.x), Math.round(p.y)); ctx.rotate(p.rot); ctx.globalAlpha = p.alpha;
+    ctx.drawImage(img, -w * p.ax, -h * p.ay, w, h);
+    if (p.glow > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = p.alpha * p.glow; ctx.drawImage(img, -w * p.ax, -h * p.ay, w, h); }
+    ctx.restore();
+    if (p.light) S.lights.push({ x: p.x, y: p.y, r: 220, i: 0.5 * p.alpha, c: LIGHTCOL.gold });
   }
 
   function drawRubble(ctx, r) {

@@ -58,9 +58,9 @@
     debt_of_flesh:{ name: 'Debt of Flesh', owner: 'baird', menu: 'techniques', kind: 'phys', target: 'enemy', pipCost: 3, pow: 2.6, brk: 45, hpCost: 0.25, bulwark: true, ult: true,
                     desc: ['Pays a quarter of his life to', 'raise a bone-iron {bulwark}.', 'Crushing blow, then {counters}.'] },
     // combinations (listed under Techniques of either partner)
-    rising_verdict:{ name: 'Rising Verdict', owner: 'baird', partner: 'ronan', menu: 'techniques', kind: 'phys', target: 'enemy', pow: 2.2, brk: 34, sp: 20, partnerSp: 20, combo: true,
+    rising_verdict:{ name: 'Rising Verdict', owner: 'baird', partner: 'ronan', menu: 'techniques', kind: 'phys', target: 'enemy', pow: 0.78, brk: 12, sp: 20, partnerSp: 20, combo: true, hits: 3,
                     desc: ['Baird launches him skyward;', 'Ronan meets him in the air.', 'Uses {both} turns.'] },
-    prism_lock:   { name: 'Prism Lock', owner: 'lys', partner: 'baird', menu: 'techniques', kind: 'mag', target: 'enemy', pow: 1.9, brk: 30, sp: 26, partnerSp: 14, combo: true, delay: 24,
+    prism_lock:   { name: 'Prism Lock', owner: 'lys', partner: 'baird', menu: 'techniques', kind: 'mag', target: 'enemy', pow: 0.98, brk: 15, sp: 26, partnerSp: 14, combo: true, delay: 24, hits: 2,
                     desc: ['Lys seals him in light;', 'Baird shatters the seal.', '{Delays} him. Uses {both} turns.'] },
     defend:       { name: 'Defend', menu: 'defend', kind: 'support', target: 'self', guard: true,
                     desc: ['Brace until your next turn.', 'Halves damage, wider {parry}', 'window, +12 SP.'] },
