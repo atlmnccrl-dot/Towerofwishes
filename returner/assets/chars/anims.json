@@ -1,0 +1,32 @@
+{
+ "varric_idle": {
+  "w": 376,
+  "h": 370,
+  "frames": 8,
+  "pad": 12
+ },
+ "varric_p2_idle": {
+  "w": 376,
+  "h": 370,
+  "frames": 8,
+  "pad": 12
+ },
+ "ronan_idle": {
+  "w": 249,
+  "h": 243,
+  "frames": 8,
+  "pad": 12
+ },
+ "lys_idle": {
+  "w": 188,
+  "h": 224,
+  "frames": 8,
+  "pad": 12
+ },
+ "baird_idle": {
+  "w": 233,
+  "h": 243,
+  "frames": 8,
+  "pad": 12
+ }
+}
