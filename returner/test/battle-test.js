@@ -1,0 +1,48 @@
+// Simulates the Varric fight with the auto party and a given defence skill.
+// node test/battle-test.js [runs]
+const B = require('../js/battle.js');
+const runs = +process.argv[2] || 200;
+
+function play(seed, skill, owner) {
+  const s = B.create({ seed, skybreakerOwner: owner });
+  const r = B.rng(seed * 7 + 1);
+  let guard = 0, phase2At = null;
+  while (!s.over && guard++ < 600) {
+    const a = B.nextActor(s);
+    B.beginTurn(s, a);
+    if (a.side === 'party') {
+      const c = B.autoChoice(s, a.id);
+      if (B.canUse(s, a.id, c.key) !== true) c.key = 'defend';
+      const plan = B.planPlayer(s, a.id, c.key, c.target);
+      for (let i = 0; i < plan.hits.length; i++) {
+        const res = B.applyPlayerHit(s, plan, i);
+        if (res.phaseShift) { B.finishPlayerAction(s, plan); B.enterPhase2(s); phase2At = s.turn; plan.done = true; break; }
+        if (s.over) break;
+      }
+      if (!plan.done && !s.over) B.finishPlayerAction(s, plan);
+    } else {
+      const plan = B.planEnemy(s);
+      let parried = 0;
+      for (let i = 0; i < plan.hits.length; i++) {
+        const h = plan.hits[i];
+        let d = 'none';
+        const p = h.narrow ? skill * 0.6 : skill;
+        if (r() < p) d = h.parry && r() < 0.5 ? 'parry' : 'dodge';
+        const res = B.applyEnemyHit(s, plan, i, d);
+        if (res.result === 'parry') parried++;
+      }
+      B.finishEnemyAction(s, plan);
+    }
+    for (const k of Object.keys(s.actors)) { const x = s.actors[k]; if (Number.isNaN(x.hp) || Number.isNaN(x.ct)) throw new Error('NaN ' + k); }
+  }
+  return { win: s.over === 'win', turns: s.turn, timeout: !s.over, phase2: phase2At };
+}
+
+for (const owner of ['varric', 'player']) {
+  for (const skill of [0, 0.35, 0.6, 0.85]) {
+    let w = 0, t = 0, to = 0, p2 = 0;
+    for (let i = 1; i <= runs; i++) { const r = play(i, skill, owner); w += r.win; t += r.turns; to += r.timeout; p2 += r.phase2 ? 1 : 0; }
+    console.log(`owner=${owner.padEnd(6)} defence=${skill.toFixed(2)}  win ${(100 * w / runs).toFixed(0).padStart(3)}%  avg turns ${(t / runs).toFixed(1)}  reached phase 2 ${(100 * p2 / runs).toFixed(0)}%  timeouts ${to}`);
+    if (to) process.exitCode = 1;
+  }
+}

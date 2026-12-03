@@ -1,0 +1,355 @@
+/* The interface, laid out exactly where the reference has it, drawn from the frames cut
+ * out of the reference (assets/ui). Live values are drawn into the cleaned frames. */
+(function (root) {
+  'use strict';
+  const E = root.E, W = E.W, H = E.H;
+  const FONT = '"Pixelify Sans"';
+  const COL = { text: '#efe6ee', dim: '#a99fb8', pink: '#ff5f97', crimson: '#f0457a', gold: '#ffd27a', cyan: '#8fe6ff', shadow: '#120d20' };
+
+  const U = root.HUD = {
+    show: { top: 1, menu: 0, info: 0, cards: 1, context: 0, defense: 0, turn: 1 },
+    menu: { items: [], sel: 0, title: null, mode: 'root' },
+    info: null, context: null, contextQueue: [], cards: {}, active: null, targetPick: null,
+    turnSlots: [], defense: { cue: 0, label: '', btn: null }, hover: null, boss: { name: 'Varric — The Returner', wields: 'Skybreaker', tags: [] },
+  };
+
+  function img(k) { return E.img['ui_' + k]; }
+  function txt(ctx, s, x, y, size, color, opt) {
+    opt = opt || {};
+    ctx.font = `${opt.weight || 500} ${size}px ${opt.font || FONT}`;
+    ctx.textAlign = opt.align || 'left'; ctx.textBaseline = opt.base || 'middle';
+    if (opt.shadow !== false) { ctx.fillStyle = 'rgba(10,6,20,0.85)'; ctx.fillText(s, x + 2, y + 2); }
+    ctx.fillStyle = color; ctx.fillText(s, x, y);
+  }
+  // text with {highlighted} words
+  function rich(ctx, s, x, y, size, base, hi) {
+    ctx.font = `500 ${size}px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const parts = s.split(/(\{[^}]+\})/);
+    for (const p of parts) {
+      if (!p) continue;
+      const isHi = p[0] === '{';
+      const t = isHi ? p.slice(1, -1) : p;
+      ctx.fillStyle = 'rgba(10,6,20,0.85)'; ctx.fillText(t, x + 2, y + 2);
+      ctx.fillStyle = isHi ? hi : base; ctx.fillText(t, x, y);
+      x += ctx.measureText(t).width;
+    }
+  }
+  U.txt = txt; U.rich = rich; U.COL = COL;
+
+  // ---- boss panel ------------------------------------------------------------------
+  function drawBoss(ctx, st) {
+    const k = U.show.top; if (k <= 0) return;
+    ctx.save(); ctx.globalAlpha = k; ctx.translate(0, (1 - k) * -40);
+    ctx.drawImage(img('boss_panel'), 18, 12);
+    const por = E.img.por_varric_panel; if (por) ctx.drawImage(por, 30, 20);
+    if (st.phase === 2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + 0.15 * Math.sin(E.t / 300); ctx.fillStyle = '#ff3d8a'; ctx.fillRect(30, 20, 81, 72); ctx.restore(); }
+    txt(ctx, U.boss.name, 126, 43, 24, COL.text);
+    ctx.font = `500 20px ${FONT}`;
+    txt(ctx, 'Wields:', 126, 74, 20, COL.dim);
+    const wx = 126 + ctx.measureText('Wields: ').width + 2;
+    txt(ctx, U.boss.wields, wx, 74, 20, COL.crimson);
+    // HP and Break, slim, along the panel's lower edge
+    const v = st.actors.varric;
+    const hpK = v.hp / v.maxHp;
+    U._hpShow = U._hpShow == null ? hpK : U._hpShow + (hpK - U._hpShow) * 0.06;
+    ctx.fillStyle = 'rgba(10,6,20,0.8)'; ctx.fillRect(124, 85, 296, 5);
+    ctx.fillStyle = '#ffd6e4'; ctx.fillRect(124, 85, 296 * U._hpShow, 5);
+    ctx.fillStyle = '#c32f63'; ctx.fillRect(124, 85, 296 * hpK, 5);
+    const bk = v.broken ? 1 : v.brk / v.brkMax;
+    ctx.fillStyle = 'rgba(10,6,20,0.8)'; ctx.fillRect(124, 91, 296, 3);
+    ctx.fillStyle = v.broken ? (Math.floor(E.t / 120) % 2 ? '#fff4c0' : '#ffb03a') : '#e8b45a'; ctx.fillRect(124, 91, 296 * bk, 3);
+    // status tags under the panel
+    let x = 24;
+    for (const tag of U.boss.tags) {
+      ctx.font = `600 17px ${FONT}`;
+      const w = ctx.measureText(tag.t).width + 26;
+      ctx.fillStyle = 'rgba(22,20,42,0.88)'; ctx.fillRect(x, 104, w, 26);
+      ctx.strokeStyle = tag.c; ctx.lineWidth = 2; ctx.strokeRect(x + 1, 105, w - 2, 24);
+      ctx.fillStyle = tag.c; ctx.save(); ctx.translate(x + 11, 117); ctx.rotate(Math.PI / 4); ctx.fillRect(-3.5, -3.5, 7, 7); ctx.restore();
+      txt(ctx, tag.t, x + 20, 117, 17, tag.c, { weight: 600, shadow: false });
+      x += w + 8;
+    }
+    ctx.restore();
+  }
+
+  // ---- turn order -----------------------------------------------------------------------
+  const SLOT_X = [1306, 1381, 1464, 1551];
+  const DIAMONDS = [1335, 1418, 1503, 1590, 1635];
+  U.setTurnOrder = function (ids) {
+    // keep existing entries so they slide; new ones enter from the right
+    const old = U.turnSlots;
+    const next = ids.slice(0, 4).map((id, i) => {
+      const prev = old.find(o => o.id === id && !o.used);
+      if (prev) { prev.used = true; return { id, x: prev.x, y: prev.y, a: 1, target: SLOT_X[i] }; }
+      return { id, x: SLOT_X[i] + 70, y: 51, a: 0, target: SLOT_X[i] };
+    });
+    for (const o of old) o.used = false;
+    U.turnSlots = next;
+  };
+  function drawTurn(ctx, st) {
+    const k = U.show.turn; if (k <= 0) return;
+    ctx.save(); ctx.globalAlpha = k; ctx.translate(0, (1 - k) * -40);
+    ctx.drawImage(img('timeline'), 1288, 92);
+    for (let i = 0; i < U.turnSlots.length; i++) {
+      const s = U.turnSlots[i];
+      s.x += (s.target - s.x) * Math.min(1, E.dt / 90); s.a = Math.min(1, s.a + E.dt / 250);
+      const p = E.img['por_' + s.id + '_turn']; if (!p) continue;
+      const ko = st.actors[s.id] && st.actors[s.id].ko;
+      ctx.save(); ctx.globalAlpha = k * s.a * (ko ? 0.4 : 1);
+      ctx.drawImage(p, Math.round(s.x), 14);
+      if (i === 0) {   // current turn: bright parallelogram frame
+        const x0 = Math.round(s.x), w = p.width - 1, h = p.height - 1;
+        ctx.strokeStyle = '#f6f2ff'; ctx.lineWidth = 3; ctx.shadowColor = 'rgba(255,255,255,0.8)'; ctx.shadowBlur = 8;
+        ctx.beginPath(); ctx.moveTo(x0 + 13, 15); ctx.lineTo(x0 + w, 15); ctx.lineTo(x0 + w - 12, 14 + h); ctx.lineTo(x0 + 1, 14 + h); ctx.closePath(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // the diamond under the current slot is white (as in the reference)
+    ctx.save(); ctx.translate(DIAMONDS[0], 102); ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = '#ffffff'; ctx.shadowColor = '#fff'; ctx.shadowBlur = 6; ctx.fillRect(-5, -5, 10, 10); ctx.restore();
+    ctx.restore();
+  }
+
+  // ---- action menu --------------------------------------------------------------------------
+  const ROWS = [568, 609, 648, 689, 727];
+  U.ROWS = ROWS;
+  U.setMenu = function (items, mode, sel) {
+    U.menu.items = items; U.menu.mode = mode; U.menu.sel = Math.min(sel || 0, items.length - 1);
+  };
+  function drawMenu(ctx) {
+    const k = U.show.menu; if (k <= 0.01) return;
+    ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.3); ctx.translate((1 - k) * -320, 0);
+    ctx.drawImage(img('menu_panel'), 40, 528);
+    const items = U.menu.items;
+    const sub = U.menu.mode !== 'root';
+    const rows = sub ? items.map((_, i) => 563 + i * 38) : ROWS;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i], y = rows[i];
+      const on = i === U.menu.sel;
+      if (on) {
+        ctx.drawImage(img('menu_highlight'), 56, y - 20);
+        const bob = Math.sin(E.realT / 180) * 3;
+        ctx.drawImage(img('menu_arrow'), 24 + bob, y - 15);
+      }
+      const col = it.ok === false ? '#6f6680' : COL.text;
+      if (!sub) {
+        const ic = img('icon_' + it.icon); if (ic) ctx.drawImage(ic, 68, y - 16);
+        txt(ctx, it.label, 115, y, 24, col);
+      } else {
+        txt(ctx, it.label, 72, y, it.label.length > 20 ? 17 : 20, col);
+        if (it.cost) txt(ctx, it.cost, 282, y, 16, it.ok === false ? '#6f6680' : (it.costCol || COL.cyan), { align: 'right' });
+      }
+    }
+    ctx.restore();
+  }
+
+  // ---- ability info + diamond -------------------------------------------------------------------
+  function drawInfo(ctx, st) {
+    const k = U.show.info; if (k <= 0.01 || !U.info) return;
+    const inf = U.info;
+    ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.3); ctx.translate(0, (1 - k) * 200);
+    ctx.drawImage(img('info_panel'), 868, 584);
+    const ic = img('icon_' + (inf.icon || 'attack')); if (ic) ctx.drawImage(ic, 898, 612);
+    txt(ctx, inf.name, 938, 628, inf.name.length > 18 ? 20 : 24, COL.text);
+    // a thin rule under the name, as in the reference
+    ctx.fillStyle = 'rgba(200,180,220,0.35)'; ctx.fillRect(904, 646, 250, 2);
+    let y = 668;
+    for (const line of inf.desc || []) { rich(ctx, line, 904, y, 19, '#d9cfe2', COL.pink); y += 26; }
+    if (inf.meta) txt(ctx, inf.meta, 904, 735, 15, COL.dim);
+    // diamond illustration
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(1245, 607); ctx.lineTo(1309, 671); ctx.lineTo(1245, 735); ctx.lineTo(1181, 671); ctx.closePath(); ctx.clip();
+    drawDiamondArt(ctx, inf);
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawDiamondArt(ctx, inf) {
+    const t = E.realT;
+    if (inf.key === 'lunge' && img('lunge_art')) { ctx.drawImage(img('lunge_art'), 1187, 611); return; }
+    // backdrop: soft streak in the action's colour
+    const c = inf.color || [200, 120, 255];
+    const g = ctx.createRadialGradient(1245, 671, 4, 1245, 671, 80);
+    g.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},0.35)`); g.addColorStop(1, 'rgba(20,14,40,0)');
+    ctx.fillStyle = g; ctx.fillRect(1180, 606, 130, 130);
+    // the actor, small, mid-motion
+    const who = inf.owner;
+    if (who) {
+      const sheet = E.img['ch_' + who + '_idle'], a = E.anims[who + '_idle'], r = E.rigs[who];
+      if (sheet && a) {
+        const sc = who === 'varric' ? 0.3 : 0.42;
+        const f = Math.floor(t / 140) % a.frames;
+        const slide = Math.sin(t / 500) * 6;
+        ctx.save(); ctx.translate(1228 + slide, 712); ctx.scale(sc, sc);
+        ctx.drawImage(sheet, f * a.w, 0, a.w, a.h, -(r.foot[0] + a.pad), -(r.foot[1] + a.pad), a.w, a.h);
+        ctx.restore();
+      }
+    }
+    if (inf.fx) {
+      const m = E.fxm[inf.fx], fi = E.img['fx_' + inf.fx], gi = E.img['fxg_' + inf.fx];
+      if (m && fi) {
+        const f = Math.floor(t / 1000 * m.fps) % m.frames;
+        const sc = Math.min(2, 110 / Math.max(m.w, m.h));
+        const w = m.w * sc, h = m.h * sc;
+        ctx.drawImage(fi, f * m.w, 0, m.w, m.h, 1262 - w / 2, 666 - h / 2, w, h);
+        if (gi) { ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.drawImage(gi, f * m.w, 0, m.w, m.h, 1262 - w / 2, 666 - h / 2, w, h); ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'source-over'; }
+      }
+    }
+  }
+
+  // ---- party cards --------------------------------------------------------------------------------
+  const CARD_X = { ronan: 0, lys: 390, baird: 760 };
+  U.CARD_X = CARD_X;
+  function bar(ctx, imgK, x, y, w, k, ghost) {
+    ctx.drawImage(img('bar_track'), x, y, w, 12);
+    if (ghost != null && ghost > k) { ctx.globalAlpha *= 0.6; ctx.fillStyle = '#ffe2ea'; ctx.fillRect(x, y + 2, Math.round(w * ghost), 8); ctx.globalAlpha /= 0.6; }
+    const fw = Math.round(w * Math.max(0, Math.min(1, k)));
+    if (fw > 0) ctx.drawImage(img(imgK), 0, 0, Math.min(img(imgK).width, fw), 12, x, y, fw, 12);
+    if (fw > img(imgK).width) ctx.drawImage(img(imgK), img(imgK).width - 20, 0, 20, 12, x + img(imgK).width - 20, y, fw - img(imgK).width + 20, 12);
+  }
+  function drawCards(ctx, st) {
+    const k = U.show.cards; if (k <= 0.01) return;
+    ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.2); ctx.translate(0, (1 - k) * 170);
+    for (const id of ['ronan', 'lys', 'baird']) {
+      const a = st.actors[id], dx = CARD_X[id];
+      const c = U.cards[id] || (U.cards[id] = { lift: 0, hp: a.hp, flash: 0 });
+      const act = U.active === id, pick = U.targetPick && U.targetPick.ids.includes(id);
+      c.lift += ((act || (pick && U.targetPick.sel === id) ? 1 : 0) - c.lift) * Math.min(1, E.dt / 80);
+      c.hp += (a.hp - c.hp) * Math.min(1, E.dt / 500);
+      if (c.flash > 0) c.flash -= E.dt / 400;
+      ctx.save(); ctx.translate(0, -c.lift * 10);
+      ctx.drawImage(img('card_panel'), 150 + dx, 778);
+      const por = E.img['por_' + id + '_card'];
+      if (por) ctx.drawImage(por, 40 + dx, 775);
+      if (a.ko) { ctx.fillStyle = 'rgba(16,10,26,0.72)'; ctx.fillRect(40 + dx, 775, 110, 110); txt(ctx, 'FALLEN', 95 + dx, 830, 20, COL.crimson, { align: 'center', weight: 700 }); }
+      if (c.flash > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = c.flash; ctx.fillStyle = '#ff4f7f'; ctx.fillRect(40 + dx, 775, 110, 110); ctx.restore(); }
+      if (act || (pick && U.targetPick.sel === id)) {
+        ctx.strokeStyle = pick ? COL.cyan : '#ff6f9f'; ctx.lineWidth = 3; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 10;
+        ctx.strokeRect(39 + dx, 774, 112, 112); ctx.shadowBlur = 0;
+      }
+      txt(ctx, 'Lv ' + a.lv, 172 + dx, 801, 20, COL.text);
+      txt(ctx, 'HP', 172 + dx, 828, 20, COL.text);
+      ctx.font = `500 15px ${FONT}`;
+      const hpS = Math.round(c.hp) + ' / ' + a.maxHp;
+      txt(ctx, hpS, 368 + dx, 828, 20, a.hp < a.maxHp * 0.25 ? COL.crimson : COL.text, { align: 'right' });
+      ctx.font = `500 20px ${FONT}`; const hw = ctx.measureText(hpS).width;
+      txt(ctx, 'HP', 364 + dx - hw - 4, 829, 14, COL.dim, { align: 'right' });
+      bar(ctx, 'bar_hp_full', 172 + dx, 838, 196, a.hp / a.maxHp, c.hp / a.maxHp);
+      if (a.barrier > 0) { ctx.fillStyle = 'rgba(143,230,255,0.85)'; ctx.fillRect(172 + dx, 836, Math.min(196, 196 * a.barrier / a.maxHp), 3); }
+      txt(ctx, 'SP', 172 + dx, 866, 20, COL.text);
+      const spS = a.sp + ' / ' + a.maxSp;
+      txt(ctx, spS, 368 + dx, 866, 20, COL.text, { align: 'right' });
+      ctx.font = `500 20px ${FONT}`; const sw = ctx.measureText(spS).width;
+      txt(ctx, 'SP', 364 + dx - sw - 4, 867, 14, COL.dim, { align: 'right' });
+      bar(ctx, 'bar_sp_full', 172 + dx, 877, 196, a.sp / a.maxSp);
+      // special-resource diamonds
+      for (let i = 0; i < 3; i++) {
+        const full = i < a.pips, ready = a.pips >= 3;
+        const pi = img(full ? (ready ? 'pip_full' : 'pip_dim') : 'pip_empty');
+        if (pi) ctx.drawImage(pi, 52 + dx + i * 22, 890);
+      }
+      // stance tags above the card
+      const tags = [];
+      if (a.guard) tags.push(['GUARD', COL.cyan]);
+      if (a.intercept) tags.push(['INTERCEPT', COL.gold]);
+      if (a.bulwark) tags.push(['BULWARK', COL.gold]);
+      if (a.barrier > 0) tags.push(['WARD ' + a.barrier, COL.cyan]);
+      let tx = 160 + dx;
+      for (const [t, col] of tags) { txt(ctx, t, tx, 768, 14, col, { weight: 700 }); ctx.font = `700 14px ${FONT}`; tx += ctx.measureText(t).width + 12; }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // ---- context panel (lower right) ------------------------------------------------------------------
+  U.setContext = function (c) { U.context = c; U._ctxT = E.realT; };
+  function drawContext(ctx) {
+    const c = U.context;
+    U.show.context += ((c ? 1 : 0) - U.show.context) * Math.min(1, (E.dt || 16) / 120);
+    const k = U.show.context; if (k <= 0.01 || !c) return;
+    ctx.save(); ctx.globalAlpha = k; ctx.translate((1 - k) * 380, 0);
+    ctx.drawImage(img('context_panel'), 1296, 766);
+    const ic = c.icon === 'skybreaker' ? img('icon_skybreaker') : img('icon_' + c.icon);
+    if (ic) {
+      if (c.icon === 'skybreaker') {
+        ctx.drawImage(ic, 1314, 778);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.25 * Math.sin(E.realT / 260); ctx.drawImage(ic, 1314, 778); ctx.restore();
+      } else ctx.drawImage(ic, 1340, 812, 40, 40);
+    }
+    txt(ctx, c.title, 1420, 795, 24, COL.text);
+    if (c.sub) txt(ctx, c.sub, 1420, 824, 18, COL.dim);
+    let y = c.sub ? 860 : 840;
+    for (const l of c.lines || []) { txt(ctx, l, 1420, y, 21, c.lineColor || COL.crimson); y += 30; }
+    ctx.restore();
+  }
+
+  // ---- reactive defence prompt ------------------------------------------------------------------------
+  U.DEF_BTNS = { dodge: { x: 980, y: 640, w: 210, h: 64 }, parry: { x: 1210, y: 640, w: 210, h: 64 } };
+  function drawDefense(ctx) {
+    const k = U.show.defense; if (k <= 0.01) return;
+    const d = U.defense;
+    ctx.save(); ctx.globalAlpha = k;
+    for (const [key, b] of Object.entries(U.DEF_BTNS)) {
+      const lit = d.pressed === key && E.realT - d.pressedAt < 200;
+      const off = (key === 'parry' && d.noParry);
+      ctx.save(); ctx.globalAlpha = k * (off ? 0.35 : 1);
+      ctx.drawImage(img('menu_highlight'), b.x, b.y, b.w, b.h);
+      if (lit) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(img('menu_highlight'), b.x, b.y, b.w, b.h); ctx.globalCompositeOperation = 'source-over'; }
+      const ic = img(key === 'parry' ? 'icon_defend' : 'icon_skills');
+      if (ic) ctx.drawImage(ic, b.x + 14, b.y + b.h / 2 - 16);
+      txt(ctx, key === 'parry' ? 'PARRY' : 'DODGE', b.x + 56, b.y + b.h / 2, 26, COL.text, { weight: 700 });
+      txt(ctx, key === 'parry' ? '[J / Space]' : '[K / Shift]', b.x + b.w - 10, b.y + b.h / 2 + 1, 13, '#ffd6e4', { align: 'right' });
+      ctx.restore();
+    }
+    if (d.label) txt(ctx, d.label, 1200, 610, 18, COL.dim, { align: 'center' });
+    ctx.restore();
+  }
+
+  // timing assist: a ring that closes on the target at the moment of impact
+  U.cues = [];
+  U.cue = function (x, y, impactAt, lead, color) { U.cues.push({ x, y, at: impactAt, lead, color: color || '#ffffff' }); };
+  function drawCues(ctx) {
+    for (let i = U.cues.length - 1; i >= 0; i--) {
+      const c = U.cues[i]; const left = c.at - E.t;
+      if (left < -120) { U.cues.splice(i, 1); continue; }
+      const k = Math.max(0, left / c.lead);
+      ctx.save(); ctx.translate(c.x, c.y);
+      ctx.globalAlpha = 0.85 * (left < 0 ? 1 + left / 120 : 1);
+      ctx.strokeStyle = c.color; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, 0, 40 + 120 * k, (40 + 120 * k) * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 2; ctx.globalAlpha *= 0.6; ctx.beginPath(); ctx.ellipse(0, 0, 40, 17, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  U.draw = function (ctx, st) {
+    if (!st) return;
+    drawCues(ctx);
+    drawBoss(ctx, st);
+    drawTurn(ctx, st);
+    drawCards(ctx, st);
+    drawMenu(ctx);
+    drawInfo(ctx, st);
+    drawContext(ctx);
+    drawDefense(ctx);
+  };
+
+  // hit testing (canvas coords)
+  U.hitMenu = function (p) {
+    if (U.show.menu < 0.9) return -1;
+    const sub = U.menu.mode !== 'root';
+    const rows = sub ? U.menu.items.map((_, i) => 563 + i * 38) : ROWS;
+    if (p.x < 48 || p.x > 298) return -1;
+    for (let i = 0; i < rows.length; i++) if (Math.abs(p.y - rows[i]) < (sub ? 19 : 20)) return i;
+    return -1;
+  };
+  U.hitCard = function (p) {
+    for (const [id, dx] of Object.entries(CARD_X)) if (p.x >= 40 + dx && p.x <= 412 + dx && p.y >= 770 && p.y <= 912) return id;
+    return null;
+  };
+  U.hitDefense = function (p) {
+    if (U.show.defense < 0.5) return null;
+    for (const [k, b] of Object.entries(U.DEF_BTNS)) if (p.x >= b.x - 10 && p.x <= b.x + b.w + 10 && p.y >= b.y - 14 && p.y <= b.y + b.h + 14) return k;
+    return null;
+  };
+})(window);

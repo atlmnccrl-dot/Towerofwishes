@@ -534,6 +534,28 @@ if __name__ == '__main__':
     bake('gravity_well', 96, 72, 20, gravity_well(), 'violet', fps=18, loop=True)
     bake('impact_ring', 64, 64, 10, impact_ring(), 'silver', fps=26)
     bake('impact_ring_gold', 64, 64, 10, impact_ring(2), 'gold', fps=26)
+    # ambience: a tumbling crimson leaf (8 frames, 8x8) and a falling-water streak tile
+    leaf = np.zeros((8, 64, 4), np.uint8)
+    pal = [(255, 120, 160), (226, 60, 110), (160, 30, 80), (90, 20, 60)]
+    for i in range(8):
+        a = i / 8 * math.tau
+        for yy in range(8):
+            for xx in range(8):
+                u, v = (xx - 3.5) / 3.6, (yy - 3.5) / 3.6
+                cu = u * math.cos(a) - v * math.sin(a); cv_ = (u * math.sin(a) + v * math.cos(a)) * (0.35 + 0.65 * abs(math.cos(a * 1.5)))
+                if cu * cu * 0.55 + cv_ * cv_ * 2.4 < 0.6:
+                    shade = 0 if cv_ < -0.15 else (1 if cu < 0.2 else 2)
+                    if abs(cv_) < 0.08 and abs(cu) < 0.7: shade = 3
+                    leaf[yy, i * 8 + xx] = (*pal[shade], 255)
+    Image.fromarray(leaf).save(os.path.join(OUT, 'amb_leaf.png'))
+    rnd = random.Random(4)
+    water = np.zeros((96, 24, 4), np.uint8)
+    for k in range(18):
+        x = rnd.randrange(24); y0 = rnd.randrange(96); ln = rnd.randint(8, 30); br = rnd.randint(140, 255)
+        for d in range(ln):
+            yy = (y0 + d) % 96
+            water[yy, x] = (200, 235, 255, int(br * (1 - d / ln)))
+    Image.fromarray(water).save(os.path.join(OUT, 'amb_water.png'))
     with open(os.path.join(OUT, 'fx.json'), 'w') as f:
         json.dump(MANIFEST, f, indent=1)
     print(len(MANIFEST), 'effects')

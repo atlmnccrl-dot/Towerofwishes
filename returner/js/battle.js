@@ -1,0 +1,460 @@
+/* Combat rules for the Varric encounter. Pure logic: no DOM, runs in Node for tests.
+ *
+ * The presentation layer asks for a plan (what an action will do, hit by hit), plays
+ * the choreography, and calls applyHit() at each moment of impact with the defence the
+ * player managed (none / dodge / parry). So what you see is what was resolved.
+ */
+(function (root) {
+  'use strict';
+
+  // ---- seeded RNG ---------------------------------------------------------
+  function rng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---- the party (values from the reference screen) -----------------------
+  const PARTY = {
+    ronan: { name: 'Ronan', lv: 12, hp: 387, sp: 74, maxSp: 100, atk: 50, mag: 20, def: 22, spd: 12.0, pips: 1, pipName: 'Edge', role: 'Swordsman — Severance' },
+    lys:   { name: 'Lys',   lv: 12, hp: 312, sp: 128, maxSp: 140, atk: 18, mag: 54, def: 16, spd: 10.6, pips: 2, pipName: 'Echo', role: 'Mage — Echo Burial' },
+    baird: { name: 'Baird', lv: 12, hp: 498, sp: 56, maxSp: 100, atk: 42, mag: 12, def: 34, spd: 8.8, pips: 1, pipName: 'Debt', role: 'Guardian — Debt of Flesh' },
+  };
+
+  // ---- actions --------------------------------------------------------------
+  // kind: phys | mag | support. target: enemy | ally | party | self
+  const ACTIONS = {
+    // Ronan
+    lunge:        { name: 'Lunge', owner: 'ronan', menu: 'attack', kind: 'phys', target: 'enemy', pow: 1.0, brk: 9, pip: 1,
+                    desc: ['A quick, precise strike.', 'Deals {moderate} damage and', 'builds {Break}.'], dmgWord: 'moderate' },
+    severing_arc: { name: 'Severing Arc', owner: 'ronan', menu: 'skills', kind: 'phys', target: 'enemy', pow: 1.45, brk: 22, sp: 18, hits: 2,
+                    desc: ['Two crossing cuts that open', 'his guard. {Heavy} Break.'] },
+    thread_cut:   { name: 'Thread Cut', owner: 'ronan', menu: 'skills', kind: 'phys', target: 'enemy', pow: 0.8, brk: 10, sp: 26, severs: true,
+                    desc: ['Cuts what binds, not the body.', 'Severs {charges}, {stances}', 'and summoned {blades}.'] },
+    hundred_seams:{ name: 'Severance: Hundred Seams', owner: 'ronan', menu: 'techniques', kind: 'phys', target: 'enemy', pow: 0.62, brk: 7, pipCost: 3, hits: 7, ult: true,
+                    desc: ['Cuts every seam at once.', '{Seven} strikes. Executes a', '{Broken} foe for more.'] },
+    // Lys
+    sigil_bolt:   { name: 'Sigil Bolt', owner: 'lys', menu: 'attack', kind: 'mag', target: 'enemy', pow: 0.95, brk: 6, pip: 0, shatters: 1,
+                    desc: ['A bolt from her sigil.', '{Magic}: no counter can catch', 'it. Shatters one {blade}.'] },
+    ward:         { name: 'Ward', owner: 'lys', menu: 'skills', kind: 'support', target: 'party', sp: 24, barrier: 110,
+                    desc: ['A dome over the party.', 'Each ally gains a {110} point', '{barrier}.'] },
+    hex_stillness:{ name: 'Hex of Stillness', owner: 'lys', menu: 'skills', kind: 'mag', target: 'enemy', pow: 0.4, brk: 4, sp: 20, delay: 38, weaken: 2,
+                    desc: ['Pins him in place.', '{Delays} his next turn and', 'weakens his blows.'] },
+    mend:         { name: 'Mend', owner: 'lys', menu: 'skills', kind: 'support', target: 'ally', sp: 28, heal: 210,
+                    desc: ['Restores {210} HP', 'to one ally.'] },
+    echo_burial:  { name: 'Echo Burial', owner: 'lys', menu: 'techniques', kind: 'mag', target: 'enemy', pipCost: 3, echo: true, brk: 20, ult: true,
+                    desc: ['Buries the strongest blow the', 'party took, then {returns} it', 'to him as an echo.'] },
+    // Baird
+    shield_bash:  { name: 'Shield Bash', owner: 'baird', menu: 'attack', kind: 'phys', target: 'enemy', pow: 0.95, brk: 18, pip: 0,
+                    desc: ['Drives the shield into him.', '{Low} damage, {heavy} Break.'] },
+    intercept:    { name: 'Intercept', owner: 'baird', menu: 'skills', kind: 'support', target: 'self', sp: 14, intercept: true,
+                    desc: ['Steps in front of the others.', 'Takes their hits until his', 'next turn, at {70%}.'] },
+    earthbreaker: { name: 'Earthbreaker', owner: 'baird', menu: 'skills', kind: 'phys', target: 'enemy', pow: 1.25, brk: 28, sp: 24, ranged: true,
+                    desc: ['A shockwave through stone.', 'Breaks a {counter stance}.', '{Heavy} Break.'] },
+    debt_of_flesh:{ name: 'Debt of Flesh', owner: 'baird', menu: 'techniques', kind: 'phys', target: 'enemy', pipCost: 3, pow: 2.6, brk: 45, hpCost: 0.25, bulwark: true, ult: true,
+                    desc: ['Pays a quarter of his life to', 'raise a bone-iron {bulwark}.', 'Crushing blow, then {counters}.'] },
+    // combinations (listed under Techniques of either partner)
+    rising_verdict:{ name: 'Rising Verdict', owner: 'baird', partner: 'ronan', menu: 'techniques', kind: 'phys', target: 'enemy', pow: 2.2, brk: 34, sp: 20, partnerSp: 20, combo: true,
+                    desc: ['Baird launches him skyward;', 'Ronan meets him in the air.', 'Uses {both} turns.'] },
+    prism_lock:   { name: 'Prism Lock', owner: 'lys', partner: 'baird', menu: 'techniques', kind: 'mag', target: 'enemy', pow: 1.9, brk: 30, sp: 26, partnerSp: 14, combo: true, delay: 24,
+                    desc: ['Lys seals him in light;', 'Baird shatters the seal.', '{Delays} him. Uses {both} turns.'] },
+    defend:       { name: 'Defend', menu: 'defend', kind: 'support', target: 'self', guard: true,
+                    desc: ['Brace until your next turn.', 'Halves damage, wider {parry}', 'window, +12 SP.'] },
+  };
+
+  const ITEMS = {
+    tonic:   { name: 'Crimson Tonic', count: 3, heal: 180, desc: ['Restores {180} HP.'] },
+    ether:   { name: 'Moon Ether', count: 2, sp: 45, desc: ['Restores {45} SP.'] },
+    phoenix: { name: 'Ember of Return', count: 1, revive: 0.4, desc: ['Revives a fallen ally', 'with {40%} HP.'] },
+  };
+
+  // ---- Varric's moves -------------------------------------------------------
+  // hits: [{t: ms after start (impact), pow, parry, dodge, aoe}]  (timings drive the sequences)
+  const MOVES = {
+    royal_severance: { name: 'Royal Severance', phase: 1, aoe: true, hits: [{ pow: 1.0, parry: true, dodge: true }],
+                       tell: 'He sweeps Skybreaker low; the light runs along the stone.' },
+    falling_heavens: { name: 'Falling Heavens', phase: 1, hits: [{ pow: 2.0, parry: false, dodge: true }],
+                       tell: 'He rises out of sight. Watch his shadow.' },
+    kings_procession:{ name: "King's Procession", phase: 1, hits: [{ pow: 0.55, parry: true, dodge: true }, { pow: 0.55, parry: true, dodge: true },
+                       { pow: 0.5, parry: true, dodge: true }, { pow: 0.8, parry: true, dodge: true }], rhythm: [900, 900, 380, 380],
+                       tell: 'Four measured strikes. The last two come quick.' },
+    silent_reversal: { name: 'Silent Reversal', phase: 1, stance: 'reversal', hits: [],
+                       tell: 'He lowers the blade and waits. A careless strike will be returned.' },
+    skybreak_charge: { name: 'Skybreak', phase: 1, charge: true, hits: [],
+                       tell: 'Skybreaker drinks the moonlight. Break him or sever it.' },
+    skybreak:        { name: 'Skybreak', phase: 1, aoe: true, unblockable: true, hits: [{ pow: 2.1, parry: false, dodge: true, narrow: true }],
+                       tell: 'The courtyard breaks.' },
+    grave_cleave:    { name: 'Grave Cleave', phase: 1, hits: [{ pow: 0.9, parry: true, dodge: true }, { pow: 1.1, parry: true, dodge: true }],
+                       tell: 'Two heavy cuts with a borrowed blade.' },
+    // phase two
+    spectral_procession: { name: 'Spectral Procession', phase: 2, hits: [{ pow: 0.75, parry: true, dodge: true, blade: true }, { pow: 0.75, parry: true, dodge: true, blade: true }, { pow: 0.75, parry: true, dodge: true, blade: true }],
+                       rhythm: [1100, 700, 1300], spread: true, tell: 'His floating blades strike out of rhythm.' },
+    gravity_rend:    { name: 'Gravity Rend', phase: 2, hits: [{ pow: 1.7, parry: false, dodge: true, late: true }],
+                       tell: 'The air bends toward him. Dodge late.' },
+    heavens_rain:    { name: "Heaven's Rain", phase: 2, aoe: true, hits: [{ pow: 0.6, parry: true, dodge: true }, { pow: 0.6, parry: true, dodge: true }],
+                       tell: 'Blades fall on everyone, twice.' },
+    sudden_descent:  { name: 'Sudden Descent', phase: 2, hits: [{ pow: 1.35, parry: true, dodge: true, fast: true }],
+                       tell: 'He is above you before the light catches up.' },
+    king_returns_tell: { name: 'The King Returns', phase: 2, charge: true, hits: [],
+                       tell: 'The moon answers him. Brace, ward, or break him.' },
+    king_returns:    { name: 'The King Returns', phase: 2, aoe: true, unblockable: true, ult: true, hits: [{ pow: 2.4, parry: false, dodge: true, narrow: true }],
+                       tell: 'Everything he ever cut comes back at once.' },
+  };
+
+  const VARRIC = { name: 'Varric', title: 'The Returner', title2: 'The Unreturned King', lv: 30, hp: 6400, atk: 64, mag: 60, def: 28, spd: 9.6, brkMax: 100 };
+
+  // ---- state ----------------------------------------------------------------
+  function create(opts) {
+    opts = opts || {};
+    const owner = opts.skybreakerOwner || 'varric';   // 'varric' (you passed) | 'player' (you bought it)
+    const s = {
+      seed: opts.seed || 1, rand: rng(opts.seed || 1), time: 0, turn: 0,
+      phase: 1, over: null, log: [],
+      skybreakerOwner: owner,
+      items: JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(ITEMS).map(([k, v]) => [k, v.count])))),
+      actors: {}, order: ['ronan', 'lys', 'baird', 'varric'],
+      lastPlayerPhys: false, echoBest: { dmg: 0, move: null }, flags: { ultUsed: false, phase2Started: false },
+    };
+    for (const id of ['ronan', 'lys', 'baird']) {
+      const p = PARTY[id];
+      s.actors[id] = { id, side: 'party', name: p.name, lv: p.lv, hp: p.hp, maxHp: p.hp, sp: p.sp, maxSp: p.maxSp,
+        atk: p.atk, mag: p.mag, def: p.def, spd: p.spd, pips: p.pips, maxPips: 3, ct: 0, guard: false, barrier: 0,
+        intercept: false, bulwark: false, ko: false };
+    }
+    s.actors.varric = { id: 'varric', side: 'enemy', name: VARRIC.name, lv: VARRIC.lv, hp: VARRIC.hp, maxHp: VARRIC.hp, atk: VARRIC.atk,
+      mag: VARRIC.mag, def: VARRIC.def, spd: VARRIC.spd, brk: 0, brkMax: VARRIC.brkMax, ct: 0, broken: 0, stance: null,
+      charge: null, weaken: 0, blades: 0, ko: false, lastMoves: [] };
+    if (owner === 'player') s.actors.ronan.atk += 8;  // Skybreaker in Ronan's hands
+    // opening order: Ronan, Lys, Baird, then Varric (as in the reference timeline)
+    s.actors.ronan.ct = 0; s.actors.lys.ct = 2; s.actors.baird.ct = 4; s.actors.varric.ct = 6;
+    return s;
+  }
+
+  const alive = (s, side) => Object.values(s.actors).filter(a => a.side === side && !a.ko);
+
+  // who acts next (lowest ct; ties by order)
+  function nextActor(s) {
+    let best = null;
+    for (const id of s.order) {
+      const a = s.actors[id]; if (a.ko) continue;
+      if (!best || a.ct < best.ct - 1e-9) best = a;
+    }
+    return best;
+  }
+
+  function turnCost(a) { return 100 / a.spd; }
+
+  // preview of the next n turns (for the timeline), without changing state
+  function preview(s, n) {
+    const ct = {}; for (const id of s.order) ct[id] = s.actors[id].ct;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      let best = null;
+      for (const id of s.order) {
+        const a = s.actors[id]; if (a.ko) continue;
+        if (best === null || ct[id] < ct[best] - 1e-9) best = id;
+      }
+      if (best === null) break;
+      out.push(best);
+      ct[best] += turnCost(s.actors[best]);
+    }
+    return out;
+  }
+
+  function endTurn(s, a, costMul) {
+    a.ct += turnCost(a) * (costMul || 1);
+    s.turn++;
+    // normalise ct so numbers stay small
+    const m = Math.min(...Object.values(s.actors).filter(x => !x.ko).map(x => x.ct));
+    for (const x of Object.values(s.actors)) x.ct -= m;
+  }
+
+  function beginTurn(s, a) {
+    if (a.side === 'party') { a.guard = false; a.intercept = false; }
+    if (a.id === 'varric' && a.broken > 0) { a.broken = 0; a.brk = 0; }
+  }
+
+  // ---- damage ---------------------------------------------------------------
+  function roll(s, lo, hi) { return lo + (hi - lo) * s.rand(); }
+
+  function playerDamage(s, a, act, hitIndex) {
+    const v = s.actors.varric;
+    const stat = act.kind === 'mag' ? a.mag : a.atk;
+    let d = (act.pow || 0) * stat * 4.2 * roll(s, 0.93, 1.07) - v.def * 1.1;
+    if (v.broken) d *= 1.5;
+    if (act.id === 'hundred_seams' && v.broken) d *= 1.35;
+    return Math.max(1, Math.round(d));
+  }
+
+  function enemyDamage(s, move, hit, target) {
+    const v = s.actors.varric;
+    let d = hit.pow * v.atk * 3.0 * roll(s, 0.92, 1.08) - target.def * 0.9;
+    if (v.weaken > 0) d *= 0.8;
+    if (s.phase === 2) d *= 1.12;
+    if (s.skybreakerOwner === 'player') d *= 0.92;
+    return Math.max(1, Math.round(d));
+  }
+
+  // ---- player actions -------------------------------------------------------
+  function available(s, id) {
+    const a = s.actors[id]; const list = [];
+    for (const [k, act] of Object.entries(ACTIONS)) {
+      if (act.owner !== id && act.partner !== id && act.menu !== 'defend') continue;
+      const ok = canUse(s, id, k);
+      list.push({ id: k, act, ok: ok === true, why: ok === true ? null : ok });
+    }
+    return list;
+  }
+
+  function canUse(s, id, key) {
+    const a = s.actors[id], act = ACTIONS[key];
+    if (!act) return 'unknown';
+    if (act.combo) {
+      const lead = s.actors[act.owner], part = s.actors[act.partner];
+      if (lead.ko || part.ko) return 'Partner is down';
+      if (lead.sp < act.sp || part.sp < act.partnerSp) return 'Not enough SP';
+      return true;
+    }
+    if (act.sp && a.sp < act.sp) return 'Not enough SP';
+    if (act.pipCost && a.pips < act.pipCost) return 'Needs ' + act.pipCost + ' ' + PARTY[id].pipName;
+    if (key === 'echo_burial' && s.echoBest.dmg <= 0) return 'Nothing buried yet';
+    return true;
+  }
+
+  /* Plan a player action. Returns {actor, key, act, target, hits:[{dmg, brk}], counter}
+   * Nothing is applied until applyPlayerHit / finishPlayerAction. */
+  function planPlayer(s, id, key, targetId) {
+    const a = s.actors[id], act = Object.assign({ id: key }, ACTIONS[key]);
+    const v = s.actors.varric;
+    const plan = { actor: id, key, act, target: targetId || (act.target === 'enemy' ? 'varric' : id), hits: [], countered: false, echoMove: null };
+    if (act.target === 'enemy') {
+      // Silent Reversal catches a direct physical strike (not ranged, not magic, not severing)
+      if (v.stance === 'reversal' && act.kind === 'phys' && !act.ranged && !act.severs && !act.combo && !act.ult) {
+        plan.countered = true;
+        plan.counterDmg = Math.max(1, Math.round(v.atk * 1.6 * roll(s, 0.95, 1.05) - a.def * 0.8));
+        return plan;
+      }
+      const n = act.hits || 1;
+      if (act.echo) {
+        const base = s.echoBest.dmg * 0.9 + a.mag * 2.2;
+        plan.echoMove = s.echoBest.move;
+        plan.hits.push({ dmg: Math.round(base * (v.broken ? 1.5 : 1)), brk: act.brk });
+      } else {
+        for (let i = 0; i < n; i++) plan.hits.push({ dmg: playerDamage(s, a, act, i), brk: act.brk });
+      }
+    }
+    return plan;
+  }
+
+  function applyPlayerHit(s, plan, i) {
+    const v = s.actors.varric, h = plan.hits[i];
+    let brk = h.brk || 0;
+    if (v.blades > 0 && !plan.act.severs) brk *= 0.5;
+    v.hp = Math.max(0, v.hp - h.dmg);
+    const wasBroken = v.broken > 0;
+    if (!wasBroken) v.brk = Math.min(v.brkMax, v.brk + brk);
+    const res = { dmg: h.dmg, broke: false, phaseShift: false, ko: false };
+    if (!wasBroken && v.brk >= v.brkMax) { breakVarric(s); res.broke = true; }
+    if (s.phase === 1 && v.hp <= v.maxHp * 0.5) { v.hp = Math.round(v.maxHp * 0.5); res.phaseShift = true; }
+    if (s.phase === 2 && v.hp <= 0) { v.ko = true; res.ko = true; s.over = 'win'; }
+    return res;
+  }
+
+  function breakVarric(s) {
+    const v = s.actors.varric;
+    v.broken = 1; v.charge = null; v.stance = null;
+    v.ct += 55;                      // loses his turn
+    s.log.push('BREAK');
+  }
+
+  // effects that happen once per action (after the hits), returns notes for the UI
+  function finishPlayerAction(s, plan) {
+    const a = s.actors[plan.actor], act = plan.act, v = s.actors.varric;
+    const notes = [];
+    if (plan.countered) {
+      a.hp = Math.max(0, a.hp - plan.counterDmg); if (a.hp === 0) a.ko = true;
+      v.stance = null; notes.push('reversal');
+      endTurn(s, a); s.lastPlayerPhys = true; checkLoss(s); return notes;
+    }
+    if (act.sp) a.sp -= act.sp;
+    if (act.combo) { s.actors[act.partner].sp -= act.partnerSp; s.actors[act.partner].ct += turnCost(s.actors[act.partner]) * 0.8; }
+    if (act.pipCost) a.pips -= act.pipCost;
+    if (act.pip) a.pips = Math.min(a.maxPips, a.pips + act.pip);
+    if (act.hpCost) a.hp = Math.max(1, Math.round(a.hp * (1 - act.hpCost)));
+    if (act.severs) {
+      if (v.charge) { v.charge = null; notes.push('severed-charge'); }
+      if (v.stance) { v.stance = null; notes.push('severed-stance'); }
+      if (v.blades) { v.blades = 0; notes.push('severed-blades'); }
+    }
+    if (act.ranged && v.stance === 'reversal') { v.stance = null; notes.push('stance-broken'); }
+    if (act.shatters && v.blades > 0) { v.blades = Math.max(0, v.blades - act.shatters); notes.push('blade-shattered'); }
+    if (act.delay) { v.ct += act.delay; notes.push('delayed'); }
+    if (act.weaken) v.weaken = act.weaken;
+    if (act.barrier) for (const p of alive(s, 'party')) p.barrier = act.barrier;
+    if (act.heal && plan.target) { const t = s.actors[plan.target]; if (!t.ko) t.hp = Math.min(t.maxHp, t.hp + act.heal); }
+    if (act.intercept) a.intercept = true;
+    if (act.bulwark) a.bulwark = true;
+    if (act.guard) { a.guard = true; a.sp = Math.min(a.maxSp, a.sp + 12); }
+    if (act.echo) s.echoBest = { dmg: 0, move: null };
+    if (act.id === 'sigil_bolt') a.pips = Math.min(a.maxPips, a.pips + 1);
+    s.lastPlayerPhys = act.kind === 'phys' && act.target === 'enemy';
+    endTurn(s, a);
+    return notes;
+  }
+
+  function useItem(s, id, item, targetId) {
+    const a = s.actors[id], it = ITEMS[item], t = s.actors[targetId || id];
+    if (!it || s.items[item] <= 0) return false;
+    if (it.revive) { if (!t.ko) return false; t.ko = false; t.hp = Math.round(t.maxHp * it.revive); }
+    else { if (t.ko) return false; if (it.heal) t.hp = Math.min(t.maxHp, t.hp + it.heal); if (it.sp) t.sp = Math.min(t.maxSp, t.sp + it.sp); }
+    s.items[item]--;
+    endTurn(s, a);
+    return true;
+  }
+
+  // ---- Varric's choice --------------------------------------------------------
+  function planEnemy(s) {
+    const v = s.actors.varric;
+    let key;
+    v.weaken = Math.max(0, v.weaken - 1);
+    if (v.stance === 'reversal') v.stance = null;   // the stance lasts one round
+    if (v.charge === 'skybreak') key = 'skybreak';
+    else if (v.charge === 'king') key = 'king_returns';
+    else if (s.phase === 1) key = choosePhase1(s);
+    else key = choosePhase2(s);
+    v.charge = null;
+    const move = Object.assign({ id: key }, MOVES[key]);
+    const targets = alive(s, 'party');
+    const plan = { key, move, hits: [] };
+    if (move.charge) { v.charge = key === 'skybreak_charge' ? 'skybreak' : 'king'; }
+    if (move.stance) v.stance = move.stance;
+    const pick = () => targets[Math.floor(s.rand() * targets.length)];
+    // single-target moves favour whoever hurt him last or is weakest
+    const focus = targets.slice().sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[s.rand() < 0.5 ? 0 : Math.floor(s.rand() * targets.length)];
+    for (let i = 0; i < move.hits.length; i++) {
+      const h = move.hits[i];
+      const group = move.aoe ? targets : [move.spread ? pick() : focus];
+      for (const t of group) {
+        let tgt = t;
+        const guardian = s.actors.baird;
+        if (!guardian.ko && guardian.intercept && t.id !== 'baird') tgt = guardian;
+        plan.hits.push({ index: i, target: tgt.id, intended: t.id, pow: h.pow, parry: h.parry, dodge: h.dodge, narrow: !!h.narrow,
+          late: !!h.late, fast: !!h.fast, blade: !!h.blade, dmg: enemyDamage(s, move, h, tgt) * (tgt !== t ? 0.7 : 1) | 0 });
+      }
+    }
+    v.lastMoves.unshift(key); v.lastMoves.length = Math.min(v.lastMoves.length, 4);
+    return plan;
+  }
+
+  function weighted(s, table) {
+    let sum = 0; for (const [, w] of table) sum += w;
+    let r = s.rand() * sum;
+    for (const [k, w] of table) { r -= w; if (r <= 0) return k; }
+    return table[table.length - 1][0];
+  }
+
+  function choosePhase1(s) {
+    const v = s.actors.varric, last = v.lastMoves[0];
+    const has = s.skybreakerOwner === 'varric';
+    if (has && s.turn >= 6 && !v.lastMoves.includes('skybreak') && !v.lastMoves.includes('skybreak_charge') && s.rand() < 0.45) return 'skybreak_charge';
+    const t = [['royal_severance', 3], ['kings_procession', 3], ['falling_heavens', 2.5]];
+    if (s.lastPlayerPhys && last !== 'silent_reversal') t.push(['silent_reversal', 2]);
+    if (!has) t.push(['grave_cleave', 3]);
+    return weighted(s, t.filter(([k]) => k !== last || k === 'kings_procession'));
+  }
+
+  function choosePhase2(s) {
+    const v = s.actors.varric, last = v.lastMoves[0];
+    if (!s.flags.ultUsed && v.hp <= v.maxHp * 0.25) { s.flags.ultUsed = true; return 'king_returns_tell'; }
+    const t = [['heavens_rain', 2.5], ['gravity_rend', 2.5], ['sudden_descent', 3]];
+    if (v.blades > 0) t.push(['spectral_procession', 3.5]);
+    return weighted(s, t.filter(([k]) => k !== last));
+  }
+
+  /* defence: 'none' | 'dodge' | 'parry'. Returns what happened, for the presentation. */
+  function applyEnemyHit(s, plan, hi, defence) {
+    const h = plan.hits[hi], t = s.actors[h.target], v = s.actors.varric;
+    const res = { target: t.id, dmg: 0, result: 'hit', absorbed: 0, ko: false, counter: false };
+    if (t.ko) { res.result = 'miss'; return res; }
+    if (defence === 'parry' && h.parry) { res.result = 'parry'; v.brk = Math.min(v.brkMax, v.brk + (v.blades ? 5 : 10)); t.sp = Math.min(t.maxSp, t.sp + 4);
+      if (t.id === 'ronan') t.pips = Math.min(t.maxPips, t.pips + 1);
+      if (v.brk >= v.brkMax && !v.broken) { breakVarric(s); res.broke = true; }
+      return res; }
+    if (defence === 'dodge' && h.dodge) { res.result = 'dodge'; return res; }
+    let d = h.dmg;
+    if (t.guard) d = Math.round(d * 0.5);
+    if (t.bulwark) { d = Math.round(d * 0.6); res.counter = true; }
+    if (t.barrier > 0) { const ab = Math.min(t.barrier, d); t.barrier -= ab; d -= ab; res.absorbed = ab; }
+    t.hp = Math.max(0, t.hp - d);
+    res.dmg = d;
+    if (t.hp === 0) { t.ko = true; res.ko = true; t.pips = 0; t.barrier = 0; }
+    // what Lys can bury
+    if (d + res.absorbed > s.echoBest.dmg) s.echoBest = { dmg: d + res.absorbed, move: plan.key };
+    if (d + res.absorbed >= 50) { const lys = s.actors.lys; if (!lys.ko) lys.pips = Math.min(3, lys.pips + 1); }
+    if (t.id === 'baird' && !t.ko) t.pips = Math.min(3, t.pips + 1);
+    return res;
+  }
+
+  function finishEnemyAction(s, plan) {
+    const v = s.actors.varric;
+    for (const p of alive(s, 'party')) if (p.bulwark) p.bulwark = false;
+    endTurn(s, v);
+    checkLoss(s);
+  }
+
+  // counter damage when a parried chain completes or a bulwark answers
+  function counterHit(s, byId) {
+    const a = s.actors[byId], v = s.actors.varric;
+    const d = Math.max(1, Math.round(a.atk * 3.0 * roll(s, 0.95, 1.05) - v.def));
+    return applyPlayerHit(s, { hits: [{ dmg: d, brk: 12 }], act: {} }, 0);
+  }
+
+  function enterPhase2(s) {
+    const v = s.actors.varric;
+    s.phase = 2; s.flags.phase2Started = true;
+    v.blades = 3; v.brk = 0; v.broken = 0; v.stance = null; v.charge = null;
+    v.spd = 11.2; v.atk += 6;
+    v.ct = -1;  // he moves first
+  }
+
+  function checkLoss(s) { if (alive(s, 'party').length === 0) s.over = 'lose'; }
+
+  // the party member's simple AI (used by tests and by "full auto")
+  function autoChoice(s, id) {
+    const a = s.actors[id], v = s.actors.varric;
+    const can = k => canUse(s, id, k) === true;
+    const hurt = alive(s, 'party').filter(p => p.hp < p.maxHp * 0.45);
+    if (id === 'ronan') {
+      if ((v.charge || v.blades) && can('thread_cut')) return { key: 'thread_cut' };
+      if (v.stance === 'reversal') return { key: 'defend' };
+      if (can('hundred_seams') && (v.broken || s.rand() < 0.5)) return { key: 'hundred_seams' };
+      if (can('severing_arc') && s.rand() < 0.5) return { key: 'severing_arc' };
+      return { key: 'lunge' };
+    }
+    if (id === 'lys') {
+      if (hurt.length && can('mend')) return { key: 'mend', target: hurt[0].id };
+      if (v.charge && can('ward')) return { key: 'ward' };
+      if (can('echo_burial') && s.echoBest.dmg > 120) return { key: 'echo_burial' };
+      if (can('hex_stillness') && s.rand() < 0.25) return { key: 'hex_stillness' };
+      return { key: 'sigil_bolt' };
+    }
+    if (id === 'baird') {
+      if (v.stance === 'reversal' && can('earthbreaker')) return { key: 'earthbreaker' };
+      if (can('debt_of_flesh') && a.hp > a.maxHp * 0.5) return { key: 'debt_of_flesh' };
+      if (can('rising_verdict') && s.rand() < 0.3) return { key: 'rising_verdict' };
+      if (hurt.length && can('intercept') && s.rand() < 0.4) return { key: 'intercept' };
+      if (can('earthbreaker') && s.rand() < 0.4) return { key: 'earthbreaker' };
+      return { key: 'shield_bash' };
+    }
+    return { key: 'defend' };
+  }
+
+  const api = { rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, create, nextActor, preview, beginTurn, endTurn, available, canUse,
+    planPlayer, applyPlayerHit, finishPlayerAction, useItem, planEnemy, applyEnemyHit, finishEnemyAction, counterHit,
+    enterPhase2, autoChoice, alive };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Battle = api;
+})(this);
