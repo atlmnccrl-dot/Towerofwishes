@@ -201,9 +201,9 @@
     // 2. the name
     const name = layer((ctx, t) => {
       const k = Math.min(1, t / 500);
-      caText(ctx, 'VARRIC', W / 2, H * 0.30, 170, '#d9142c', { spread: 18 * (1 - k) + 3, alpha: k, glow: 'rgba(255,0,30,0.6)' });
+      caText(ctx, 'VARRIC', W / 2, H * 0.19, 170, '#d9142c', { spread: 18 * (1 - k) + 3, alpha: k, glow: 'rgba(255,0,30,0.6)' });
       const k2 = Math.min(1, Math.max(0, (t - 600) / 400));
-      caText(ctx, 'THE RETURNER', W / 2, H * 0.30 + 118, 44, '#2a0a12', { font: CAPS, weight: 700, spread: 0, alpha: k2, dark: true });
+      caText(ctx, 'THE RETURNER', W / 2, H * 0.19 + 112, 44, '#2a0a12', { font: CAPS, weight: 700, spread: 0, alpha: k2, dark: true });
     });
     snd('impact_big', { vol: 0.6 });
     await wait(1700);
@@ -216,7 +216,7 @@
     const call = layer((ctx, t) => {
       ctx.fillStyle = '#08070c'; ctx.fillRect(0, 0, W, H);
       const k = Math.min(1, t / 600);
-      lineArt(ctx, 'ch_varric_weapon', 470 + (1 - k) * -60, H / 2 + 10, 2.6, -0.5);
+      lineArt(ctx, 'ch_varric_weapon_mask', 470 + (1 - k) * -60, H / 2 + 10, 2.6, -0.5);
       ctx.strokeStyle = 'rgba(244,240,255,0.85)'; ctx.lineWidth = 2;
       const lk = Math.min(1, Math.max(0, (t - 300) / 400));
       ctx.beginPath(); ctx.moveTo(640, 360); ctx.lineTo(640 + 140 * lk, 300); ctx.lineTo(640 + 140 * lk + 120 * lk, 300); ctx.stroke();
@@ -265,7 +265,7 @@
     snd('wind', { vol: 0.9 }); snd('riser');
     for (let i = 0; i < 6; i++) S.rubble.push({ k: i, x: v.x - 420 + i * 150 + Math.random() * 40, y: v.y + 20 - Math.random() * 40, vy: -40 - Math.random() * 40, rot: 0, vr: (Math.random() - 0.5) * 0.8, s: 1.1 + Math.random() * 0.6, a: 1 });
     E.tween(S.scr, { moon: 1, grade: 0.35 }, 1600);
-    const aura = S.play('flame_aura', v.x - 20, v.y + 12, { scale: 2.6, ay: 1, loop: true, alpha: 0, light: { c: 'magenta', r: 600, i: 1, floor: v.y } });
+    const aura = S.play('flame_aura', v.x - 30, v.y + 14, { scale: 1.7, ay: 1, loop: true, alpha: 0, layer: 'back', glow: 1.6, light: { c: 'magenta', r: 520, i: 0.65, floor: v.y } });
     E.tween(aura, { alpha: 0.9 }, 1200);
     await wait(1300);
     // the eyes and the name, as words in the dark
@@ -301,7 +301,7 @@
     HUD.boss.wields = G.st.skybreakerOwner === 'varric' ? 'Skybreaker (Unstable)' : 'Grave-Iron (Unstable)';
     G.setContext({ icon: 'skybreaker', title: 'Phase Two', sub: 'The Unreturned King', lines: ['Blades halve your Break.', 'Sever them or shatter them.'] }, 4200);
     await wait(500);
-    E.tween(aura, { alpha: 0.45 }, 800);
+    E.tween(aura, { alpha: 0.22 }, 800);
     G.phaseAura = aura;
   };
 

@@ -36,7 +36,7 @@
     for (const n of ['ronan', 'lys', 'baird']) { add('por_' + n + '_card', 'assets/portraits/' + n + '_card.png'); add('por_' + n + '_turn', 'assets/portraits/' + n + '_turn.png'); }
     add('por_varric_turn', 'assets/portraits/varric_turn.png'); add('por_varric_panel', 'assets/portraits/varric_panel.png');
     for (const n of ['varric_idle', 'varric_p2_idle', 'ronan_idle', 'lys_idle', 'baird_idle', 'varric_weapon', 'varric_weapon_p2', 'varric_weapon_iron',
-      'ronan_weapon', 'ronan_weapon_skybreaker', 'varric_body', 'ronan_body', 'lys_body', 'baird_body']) add('ch_' + n, 'assets/chars/' + n + '.png');
+      'ronan_weapon', 'ronan_weapon_skybreaker', 'varric_weapon_mask', 'varric_body', 'ronan_body', 'lys_body', 'baird_body']) add('ch_' + n, 'assets/chars/' + n + '.png');
     for (let i = 0; i < 6; i++) add('rubble_' + i, 'assets/chars/rubble_' + i + '.png');
     for (const f of ['leaf', 'water']) add('amb_' + f, 'assets/fx/amb_' + f + '.png');
     const [fxm, anims, rigs] = await Promise.all([json('assets/fx/fx.json'), json('assets/chars/anims.json'), json('assets/chars/rigs.json')]);

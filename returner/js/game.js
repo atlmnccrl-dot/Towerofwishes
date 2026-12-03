@@ -92,6 +92,7 @@
     return new Promise(res => {
       G.merchantChoice = res;
       U.setMenu([{ label: 'Leave it', icon: 'defend' }, { label: 'Buy it', icon: 'items' }], 'root', 0);
+      E.tween(U.show, { menu: 1 }, 300, 'out');
     });
   }
 
@@ -428,10 +429,13 @@
 
   function drawTitle(ctx) {
     ctx.save();
-    ctx.fillStyle = 'rgba(8,6,20,0.35)'; ctx.fillRect(0, 0, W, H);
-    C.caText(ctx, 'SKYBREAKER', W / 2 + 120, 230, 120, '#f4f0ff', { spread: 3, glow: 'rgba(255,190,90,0.5)' });
-    C.caText(ctx, 'VARRIC  —  THE RETURNER', W / 2 + 120, 318, 30, '#ffd6e4', { font: 'Cinzel', weight: 700, spread: 0 });
-    U.txt(ctx, 'Working title · first encounter build', W / 2 + 120, 360, 16, '#a99fb8', { align: 'center' });
+    const g = ctx.createLinearGradient(0, 0, 980, 0);
+    g.addColorStop(0, 'rgba(6,5,14,0.88)'); g.addColorStop(0.55, 'rgba(6,5,14,0.6)'); g.addColorStop(1, 'rgba(6,5,14,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    C.caText(ctx, 'SKYBREAKER', 70, 250, 118, '#f4f0ff', { spread: 3, glow: 'rgba(255,190,90,0.45)', align: 'left' });
+    C.caText(ctx, 'VARRIC  \u2014  THE RETURNER', 76, 336, 30, '#ffd6e4', { font: 'Cinzel', weight: 700, spread: 0, align: 'left' });
+    ctx.fillStyle = 'rgba(195,47,99,0.9)'; ctx.fillRect(76, 368, 360, 2);
+    U.txt(ctx, 'Working title \u00b7 first encounter build', 76, 394, 18, '#a99fb8');
     ctx.restore();
   }
   function drawMerchant(ctx) {
@@ -459,7 +463,7 @@
     U.draw(ctx, G.st || G.titleSt);
     C.draw(ctx);
     // pause button
-    if (G.screen === 'battle' || G.screen === 'title') {
+    if ((G.screen === 'battle' && !G.cine) || G.screen === 'title') {
       ctx.save(); ctx.globalAlpha = 0.75; ctx.fillStyle = 'rgba(22,20,42,0.8)'; ctx.fillRect(812, 14, 48, 40);
       ctx.strokeStyle = '#c9a6c8'; ctx.lineWidth = 2; ctx.strokeRect(813, 15, 46, 38);
       ctx.fillStyle = '#efe6ee'; ctx.fillRect(828, 24, 6, 20); ctx.fillRect(840, 24, 6, 20); ctx.restore();

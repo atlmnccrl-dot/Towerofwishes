@@ -119,10 +119,16 @@
   function drawMenu(ctx) {
     const k = U.show.menu; if (k <= 0.01) return;
     ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.3); ctx.translate((1 - k) * -320, 0);
-    ctx.drawImage(img('menu_panel'), 40, 528);
     const items = U.menu.items;
     const sub = U.menu.mode !== 'root';
     const rows = sub ? items.map((_, i) => 563 + i * 38) : ROWS;
+    const mp = img('menu_panel');
+    if (!sub && items.length < ROWS.length) {
+      // shorter list: the panel's top down to the last row, then its bottom edge
+      const hTop = Math.round(rows[items.length - 1] - 528 + 24), edge = 18;
+      ctx.drawImage(mp, 0, 0, mp.width, hTop, 40, 528, mp.width, hTop);
+      ctx.drawImage(mp, 0, mp.height - edge, mp.width, edge, 40, 528 + hTop, mp.width, edge);
+    } else ctx.drawImage(mp, 40, 528);
     for (let i = 0; i < items.length; i++) {
       const it = items[i], y = rows[i];
       const on = i === U.menu.sel;

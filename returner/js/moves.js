@@ -360,7 +360,7 @@
     await root.Cine.cutIn('baird', 'DEBT OF FLESH', 'A QUARTER OF HIS LIFE, PAID', '#96154b');
     scr({ letterbox: 1, dark: 0.5 }, 300);
     M.cam(a.x + 40, a.y - 120, 1.3, 400);
-    const aura = S.play('flame_aura', a.x, a.y + 10, { scale: 1.7, ay: 1, loop: true, light: { c: 'crimson', r: 380, i: 1 }, follow: () => ({ x: a.x + a.ox, y: a.y + 10 - a.air }) });
+    const aura = S.play('flame_aura', a.x, a.y + 10, { scale: 1.4, ay: 1, loop: true, layer: 'back', alpha: 0.85, light: { c: 'crimson', r: 380, i: 1 }, follow: () => ({ x: a.x + a.ox, y: a.y + 10 - a.air }) });
     S.play('blood_spray', a.x + 20, a.y - 120, { scale: 1.6 });
     snd('drone_hit'); snd('riser');
     const t = G.st.actors.baird;
@@ -717,7 +717,7 @@
     snd('charge'); snd('riser');
     await tw(v, { wRot: -2.35, rot: 0.03, oy: -4 }, 800, 'inout');
     G.chargeFx = [
-      S.play('flame_gold', v.x - 10, v.y + 10, { scale: 2, ay: 1, loop: true, alpha: 0.85, light: { c: 'gold', r: 480, i: 1, floor: v.y } }),
+      S.play('flame_gold', v.x - 30, v.y + 14, { scale: 1.7, ay: 1, loop: true, layer: 'back', alpha: 0.35, glow: 1.6, light: { c: 'gold', r: 480, i: 0.85, floor: v.y } }),
       S.play('embers', v.x - 10, v.y - 120, { scale: 2, loop: true }),
     ];
     tw(S.scr, { moon: 0.6 }, 800);
@@ -872,7 +872,7 @@
     snd('riser'); snd('drone_hit');
     tw(S.scr, { moon: 1, grade: 0.4 }, 1200);
     tw(v, { air: 70 }, 1000, 'inout');
-    G.chargeFx = [S.play('flame_aura', v.x, v.y + 10, { scale: 2.4, ay: 1, loop: true, light: { c: 'magenta', r: 520, i: 1, floor: v.y } })];
+    G.chargeFx = [S.play('flame_aura', v.x - 30, v.y + 14, { scale: 1.8, ay: 1, loop: true, layer: 'back', alpha: 0.3, glow: 1.6, light: { c: 'magenta', r: 520, i: 0.8, floor: v.y } })];
     for (let i = 0; i < 6; i++) S.rubble.push({ k: i, x: v.x - 380 + i * 130, y: v.y + 20, vy: -60 - Math.random() * 30, rot: 0, vr: (Math.random() - 0.5), s: 1.3, a: 1 });
     G.setContext({ icon: 'skybreaker', title: 'The King Returns', sub: 'Next turn', lines: ['Ward, brace, or break him.', 'The moon answers him.'] }, 0);
     await wait(1300); M.camHome(600); await wait(300);

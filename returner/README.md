@@ -1,0 +1,75 @@
+# Skybreaker — Varric, The Returner (working title)
+
+A cinematic turn-based pixel-art boss fight built from the author's own reference image
+(`art_source/ref_varric.png`). Plain JavaScript and canvas, no build step: open `index.html`
+through any static web server (for example `python3 -m http.server` in this folder).
+This folder is its own project. It shares no code, content or assets with Tower of Wishes.
+
+## How it plays
+
+Title → **the Merchant** (buy Skybreaker or leave it; the choice is saved) → Varric's entrance
+→ the fight → phase two, **The Unreturned King** → victory or defeat (retry costs nothing).
+
+- **Turns:** the timeline at the top right shows who acts next (speed based).
+- **Menu:** Attack / Skills / Techniques / Items / Defend, as in the reference. Techniques use
+  the three diamonds on each card; two are combos with a partner.
+- **Defence:** when Varric swings, a ring closes on the target. Press **J / Space** to parry at
+  the moment it closes, or **K / Shift** to dodge a little earlier. Some blows can't be parried
+  (dodge them), some come late or fast. A fully parried chain earns a counter. Touch: the
+  PARRY / DODGE buttons.
+- **Break:** filling Varric's Break bar (gold strip under his panel) staggers him.
+- **The Merchant choice:** leave Skybreaker and Varric wields it (the reference's
+  "You didn't buy it… now he has it."). Buy it and Ronan fights with it, and Varric brings
+  grave-iron and a different move (Grave Cleave).
+- **Settings** (pause button, top centre, or P): animation speed, defence timing (ring cue,
+  wide windows, no cue, automatic), reduced flashes, camera shake, full auto, skip the intro,
+  music and sound volume, reset the saved Merchant choice.
+
+## Status (honest)
+
+**Built and tested**
+- The full encounter, both phases, both Merchant outcomes, win and lose, retry.
+- Everything on screen is a real asset: the background plate, the four characters, every
+  UI frame, portrait and icon were cut out of the reference (`tools/cut_*.py`,
+  `tools/make_plate.py`); nothing is a screenshot with invisible buttons.
+- 34 baked pixel effects (`tools/bake_fx.py`, PNG sheets with separate glow layers), the
+  boss entrance, the phase-two transition, victory and defeat sequences.
+- Sound: 26 effects, a wind loop and two music loops, all synthesised by `tools/make_sfx.py`
+  (nothing to license).
+- Tests: `node test/battle-test.js 300` (balance: about 21–25 % wins with no defence,
+  62–69 % with some, 89–94 % with good timing, 0 timeouts) and
+  `NODE_PATH=$(npm root -g) node test/browser-check.js OUTDIR 40 [buy]` (plays the whole
+  fight in headless Chromium on full auto, screenshots, console errors).
+
+**Limits and placeholders**
+- **Animation is cut-out puppetry.** The characters come from one still image, so attacks are
+  moved, rotated and squashed body parts plus baked idle loops (cloth, breathing). Real
+  authored frames (wind-ups, swings, hurt, death) need new art: about 6–10 clips per character.
+- **Music loops are placeholders** (a synthesised drone and pulse). Swap in real tracks with
+  the same names in `assets/sfx/`.
+- **No merchant character or shop scene**: the Merchant is a choice card.
+- **Not tested:** a real phone or tablet, Safari, and the sound by ear (it was checked by
+  level and length only).
+- The second reference (Ancient Guardian Ω with Selene) is **not built yet**.
+
+**Proposals awaiting the author's approval** (written for the build, not canon): the move,
+skill, item and technique names (Lunge, Severing Arc, Thread Cut, Severance: Hundred Seams,
+Sigil Bolt, Ward, Hex of Stillness, Mend, Echo Burial, Shield Bash, Intercept, Earthbreaker,
+Debt of Flesh, Rising Verdict, Prism Lock; Crimson Tonic, Moon Ether, Ember of Return; Royal
+Severance, Falling Heavens, King's Procession, Silent Reversal, Skybreak, Grave Cleave,
+Spectral Procession, Gravity Rend, Heaven's Rain, Sudden Descent, The King Returns), the
+phase-two name "The Unreturned King" (from the brief), the stats, and the title "Skybreaker".
+
+## Files
+
+| Path | Role |
+|---|---|
+| `js/battle.js` | Rules: party, actions, Varric's moves, turn order, Break, defence outcomes. Pure, runs in Node |
+| `js/engine.js` | Canvas, asset loading, game-time tweens, hit-stop, input, audio |
+| `js/scene.js` | The stage: actors (puppets), effects, lights, reflections, ambience, screen effects |
+| `js/hud.js` | The interface from the reference |
+| `js/moves.js` | Choreography for every action and move; defence timing |
+| `js/cine.js` | Cinematics: entrance, cut-ins, phase two, victory, defeat |
+| `js/game.js` | Flow, menus, settings, save |
+| `tools/` | Asset pipeline (cutting, plate, rigs, idle loops, effects, line art, sounds) |
+| `assets/fonts/` | Chakra Petch, Pixelify Sans, Playfair Display, Cinzel (SIL OFL, licences included) |
