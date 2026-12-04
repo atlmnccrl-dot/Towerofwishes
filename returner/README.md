@@ -11,7 +11,9 @@ Title → **the Journey** (act map, party skill trees, the Merchant's shop; see 
 → **the Merchant** (buy Skybreaker or leave it; the choice is saved) → Varric's entrance
 → the fight → phase two, **The Unreturned King** → victory or defeat (retry costs nothing).
 Act II, **the Drowned Ruins**, opens once Varric falls: the Ancient Guardian Ω, and Selene joins
-(the party becomes four).
+(the party becomes four). Act III, **the Hollow Archive**, opens once the Guardian falls: the
+Archivist, whose phase two opens the book in its chest and *unwrites* a hero (skills and
+techniques sealed for two turns; dodge Unwrite late to avoid it).
 
 - **Turns:** the timeline at the top right shows who acts next (speed based).
 - **Menu:** Attack / Skills / Techniques / Items / Defend, as in the reference. Techniques use
@@ -35,15 +37,17 @@ Act II, **the Drowned Ruins**, opens once Varric falls: the Ancient Guardian Ω,
 - Everything on screen is a real asset: the background plate, the four characters, every
   UI frame, portrait and icon were cut out of the reference (`tools/cut_*.py`,
   `tools/make_plate.py`); nothing is a screenshot with invisible buttons.
-- 34 baked pixel effects (`tools/bake_fx.py`, PNG sheets with separate glow layers), the
+- 44 baked pixel effects (`tools/bake_fx.py`, PNG sheets with separate glow layers), the
   boss entrance (filmed in the courtyard: crane down, over the shoulder, a glimpse in the
   lightning, his drop and landing, then the name and Skybreaker cards), the phase-two transition, victory and defeat sequences.
 - Sound: 26 effects, a wind loop and two music loops, all synthesised by `tools/make_sfx.py`
   (nothing to license).
 - Tests: `node test/battle-test.js 300` (balance: about 21–25 % wins with no defence,
   62–69 % with some, 89–94 % with good timing, 0 timeouts; the Guardian at Lv 15 about
-  35 / 71 / 91 / 97 %), `NODE_PATH=$(npm root -g) node test/act2-check.js OUTDIR [844x390]`
-  (Act II in the browser: intro frames, the fight on full auto, a screenshot per move) and
+  35 / 71 / 91 / 97 %; the Archivist at Lv 17 about 53 / 78 / 90 / 98 %),
+  `NODE_PATH=$(npm root -g) node test/act2-check.js OUTDIR [844x390]` (Act II in the browser:
+  intro frames, the fight on full auto, a screenshot per move), `test/act3-check.js OUTDIR
+  [844x390] [auto|off]` (the same for Act III; `off` lets hits land so Unwrite seals a hero) and
   `NODE_PATH=$(npm root -g) node test/browser-check.js OUTDIR 40 [buy]` (plays the whole
   fight in headless Chromium on full auto, screenshots, console errors) and
   `NODE_PATH=$(npm root -g) node test/touch-check.js OUTDIR 844x390` (iPhone-sized touch run:
@@ -68,6 +72,14 @@ Act II, **the Drowned Ruins**, opens once Varric falls: the Ancient Guardian Ω,
   (Claw Sweep, Ruin Slam, Core Charge → Core Beam, Undertow, Halo Fall in phase two), its intro,
   phase two and defeat scenes, and Selene's four actions are in. Act II attacks are still
   puppetry with afterimages, like Act I. Not built yet: hero swaps and enemy groups.
+- **Act III** (built from both reference pictures): the Archive plate (`tools/make_plate3.py`,
+  the ruins recoloured into a library: shelves, candles, drifting pages, a reflecting floor) and
+  the Archivist (`tools/build_archivist.py`: Varric's frame recoloured, the cape torn into pages,
+  a blank page for a face, books and chains added in pixel work, a quill blade on his weapon
+  rig, the chest book). Its moves (Quill Strike, Chain Lash, Page Storm, Ink Well → Ink Tide,
+  Unwrite in phase two), intro, phase two and defeat scenes are in. New effects: pages, chains,
+  ink wave, ink splash, ink sigil. Not built yet: the Archive's regular enemies (Page Wraiths,
+  Ink Hounds, Chained Readers, Bookbound Sentinels), enemy groups and targeting.
 
 **Proposals awaiting the author's approval** (written for the build, not canon): the move,
 skill, item and technique names (Lunge, Severing Arc, Thread Cut, Severance: Hundred Seams,
@@ -75,7 +87,8 @@ Sigil Bolt, Ward, Hex of Stillness, Mend, Echo Burial, Shield Bash, Intercept, E
 Debt of Flesh, Rising Verdict, Prism Lock; Crimson Tonic, Moon Ether, Ember of Return; Royal
 Severance, Falling Heavens, King's Procession, Silent Reversal, Skybreak, Grave Cleave,
 Spectral Procession, Gravity Rend, Heaven's Rain, Sudden Descent, The King Returns), the
-phase-two name "The Unreturned King" (from the brief), the stats, and the title "Skybreaker".
+phase-two name "The Unreturned King" (from the brief), the Archivist's move names (Quill
+Strike, Chain Lash, Page Storm, Ink Well, Ink Tide, Unwrite; drawn from the approved outline), the stats, and the title "Skybreaker".
 
 ## Files
 

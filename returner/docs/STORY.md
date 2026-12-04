@@ -81,6 +81,8 @@ shipped as PNG files like the rest.
    to the author before the rest).
 
 ## Built so far
-- Backgrounds: the courtyard and the drowned ruins, both cut from the author's reference images.
-- Bosses: Varric (Act I), the Ancient Guardian Ω (Act II, two phases, intro and defeat scenes).
+- Backgrounds: the courtyard and the drowned ruins, both cut from the author's reference images;
+  the Hollow Archive, recoloured and rebuilt from the ruins plate.
+- Bosses: Varric (Act I), the Ancient Guardian Ω (Act II), the Archivist (Act III; Unwrite seals a
+  hero's skills in phase two). Each has two phases, an intro and a defeat scene.
 - Heroes: Ronan, Lys, Baird; Selene joins in Act II (Crescent Cut, Moonstep, Silver Mark, Eclipse).
