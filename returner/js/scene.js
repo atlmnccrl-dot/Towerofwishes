@@ -223,6 +223,8 @@
   const FALLS = [[653, 53, 740, 175], [800, 265, 855, 360], [1160, 265, 1235, 350], [40, 200, 150, 335], [1395, 270, 1440, 350]];
   function initAmbience() {
     for (let i = 0; i < 20; i++) S.leaves.push(newLeaf(true));
+    S.pages = [];
+    for (let i = 0; i < 16; i++) S.pages.push({ x: -E.OX + Math.random() * (W + 2 * E.OX), y: Math.random() * 600, vy: 10 + Math.random() * 16, p: Math.random() * 10, wob: 0.6 + Math.random(), sc: Math.random() < 0.3 ? 2.4 : 1.8 });
     for (let i = 0; i < 40; i++) S.motes.push({ x: Math.random() * W, y: 120 + Math.random() * 600, s: Math.random() * 0.4 + 0.2, p: Math.random() * 10 });
   }
   function newLeaf(anywhere) {
@@ -269,8 +271,53 @@
     }
     ctx.restore();
   }
-  function drawAmbienceBack(ctx) {
+  // the Hollow Archive: candles flicker along the shelves, the glowing books breathe, pages drift
+  // down out of the dark, a violet haze lies on the floor
+  const ARCH_GLOWS = [[1300, 230, 110], [1640, 150, 90], [62, 120, 90], [1328, 330, 50], [625, 40, 90]];
+  function drawArchiveBack(ctx, dt) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const ag = ctx.createRadialGradient(1100, 300, 40, 1100, 300, 560);
+    ag.addColorStop(0, `rgba(80,200,240,${0.05 + 0.025 * Math.sin(E.t / 2300) + S.scr.moon * 0.25})`); ag.addColorStop(1, 'rgba(80,200,240,0)');
+    ctx.fillStyle = ag; ctx.fillRect(500, -100, 1300, 800);
+    for (const [x, y, r] of ARCH_GLOWS) {
+      const k = 0.13 + 0.06 * Math.sin(E.t / 1000 + x * 0.01);
+      const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+      g.addColorStop(0, `rgba(255,60,110,${k})`); g.addColorStop(1, 'rgba(255,60,110,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // candlelight: a few warm pools that flicker on their own
+    for (let i = 0; i < 9; i++) {
+      const x = 330 + (i * 157) % 1260, y = 60 + (i * 97) % 380;
+      const k = 0.05 + 0.04 * Math.abs(Math.sin(E.t / (170 + i * 23) + i)) + (Math.random() < 0.02 ? 0.04 : 0);
+      const g = ctx.createRadialGradient(x, y, 2, x, y, 70);
+      g.addColorStop(0, `rgba(255,190,90,${k})`); g.addColorStop(1, 'rgba(255,190,90,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - 70, y - 70, 140, 140);
+    }
+    ctx.restore();
+    // pages drifting down
+    const pi = E.img.amb_page;
+    if (pi) for (const p of S.pages) {
+      p.y += p.vy * (dt || 16) / 1000; p.x += Math.sin(E.t / 900 * p.wob + p.p) * 0.4;
+      if (p.y > 620) { p.y = -20; p.x = -E.OX + Math.random() * (W + 2 * E.OX); }
+      const fr = Math.floor(E.t / 140 + p.p) % 8;
+      ctx.globalAlpha = 0.8;
+      ctx.drawImage(pi, fr * 10, 0, 10, 8, Math.round(p.x), Math.round(p.y), Math.round(10 * p.sc), Math.round(8 * p.sc));
+      ctx.globalAlpha = 1;
+    }
+    ctx.save();
+    for (let i = 0; i < 5; i++) {
+      const y = 500 + i * 34, sp = 5 + i * 3, w = 540 + i * 60;
+      const x = ((E.t / 1000 * sp + i * 431) % (W + 2 * E.PAD + w)) - E.PAD - w / 2;
+      const g = ctx.createRadialGradient(x, y, 10, x, y, w / 2);
+      g.addColorStop(0, `rgba(150,130,210,${0.07 + 0.02 * Math.sin(E.t / 1300 + i)})`); g.addColorStop(1, 'rgba(150,130,210,0)');
+      ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.18); ctx.translate(-x, -y);
+      ctx.fillStyle = g; ctx.fillRect(x - w / 2, y - w / 2, w, w); ctx.restore();
+    }
+    ctx.restore();
+  }
+  function drawAmbienceBack(ctx, dt) {
     if (S.stage === 'ruins') return drawRuinsBack(ctx);
+    if (S.stage === 'archive') return drawArchiveBack(ctx, dt);
     // moon breathing glow
     const mx = 1040, my = 64;
     const mg = ctx.createRadialGradient(mx, my, 60, mx, my, 420 + S.scr.moon * 200);
@@ -291,7 +338,7 @@
     ctx.restore();
   }
   function drawLeaves(ctx, dt) {
-    if (S.stage === 'ruins') return;
+    if (S.stage !== 'courtyard') return;
     const li = E.img.amb_leaf;
     for (const l of S.leaves) {
       l.x += (l.vx + Math.sin(E.t / 700 * l.wob + l.p) * 26) * dt / 1000;
@@ -307,7 +354,7 @@
     for (const m of S.motes) {
       const y = (m.y - E.t / 1000 * 8 * m.s) % H; const x = m.x + Math.sin(E.t / 1500 + m.p) * 14;
       const k = 0.35 + 0.35 * Math.sin(E.t / 600 + m.p * 3);
-      ctx.fillStyle = S.stage === 'ruins' ? `rgba(140,255,230,${k * 0.5})` : `rgba(150,200,255,${k * 0.6})`;
+      ctx.fillStyle = S.stage === 'ruins' ? `rgba(140,255,230,${k * 0.5})` : S.stage === 'archive' ? `rgba(255,210,140,${k * 0.45})` : `rgba(150,200,255,${k * 0.6})`;
       ctx.fillRect(Math.round(x), Math.round(y < 0 ? y + H : y), 3, 3);
     }
     ctx.restore();
@@ -368,7 +415,8 @@
     ctx.save();
     ctx.fillStyle = '#0b0a16'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
     if (S.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
-    const plate = E.img[S.stage === 'ruins' ? 'bg_ruins_wide' : 'bg_wide'], plateN = E.img[S.stage === 'ruins' ? 'bg_ruins' : 'bg'];
+    const PLATES = { courtyard: 'bg', ruins: 'bg_ruins', archive: 'bg_archive' }, pk = PLATES[S.stage] || 'bg';
+    const plate = E.img[pk + '_wide'], plateN = E.img[pk];
     // camera (clamped to the plate)
     // S.baseZoom brings the camera closer on phones (the large interface); S.baseDy lowers it
     // a little so the fighters, not the sky, fill the frame
@@ -387,7 +435,7 @@
       // the plate (and its ambience) is painted the right way round: undo the field's mirror
       ctx.save(); if (S.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
       if (plate) ctx.drawImage(plate, -E.PAD, 0); else if (plateN) ctx.drawImage(plateN, 0, 0);
-      drawAmbienceBack(ctx);
+      drawAmbienceBack(ctx, dt);
       ctx.restore();
       for (const r of S.rubble) drawRubble(ctx, r);
     } else {

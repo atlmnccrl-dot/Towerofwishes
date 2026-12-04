@@ -562,6 +562,7 @@
       tw(t, { ox: -24 }, 80, 'out').then(() => tw(t, { ox: 0 }, 300));
       if (res.ko) { snd('thud'); tw(t, { rot: -0.25, oy: 8, alpha: 0.55 }, 500); }
       if (res.undertow) { S.play('wave_cyan', c.x, t.y - 10, { scale: 0.8, life: 500, layer: 'back' }); S.pop('SLOWED', c.x, t.top() - 40, { size: 24, color: '#8fe6ff' }); }
+      if (res.sealed) { S.play('sigil_ink', c.x, c.y, { scale: 1.2, life: 700 }); S.play('pages_burst', c.x, c.y, { scale: 1.0 }); S.pop('UNWRITTEN', c.x, t.top() - 40, { size: 26, color: '#8ff0ff' }); }
       if (res.counter && !B.bossOf(G.st).ko) G.queueCounter = 'baird';
     }
     G.refresh();
@@ -1190,5 +1191,197 @@
     await wait(300);
     M.camHome(500);
     await settle(g, 500);
+  };
+
+  // ===================================================================================
+  // The Archivist (Act III). Varric's frame under pages and chains: the quill blade on his weapon
+  // rig, chains and pages as effects, the ink charge, and the chest book that unwrites
+  // ===================================================================================
+  const AR = () => A('archivist');
+  function arPoint(px, py) {
+    const a = AR(), r = a.rig;
+    return { x: a.x + a.ox + (px - r.foot[0]) * a.sc * a.mir, y: a.y + a.oy - a.air + (py - r.foot[1]) * a.sc };
+  }
+  M.arFace = () => arPoint(AR().rig.face[0], AR().rig.face[1]);
+  M.arChest = () => arPoint(AR().rig.chest[0], AR().rig.chest[1]);
+  async function arRise(a, ms) { snd('whoosh', { rate: 0.6, vol: 0.5 }); tw(a, { sq: -0.06, wRot: -0.5 }, ms, 'out'); await tw(a, { oy: -12 }, ms, 'out'); }
+  async function arSettle(a, ms) { await tw(a, { rot: 0, sq: 0, ox: 0, oy: 0, air: 0, stx: 0, wRot: 0 }, ms || 500, 'inout'); }
+  // a chain drawn from one point to another (a stretched strip), that fades after
+  const CHAIN_SC = 1.7;   // chains drawn thick enough to read at the battle camera
+  function chainLine(x0, y0, x1, y1, life) {
+    const len = Math.hypot(x1 - x0, y1 - y0), m = E.fxm.chain_iron;
+    const c = S.play('chain_iron', x0, y0, { ax: 0, ay: 0.5, scale: CHAIN_SC, sx: len / (m.w * (m.scale || 1) * CHAIN_SC), loop: true, rot: Math.atan2(y1 - y0, x1 - x0), glow: 0.6 });
+    if (life) wait(life).then(() => tw(c, { alpha: 0 }, 200).then(() => S.kill(c)));
+    return c;
+  }
+
+  ENEMY.quill_strike = async function (plan) {
+    const a = AR(), h0 = plan.hits[0], t = A(h0.target);
+    M.cam((a.x + t.x) / 2, 470, 1.05, 450);
+    await arRise(a, 420);
+    // it glides across the floor, pages trailing, and stops in front of the target
+    const dest = t.x - 170;
+    a.trail = true; snd('dash', { rate: 0.8 });
+    S.play('pages_burst', a.x, a.y - 120, { scale: 1.2, layer: 'back' });
+    await tw(a, { ox: dest - a.x, stx: 0.12 }, 360, 'in');
+    tw(a, { stx: 0 }, 200);
+    const rhythm = plan.move.rhythm || [700, 520];
+    for (let i = 0; i < plan.hits.length; i++) {
+      const lead = rhythm[i] || 600;
+      const def = M.defend(plan.hits[i], lead);
+      tw(a, { wRot: -1.1, sq: -0.05 }, lead * 0.75, 'out');
+      await wait(lead * 0.75);
+      snd('slash_heavy', { rate: 1.1 });
+      tw(a, { wRot: 0.65, sq: 0.06 }, lead * 0.25, 'in');
+      await wait(lead * 0.25);
+      const d = await def;
+      const tip = a.weaponTip();
+      S.play('slash_silver', tip.x, tip.y - 30, { scale: 2.0, flip: i % 2 ? -1 : 1, light: { c: 'white', r: 260, i: 0.8 } });
+      plan.hits[i]._res = await land(plan, i, d, { sfx: 'slash', spark: 'spark_white' });
+    }
+    a.trail = false;
+    await wait(250);
+    tw(a, { ox: 0 }, 520, 'inout');
+    M.camHome(500);
+    await arSettle(a, 560);
+  };
+
+  ENEMY.chain_lash = async function (plan) {
+    const a = AR();
+    M.cam(820, 500, 0.98, 450);
+    await arRise(a, 520);
+    snd('clang', { rate: 0.6 }); snd('whoosh', { rate: 0.5 });
+    const lead = 750;
+    const shared = M.defend(plan.hits[0], lead);
+    const hand = arPoint(a.rig.grip[0], a.rig.grip[1]);
+    tw(a, { rot: 0.05, ox: -26 }, lead, 'in');
+    // chains fan out from its hand toward each of them, landing on the beat
+    const ts = plan.hits.map(h => A(h.target));
+    const chains = ts.map(t => chainLine(hand.x, hand.y, hand.x, hand.y, 0));
+    const t0 = E.t;
+    while (E.t - t0 < lead) {
+      const k = Math.min(1, (E.t - t0) / lead) ** 2;
+      chains.forEach((c, i) => {
+        const t = ts[i], ex = hand.x + (t.x - hand.x) * k, ey = hand.y + (t.y - 60 - hand.y) * k;
+        const len = Math.hypot(ex - hand.x, ey - hand.y), m = E.fxm.chain_iron;
+        c.sx = Math.max(0.05, len / (m.w * (m.scale || 1) * CHAIN_SC)); c.rot = Math.atan2(ey - hand.y, ex - hand.x);
+      });
+      await E.frame();
+    }
+    const d = await shared;
+    S.shake(0.8);
+    for (let i = 0; i < plan.hits.length; i++) {
+      const t = A(plan.hits[i].target);
+      S.play('impact_ring', t.x, t.y - 60, { scale: 1.4 });
+      plan.hits[i]._res = await land(plan, i, d, { sfx: 'clang', spark: 'spark_white' });
+    }
+    await wait(300);
+    chains.forEach(c => tw(c, { alpha: 0 }, 250).then(() => S.kill(c)));
+    M.camHome(500);
+    await arSettle(a, 500);
+  };
+
+  ENEMY.page_storm = async function (plan) {
+    const a = AR();
+    M.cam(800, 460, 1.0, 450);
+    snd('whoosh', { rate: 0.7 }); snd('blade_hum', { rate: 1.2, vol: 0.5 });
+    tw(a, { wRot: -0.9, sq: -0.08 }, 500, 'out');
+    // the torn cape lifts and comes apart into pages
+    const storm = S.play('pages_burst', a.x + 120 * a.mir, a.y - 200, { scale: 2.4 });
+    await wait(500);
+    const rhythm = plan.move.rhythm || [];
+    for (let i = 0; i < plan.hits.length; i++) {
+      const h = plan.hits[i], t = A(h.target);
+      const lead = rhythm[i] || 800;
+      const def = M.defend(h, lead);
+      // a sheaf of pages flies at the target edge-on, like a blade
+      const src = arPoint(a.rig.chest[0] + 80, a.rig.chest[1] - 40);
+      const p = S.play('pages_burst', src.x, src.y, { scale: 1.0, loop: true });
+      snd('whoosh', { rate: 1.5, vol: 0.6 });
+      await tw(p, { x: t.center().x, y: t.center().y }, lead, 'in');
+      S.kill(p);
+      const d = await def;
+      S.play('pages_burst', t.center().x, t.center().y, { scale: 1.4 });
+      h._res = await land(plan, i, d, { sfx: 'slash', spark: 'spark_white' });
+    }
+    await wait(250);
+    M.camHome(500);
+    await arSettle(a, 500);
+  };
+
+  ENEMY.ink_well = async function () {
+    const a = AR();
+    const f = M.arFace();
+    M.cam(f.x, f.y + 90, 1.5, 600);
+    snd('charge'); snd('riser');
+    // the quill goes down into the dark at its feet; ink climbs it
+    tw(a, { wRot: 0.9, sq: 0.08, oy: 8 }, 700, 'inout');
+    await wait(700);
+    G.chargeFx = [
+      S.play('well_crimson', a.x - 60 * a.mir, a.y - 4, { scale: 1.6, loop: true, layer: 'back', glow: 0.6, light: { c: 'violet', r: 380, i: 0.9, floor: a.y } }),
+      S.play('sigil_ink', 0, 0, { scale: 1.5, loop: true, glow: 1, follow: M.arChest, light: { c: 'violet', r: 420, i: 0.8 } }),
+    ];
+    a.glowColor = '#8d86c0'; tw(a, { glow: 0.25 }, 800);
+    S.pop('INK TIDE', f.x, f.y - 70, { size: 44, color: '#c9a6ff', font: 'Playfair Display', weight: 900, life: 1800 });
+    G.setContext({ icon: 'skybreaker', title: 'Ink Tide', sub: 'Charging', lines: ['Break it or sever it,', 'or ward the party.'] }, 0);
+    await wait(900); M.camHome(500); await arSettle(a, 400);
+  };
+
+  ENEMY.ink_tide = async function (plan) {
+    const a = AR();
+    E.audio.stopMusic(300);
+    tw(S.scr, { letterbox: 1, dark: 0.35 }, 300);
+    M.cam(a.x - 100, a.y - 150, 1.35, 500);
+    tw(a, { wRot: -1.3, sq: -0.1, oy: -20 }, 600, 'out');
+    await wait(650);
+    snd('drone_hit'); snd('rumble');
+    const lead = 700;
+    const shared = M.defend(plan.hits[0], lead);
+    M.cam(E.W / 2 - 60, E.H / 2 - 20, 1.0, lead, 'in');
+    // the ink rises as a wave and rolls across the floor toward the party
+    tw(a, { wRot: 0.7, sq: 0.1, oy: 0 }, 220, 'in');
+    const waves = [];
+    for (let k = 0; k < 4; k++) waves.push(S.play('wave_ink', a.x - 120 - k * 30, a.y - 60 + k * 30, { scale: 2.2 + k * 0.2, loop: true, flip: -1, light: { c: 'violet', r: 300, i: 0.7, dy: 60 } }));
+    for (const w of waves) tw(w, { x: 220 }, lead + 300, 'in');
+    await wait(lead);
+    const d = await shared;
+    S.flash('#c9a6ff', 0.5, 220); S.impactFrame(80, 0); S.shake(1.2); snd('boom');
+    for (let i = 0; i < plan.hits.length; i++) {
+      const t = A(plan.hits[i].target);
+      S.play('splash_ink', t.x, t.y + 6, { scale: 1.5, ay: 0.85 });
+      plan.hits[i]._res = await land(plan, i, d, { sfx: 'impact_big', spark: 'spark_white' });
+      await wait(90);
+    }
+    await wait(300);
+    for (const w of waves) tw(w, { alpha: 0 }, 300).then(() => S.kill(w));
+    if (G.chargeFx) { G.chargeFx.forEach(S.kill); G.chargeFx = null; }
+    tw(a, { glow: 0 }, 600);
+    tw(S.scr, { letterbox: 0, dark: 0 }, 600);
+    M.camHome(600);
+    await arSettle(a, 600);
+    G.music();
+  };
+
+  ENEMY.unwrite = async function (plan) {
+    const a = AR(), h = plan.hits[0], t = A(h.target);
+    const ch = M.arChest();
+    M.cam((ch.x + t.x) / 2, 440, 1.15, 500);
+    snd('bell', { rate: 0.6 }); snd('magic', { rate: 0.6 });
+    // the chest book flares; its writing lifts off the page toward the hero, then pulls back
+    if (G.book) { G.book.glow = 1.4; tw(G.book, { glow: 0.5 }, 900); }
+    tw(a, { sq: -0.08, oy: -10 }, 500, 'out');
+    const glyph = S.play('sigil_ink', ch.x, ch.y, { scale: 1.6, loop: true, glow: 1.2, light: { c: 'cyan', r: 360, i: 1 } });
+    S.play('pages_burst', ch.x, ch.y, { scale: 1.6 });
+    const lead = 1050;     // a late hit: the dodge window comes after the glyph arrives
+    const def = M.defend(h, lead);
+    await tw(glyph, { x: t.center().x, y: t.center().y }, lead - 200, 'inout');
+    await wait(200);
+    const d = await def;
+    S.kill(glyph);
+    S.flash('#d8fbff', 0.35, 160);
+    h._res = await land(plan, 0, d, { sfx: 'magic', spark: 'spark_cyan' });
+    await wait(400);
+    M.camHome(500);
+    await arSettle(a, 500);
   };
 })(window);

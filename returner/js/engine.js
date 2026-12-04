@@ -43,6 +43,10 @@
     add('bg_ruins', 'assets/bg/ruins.png'); add('bg_ruins_wide', 'assets/bg/ruins_wide.png'); add('ch_guardian_halo', 'assets/chars/guardian_halo.png');
     for (const n of ['selene', 'guardian']) add('por_' + n + '_turn', 'assets/portraits/' + n + '_turn.png');
     add('por_selene_card', 'assets/portraits/selene_card.png'); add('por_guardian_panel', 'assets/portraits/guardian_panel.png');
+    // Act III: the Hollow Archive and the Archivist
+    add('bg_archive', 'assets/bg/archive.png'); add('bg_archive_wide', 'assets/bg/archive_wide.png');
+    add('por_archivist_turn', 'assets/portraits/archivist_turn.png'); add('por_archivist_panel', 'assets/portraits/archivist_panel.png');
+    for (const n of ['archivist_idle', 'archivist_body', 'archivist_weapon', 'archivist_book']) add('ch_' + n, 'assets/chars/act3/' + n + '.png');
     for (const n of ['guardian', 'ronan_b', 'lys_b', 'baird_b', 'selene']) { add('ch_' + n + '_idle', 'assets/chars/act2/' + n + '_idle.png'); add('ch_' + n + '_body', 'assets/chars/act2/' + n + '_body.png'); }
     for (const f of ['boss_panel', 'menu_panel', 'menu_highlight', 'menu_arrow', 'info_panel', 'card_panel', 'bar_hp_full', 'bar_sp_full',
       'bar_track', 'pip_dim', 'pip_full', 'pip_empty', 'timeline', 'context_panel', 'icon_attack', 'icon_skills', 'icon_techniques',
@@ -52,14 +56,17 @@
     for (const n of ['varric_idle', 'varric_p2_idle', 'ronan_idle', 'lys_idle', 'baird_idle', 'varric_weapon', 'varric_weapon_p2', 'varric_weapon_iron',
       'ronan_weapon', 'ronan_weapon_skybreaker', 'varric_weapon_mask', 'varric_body', 'ronan_body', 'lys_body', 'baird_body']) add('ch_' + n, 'assets/chars/' + n + '.png');
     for (let i = 0; i < 6; i++) add('rubble_' + i, 'assets/chars/rubble_' + i + '.png');
-    for (const f of ['leaf', 'water']) add('amb_' + f, 'assets/fx/amb_' + f + '.png');
-    const [fxm, anims, rigs, anims2, rigs2] = await Promise.all([json('assets/fx/fx.json'), json('assets/chars/anims.json'), json('assets/chars/rigs.json'),
-      json('assets/chars/act2/anims.json'), json('assets/chars/act2/rigs.json')]);
+    for (const f of ['leaf', 'water', 'page']) add('amb_' + f, 'assets/fx/amb_' + f + '.png');
+    const [fxm, anims, rigs, anims2, rigs2, anims3, rigs3] = await Promise.all([json('assets/fx/fx.json'), json('assets/chars/anims.json'), json('assets/chars/rigs.json'),
+      json('assets/chars/act2/anims.json'), json('assets/chars/act2/rigs.json'), json('assets/chars/act3/anims.json'), json('assets/chars/act3/rigs.json')]);
     // Act II rigs: 'home' is where each stands in the second reference; the field is the mirror image
     // of that picture (Scene.mirror), so the logical home is mirrored too
     for (const k in rigs2) rigs2[k].home = [W - rigs2[k].home[0], rigs2[k].home[1]];
     if (rigs2.guardian) rigs2.guardian.front = rigs2.guardian.front || 230;   // heroes stop short of its claws
-    E.fxm = fxm; E.anims = Object.assign(anims, anims2); E.rigs = Object.assign(rigs, rigs2);
+    // Act III: the Archive is laid out like the ruins (the same mirrored field); the Archivist stands
+    // where the Guardian rose, on the far side of the water (logical coordinates)
+    if (rigs3.archivist) { rigs3.archivist.home = [1176, 566]; rigs3.archivist.front = 110; }
+    E.fxm = fxm; E.anims = Object.assign(anims, anims2, anims3); E.rigs = Object.assign(rigs, rigs2, rigs3);
     for (const k of Object.keys(fxm)) { add('fx_' + k, 'assets/fx/' + k + '.png'); add('fxg_' + k, 'assets/fx/' + k + '_glow.png'); }
     let done = 0;
     await Promise.all(list.map(async ([k, src]) => {

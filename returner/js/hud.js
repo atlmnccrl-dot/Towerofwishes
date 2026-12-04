@@ -349,6 +349,7 @@
       if (a.intercept) tags.push(['INTERCEPT', COL.gold]);
       if (a.bulwark) tags.push(['BULWARK', COL.gold]);
       if (a.barrier > 0) tags.push(['WARD ' + a.barrier, COL.cyan]);
+      if (a.sealed > 0) tags.push(['UNWRITTEN ' + a.sealed, '#8ff0ff']);
       let tx = 160 + dx;
       for (const [t, col] of tags) { txt(ctx, t, tx, 768, 14, col, { weight: 700 }); ctx.font = `700 14px ${FONT}`; tx += ctx.measureText(t).width + 12; }
       ctx.restore();

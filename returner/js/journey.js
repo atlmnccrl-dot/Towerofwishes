@@ -11,7 +11,9 @@
   const ACTS = [
     { id: 'varric', num: 'I', name: 'The Courtyard', short: 'The Courtyard', sub: 'Varric — The Returner', ready: true },
     { id: 'guardian', num: 'II', name: 'The Drowned Ruins', short: 'Drowned Ruins', sub: 'Ancient Guardian Ω · Selene joins', ready: true, needs: 'varric' },
-    { id: 'throne', num: 'III', name: 'The Throne beneath the Moon', short: 'The Throne', sub: 'Sealed', ready: false, needs: 'guardian' },
+    { id: 'archivist', num: 'III', name: 'The Hollow Archive', short: 'Hollow Archive', sub: 'The Archivist', ready: true, needs: 'guardian' },
+    { id: 'collector', num: 'IV', name: 'The Moon-Throne', short: 'Moon-Throne', sub: 'The Collector', ready: false, needs: 'archivist' },
+    { id: 'unreturned', num: 'V', name: 'The Unreturned', short: 'The Unreturned', sub: 'Inside the Moon', ready: false, needs: 'collector' },
   ];
   J.ACTS = ACTS;
   const ITEM_IC = { tonic: 'motes_gold', ether: 'motes_cyan', phoenix: 'flame_gold' };
@@ -139,19 +141,21 @@
     const p = prog(), { x0, x1 } = leftArea(), w = Math.min(900, x1 - x0);
     title(ctx, 'THE JOURNEY', 'Gold ' + p.gold + '   ·   Skybreaker: ' + (J.G.save.skybreakerOwner === 'player' ? 'yours' : J.G.save.skybreakerOwner === 'varric' ? 'Varric’s' : 'at the Merchant'));
     const selAct = U.menu.items[U.menu.sel] && U.menu.items[U.menu.sel].act;
+    // five acts in a column of compact cards, the party below
+    const step = 104, ch = 94;
     ACTS.forEach((a, i) => {
-      const y = 200 + i * 168, open = isOpen(a), on = selAct === a.id;
+      const y = 194 + i * step, open = isOpen(a), on = selAct === a.id;
       ctx.save(); ctx.globalAlpha = open ? 1 : 0.55;
-      frame(ctx, x0, y, w, 148, on);
-      diamond(ctx, x0 + 74, y + 74, 30, p.cleared[a.id] ? '#8fe6ff' : open && a.ready ? '#c32f63' : '#2a2140', '#f4e6ff');
-      txt(ctx, a.num, x0 + 74, y + 76, 30, '#fff', { align: 'center', weight: 700, font: 'Cinzel' });
-      txt(ctx, a.name, x0 + 136, y + 56, 38, COL.text, { weight: 600 });
-      txt(ctx, open ? a.sub : 'Sealed until Act ' + ACTS[i - 1].num + ' is cleared', x0 + 136, y + 100, 26, open ? '#d9cfe2' : COL.dim);
+      frame(ctx, x0, y, w, ch, on);
+      diamond(ctx, x0 + 56, y + ch / 2, 22, p.cleared[a.id] ? '#8fe6ff' : open && a.ready ? '#c32f63' : '#2a2140', '#f4e6ff');
+      txt(ctx, a.num, x0 + 56, y + ch / 2 + 2, a.num.length > 2 ? 20 : 24, '#fff', { align: 'center', weight: 700, font: 'Cinzel' });
+      txt(ctx, a.name, x0 + 104, y + 34, 32, COL.text, { weight: 600 });
+      txt(ctx, open ? a.sub : 'Sealed until Act ' + ACTS[i - 1].num + ' is cleared', x0 + 104, y + 66, 22, open ? '#d9cfe2' : COL.dim);
       const status = p.cleared[a.id] ? 'CLEARED' : !open ? 'SEALED' : !a.ready ? 'IN PROGRESS' : '';
-      if (status) txt(ctx, status, x0 + w - 34, y + 56, 22, p.cleared[a.id] ? COL.cyan : COL.dim, { align: 'right', weight: 700 });
+      if (status) txt(ctx, status, x0 + w - 30, y + 34, 20, p.cleared[a.id] ? COL.cyan : COL.dim, { align: 'right', weight: 700 });
       ctx.restore();
     });
-    drawParty(ctx, x0, 712, w);
+    drawParty(ctx, x0, 726, w);
   }
   function drawParty(ctx, x0, y, w) {
     const p = prog(), ids = P.members(p), n = ids.length, cw = Math.min(290, (w - 10 * (n - 1)) / n);

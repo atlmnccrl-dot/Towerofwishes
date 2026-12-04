@@ -388,6 +388,7 @@
   // ---- victory / defeat ---------------------------------------------------------------------------
   C.victory = async function (G) {
     if (G.st.boss === 'guardian') return guardianVictory(G);
+    if (G.st.boss === 'archivist') return archivistVictory(G);
     const v = S.actors.varric;
     E.audio.stopMusic(600);
     HUD.show.menu = 0; HUD.show.info = 0; HUD.show.defense = 0;
@@ -631,6 +632,149 @@
       const k2 = Math.min(1, Math.max(0, (t - 700) / 500));
       ctx.globalAlpha = k2; ctx.font = `italic 400 30px ${SERIF}`; ctx.textAlign = 'center'; ctx.fillStyle = '#d8d2e6';
       ctx.fillText('Ancient Guardian Ω has fallen.', W / 2, H * 0.36 + 90);
+      ctx.globalAlpha = 1;
+    });
+    await E.wait(1600);
+    return card;
+  }
+  // ---- Act III: the Archivist --------------------------------------------------------------------
+  // Filmed in the Hollow Archive: pages falling in the dark, low past the party along the shelves,
+  // the chains, the blank face in close-up catching the candles, the quill lifting; the name on a
+  // parchment void with its silhouette. A tap skips to the end state.
+  C.archivistIntro = async function (G) {
+    C.skip = false;
+    const M = root.Moves;
+    const ar = S.actors.archivist, ro = S.actors.ronan, ly = S.actors.lys, ba = S.actors.baird, se = S.actors.selene;
+    const T = (o, p, ms, e) => C.skip ? (Object.assign(o, p), Promise.resolve()) : E.tween(o, p, ms, e);
+    const cam = (cx, cy, z, ms, e) => T(S.cam, { cx, cy, z }, ms, e || 'inout');
+    const cut = (cx, cy, z) => Object.assign(S.cam, { cx, cy, z });
+    HUD.show.top = 0; HUD.show.turn = 0; HUD.show.cards = 0;
+    const fxs = [];
+    // 1. the dark: low behind the party, pages coming down past the shelves
+    ar.sil = '#0a0814'; ar.alpha = 0.0;
+    S.scr.dark = 1; S.scr.letterbox = 1;
+    cut(ro.x - 40, ro.y - 120, 1.9);
+    T(S.scr, { dark: 0.55 }, 1400);
+    snd('wind', { vol: 0.5 });
+    fxs.push(S.play('pages_burst', ro.x + 200, ro.y - 300, { scale: 1.6 }));
+    await cam(ar.x - 220, ar.y - 220, 1.35, 1800, 'inout');
+    // 2. a shape among the shelves, and the chains
+    T(ar, { alpha: 1 }, 900);
+    for (let k = 0; k < 3 && !C.skip; k++) { snd('clang', { rate: 0.5 + k * 0.1, vol: 0.4 }); await wait(320); }
+    // 3. the blank face in close-up; the candlelight finds it
+    const f = M.arFace();
+    cut(f.x, f.y + 30, 3.0);
+    ar.sil = null;
+    S.scr.dark = 0.6;
+    snd('drone_hit', { vol: 0.8 });
+    await cam(f.x, f.y + 30, 3.3, 1100, 'out');
+    T(S.scr, { dark: 0 }, 700);
+    // 4. it lifts the quill; the pages burst out of the cape
+    cut(W / 2 - 20, H / 2 - 30, 1.05);
+    snd('whoosh', { rate: 0.6 }); snd('riser', { vol: 0.8 });
+    const tip = ar.weaponTip();
+    fxs.push(S.play('pages_burst', ar.x + 60, ar.y - 220, { scale: 2.6 }));
+    await T(ar, { wRot: -0.9, sq: -0.06, oy: -10 }, 800, 'out');
+    S.play('slash_silver', tip.x, tip.y - 40, { scale: 2.2, light: { c: 'white', r: 300, i: 0.8 } });
+    snd('slash_heavy'); S.shake(0.8);
+    for (const a of [ro, ly, ba, se]) { if (!a) continue; a.hurt = 0.7; T(a, { hurt: 0 }, 600, 'out'); }
+    await wait(500);
+    // 5. the name, on a parchment void with its silhouette
+    const void1 = layer((ctx, t) => {
+      const gr = ctx.createRadialGradient(W / 2, H * 0.45, 80, W / 2, H * 0.5, W * 0.7);
+      gr.addColorStop(0, '#f3ead6'); gr.addColorStop(0.6, '#bfae8e'); gr.addColorStop(1, '#2a2218');
+      ctx.fillStyle = gr; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
+      silhouette(ctx, 'archivist', W / 2 + 10, H + 60, 1.7 + t / 12000, '#0b0910');
+      streak(ctx, H * 0.6, 0.75 + 0.25 * Math.sin(t / 60));
+    });
+    S.flash('#ffffff', 0.8, 160); snd('drone_hit', { vol: 0.9 });
+    await wait(350);
+    const name = layer((ctx, t) => {
+      const k = Math.min(1, t / 450);
+      caText(ctx, 'THE ARCHIVIST', W / 2, H * 0.17, 128, '#d9142c', { spread: 18 * (1 - k) + 3, alpha: k, glow: 'rgba(255,0,30,0.6)' });
+      const k3 = Math.min(1, Math.max(0, (t - 600) / 400));
+      caText(ctx, 'THE HOLLOW ARCHIVE', W / 2, H * 0.17 + 110, 34, '#2a0a12', { font: CAPS, weight: 700, spread: 0, alpha: k3, dark: true });
+    });
+    snd('impact_big', { vol: 0.6 });
+    if (!C.skip) await wait(1900);
+    drop(void1); drop(name);
+    // end state, whether it played or was skipped
+    for (const x of fxs) S.kill(x);
+    Object.assign(ar, { hidden: false, sil: null, alpha: 1, oy: 0, air: 0, sq: 0, rot: 0, glow: 0, wRot: 0 });
+    for (const a of [ro, ly, ba, se]) { if (!a) continue; const h = a.home(); Object.assign(a, { hidden: false, x: h.x, y: h.y, air: 0, oy: 0, sq: 0, rot: 0, hurt: 0 }); }
+    Object.assign(S.cam, { cx: W / 2, cy: H / 2, z: 1 });
+    S.flash('#ffffff', 1, 420);
+    S.scr.dark = 0;
+    E.tween(S.scr, { letterbox: 0 }, 500, 'out');
+    C.skip = false;
+  };
+
+  // phase two: the book in its chest opens
+  C.archivistPhaseTwo = async function (G) {
+    const ar = S.actors.archivist, M = root.Moves, bk = G.book;
+    HUD.show.menu = 0; HUD.show.info = 0;
+    E.audio.stopMusic(400);
+    await E.tween(ar, { oy: 20, rot: 0.04, sq: 0.06, wRot: 0.6 }, 600, 'out');
+    snd('thud'); S.shake(0.5);
+    const c = M.arChest();
+    M.cam(c.x, c.y + 40, 1.8, 900);
+    await wait(950);
+    // the chains around it snap one by one
+    for (let k = 0; k < 3; k++) {
+      snd('clang', { rate: 0.8 + k * 0.15 });
+      S.play('spark_white', c.x + (k - 1) * 50, c.y + (k % 2 ? -30 : 30), { scale: 1.2 });
+      await wait(260);
+    }
+    if (bk) { bk.alpha = 1; bk.glow = 1.6; bk.light = true; }
+    S.flash('#d8fbff', 0.9, 400); S.impactFrame(100, 1); snd('shatter'); snd('boom');
+    S.play('pages_burst', c.x, c.y, { scale: 3 });
+    S.play('sigil_ink', c.x, c.y, { scale: 2.4, light: { c: 'cyan', r: 600, i: 1 } });
+    S.play('shockwave_cyan', c.x, c.y + 40, { scale: 3, layer: 'top' });
+    E.tween(S.scr, { moon: 1 }, 1400);
+    await wait(600);
+    M.cam(W / 2 + 60, H / 2 - 30, 1.05, 900);
+    await E.tween(ar, { oy: 0, rot: 0, sq: -0.05, wRot: 0 }, 900, 'out');
+    S.scr.speedRadial = true; S.scr.speed = 1;
+    snd('impact_big'); S.shake(1.2);
+    for (let k = 0; k < 3; k++) { S.impactFrame(60, k % 2); await wait(90); }
+    await wait(400);
+    S.scr.speed = 0; S.scr.speedRadial = false;
+    E.tween(ar, { sq: 0 }, 300);
+    E.tween(S.scr, { moon: 0.35 }, 1200);
+    M.camHome(700);
+    G.setContext({ icon: 'skybreaker', title: 'Phase Two', sub: 'The book opens', lines: ['Unwrite: dodge it late,', 'or that hero’s skills are sealed.'] }, 4200);
+    await wait(700);
+  };
+
+  async function archivistVictory(G) {
+    const ar = S.actors.archivist, M = root.Moves, bk = G.book;
+    E.audio.stopMusic(600);
+    HUD.show.menu = 0; HUD.show.info = 0; HUD.show.defense = 0;
+    S.impactFrame(140, 1); S.flash('#ffffff', 1, 600); snd('boom');
+    if (G.chargeFx) { G.chargeFx.forEach(S.kill); G.chargeFx = null; }
+    await wait(300);
+    const c = M.arChest();
+    M.cam(c.x, c.y + 40, 1.5, 900);
+    await wait(500);
+    // the book shuts and its light goes out
+    if (bk) { bk.light = false; snd('thud'); E.tween(bk, { glow: 0, alpha: 0 }, 700); }
+    snd('drone_hit', { rate: 0.6 });
+    M.cam(W / 2, H / 2 - 20, 1.02, 900);
+    // it comes apart into pages from the hem up
+    snd('wind');
+    E.tween(ar, { oy: 30, rot: 0.06 }, 2000, 'in');
+    for (let k = 0; k < 5; k++) { S.play('pages_burst', ar.x - 60 + k * 30, ar.y - 40 - k * 70, { scale: 1.8 }); await wait(380); }
+    await E.tween(ar, { alpha: 0 }, 700);
+    E.tween(S.scr, { moon: 0, grade: 0 }, 1500);
+    snd('bell');
+    const card = layer((ctx, t) => {
+      const k = Math.min(1, t / 700);
+      ctx.fillStyle = `rgba(5,4,12,${0.55 * k})`; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
+      streak(ctx, H * 0.36, k * 0.8, `rgba(232,220,192,${0.9 * k})`);
+      caText(ctx, 'VICTORY', W / 2, H * 0.36 - 10, 140, '#f4f0ff', { spread: 10 * (1 - k) + 2, alpha: k });
+      const k2 = Math.min(1, Math.max(0, (t - 700) / 500));
+      ctx.globalAlpha = k2; ctx.font = `italic 400 30px ${SERIF}`; ctx.textAlign = 'center'; ctx.fillStyle = '#d8d2e6';
+      ctx.fillText('The Archivist has fallen.', W / 2, H * 0.36 + 90);
       ctx.globalAlpha = 1;
     });
     await E.wait(1600);

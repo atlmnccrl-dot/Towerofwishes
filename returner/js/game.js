@@ -46,13 +46,14 @@
     if (v.halo) tags.push({ t: 'HALO LIT', c: '#8fffe8' });
     if (v.weaken) tags.push({ t: 'WEAKENED', c: '#8fe6ff' });
     if (v.mark) tags.push({ t: 'SILVER MARK', c: '#e6d2ff' });
+    if (v.book) tags.push({ t: 'BOOK OPEN', c: '#8ff0ff' });
     if (!v.mark && G.markFx) { S.kill(G.markFx); G.markFx = null; }
     U.boss.tags = tags;
     // keep spectral blade props in step with the rules
     while (G.blades.length > v.blades) M.shatterBlade();
     U.setTurnOrder(B.preview(st, 5));
     // sticky context (charges) clears when its condition is gone
-    if (G.ctxSticky && !v.charge && U.context && /Skybreak|King Returns|Core/.test(U.context.title)) { U.setContext(null); G.ctxSticky = false; }
+    if (G.ctxSticky && !v.charge && U.context && /Skybreak|King Returns|Core|Ink/.test(U.context.title)) { U.setContext(null); G.ctxSticky = false; }
   };
 
   // ---- set up the field ---------------------------------------------------------------
@@ -60,10 +61,7 @@
   function setupRuins() {
     S.stage = 'ruins'; S.mirror = true;
     S.addActor('guardian', { sheet: 'guardian_idle', rig: 'guardian', mir: -1, fps: 5, trailColor: '#ff3d6e', shadow: 1.3 });
-    S.addActor('ronan', { sheet: 'ronan_b_idle', rig: 'ronan_b', mir: -1, fps: 7, trailColor: '#c32f63' });
-    S.addActor('lys', { sheet: 'lys_b_idle', rig: 'lys_b', mir: -1, fps: 6, trailColor: '#59d4ff' });
-    S.addActor('baird', { sheet: 'baird_b_idle', rig: 'baird_b', mir: -1, fps: 5, trailColor: '#ffd27a' });
-    S.addActor('selene', { sheet: 'selene_idle', rig: 'selene', mir: -1, fps: 7, trailColor: '#a98cff' });
+    addBackParty();
     // the halo above it (cut from the reference): dark until phase two relights it
     G.halo = S.prop({ img: 'ch_guardian_halo', x: W - 510, y: 165, sx: -1, back: true, alpha: 0.4, glow: 0, light: false, lightC: 'cyan', lightR: 420, lightI: 0.7 });
     G.halo.follow = true;
@@ -76,11 +74,36 @@
     U.boss.name = 'Ancient Guardian Ω'; U.boss.wields = null; U.boss.sub = 'The Drowned Ruins';
   }
 
+  // the party seen from behind, as in the second reference (Acts II and III share the layout)
+  function addBackParty() {
+    S.addActor('ronan', { sheet: 'ronan_b_idle', rig: 'ronan_b', mir: -1, fps: 7, trailColor: '#c32f63' });
+    S.addActor('lys', { sheet: 'lys_b_idle', rig: 'lys_b', mir: -1, fps: 6, trailColor: '#59d4ff' });
+    S.addActor('baird', { sheet: 'baird_b_idle', rig: 'baird_b', mir: -1, fps: 5, trailColor: '#ffd27a' });
+    S.addActor('selene', { sheet: 'selene_idle', rig: 'selene', mir: -1, fps: 7, trailColor: '#a98cff' });
+  }
+  // Act III: the Hollow Archive (built on the ruins, so the same mirrored field); the Archivist
+  // stands where the Guardian rose, facing the party, the quill in its hand
+  function setupArchive() {
+    S.stage = 'archive'; S.mirror = true;
+    S.addActor('archivist', { sheet: 'archivist_idle', rig: 'archivist', weapon: 'archivist_weapon', mir: 1, fps: 5, trailColor: '#e8dcc0', shadow: 1.1, baseSc: 1.18 });
+    addBackParty();
+    // the book in its chest: closed (hidden) until phase two
+    G.book = S.prop({ img: 'ch_archivist_book', x: 0, y: 0, alpha: 0, glow: 0, light: false, lightC: 'cyan', lightR: 300, lightI: 0.7 });
+    S.persistentLights = [() => {
+      // the blank face catches the candlelight
+      const a = S.actors.archivist; if (!a || a.alpha < 0.5) return null;
+      const r = a.rig, x = a.x + a.ox + (r.face[0] - r.foot[0]) * a.sc * a.mir, y = a.y + a.oy - a.air + (r.face[1] - r.foot[1]) * a.sc;
+      return { x, y, r: 200, i: 0.22 + 0.05 * Math.sin(E.t / 700), c: [255, 230, 190], floor: a.y + 20 };
+    }];
+    U.boss.name = 'The Archivist'; U.boss.wields = null; U.boss.sub = 'The Hollow Archive';
+  }
+
   function setupActors() {
     S.actors = {}; S.fx = []; S.props = []; S.rubble = []; S.pops = [];
-    G.blades = []; G.pendingPhase = false; G.phaseAura = null; G.sigilStance = null; G.chargeFx = null; G.markFx = null; G.halo = null;
+    G.blades = []; G.pendingPhase = false; G.phaseAura = null; G.sigilStance = null; G.chargeFx = null; G.markFx = null; G.halo = null; G.book = null;
     S.scr.moon = 0; S.scr.grade = 0; S.scr.mono = 0; S.scr.dark = 0; S.scr.letterbox = 0;
     if (G.st.boss === 'guardian') return setupRuins();
+    if (G.st.boss === 'archivist') return setupArchive();
     S.stage = 'courtyard'; S.mirror = false;
     const owner = G.st.skybreakerOwner;
     S.addActor('varric', { sheet: 'varric_idle', weapon: owner === 'player' ? 'varric_weapon_iron' : 'varric_weapon', fps: 6, trailColor: '#ffc04a' });
@@ -144,7 +167,9 @@
     const seen = G.save.seen = G.save.seen || { varric: !!G.save.seenIntro };
     if (!(G.settings.skipIntro && seen[F.boss])) {
       G.cine = true;
-      if (F.boss === 'guardian') await C.guardianIntro(G); else await C.bossIntro(G);
+      if (F.boss === 'guardian') await C.guardianIntro(G);
+      else if (F.boss === 'archivist') await C.archivistIntro(G);
+      else await C.bossIntro(G);
       G.cine = false;
       seen[F.boss] = true; G.save.seenIntro = true; store(SAVE_KEY, G.save);
     }
@@ -154,6 +179,7 @@
     G.refresh();
     E.tween(U.show, { top: 1, turn: 1, cards: 1 }, 500, 'out');
     if (F.boss === 'guardian') G.setContext({ icon: 'attack', title: 'Selene joins', sub: 'Four in the party', lines: ['Watch the red eye:', 'break or sever it.'] }, 6000);
+    else if (F.boss === 'archivist') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Every forgotten thing', lines: ['When the book opens, dodge', 'late or lose your skills.'] }, 6000);
     else if (owner === 'varric') G.setContext({ icon: 'skybreaker', title: 'Skybreaker', sub: '(Previously at Merchant)', lines: ['You didn’t buy it…', 'now he has it.'] }, 6000);
     else G.setContext({ icon: 'skybreaker', title: 'Skybreaker', sub: '(Bought at Merchant)', lines: ['It is in Ronan’s hands.', 'He came for it anyway.'] }, 6000);
     await E.wait(600);
@@ -199,7 +225,9 @@
         G.cine = true;
         if (G.sigilStance) { S.kill(G.sigilStance); G.sigilStance = null; }
         if (G.chargeFx) { G.chargeFx.forEach(S.kill); G.chargeFx = null; }
-        if (st.boss === 'guardian') await C.guardianPhaseTwo(G); else await C.phaseTwo(G);
+        if (st.boss === 'guardian') await C.guardianPhaseTwo(G);
+        else if (st.boss === 'archivist') await C.archivistPhaseTwo(G);
+        else await C.phaseTwo(G);
         B.enterPhase2(st);
         G.cine = false;
         G.refresh();
@@ -484,6 +512,14 @@
       h.x = W - 510 + gu.ox; h.y = 165 + gu.oy * 0.9 - gu.air + Math.sin(E.t / 900) * 3;
       if (G.st && B.bossOf(G.st).halo) { h.light = true; h.glow += ((0.35 + 0.2 * Math.sin(E.t / 400)) - h.glow) * Math.min(1, dt / 300); }
     }
+    // the chest book rides on the Archivist; once open it glows and its pages stir
+    const ar = S.actors.archivist, bk = G.book;
+    if (ar && bk) {
+      const r = ar.rig;
+      bk.x = ar.x + ar.ox + (r.chest[0] - r.foot[0]) * ar.sc * ar.mir; bk.y = ar.y + ar.oy - ar.air + (r.chest[1] - r.foot[1]) * ar.sc + Math.sin(E.t / 800) * 2;
+      bk.sc = ar.sc * 1.1;
+      if (G.st && B.bossOf(G.st).book) { bk.light = true; bk.glow += ((0.4 + 0.2 * Math.sin(E.t / 380)) - bk.glow) * Math.min(1, dt / 300); }
+    }
     if (U.show.defense > 0 && !G.defWin) { /* keep buttons while the move plays */ }
   }
 
@@ -495,7 +531,7 @@
     C.caText(ctx, 'SKYBREAKER', 70, 250, 118, '#f4f0ff', { spread: 3, glow: 'rgba(255,190,90,0.45)', align: 'left' });
     C.caText(ctx, 'VARRIC  \u2014  THE RETURNER', 76, 336, 30, '#ffd6e4', { font: 'Cinzel', weight: 700, spread: 0, align: 'left' });
     ctx.fillStyle = 'rgba(195,47,99,0.9)'; ctx.fillRect(76, 368, 360, 2);
-    U.txt(ctx, 'Working title \u00b7 Acts I\u2013II', 76, 394, 18, '#a99fb8');
+    U.txt(ctx, 'Working title \u00b7 Acts I\u2013III', 76, 394, 18, '#a99fb8');
     ctx.restore();
   }
   function drawMerchant(ctx) {
