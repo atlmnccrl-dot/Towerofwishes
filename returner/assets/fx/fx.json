@@ -310,5 +310,45 @@
   "fps": 22,
   "loop": false,
   "scale": 3
+ },
+ "pages_burst": {
+  "w": 120,
+  "h": 100,
+  "frames": 16,
+  "fps": 20,
+  "loop": false,
+  "scale": 3
+ },
+ "wave_ink": {
+  "w": 70,
+  "h": 110,
+  "frames": 8,
+  "fps": 18,
+  "loop": true,
+  "scale": 3
+ },
+ "splash_ink": {
+  "w": 140,
+  "h": 120,
+  "frames": 16,
+  "fps": 22,
+  "loop": false,
+  "scale": 3
+ },
+ "chain_iron": {
+  "w": 64,
+  "h": 12,
+  "frames": 4,
+  "fps": 16,
+  "loop": true,
+  "scale": 3
+ },
+ "sigil_ink": {
+  "w": 72,
+  "h": 72,
+  "frames": 24,
+  "fps": 20,
+  "loop": true,
+  "scale": 3
  }
 }

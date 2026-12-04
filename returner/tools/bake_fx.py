@@ -36,6 +36,10 @@ RAMP = {
     'silver':  hexs('#ffffff', '#f4f0ff', '#d6cff0', '#b3a6dc', '#c32f63', '#96154b', '#3a1030'),
     'smoke':   hexs('#a89cc0', '#867aa6', '#675c88', '#4c4370', '#372f58', '#251f40', '#16142a'),
     'ember':   hexs('#ffffff', '#ffe9a8', '#ffb347', '#ff6a3a', '#c32f63', '#7a1c4a', '#3a1030'),
+    # Act III: the Archive's pages and ink, and its chains
+    'parchment': hexs('#fffaf0', '#f7f0de', '#e8dcc0', '#cdbb98', '#a8977f', '#7a6a72', '#4a3f52'),
+    'ink':     hexs('#d8fbff', '#8d86c0', '#5a4e78', '#40365a', '#2f2742', '#16121f', '#0c0a14'),
+    'iron':    hexs('#ffffff', '#d6d2ee', '#a39fc0', '#6a6488', '#3a3550', '#1a1626', '#0c0a14'),
 }
 BAYER = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]], np.float32) + 0.5) / 16.0
 
@@ -382,6 +386,55 @@ def water_splash(seed=19):
         return None
     return draw
 
+def page_burst(seed=24, count=22):
+    """Torn pages thrown outward, each one a sheet that spins and turns over as it flies: a dark edge,
+    lines of writing, a pale front and a shaded back, so they read as paper rather than blocks."""
+    rnd = random.Random(seed)
+    pages = [(rnd.uniform(0, math.tau), rnd.uniform(0.45, 1.0), rnd.uniform(0, math.tau), rnd.uniform(0, math.tau),
+              rnd.uniform(3.5, 5.5), rnd.random()) for _ in range(count)]
+    def draw(fr, i, n):
+        t = i / (n - 1)
+        cx, cy = fr.w / 2, fr.h / 2
+        for a, sp, spin0, turn0, size, skew in pages:
+            d = ease_out(t) * sp * fr.w * 0.46
+            x = cx + math.cos(a) * d; y = cy + math.sin(a) * d * 0.75 + 14 * t * t
+            spin = spin0 + t * 3.5 * sp                      # turning in the picture plane
+            turn = turn0 + t * 9 * sp                        # turning over (front, edge, back)
+            flip = math.cos(turn)
+            hw, hh = max(0.6, size * abs(flip)), size * 1.25
+            back = flip < 0
+            c, s_ = math.cos(spin), math.sin(spin)
+            r = int(math.ceil(math.hypot(hw, hh))) + 1
+            if t > 0.55 + 0.45 * skew: continue          # each page drops out at its own moment
+            dim = 0.18 * t                                # and greys a little as it falls
+            for yy in range(-r, r + 1):
+                for xx in range(-r, r + 1):
+                    u = xx * c + yy * s_; v = -xx * s_ + yy * c    # into the page's own axes
+                    if abs(u) > hw or abs(v) > hh: continue
+                    edge = abs(u) > hw - 1 or abs(v) > hh - 1
+                    if edge: h = 0.42
+                    elif not back and hw > 2 and int(v + hh) % 2 == 1 and abs(u) < hw - 1.5 and not (v > hh - 3 and u > skew * hw - 1):
+                        h = 0.36                             # a line of writing (the last one short)
+                    else:
+                        h = (0.6 if back else 0.78) - 0.1 * (u / hw)   # light from one side
+                    fr.px(x + xx, y + yy, h - dim, 1)
+        return None
+    return draw
+
+def chain_strip(seed=25):
+    """A taut chain, links alternating face-on and edge-on, tiled along x; drawn stretched by the game."""
+    def draw(fr, i, n):
+        cy = fr.h / 2
+        off = i * 2
+        for x0 in range(-8, fr.w + 8, 8):
+            x = x0 + off % 8
+            for k in range(7):                       # a face-on ring
+                a = k / 7 * math.tau
+                fr.px(x + math.cos(a) * 3, cy + math.sin(a) * 2.2, 0.6 + 0.35 * (math.sin(a) < 0), 1)
+            for d in range(-2, 3): fr.px(x + 4 + d, cy, 0.85, 1)   # an edge-on link
+        return None
+    return draw
+
 def smoke_puffs(seed=10):
     rnd = random.Random(seed)
     puffs = [(rnd.uniform(-1, 1), rnd.uniform(0.2, 1), rnd.uniform(3, 7), rnd.uniform(0.6, 1)) for _ in range(16)]
@@ -619,6 +672,23 @@ if __name__ == '__main__':
     bake('well_crimson', 96, 72, 20, gravity_well(23), 'crimson', fps=18, loop=True)
     bake('shockwave_cyan', 180, 70, 14, shockwave(7), 'cyan')
     bake('splash_cyan', 140, 120, 16, water_splash(12), 'cyan', fps=22, glow=0.5, glow_r=3)
+    # Act III: the Hollow Archive (pages, ink, chains)
+    bake('pages_burst', 120, 100, 16, page_burst(), 'parchment', fps=20, glow=0.2)
+    bake('wave_ink', 70, 110, 8, crescent_wave(26), 'ink', fps=18, loop=True, glow=0.6)
+    bake('splash_ink', 140, 120, 16, water_splash(27), 'ink', fps=22, glow=0.3)
+    bake('chain_iron', 64, 12, 4, chain_strip(), 'iron', fps=16, loop=True, glow=0.4)
+    bake('sigil_ink', 72, 72, 24, sigil(28), 'ink', fps=20, loop=True, glow=0.8)
+    # ambience: a page drifting and turning (8 frames, 10x8)
+    page = np.zeros((8, 80, 4), np.uint8)
+    for i in range(8):
+        a = i / 8 * math.tau
+        w = max(1, int(round(4.5 * abs(math.cos(a)))))
+        for yy in range(1, 7):
+            for xx in range(5 - w, 5 + w):
+                c = (247, 240, 222) if math.cos(a) > 0 else (205, 187, 152)
+                if yy in (3, 5) and 5 - w + 1 <= xx < 5 + w - 1: c = (122, 106, 114)
+                page[yy, i * 10 + xx] = (*c, 255)
+    Image.fromarray(page).save(os.path.join(OUT, 'amb_page.png'))
     # ambience: a tumbling crimson leaf (8 frames, 8x8) and a falling-water streak tile
     leaf = np.zeros((8, 64, 4), np.uint8)
     pal = [(255, 120, 160), (226, 60, 110), (160, 30, 80), (90, 20, 60)]
