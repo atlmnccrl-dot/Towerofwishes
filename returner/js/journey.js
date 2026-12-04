@@ -10,7 +10,7 @@
 
   const ACTS = [
     { id: 'varric', num: 'I', name: 'The Courtyard', short: 'The Courtyard', sub: 'Varric — The Returner', ready: true },
-    { id: 'guardian', num: 'II', name: 'The Drowned Ruins', short: 'Drowned Ruins', sub: 'Ancient Guardian Ω · Selene joins', ready: false, needs: 'varric' },
+    { id: 'guardian', num: 'II', name: 'The Drowned Ruins', short: 'Drowned Ruins', sub: 'Ancient Guardian Ω · Selene joins', ready: true, needs: 'varric' },
     { id: 'throne', num: 'III', name: 'The Throne beneath the Moon', short: 'The Throne', sub: 'Sealed', ready: false, needs: 'guardian' },
   ];
   J.ACTS = ACTS;
@@ -33,14 +33,14 @@
     const p = prog(), sel = J.sel[J.view + (J.hero || '')] || 0;
     let items;
     if (J.view === 'map') {
-      const pts = P.HEROES.reduce((n, id) => n + p.heroes[id].points, 0);
+      const pts = P.members(p).reduce((n, id) => n + p.heroes[id].points, 0);
       items = ACTS.map(a => ({ label: 'Act ' + a.num + ' · ' + a.short, act: a.id, ok: isOpen(a) && a.ready,
         cost: !isOpen(a) ? 'Sealed' : !a.ready ? 'Soon' : p.cleared[a.id] ? 'Cleared' : 'Fight', costCol: p.cleared[a.id] ? '#8fe6ff' : isOpen(a) && a.ready ? '#ff5f97' : '#6f6680' }));
       items.push({ label: 'Party', go: 'party', cost: pts ? pts + ' point' + (pts > 1 ? 's' : '') : '', costCol: '#ffd27a' });
       items.push({ label: 'The Merchant', go: 'shop', cost: p.gold + ' g', costCol: '#ffd27a' });
       items.push({ label: 'Title', go: 'title' });
     } else if (J.view === 'party') {
-      items = P.HEROES.map(id => ({ label: B.PARTY[id].name + '  ·  Lv ' + p.heroes[id].lv, hero: id, cost: p.heroes[id].points ? p.heroes[id].points + ' pt' : '', costCol: '#ffd27a' }));
+      items = P.members(p).map(id => ({ label: B.PARTY[id].name + '  ·  Lv ' + p.heroes[id].lv, hero: id, cost: p.heroes[id].points ? p.heroes[id].points + ' pt' : '', costCol: '#ffd27a' }));
       items.push({ label: 'Back', back: true });
     } else if (J.view === 'tree') {
       items = [];
@@ -154,18 +154,19 @@
     drawParty(ctx, x0, 712, w);
   }
   function drawParty(ctx, x0, y, w) {
-    const p = prog(), cw = Math.min(290, (w - 20) / 3);
-    P.HEROES.forEach((id, i) => {
+    const p = prog(), ids = P.members(p), n = ids.length, cw = Math.min(290, (w - 10 * (n - 1)) / n);
+    const ps = cw < 260 ? 84 : 110, tx = ps + 28;   // four heroes: smaller portraits
+    ids.forEach((id, i) => {
       const x = x0 + i * (cw + 10), h = p.heroes[id];
       frame(ctx, x, y, cw, 150);
       const por = E.img['por_' + id + '_card'];
-      if (por) ctx.drawImage(por, x + 16, y + 20, 110, 110);
-      txt(ctx, B.PARTY[id].name, x + 138, y + 44, 28, COL.text, { weight: 600 });
-      txt(ctx, 'Lv ' + h.lv, x + 138, y + 80, 26, '#ffd6e4');
+      if (por) ctx.drawImage(por, x + 16, y + 20 + (110 - ps) / 2, ps, ps);
+      txt(ctx, B.PARTY[id].name, x + tx, y + 44, 28, COL.text, { weight: 600 });
+      txt(ctx, 'Lv ' + h.lv, x + tx, y + 80, 26, '#ffd6e4');
       // experience bar
-      const k = h.xp / P.xpToNext(h.lv), bw = cw - 156;
-      ctx.fillStyle = 'rgba(10,6,20,0.85)'; ctx.fillRect(x + 138, y + 104, bw, 8);
-      ctx.fillStyle = '#c32f63'; ctx.fillRect(x + 138, y + 104, bw * k, 8);
+      const k = h.xp / P.xpToNext(h.lv), bw = cw - tx - 18;
+      ctx.fillStyle = 'rgba(10,6,20,0.85)'; ctx.fillRect(x + tx, y + 104, bw, 8);
+      ctx.fillStyle = '#c32f63'; ctx.fillRect(x + tx, y + 104, bw * k, 8);
       if (h.points) txt(ctx, h.points + ' pt', x + cw - 22, y + 80, 22, COL.gold, { align: 'right', weight: 700 });
     });
   }

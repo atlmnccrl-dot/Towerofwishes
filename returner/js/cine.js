@@ -99,7 +99,7 @@
   }
 
   // ---- technique cut-in -------------------------------------------------------------------
-  const EYE_CROPS = { ronan: [20, 30, 80, 34], lys: [25, 34, 75, 30], baird: [22, 34, 80, 30] };
+  const EYE_CROPS = { ronan: [20, 30, 80, 34], lys: [25, 34, 75, 30], baird: [22, 34, 80, 30], selene: [22, 40, 68, 26] };
   C.cutIn = async function (id, title, sub, color, partner) {
     snd('riser', { vol: 0.8 }); snd('ting', { vol: 0.6 });
     const l = layer((ctx, t) => {
@@ -387,6 +387,7 @@
 
   // ---- victory / defeat ---------------------------------------------------------------------------
   C.victory = async function (G) {
+    if (G.st.boss === 'guardian') return guardianVictory(G);
     const v = S.actors.varric;
     E.audio.stopMusic(600);
     HUD.show.menu = 0; HUD.show.info = 0; HUD.show.defense = 0;
@@ -437,5 +438,203 @@
     await E.wait(1200);
     return card;
   };
+
+  // ---- Act II: the Ancient Guardian -----------------------------------------------------------------
+  // Filmed in the drowned ruins: low over the water behind the party, a shape in the mist, the halo
+  // flickering, the red eye opening in close-up, the rise out of the water, the roar; the name on a
+  // white void; then Selene drops in among the party. A tap skips to the end state.
+  C.guardianIntro = async function (G) {
+    C.skip = false;
+    const M = root.Moves;
+    const g = S.actors.guardian, se = S.actors.selene, ro = S.actors.ronan, ly = S.actors.lys, ba = S.actors.baird;
+    const gh = g.home(), sh = se.home(), halo = G.halo;
+    const T = (o, p, ms, e) => C.skip ? (Object.assign(o, p), Promise.resolve()) : E.tween(o, p, ms, e);
+    const cam = (cx, cy, z, ms, e) => T(S.cam, { cx, cy, z }, ms, e || 'inout');
+    const cut = (cx, cy, z) => Object.assign(S.cam, { cx, cy, z });
+    HUD.show.top = 0; HUD.show.turn = 0; HUD.show.cards = 0;
+    const fxs = [];
+    // 1. dark water; low behind Ronan, the ripples running out toward the ruins
+    se.hidden = true;
+    g.sil = '#0a171b'; g.oy = 150; if (halo) halo.alpha = 0;
+    S.scr.dark = 1; S.scr.letterbox = 1;
+    cut(ro.x - 60, ro.y - 70, 2.0);
+    snd('wind', { vol: 0.45 });
+    T(S.scr, { dark: 0 }, 1500);
+    S.play('shockwave_cyan', ro.x + 140, ro.y + 16, { scale: 0.7, layer: 'back', alpha: 0.6 });
+    await cam(ro.x + 80, ro.y - 130, 1.65, 2300, 'inout');
+    // 2. across the water: a shape in the mist; above it the halo flickers and dies
+    cut(gh.x - 200, gh.y - 230, 1.25);
+    const pan = cam(gh.x - 80, gh.y - 260, 1.38, 1900, 'inout');
+    for (let k = 0; k < 3 && !C.skip; k++) {
+      await wait(300 + k * 160);
+      if (halo) { halo.alpha = 0.7; halo.glow = 1; }
+      snd('ting', { vol: 0.35, rate: 0.55 + k * 0.08 });
+      await wait(90);
+      if (halo) { halo.alpha = 0.06; halo.glow = 0; }
+    }
+    await pan;
+    // 3. the eye opens
+    let c = M.core();
+    cut(c.x, c.y + 10, 3.0);
+    S.scr.dark = 0.65;
+    g.sil = null;
+    snd('drone_hit');
+    const eye = S.play('well_crimson', 0, 0, { scale: 1.3, loop: true, layer: 'top', glow: 2, follow: M.core, alpha: 0, light: { c: 'crimson', r: 420, i: 1 } });
+    fxs.push(eye);
+    T(eye, { alpha: 1 }, 500);
+    await wait(650);
+    S.flash('#ff2050', 0.32, 220); S.impactFrame(90, 0); snd('impact_big', { vol: 0.6 });
+    T(S.scr, { dark: 0 }, 700);
+    await cam(c.x, c.y + 10, 3.4, 600, 'out');
+    if (eye.light) T(eye.light, { i: 0.3, r: 260 }, 900);   // the eye keeps burning, but it no longer floods the whole body
+    // 4. it rises out of the water
+    cut(W / 2 - 20, H / 2 - 20, 1.0);
+    snd('rumble'); snd('riser', { vol: 0.8 });
+    for (const i of [0, 1]) { const cl = M.claw(i); S.play('splash_cyan', cl.x, cl.y - 40, { scale: 1.9, ay: 0.85 }); }
+    const rise = T(g, { oy: 0 }, 1700, 'out');
+    for (let k = 0; k < 4 && !C.skip; k++) { await wait(380); S.shake(0.6); snd('rumble', { vol: 0.5 }); S.play('splash_cyan', g.x - 340 + k * 210, g.y + 4, { scale: 1.2, ay: 0.85 }); }
+    await rise;
+    S.play('shockwave_cyan', gh.x - 120, gh.y + 10, { scale: 3.6, layer: 'back' });
+    // 5. the roar: the frame shudders, the party braces
+    S.scr.speedRadial = true; S.scr.speed = 1;
+    snd('boom'); snd('impact_big'); S.shake(1.6);
+    if (halo) halo.alpha = 0.4;
+    for (const a of [ro, ly, ba]) { a.hurt = 0.9; T(a, { hurt: 0 }, 700, 'out'); }
+    T(ro, { sq: 0.1, oy: 6 }, 160).then(() => T(ro, { sq: 0, oy: 0 }, 500));
+    for (let k = 0; k < 3 && !C.skip; k++) { S.impactFrame(60, k % 2); await wait(90); }
+    await wait(650);
+    S.scr.speed = 0; S.scr.speedRadial = false;
+    // 6. the name, on a white void with its silhouette
+    let streakK = 0;
+    const void1 = layer((ctx, t) => {
+      const gr = ctx.createRadialGradient(W / 2, H * 0.45, 80, W / 2, H * 0.5, W * 0.7);
+      gr.addColorStop(0, '#f2f8f8'); gr.addColorStop(0.6, '#aebcbf'); gr.addColorStop(1, '#1f2a2e');
+      ctx.fillStyle = gr; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
+      const sc = 1.45 + t / 12000;
+      silhouette(ctx, 'guardian', W / 2 + 30, H + 150, sc, '#07060b');
+      streak(ctx, H * 0.6, streakK * (0.75 + 0.25 * Math.sin(t / 60)));
+    });
+    S.flash('#ffffff', 0.8, 160); snd('drone_hit', { vol: 0.9 });
+    streakK = 1;
+    await wait(350);
+    const name = layer((ctx, t) => {
+      const k = Math.min(1, t / 450);
+      caText(ctx, 'ANCIENT GUARDIAN', W / 2, H * 0.17, 128, '#d9142c', { spread: 18 * (1 - k) + 3, alpha: k, glow: 'rgba(255,0,30,0.6)' });
+      const k2 = Math.min(1, Math.max(0, (t - 450) / 400));
+      caText(ctx, 'Ω', W / 2, H * 0.17 + 118, 96, '#2a0a12', { spread: 6 * (1 - k2), alpha: k2, dark: true });
+      const k3 = Math.min(1, Math.max(0, (t - 800) / 400));
+      caText(ctx, 'THE DROWNED RUINS', W / 2, H * 0.17 + 196, 34, '#2a0a12', { font: CAPS, weight: 700, spread: 0, alpha: k3, dark: true });
+    });
+    snd('impact_big', { vol: 0.6 });
+    await wait(1900);
+    drop(void1); drop(name);
+    // 7. Selene: moonlight, and she lands among them
+    cut((ro.x + sh.x) / 2, sh.y - 150, 1.35);
+    S.flash('#e6d2ff', 0.6, 300);
+    se.hidden = false; se.air = 720; se.sq = -0.15;
+    snd('whoosh', { rate: 1.2 });
+    S.scr.speedAng = Math.PI / 2; S.scr.speed = 0.6;
+    await T(se, { air: 0 }, 380, 'in');
+    S.scr.speed = 0; se.sq = 0.2; T(se, { sq: 0 }, 400, 'out');
+    snd('thud'); snd('ting');
+    S.play('shockwave_violet', sh.x, sh.y + 4, { scale: 1.2, layer: 'back' });
+    S.play('motes_cyan', sh.x, sh.y - 60, { scale: 2 });
+    S.play('splash_cyan', sh.x, sh.y + 6, { scale: 0.8, ay: 0.85 });
+    await cam(sh.x + 40, sh.y - 140, 1.55, 700, 'out');
+    if (!C.skip) await C.cutIn('selene', 'SELENE', 'JOINS THE PARTY', '#8a5cf0');
+    // end state, whether it played or was skipped
+    for (const f of fxs) S.kill(f);
+    Object.assign(g, { hidden: false, sil: null, oy: 0, air: 0, sq: 0, rot: 0, glow: 0 });
+    for (const a of [ro, ly, ba, se]) { const h = a.home(); Object.assign(a, { hidden: false, x: h.x, y: h.y, air: 0, oy: 0, sq: 0, rot: 0, hurt: 0 }); }
+    if (halo) { halo.alpha = 0.4; halo.glow = 0; }
+    S.scr.speed = 0; S.scr.speedRadial = false;
+    Object.assign(S.cam, { cx: W / 2, cy: H / 2, z: 1 });
+    S.flash('#ffffff', 1, 420);
+    S.scr.dark = 0;
+    E.tween(S.scr, { letterbox: 0 }, 500, 'out');
+    C.skip = false;
+  };
+
+  // the halo relights
+  C.guardianPhaseTwo = async function (G) {
+    const g = S.actors.guardian, M = root.Moves, halo = G.halo;
+    HUD.show.menu = 0; HUD.show.info = 0;
+    E.audio.stopMusic(400);
+    // it buckles into the water
+    await E.tween(g, { oy: 40, rot: 0.06, sq: 0.08 }, 600, 'out');
+    const cl = M.claw(1);
+    S.play('splash_cyan', cl.x, cl.y, { scale: 1.6, ay: 0.85 });
+    snd('thud'); S.shake(0.6);
+    if (halo) M.cam(halo.x, halo.y + 90, 1.6, 900);
+    await wait(950);
+    // the halo stutters, then catches
+    for (let k = 0; k < 4; k++) {
+      if (halo) { halo.alpha = 1; halo.glow = 1.5; }
+      snd('ting', { rate: 0.7 + k * 0.12, vol: 0.6 });
+      await wait(80);
+      if (halo) { halo.alpha = 0.3; halo.glow = 0; }
+      await wait(240 - k * 45);
+    }
+    if (halo) { halo.alpha = 1; halo.glow = 1.6; halo.light = true; }
+    S.flash('#bffff4', 0.9, 400); S.impactFrame(100, 1); snd('shatter'); snd('boom');
+    if (halo) {
+      S.play('shockwave_cyan', halo.x, halo.y + 50, { scale: 3, layer: 'top' });
+      S.play('spark_cyan', halo.x, halo.y, { scale: 3, light: { c: 'cyan', r: 700, i: 1 } });
+    }
+    E.tween(S.scr, { moon: 1 }, 1400);
+    C.bigWord('Ω', '#59ffe0', 1600);
+    await wait(600);
+    // it rises again, and roars
+    M.cam(W / 2 + 80, H / 2 - 40, 1.05, 900);
+    await E.tween(g, { oy: 0, rot: 0, sq: -0.05 }, 900, 'out');
+    S.scr.speedRadial = true; S.scr.speed = 1;
+    snd('boom'); snd('impact_big'); S.shake(1.4);
+    for (let k = 0; k < 3; k++) { S.impactFrame(60, k % 2); await wait(90); }
+    await wait(500);
+    S.scr.speed = 0; S.scr.speedRadial = false;
+    E.tween(g, { sq: 0 }, 300);
+    E.tween(S.scr, { moon: 0.35 }, 1200);
+    M.camHome(700);
+    G.setContext({ icon: 'skybreaker', title: 'Phase Two', sub: 'The halo relights', lines: ['Halo Fall: rings drop', 'out of rhythm. Faster now.'] }, 4200);
+    await wait(700);
+  };
+
+  async function guardianVictory(G) {
+    const g = S.actors.guardian, M = root.Moves, halo = G.halo;
+    E.audio.stopMusic(600);
+    HUD.show.menu = 0; HUD.show.info = 0; HUD.show.defense = 0;
+    S.impactFrame(140, 1); S.flash('#ffffff', 1, 600); snd('boom');
+    if (G.chargeFx) { G.chargeFx.forEach(S.kill); G.chargeFx = null; }
+    await wait(300);
+    const c = M.core();
+    M.cam(c.x, c.y + 60, 1.5, 900);
+    await wait(500);
+    // the eye goes out
+    g.glowColor = '#ff3050'; g.glow = 0.7;
+    snd('drone_hit', { rate: 0.6 });
+    await E.tween(g, { glow: 0 }, 1000);
+    // the halo goes dark and breaks
+    if (halo) { halo.light = false; S.play('spark_cyan', halo.x, halo.y, { scale: 2.4 }); snd('shatter'); E.tween(halo, { glow: 0, alpha: 0 }, 900); }
+    M.cam(W / 2, H / 2 - 20, 1.02, 900);
+    // it sinks back under the ruins
+    snd('rumble');
+    E.tween(g, { oy: 230, rot: 0.08 }, 2400, 'in');
+    for (let k = 0; k < 4; k++) { S.play('splash_cyan', g.x - 320 + k * 190, g.y + 6, { scale: 1.6, ay: 0.85 }); S.shake(0.5); await wait(450); }
+    await E.tween(g, { alpha: 0 }, 700);
+    E.tween(S.scr, { moon: 0, grade: 0 }, 1500);
+    snd('bell');
+    const card = layer((ctx, t) => {
+      const k = Math.min(1, t / 700);
+      ctx.fillStyle = `rgba(5,4,12,${0.55 * k})`; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
+      streak(ctx, H * 0.36, k * 0.8, `rgba(90,240,220,${0.9 * k})`);
+      caText(ctx, 'VICTORY', W / 2, H * 0.36 - 10, 140, '#f4f0ff', { spread: 10 * (1 - k) + 2, alpha: k });
+      const k2 = Math.min(1, Math.max(0, (t - 700) / 500));
+      ctx.globalAlpha = k2; ctx.font = `italic 400 30px ${SERIF}`; ctx.textAlign = 'center'; ctx.fillStyle = '#d8d2e6';
+      ctx.fillText('Ancient Guardian Ω has fallen.', W / 2, H * 0.36 + 90);
+      ctx.globalAlpha = 1;
+    });
+    await E.wait(1600);
+    return card;
+  }
   C.drop = drop; C.layer = layer;
 })(window);

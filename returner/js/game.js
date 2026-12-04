@@ -38,23 +38,50 @@
 
   G.refresh = function () {
     const st = G.st; if (!st) return;
-    const v = st.actors.varric, tags = [];
+    const v = B.bossOf(st), tags = [];
     if (v.broken) tags.push({ t: 'BROKEN', c: '#ffd27a' });
     if (v.stance === 'reversal') tags.push({ t: 'REVERSAL STANCE', c: '#ffd27a' });
-    if (v.charge) tags.push({ t: v.charge === 'king' ? 'THE KING RETURNS' : 'SKYBREAK CHARGING', c: '#ff5f97' });
+    if (v.charge) tags.push({ t: v.charge === 'king_returns' ? 'THE KING RETURNS' : B.MOVES[v.charge].name.toUpperCase() + ' CHARGING', c: '#ff5f97' });
     if (v.blades) tags.push({ t: 'BLADES ×' + v.blades, c: '#ffb86b' });
+    if (v.halo) tags.push({ t: 'HALO LIT', c: '#8fffe8' });
     if (v.weaken) tags.push({ t: 'WEAKENED', c: '#8fe6ff' });
+    if (v.mark) tags.push({ t: 'SILVER MARK', c: '#e6d2ff' });
+    if (!v.mark && G.markFx) { S.kill(G.markFx); G.markFx = null; }
     U.boss.tags = tags;
     // keep spectral blade props in step with the rules
     while (G.blades.length > v.blades) M.shatterBlade();
-    U.setTurnOrder(B.preview(st, 4));
+    U.setTurnOrder(B.preview(st, 5));
     // sticky context (charges) clears when its condition is gone
-    if (G.ctxSticky && !v.charge && U.context && /Skybreak|King Returns/.test(U.context.title)) { U.setContext(null); G.ctxSticky = false; }
+    if (G.ctxSticky && !v.charge && U.context && /Skybreak|King Returns|Core/.test(U.context.title)) { U.setContext(null); G.ctxSticky = false; }
   };
 
   // ---- set up the field ---------------------------------------------------------------
+  // Act II: the drowned ruins, painted the other way round (Scene.mirror); the party seen from behind
+  function setupRuins() {
+    S.stage = 'ruins'; S.mirror = true;
+    S.addActor('guardian', { sheet: 'guardian_idle', rig: 'guardian', mir: -1, fps: 5, trailColor: '#ff3d6e', shadow: 1.3 });
+    S.addActor('ronan', { sheet: 'ronan_b_idle', rig: 'ronan_b', mir: -1, fps: 7, trailColor: '#c32f63' });
+    S.addActor('lys', { sheet: 'lys_b_idle', rig: 'lys_b', mir: -1, fps: 6, trailColor: '#59d4ff' });
+    S.addActor('baird', { sheet: 'baird_b_idle', rig: 'baird_b', mir: -1, fps: 5, trailColor: '#ffd27a' });
+    S.addActor('selene', { sheet: 'selene_idle', rig: 'selene', mir: -1, fps: 7, trailColor: '#a98cff' });
+    // the halo above it (cut from the reference): dark until phase two relights it
+    G.halo = S.prop({ img: 'ch_guardian_halo', x: W - 510, y: 165, sx: -1, back: true, alpha: 0.4, glow: 0, light: false, lightC: 'cyan', lightR: 420, lightI: 0.7 });
+    G.halo.follow = true;
+    S.persistentLights = [() => {
+      // the red core breathes
+      const g = S.actors.guardian; if (!g || g.alpha < 0.5 || !M.core) return null;
+      const c = M.core();
+      return { x: c.x, y: c.y, r: 300, i: 0.35 + 0.12 * Math.sin(E.t / 500), c: [255, 50, 100], floor: g.y + 20 };
+    }];
+    U.boss.name = 'Ancient Guardian Ω'; U.boss.wields = null; U.boss.sub = 'The Drowned Ruins';
+  }
+
   function setupActors() {
     S.actors = {}; S.fx = []; S.props = []; S.rubble = []; S.pops = [];
+    G.blades = []; G.pendingPhase = false; G.phaseAura = null; G.sigilStance = null; G.chargeFx = null; G.markFx = null; G.halo = null;
+    S.scr.moon = 0; S.scr.grade = 0; S.scr.mono = 0; S.scr.dark = 0; S.scr.letterbox = 0;
+    if (G.st.boss === 'guardian') return setupRuins();
+    S.stage = 'courtyard'; S.mirror = false;
     const owner = G.st.skybreakerOwner;
     S.addActor('varric', { sheet: 'varric_idle', weapon: owner === 'player' ? 'varric_weapon_iron' : 'varric_weapon', fps: 6, trailColor: '#ffc04a' });
     S.addActor('ronan', { sheet: 'ronan_idle', weapon: owner === 'player' ? 'ronan_weapon_skybreaker' : 'ronan_weapon', fps: 7, trailColor: '#c32f63' });
@@ -87,7 +114,7 @@
     S.scr.moon = 0; S.scr.grade = 0; S.scr.mono = 0; S.scr.dark = 0; S.scr.letterbox = 0;
     U.boss.name = 'Varric — The Returner';
     U.boss.wields = owner === 'player' ? 'Grave-Iron' : 'Skybreaker';
-    G.blades = []; G.pendingPhase = false; G.phaseAura = null; G.sigilStance = null; G.chargeFx = null;
+    U.boss.sub = null;
   }
 
   // ---- the merchant: the choice the world remembers --------------------------------------
@@ -103,26 +130,31 @@
   // ---- battle -----------------------------------------------------------------------------------
   G.startBattle = async function (actId) {
     G.fightId = actId || 'varric';
+    const F = P.FIGHTS[G.fightId] || P.FIGHTS.varric;
     const owner = G.save.skybreakerOwner || await merchant();
-    G.save.skybreakerOwner = owner; store(SAVE_KEY, G.save);
-    // the party fights with its levels, skill trees and the items it carries
+    G.save.skybreakerOwner = owner;
+    // the party fights with its levels, skill trees and the items it carries; Selene joins in Act II
     const prog = G.save.prog;
-    G.st = B.create({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner, party: P.partyStats(prog), items: prog.items });
+    for (const id of F.joins || []) P.join(prog, id);
+    store(SAVE_KEY, G.save);
+    G.st = B.create({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner, boss: F.boss, partyIds: F.party, party: P.partyStats(prog), items: prog.items });
     setupActors();
     G.screen = 'battle';
     U.show.menu = 0; U.show.info = 0; U.show.defense = 0; U.setContext(null);
-    if (!(G.settings.skipIntro && G.save.seenIntro)) {
+    const seen = G.save.seen = G.save.seen || { varric: !!G.save.seenIntro };
+    if (!(G.settings.skipIntro && seen[F.boss])) {
       G.cine = true;
-      await C.bossIntro(G);
+      if (F.boss === 'guardian') await C.guardianIntro(G); else await C.bossIntro(G);
       G.cine = false;
-      G.save.seenIntro = true; store(SAVE_KEY, G.save);
+      seen[F.boss] = true; G.save.seenIntro = true; store(SAVE_KEY, G.save);
     }
     E.audio.ambient('amb_wind', 0.35);
     G.music();
     U.turnSlots = [];
     G.refresh();
     E.tween(U.show, { top: 1, turn: 1, cards: 1 }, 500, 'out');
-    if (owner === 'varric') G.setContext({ icon: 'skybreaker', title: 'Skybreaker', sub: '(Previously at Merchant)', lines: ['You didn’t buy it…', 'now he has it.'] }, 6000);
+    if (F.boss === 'guardian') G.setContext({ icon: 'attack', title: 'Selene joins', sub: 'Four in the party', lines: ['Watch the red eye:', 'break or sever it.'] }, 6000);
+    else if (owner === 'varric') G.setContext({ icon: 'skybreaker', title: 'Skybreaker', sub: '(Previously at Merchant)', lines: ['You didn’t buy it…', 'now he has it.'] }, 6000);
     else G.setContext({ icon: 'skybreaker', title: 'Skybreaker', sub: '(Bought at Merchant)', lines: ['It is in Ronan’s hands.', 'He came for it anyway.'] }, 6000);
     await E.wait(600);
     await loop();
@@ -159,7 +191,7 @@
         G.refresh();
         await M.enemy(plan);
         B.finishEnemyAction(st, plan);
-        if (!st.actors.varric.stance && G.sigilStance && plan.key !== 'silent_reversal') { S.kill(G.sigilStance); G.sigilStance = null; }
+        if (!B.bossOf(st).stance && G.sigilStance && plan.key !== 'silent_reversal') { S.kill(G.sigilStance); G.sigilStance = null; }
       }
       G.refresh();
       if (G.pendingPhase && !st.over) {
@@ -167,7 +199,7 @@
         G.cine = true;
         if (G.sigilStance) { S.kill(G.sigilStance); G.sigilStance = null; }
         if (G.chargeFx) { G.chargeFx.forEach(S.kill); G.chargeFx = null; }
-        await C.phaseTwo(G);
+        if (st.boss === 'guardian') await C.guardianPhaseTwo(G); else await C.phaseTwo(G);
         B.enterPhase2(st);
         G.cine = false;
         G.refresh();
@@ -177,11 +209,11 @@
     }
     if (st.over === 'win') {
       const card = await C.victory(G);
-      if (st.skybreakerOwner === 'varric') G.save.skybreakerOwner = 'player';
+      if (st.boss === 'varric' && st.skybreakerOwner === 'varric') G.save.skybreakerOwner = 'player';
       G.save.wins++;
       // rewards: experience, levels, gold; the items used are spent
       const prog = G.save.prog;
-      const r = P.grant(prog, G.fightId || 'varric', ['ronan', 'lys', 'baird'].filter(id => st.actors[id].ko));
+      const r = P.grant(prog, G.fightId || 'varric', st.party.filter(id => st.actors[id].ko), st.party);
       prog.items = Object.assign({}, st.items);
       store(SAVE_KEY, G.save);
       const lines = Object.entries(r.levels).map(([id, [a, b]]) => B.PARTY[id].name + ' reached Lv ' + b + '!');
@@ -209,10 +241,11 @@
     techniques: { name: 'Techniques', desc: ['Signature powers and', '{combinations} with allies.', 'Need full {diamonds}.'] },
     items: { name: 'Items', desc: ['Tonics, ethers and', 'the {Ember of Return}.'] },
   };
-  const COLOR = { ronan: [195, 47, 99], lys: [53, 154, 226], baird: [255, 196, 90] };
+  const COLOR = { ronan: [195, 47, 99], lys: [53, 154, 226], baird: [255, 196, 90], selene: [150, 110, 240] };
   const ACT_FX = { lunge: 'slash_silver', severing_arc: 'cross_crimson', thread_cut: 'cross_slash', hundred_seams: 'cross_crimson', sigil_bolt: 'sigil_cyan',
     ward: 'barrier_cyan', hex_stillness: 'lightning_cyan', mend: 'motes_cyan', echo_burial: 'spark_cyan', shield_bash: 'impact_ring', intercept: 'impact_ring_gold',
-    earthbreaker: 'shockwave_violet', debt_of_flesh: 'flame_aura', rising_verdict: 'slash_silver', prism_lock: 'barrier_cyan', defend: 'impact_ring' };
+    earthbreaker: 'shockwave_violet', debt_of_flesh: 'flame_aura', rising_verdict: 'slash_silver', prism_lock: 'barrier_cyan', defend: 'impact_ring',
+    crescent_cut: 'slash_silver', moonstep: 'motes_cyan', silver_mark: 'reticle_cyan', eclipse: 'cross_slash' };
 
   function actionInfo(id, key) {
     const act = B.ACTIONS[key];
@@ -267,7 +300,7 @@
       E.audio.play('ui_move', { vol: 0.5 });
 
       const pickAlly = (filter) => new Promise(res => {
-        const ids = ['ronan', 'lys', 'baird'].filter(filter);
+        const ids = G.st.party.filter(filter);
         if (!ids.length) return res(null);
         U.targetPick = { ids, sel: ids.includes(id) ? id : ids[0] };
         G.pickResolve = (v) => { U.targetPick = null; G.pickResolve = null; res(v); };
@@ -445,6 +478,12 @@
       b.x += (tx - b.x) * Math.min(1, dt / 200); b.y += (ty - b.y) * Math.min(1, dt / 200);
       b.rot += ((-2.25 + Math.sin(a) * 0.15) - b.rot) * Math.min(1, dt / 300);
     });
+    // the halo hangs above the Guardian and moves with it; once relit it breathes light
+    const gu = S.actors.guardian, h = G.halo;
+    if (gu && h) {
+      h.x = W - 510 + gu.ox; h.y = 165 + gu.oy * 0.9 - gu.air + Math.sin(E.t / 900) * 3;
+      if (G.st && B.bossOf(G.st).halo) { h.light = true; h.glow += ((0.35 + 0.2 * Math.sin(E.t / 400)) - h.glow) * Math.min(1, dt / 300); }
+    }
     if (U.show.defense > 0 && !G.defWin) { /* keep buttons while the move plays */ }
   }
 
@@ -456,7 +495,7 @@
     C.caText(ctx, 'SKYBREAKER', 70, 250, 118, '#f4f0ff', { spread: 3, glow: 'rgba(255,190,90,0.45)', align: 'left' });
     C.caText(ctx, 'VARRIC  \u2014  THE RETURNER', 76, 336, 30, '#ffd6e4', { font: 'Cinzel', weight: 700, spread: 0, align: 'left' });
     ctx.fillStyle = 'rgba(195,47,99,0.9)'; ctx.fillRect(76, 368, 360, 2);
-    U.txt(ctx, 'Working title \u00b7 first encounter build', 76, 394, 18, '#a99fb8');
+    U.txt(ctx, 'Working title \u00b7 Acts I\u2013II', 76, 394, 18, '#a99fb8');
     ctx.restore();
   }
   function drawMerchant(ctx) {

@@ -10,6 +10,10 @@
       impact: 0, impactStyle: 0, moon: 0, grade: 0, gradeColor: 'rgba(195,47,99,1)', vignette: 0.55, sepia: 0, mono: 0, uiFade: 1, bars: 0 },
     settings: { flashes: true, shake: 1 },
     floorY: 600,
+    // the place: 'courtyard' (Act I) or 'ruins' (Act II). mirror: the ruins are drawn as a mirror image
+    // of the logical field, so the fight keeps Act I's layout (party left, boss right) while the
+    // screen shows the second reference as painted (the Guardian on the left)
+    stage: 'courtyard', mirror: false,
   };
 
   // ---- actors ---------------------------------------------------------------
@@ -21,7 +25,7 @@
       id, sheet: opt.sheet, weapon: opt.weapon || null, rig: E.rigs[opt.rig || id], x: 0, y: 0, ox: 0, oy: 0, air: 0, rot: 0, sx: 1, sc: 1,
       wRot: 0, wOx: 0, wOy: 0, alpha: 1, flash: 0, flashColor: '#ffffff', sil: null, trail: false, trailColor: opt.trailColor || '#c32f63',
       hidden: false, fps: opt.fps || 7, phase: Math.random() * 10, ghosts: [], lastGhost: 0, glowColor: null, glow: 0, weaponGlow: opt.weaponGlow || null,
-      shadow: opt.shadow || 1, hurt: 0, hx: 0, hy: 0, stx: 0, sq: 0,
+      shadow: opt.shadow || 1, hurt: 0, hx: 0, hy: 0, stx: 0, sq: 0, mir: opt.mir || 1, baseSc: opt.baseSc || 1,
     });
     this.anim = E.anims[this.sheet];
   }
@@ -31,14 +35,14 @@
     return Math.floor((E.t / 1000 * this.fps + this.phase)) % n;
   };
   Actor.prototype.top = function () { return this.y + this.oy - this.air - this.rig.foot[1] * this.sc; };
-  Actor.prototype.center = function () { return { x: this.x + this.ox + (this.rig.size[0] / 2 - this.rig.foot[0]) * this.sc * this.sx, y: this.y + this.oy - this.air - this.rig.size[1] * 0.5 * this.sc }; };
+  Actor.prototype.center = function () { return { x: this.x + this.ox + (this.rig.size[0] / 2 - this.rig.foot[0]) * this.sc * this.sx * this.mir, y: this.y + this.oy - this.air - this.rig.size[1] * 0.5 * this.sc }; };
   Actor.prototype.weaponTip = function () {
     if (!this.weapon) return this.center();
     const r = this.rig, wr = r.weapon;
-    const gx = (r.grip[0] - r.foot[0]) * this.sc * this.sx, gy = (r.grip[1] - r.foot[1]) * this.sc;
+    const gx = (r.grip[0] - r.foot[0]) * this.sc * this.sx * this.mir, gy = (r.grip[1] - r.foot[1]) * this.sc;
     const tx = (wr.tip[0] - wr.grip[0]) * this.sc, ty = (wr.tip[1] - wr.grip[1]) * this.sc;
     const c = Math.cos(this.wRot + this.rot), s = Math.sin(this.wRot + this.rot);
-    return { x: this.x + this.ox + gx + (tx * c - ty * s) * this.sx, y: this.y + this.oy - this.air + gy + (tx * s + ty * c) };
+    return { x: this.x + this.ox + gx + (tx * c - ty * s) * this.sx * this.mir, y: this.y + this.oy - this.air + gy + (tx * s + ty * c) };
   };
 
   // draw the puppet into ctx with the current transform (foot at origin)
@@ -75,11 +79,11 @@
     const [kx, ky] = this.squash();
     if (reflect) {
       ctx.translate(x, y + this.air * 0.9);
-      ctx.scale(this.sx * this.sc * kx, -this.sc * 0.82 * ky);
+      ctx.scale(this.sx * this.mir * this.sc * kx, -this.sc * 0.82 * ky);
     } else {
       ctx.translate(x, y - this.air);
       ctx.rotate(this.rot);
-      ctx.scale(this.sx * this.sc * kx, this.sc * ky);
+      ctx.scale(this.sx * this.mir * this.sc * kx, this.sc * ky);
     }
   };
 
@@ -172,7 +176,7 @@
     let x = inst.x, y = inst.y;
     if (inst.follow) { const p = inst.follow(); x = p.x + (inst.fx || 0); y = p.y + (inst.fy || 0); inst.x = x; inst.y = y; }
     const sc = m.scale * inst.scale;
-    const w = m.w * sc, h = m.h * sc;
+    const w = m.w * sc * (inst.sx || 1), h = m.h * sc;
     const img = E.img['fx_' + inst.name], glow = E.img['fxg_' + inst.name];
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(inst.rot); ctx.scale(inst.flip, 1);
@@ -205,7 +209,7 @@
       ctx.save();
       ctx.globalAlpha = k > 0.75 ? (1 - k) / 0.25 : 1;
       ctx.translate(p.x + (p.shake ? (Math.random() - 0.5) * p.shake * (1 - k) : 0), y);
-      ctx.scale(pop, pop);
+      ctx.scale(pop * (S.mirror ? -1 : 1), pop);
       ctx.font = `${p.weight || 700} ${p.size}px "${p.font || 'Pixelify Sans'}"`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.lineWidth = 7; ctx.strokeStyle = p.stroke; ctx.lineJoin = 'round';
@@ -226,7 +230,47 @@
     return { x: anywhere ? -E.OX + Math.random() * (W + 2 * E.OX) : -E.OX - 20 + Math.random() * 600, y: anywhere ? Math.random() * H * 0.8 : 40 + Math.random() * 250,
       vx: 18 + Math.random() * 30, vy: 22 + Math.random() * 26, p: Math.random() * 10, f: Math.random() * 8 | 0, sc: Math.random() < 0.3 ? 2 : 1.5, wob: 1 + Math.random() };
   }
+  // the drowned ruins (plate coordinates): the fall inside the great arch, the red banners' glow,
+  // mist drifting over the water
+  const RUIN_FALLS = [[1088, 236, 1140, 352]];
+  const RUIN_GLOWS = [[625, 40, 120], [1300, 230, 110], [1640, 150, 90], [62, 120, 90], [1328, 330, 50]];
+  function drawRuinsBack(ctx) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    // the cold light through the arches breathes
+    const ag = ctx.createRadialGradient(1140, 120, 40, 1140, 120, 520);
+    ag.addColorStop(0, `rgba(120,240,230,${0.07 + 0.03 * Math.sin(E.t / 2100) + S.scr.moon * 0.3})`); ag.addColorStop(1, 'rgba(120,240,230,0)');
+    ctx.fillStyle = ag; ctx.fillRect(560, -100, 1200, 760);
+    for (const [x, y, r] of RUIN_GLOWS) {
+      const k = 0.16 + 0.07 * Math.sin(E.t / 900 + x * 0.01) + (Math.random() < 0.01 ? 0.12 : 0);
+      const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+      g.addColorStop(0, `rgba(255,60,110,${k})`); g.addColorStop(1, 'rgba(255,60,110,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    const wi = E.img.amb_water;
+    if (wi) {
+      ctx.globalAlpha = 0.28;
+      for (const [x0, y0, x1, y1] of RUIN_FALLS) {
+        ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
+        const off = (E.t / 11) % (wi.height * 2);
+        for (let x = x0; x < x1; x += wi.width * 2) for (let y = y0 - wi.height * 2 + off; y < y1; y += wi.height * 2) ctx.drawImage(wi, x, y, wi.width * 2, wi.height * 2);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+    // low mist banks drifting across the water line
+    ctx.save();
+    for (let i = 0; i < 5; i++) {
+      const y = 470 + i * 34, sp = 6 + i * 3, w = 520 + i * 60;
+      const x = ((E.t / 1000 * sp + i * 431) % (W + 2 * E.PAD + w)) - E.PAD - w / 2;
+      const g = ctx.createRadialGradient(x, y, 10, x, y, w / 2);
+      g.addColorStop(0, `rgba(170,215,220,${0.07 + 0.02 * Math.sin(E.t / 1300 + i)})`); g.addColorStop(1, 'rgba(170,215,220,0)');
+      ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.18); ctx.translate(-x, -y);
+      ctx.fillStyle = g; ctx.fillRect(x - w / 2, y - w / 2, w, w); ctx.restore();
+    }
+    ctx.restore();
+  }
   function drawAmbienceBack(ctx) {
+    if (S.stage === 'ruins') return drawRuinsBack(ctx);
     // moon breathing glow
     const mx = 1040, my = 64;
     const mg = ctx.createRadialGradient(mx, my, 60, mx, my, 420 + S.scr.moon * 200);
@@ -247,6 +291,7 @@
     ctx.restore();
   }
   function drawLeaves(ctx, dt) {
+    if (S.stage === 'ruins') return;
     const li = E.img.amb_leaf;
     for (const l of S.leaves) {
       l.x += (l.vx + Math.sin(E.t / 700 * l.wob + l.p) * 26) * dt / 1000;
@@ -262,7 +307,7 @@
     for (const m of S.motes) {
       const y = (m.y - E.t / 1000 * 8 * m.s) % H; const x = m.x + Math.sin(E.t / 1500 + m.p) * 14;
       const k = 0.35 + 0.35 * Math.sin(E.t / 600 + m.p * 3);
-      ctx.fillStyle = `rgba(150,200,255,${k * 0.6})`;
+      ctx.fillStyle = S.stage === 'ruins' ? `rgba(140,255,230,${k * 0.5})` : `rgba(150,200,255,${k * 0.6})`;
       ctx.fillRect(Math.round(x), Math.round(y < 0 ? y + H : y), 3, 3);
     }
     ctx.restore();
@@ -322,23 +367,28 @@
     const c = S.cam;
     ctx.save();
     ctx.fillStyle = '#0b0a16'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
+    if (S.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+    const plate = E.img[S.stage === 'ruins' ? 'bg_ruins_wide' : 'bg_wide'], plateN = E.img[S.stage === 'ruins' ? 'bg_ruins' : 'bg'];
     // camera (clamped to the plate)
     // S.baseZoom brings the camera closer on phones (the large interface); S.baseDy lowers it
     // a little so the fighters, not the sky, fill the frame
     const z = Math.max(1, c.z) * (S.baseZoom || 1);
     // clamp to the widened plate: the view reaches E.OX past the reference on each side
-    const hw = (W / 2 + E.OX) / z, hh = H / 2 / z, px = E.img.bg_wide ? E.PAD : E.OX;
+    const hw = (W / 2 + E.OX) / z, hh = H / 2 / z, px = plate ? E.PAD : E.OX;
     const cx = Math.min(W + px - hw, Math.max(hw - px, c.cx + (S.baseDx || 0))), cy = Math.min(H - hh, Math.max(hh, c.cy + (S.baseDy || 0)));
     const sh = c.shake * 14;
     ctx.translate(W / 2 + (Math.random() - 0.5) * sh, H / 2 + (Math.random() - 0.5) * sh);
     if (c.rot) ctx.rotate(c.rot);
     ctx.scale(z, z); ctx.translate(-cx, -cy);
-    S.view = { cx, cy, z };
+    S.view = { cx, cy, z, mirror: S.mirror };
 
     const impact = S.scr.impact > 0;
     if (!impact) {
-      if (E.img.bg_wide) ctx.drawImage(E.img.bg_wide, -E.PAD, 0); else ctx.drawImage(E.img.bg, 0, 0);
+      // the plate (and its ambience) is painted the right way round: undo the field's mirror
+      ctx.save(); if (S.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+      if (plate) ctx.drawImage(plate, -E.PAD, 0); else if (plateN) ctx.drawImage(plateN, 0, 0);
       drawAmbienceBack(ctx);
+      ctx.restore();
       for (const r of S.rubble) drawRubble(ctx, r);
     } else {
       ctx.fillStyle = S.scr.impactStyle === 1 ? '#f4f0ff' : '#06050a'; ctx.fillRect(-E.PAD - 50, -50, W + 2 * E.PAD + 100, H + 100);
@@ -352,6 +402,7 @@
       for (const a of sorted) drawShadow(ctx, a);
     }
     for (const inst of S.fx) if (inst.layer === 'back' && !impact) drawFx(ctx, inst);
+    if (!impact) for (const p of S.props) if (p.back) drawProp(ctx, p);
     if (impact) {
       const col = S.scr.impactStyle === 1 ? '#06050a' : '#f4f0ff';
       for (const a of sorted) { const s0 = a.sil; a.sil = col; a.draw(ctx); a.sil = s0; }
@@ -361,7 +412,7 @@
     } else {
       for (const a of sorted) a.draw(ctx);
       for (const inst of S.fx) if (inst.layer === 'front') drawFx(ctx, inst);
-      for (const p of S.props) drawProp(ctx, p);
+      for (const p of S.props) if (!p.back) drawProp(ctx, p);
       for (const inst of S.fx) if (inst.layer === 'top') drawFx(ctx, inst);
       drawMotes(ctx);
       drawLeaves(ctx, dt);
@@ -406,11 +457,11 @@
   function drawProp(ctx, p) {
     const img = E.img[p.img]; if (!img || p.alpha <= 0) return;
     const w = img.width * p.sc, h = img.height * p.sc;
-    ctx.save(); ctx.translate(Math.round(p.x), Math.round(p.y)); ctx.rotate(p.rot); ctx.globalAlpha = p.alpha;
+    ctx.save(); ctx.translate(Math.round(p.x), Math.round(p.y)); ctx.rotate(p.rot); ctx.scale(p.sx || 1, 1); ctx.globalAlpha = p.alpha;
     ctx.drawImage(img, -w * p.ax, -h * p.ay, w, h);
     if (p.glow > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = p.alpha * p.glow; ctx.drawImage(img, -w * p.ax, -h * p.ay, w, h); }
     ctx.restore();
-    if (p.light) S.lights.push({ x: p.x, y: p.y, r: 220, i: 0.5 * p.alpha, c: LIGHTCOL.gold });
+    if (p.light) S.lights.push({ x: p.x, y: p.y, r: p.lightR || 220, i: (p.lightI || 0.5) * p.alpha, c: LIGHTCOL[p.lightC || 'gold'] });
   }
 
   function drawRubble(ctx, r) {

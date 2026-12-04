@@ -21,6 +21,16 @@
     if (opt.shadow !== false) { ctx.fillStyle = 'rgba(10,6,20,0.85)'; ctx.fillText(s, x + 2, y + 2); }
     ctx.fillStyle = color; ctx.fillText(s, x, y);
   }
+  function fitLines(ctx, s, maxW, size) {
+    ctx.font = `500 ${size}px ${FONT}`;
+    const out = []; let cur = '';
+    for (const w of s.split(/\s+/).filter(Boolean)) {
+      const t = cur ? cur + ' ' + w : w;
+      if (cur && ctx.measureText(t).width > maxW) { out.push(cur); cur = w; } else cur = t;
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
   // text with {highlighted} words
   function rich(ctx, s, x, y, size, base, hi) {
     ctx.font = `500 ${size}px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -81,15 +91,16 @@
     const k = U.show.top; if (k <= 0) return;
     ctx.save(); ctx.globalAlpha = k; ctx.translate(0, (1 - k) * -40);
     ctx.drawImage(img('boss_panel'), 18, 12);
-    const por = E.img.por_varric_panel; if (por) ctx.drawImage(por, 30, 20);
+    const por = E.img['por_' + (st.boss || 'varric') + '_panel']; if (por) ctx.drawImage(por, 30, 20);
     if (st.phase === 2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + 0.15 * Math.sin(E.t / 300); ctx.fillStyle = '#ff3d8a'; ctx.fillRect(30, 20, 81, 72); ctx.restore(); }
     txt(ctx, U.boss.name, 129, 43, U.boss.name.length > 24 ? 23 : 26, COL.text);
     ctx.font = `500 22px ${FONT}`;
-    txt(ctx, 'Wields:', 129, 75, 22, COL.dim);
-    const wx = 129 + ctx.measureText('Wields: ').width + 2;
-    txt(ctx, U.boss.wields, wx, 75, 22, COL.crimson);
+    const v = st.actors[st.boss || 'varric'];
+    const lab = U.boss.wields ? 'Wields:' : 'Lv ' + v.lv;
+    txt(ctx, lab, 129, 75, 22, COL.dim);
+    const wx = 129 + ctx.measureText(lab + ' ').width + 2;
+    txt(ctx, U.boss.wields || U.boss.sub || '', wx, 75, 22, COL.crimson);
     // HP and Break: slim strips just under the panel
-    const v = st.actors.varric;
     const hpK = v.hp / v.maxHp;
     U._hpShow = U._hpShow == null ? hpK : U._hpShow + (hpK - U._hpShow) * 0.06;
     ctx.fillStyle = 'rgba(10,6,20,0.85)'; ctx.fillRect(28, 104, 394, 6);
@@ -113,12 +124,15 @@
   }
 
   // ---- turn order -----------------------------------------------------------------------
-  const SLOT_X = [1306, 1381, 1464, 1551];
+  const SLOT_X4 = [1306, 1381, 1464, 1551], SLOT_X5 = [1221, 1306, 1381, 1464, 1551];
+  let SLOT_X = SLOT_X4;
   const DIAMONDS = [1335, 1418, 1503, 1590, 1635];
   U.setTurnOrder = function (ids) {
     // keep existing entries so they slide; new ones enter from the right
     const old = U.turnSlots;
-    const next = ids.slice(0, 4).map((id, i) => {
+    // a party of four shows five slots (the boss stays in view)
+    SLOT_X = U._party.length > 3 ? SLOT_X5 : SLOT_X4;
+    const next = ids.slice(0, SLOT_X.length).map((id, i) => {
       const prev = old.find(o => o.id === id && !o.used);
       if (prev) { prev.used = true; return { id, x: prev.x, y: prev.y, a: 1, target: SLOT_X[i] }; }
       return { id, x: SLOT_X[i] + 70, y: 51, a: 0, target: SLOT_X[i] };
@@ -129,7 +143,9 @@
   function drawTurn(ctx, st) {
     const k = U.show.turn; if (k <= 0) return;
     ctx.save(); ctx.globalAlpha = k; ctx.translate(0, (1 - k) * -40);
-    ctx.drawImage(img('timeline'), 1288, 92);
+    const tl = img('timeline');
+    if (SLOT_X.length > 4) ctx.drawImage(tl, 0, 0, 40, tl.height, 1203, 92, 85, tl.height);
+    ctx.drawImage(tl, 1288, 92);
     for (let i = 0; i < U.turnSlots.length; i++) {
       const s = U.turnSlots[i];
       s.x += (s.target - s.x) * Math.min(1, E.dt / 90); s.a = Math.min(1, s.a + E.dt / 250);
@@ -248,7 +264,7 @@
     if (who) {
       const sheet = E.img['ch_' + who + '_idle'], a = E.anims[who + '_idle'], r = E.rigs[who];
       if (sheet && a) {
-        const sc = who === 'varric' ? 0.3 : 0.42;
+        const sc = who === 'varric' ? 0.3 : who === 'selene' ? 0.62 : 0.42;
         const f = Math.floor(t / 140) % a.frames;
         const slide = Math.sin(t / 500) * 6;
         ctx.save(); ctx.translate(1228 + slide, 712); ctx.scale(sc, sc);
@@ -269,10 +285,14 @@
   }
 
   // ---- party cards --------------------------------------------------------------------------------
-  const CARD_X = { ronan: 0, lys: 390, baird: 760 };
-  const CARD_Y0 = H - 24;   // large interface: cards grow from the bottom-left corner, as far as the button column allows
-  const cardScale = () => Math.min(1.12, (W + E.OX - 16 - LG.w - 14 + E.OX) / 1172);
-  U.CARD_X = CARD_X;
+  // one card per hero in the fight, 390 apart (three in Act I, four once Selene joins)
+  U._party = ['ronan', 'lys', 'baird'];
+  const cardX = id => 390 * Math.max(0, U._party.indexOf(id)) - (U._party.length === 3 && id === 'baird' ? 20 : 0);
+  const CARD_Y0 = H - 24;   // cards grow (or shrink) from the bottom-left corner, as far as the panels on the right allow
+  const cardScale = () => {
+    const n = U._party.length, need = n * 390 + 2;
+    return E.large ? Math.min(1.12, (W + E.OX - 16 - LG.w - 14 + E.OX) / need) : Math.min(1, (1266 + 2 * E.OX) / (need + 20));
+  };
   function bar(ctx, imgK, x, y, w, k, ghost) {
     ctx.drawImage(img('bar_track'), x, y, w, 12);
     if (ghost != null && ghost > k) { ctx.globalAlpha *= 0.6; ctx.fillStyle = '#ffe2ea'; ctx.fillRect(x, y + 2, Math.round(w * ghost), 8); ctx.globalAlpha /= 0.6; }
@@ -283,8 +303,9 @@
   function drawCards(ctx, st) {
     const k = U.show.cards; if (k <= 0.01) return;
     ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.2); ctx.translate(0, (1 - k) * 170);
-    for (const id of ['ronan', 'lys', 'baird']) {
-      const a = st.actors[id], dx = CARD_X[id];
+    U._party = st.party || U._party;
+    for (const id of U._party) {
+      const a = st.actors[id], dx = cardX(id);
       const c = U.cards[id] || (U.cards[id] = { lift: 0, hp: a.hp, flash: 0 });
       const act = U.active === id, pick = U.targetPick && U.targetPick.ids.includes(id);
       c.lift += ((pick && U.targetPick.sel === id ? 1 : 0) - c.lift) * Math.min(1, E.dt / 80);
@@ -352,8 +373,13 @@
     }
     txt(ctx, c.title, 1414, 793, 24, COL.text);
     if (c.sub) txt(ctx, c.sub, 1414, 820, 18, COL.dim);
-    let y = c.sub ? 857 : 840;
-    for (const l of c.lines || []) { txt(ctx, l, 1420, y, 22, c.lineColor || COL.crimson); y += 25; }
+    // the lines are re-wrapped to the panel's real width; a long hint drops to a smaller size and a third line
+    const maxW = 1296 + 366 - 16 - 1420;
+    let size = 22, lines = fitLines(ctx, (c.lines || []).join(' '), maxW, size);
+    if (lines.length > 2) { size = 19; lines = fitLines(ctx, (c.lines || []).join(' '), maxW, size).slice(0, 3); }
+    const step = size === 22 ? 25 : 21;
+    let y = (c.sub ? 857 : 840) - (lines.length > 2 ? 6 : 0);
+    for (const l of lines) { txt(ctx, l, 1420, y, size, c.lineColor || COL.crimson); y += step; }
     ctx.restore();
   }
 
@@ -408,7 +434,7 @@
   function drawCues(ctx) {
     const v = root.Scene && root.Scene.view;
     ctx.save();
-    if (v) { ctx.translate(W / 2, H / 2); ctx.scale(v.z, v.z); ctx.translate(-v.cx, -v.cy); }
+    if (v) { if (v.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); } ctx.translate(W / 2, H / 2); ctx.scale(v.z, v.z); ctx.translate(-v.cx, -v.cy); }
     for (let i = U.cues.length - 1; i >= 0; i--) {
       const c = U.cues[i]; const left = c.at - E.t;
       if (left < -120) { U.cues.splice(i, 1); continue; }
@@ -429,11 +455,14 @@
     // panels hug the real screen edges on wide screens: left ones move left by E.OX, right ones right
     const L = -E.OX, R = E.OX;
     ctx.save(); ctx.translate(L, 0); drawBoss(ctx, st);
-    ctx.save(); if (E.large) { const cs = cardScale(); ctx.translate(0, CARD_Y0); ctx.scale(cs, cs); ctx.translate(0, -CARD_Y0); } drawCards(ctx, st); ctx.restore();
+    U._party = st.party || U._party;
+    ctx.save(); { const cs = cardScale(); if (cs !== 1) { ctx.translate(0, CARD_Y0); ctx.scale(cs, cs); ctx.translate(0, -CARD_Y0); } } drawCards(ctx, st); ctx.restore();
     if (!U.bigMenu()) drawMenu(ctx); ctx.restore();
     ctx.save(); ctx.translate(R, 0); drawTurn(ctx, st); drawContext(ctx); ctx.restore();
     // the info panel sits right of centre; with the large menu it keeps clear of the button column
-    const ix = E.large ? Math.min(Math.round(R * 0.5), W + E.OX - 16 - LG.w - 16 - 1336) : Math.round(R * 0.5);
+    let ix = E.large ? Math.min(Math.round(R * 0.5), W + E.OX - 16 - LG.w - 16 - 1336) : Math.round(R * 0.5);
+    // in the drowned ruins Ronan stands where the panel sits: it moves left onto the open water
+    if (root.Scene && root.Scene.stage === 'ruins') ix = Math.max(-E.OX + 330 - 868, ix - 540);
     ctx.save(); ctx.translate(ix, 0); drawInfo(ctx, st); ctx.restore();
     if (U.bigMenu()) drawMenuLarge(ctx);
     drawDefense(ctx);
@@ -457,8 +486,8 @@
   };
   U.hitCard = function (p) {
     p = { x: p.x + E.OX, y: p.y };
-    if (E.large) { const cs = cardScale(); p = { x: p.x / cs, y: (p.y - CARD_Y0) / cs + CARD_Y0 }; }
-    for (const [id, dx] of Object.entries(CARD_X)) if (p.x >= 40 + dx && p.x <= 412 + dx && p.y >= 770 && p.y <= 912) return id;
+    { const cs = cardScale(); p = { x: p.x / cs, y: (p.y - CARD_Y0) / cs + CARD_Y0 }; }
+    for (const id of U._party) if (p.x >= 40 + cardX(id) && p.x <= 412 + cardX(id) && p.y >= 770 && p.y <= 912) return id;
     return null;
   };
   U.hitDefense = function (p) {

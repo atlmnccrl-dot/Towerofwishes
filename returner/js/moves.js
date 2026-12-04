@@ -19,7 +19,13 @@
 
   // ---- helpers ---------------------------------------------------------------------
   function hitPoint(a) { const c = a.center(); return { x: c.x, y: c.y }; }
-  function varricFront(dist) { const v = A('varric'); return { x: v.x - (dist || 150), y: v.y + 18 }; }
+  // the boss being fought (Varric in Act I, the Guardian in Act II) and the spot in front of it
+  const BOSS = () => A(G.st.boss);
+  M.BOSS = BOSS;
+  function varricFront(dist) { const v = BOSS(); return { x: v.x - (dist || 150) - (v.rig.front || 0) * v.sc, y: v.y + 18 }; }
+  M.front = varricFront;
+  // where Lys's sigil hangs: above her staff (Act I), or above her head (the back view in Act II)
+  const lysTip = a => a.rig === E.rigs.lys ? { x: a.x + 40, y: a.y - 205 } : { x: a.x + 18, y: a.top() - 26 };
 
   async function goHome(a, ms, hop) {
     const h = a.home();
@@ -34,7 +40,7 @@
   // impact on Varric: damage number, reaction, sparks, hit-stop
   M.hitVarric = function (plan, i, opt) {
     opt = opt || {};
-    const st = G.st, v = A('varric');
+    const st = G.st, v = BOSS();
     const res = B.applyPlayerHit(st, plan, i);
     const p = hitPoint(v);
     const crit = res.dmg > 260;
@@ -51,7 +57,7 @@
   };
 
   M.breakFx = function () {
-    const v = A('varric'); const p = hitPoint(v);
+    const v = BOSS(); const p = hitPoint(v);
     S.play('impact_ring_gold', p.x, p.y, { scale: 3 });
     S.play('spark_gold', p.x, p.y, { scale: 2.4, light: { c: 'gold', r: 420, i: 1 } });
     S.pop('BREAK', p.x, p.y - 120, { size: 64, color: '#ffd27a', font: 'Playfair Display', weight: 900, life: 1500, shake: 16, stroke: '#3a0f22' });
@@ -59,7 +65,7 @@
     S.impactFrame(70); S.shake(0.8); E.stop(140);
     if (G.sigilStance) { S.kill(G.sigilStance); G.sigilStance = null; }
     if (G.chargeFx) { G.chargeFx.forEach(S.kill); G.chargeFx = null; }
-    G.setContext({ icon: 'skybreaker', title: 'Break', sub: 'Varric is open', lines: ['He loses his next turn.', 'Every blow lands harder.'], lineColor: '#ffd27a' }, 2600);
+    G.setContext({ icon: 'skybreaker', title: 'Break', sub: B.BOSSES[G.st.boss].name.split(' ').slice(-2).join(' ') + ' is open', lines: ['He loses his next turn.', 'Every blow lands harder.'], lineColor: '#ffd27a' }, 2600);
   };
 
   // simple anticipation -> dash -> strike rhythm used by melee moves
@@ -89,7 +95,7 @@
 
   async function counteredBy(plan) {
     // Silent Reversal: he catches the strike and answers it
-    const a = A(plan.actor), v = A('varric');
+    const a = A(plan.actor), v = BOSS();
     const f = varricFront(160);
     await tw(a, { ox: -16, rot: -0.05 }, 160, 'out');
     await dashTo(a, f.x, f.y, 170);
@@ -149,7 +155,7 @@
   };
 
   PLAYER.thread_cut = async function (plan) {
-    const a = A('ronan'), v = A('varric');
+    const a = A('ronan'), v = BOSS();
     M.cam(a.x + 40, a.y - 120, 1.35, 420);
     scr({ dark: 0.45 }, 300);
     await tw(a, { ox: -10, wRot: -0.6 }, 300, 'inout');
@@ -176,7 +182,7 @@
   };
 
   PLAYER.hundred_seams = async function (plan) {
-    const a = A('ronan'), v = A('varric');
+    const a = A('ronan'), v = BOSS();
     await root.Cine.cutIn('ronan', 'SEVERANCE', 'HUNDRED SEAMS', '#c32f63');
     scr({ letterbox: 1, dark: 0.55 }, 260);
     M.cam(v.x - 60, v.y - 140, 1.25, 300);
@@ -215,8 +221,8 @@
   };
 
   PLAYER.sigil_bolt = async function (plan) {
-    const a = A('lys'), v = A('varric');
-    const tip = { x: a.x + 40, y: a.y - 205 };
+    const a = A('lys'), v = BOSS();
+    const tip = lysTip(a);
     const sig = S.play('sigil_cyan', tip.x, tip.y, { scale: 0.9, loop: true, light: { c: 'cyan', r: 260, i: 0.9 }, fadeIn: 150 });
     snd('magic', { vary: 0.1 });
     a.glowColor = '#59d4ff'; tw(a, { glow: 0.25 }, 200);
@@ -237,7 +243,7 @@
   PLAYER.ward = async function (plan) {
     const a = A('lys');
     M.cam(500, 560, 1.1, 400);
-    S.play('sigil_cyan', a.x + 40, a.y - 205, { scale: 1.4, life: 1200, loop: true, light: { c: 'cyan', r: 400, i: 1 } });
+    S.play('sigil_cyan', lysTip(a).x, lysTip(a).y, { scale: 1.4, life: 1200, loop: true, light: { c: 'cyan', r: 400, i: 1 } });
     snd('ward');
     await wait(450);
     for (const id of ['ronan', 'lys', 'baird']) {
@@ -250,8 +256,8 @@
   };
 
   PLAYER.hex_stillness = async function (plan) {
-    const a = A('lys'), v = A('varric');
-    S.play('sigil_cyan', a.x + 40, a.y - 205, { scale: 1, life: 900, loop: true });
+    const a = A('lys'), v = BOSS();
+    S.play('sigil_cyan', lysTip(a).x, lysTip(a).y, { scale: 1, life: 900, loop: true });
     snd('magic');
     await wait(380);
     const ground = S.play('sigil_cyan', v.x, v.y, { scale: 3.2, loop: true, layer: 'back', life: 1500, light: { c: 'cyan', r: 380, i: 0.9, floor: v.y } });
@@ -267,7 +273,7 @@
 
   PLAYER.mend = async function (plan) {
     const a = A('lys'), t = A(plan.target);
-    S.play('sigil_cyan', a.x + 40, a.y - 205, { scale: 0.9, life: 800, loop: true });
+    S.play('sigil_cyan', lysTip(a).x, lysTip(a).y, { scale: 0.9, life: 800, loop: true });
     snd('heal');
     await wait(300);
     S.play('motes_cyan', t.x, t.y - 60, { scale: 2 });
@@ -279,13 +285,16 @@
   };
 
   PLAYER.echo_burial = async function (plan) {
-    const lys = A('lys'), v = A('varric');
+    const lys = A('lys'), v = BOSS();
     await root.Cine.cutIn('lys', 'ECHO BURIAL', 'WHAT WAS BURIED RETURNS', '#359ae2');
     scr({ mono: 1, letterbox: 1 }, 300);
     M.cam(700, 480, 1.0, 300);
     // a cyan echo of Varric rises beside Lys and performs his own strike back at him
-    const echo = new S.Actor('echo', { sheet: G.st.phase === 2 ? 'varric_p2_idle' : 'varric_idle', rig: 'varric', weapon: G.varricWeapon(), trailColor: '#59d4ff' });
-    echo.x = lys.x + 260; echo.y = lys.y + 10; echo.sx = -1; echo.sil = '#7fe8ff'; echo.alpha = 0; echo.baseSc = 0.85; echo.depth = false; echo.sc = 0.85;
+    const gu = G.st.boss === 'guardian';
+    const echo = gu ? new S.Actor('echo', { sheet: 'guardian_idle', rig: 'guardian', mir: -1, trailColor: '#59d4ff' })
+      : new S.Actor('echo', { sheet: G.st.phase === 2 ? 'varric_p2_idle' : 'varric_idle', rig: 'varric', weapon: G.varricWeapon(), trailColor: '#59d4ff' });
+    const esc = gu ? 0.42 : 0.85;
+    echo.x = lys.x + (gu ? 300 : 260); echo.y = lys.y + 10; echo.sx = -1; echo.sil = '#7fe8ff'; echo.alpha = 0; echo.baseSc = esc; echo.depth = false; echo.sc = esc;
     S.actors.echo = echo;
     snd('riser');
     await tw(echo, { alpha: 0.8 }, 400);
@@ -309,7 +318,7 @@
   };
 
   PLAYER.shield_bash = async function (plan) {
-    const a = A('baird'), v = A('varric'), f = varricFront(150);
+    const a = A('baird'), v = BOSS(), f = varricFront(150);
     M.cam(820, 520, 1.08, 400);
     await tw(a, { ox: -14, rot: -0.04 }, 220, 'out');
     snd('dash', { rate: 0.8 });
@@ -338,7 +347,7 @@
   };
 
   PLAYER.earthbreaker = async function (plan) {
-    const a = A('baird'), v = A('varric');
+    const a = A('baird'), v = BOSS();
     M.cam(700, 520, 1.05, 400);
     snd('whoosh', { rate: 0.8 });
     await tw(a, { air: 140, oy: -10 }, 280, 'out');
@@ -363,7 +372,7 @@
   };
 
   PLAYER.debt_of_flesh = async function (plan) {
-    const a = A('baird'), v = A('varric');
+    const a = A('baird'), v = BOSS();
     await root.Cine.cutIn('baird', 'DEBT OF FLESH', 'A QUARTER OF HIS LIFE, PAID', '#96154b');
     scr({ letterbox: 1, dark: 0.5 }, 300);
     M.cam(a.x + 40, a.y - 120, 1.3, 400);
@@ -395,7 +404,7 @@
   };
 
   PLAYER.rising_verdict = async function (plan) {
-    const b = A('baird'), r = A('ronan'), v = A('varric');
+    const b = A('baird'), r = A('ronan'), v = BOSS();
     await root.Cine.cutIn('baird', 'RISING VERDICT', 'BAIRD  ×  RONAN', '#c32f63', 'ronan');
     const f = varricFront(150);
     M.cam(950, 470, 1.08, 400);
@@ -434,7 +443,7 @@
   };
 
   PLAYER.prism_lock = async function (plan) {
-    const l = A('lys'), b = A('baird'), v = A('varric');
+    const l = A('lys'), b = A('baird'), v = BOSS();
     await root.Cine.cutIn('lys', 'PRISM LOCK', 'LYS  ×  BAIRD', '#359ae2', 'baird');
     M.cam(v.x - 120, v.y - 140, 1.15, 400);
     const cage = [];
@@ -538,7 +547,8 @@
     } else if (res.result === 'dodge') {
       snd('whoosh', { vary: 0.2, vol: 0.7 });
       t.trail = true;
-      S.pop('DODGE', c.x, t.top() - 10, { size: 30, color: '#8fe6ff' });
+      S.pop(res.moonstep ? 'MOONSTEP' : 'DODGE', c.x, t.top() - 10, { size: res.moonstep ? 34 : 30, color: res.moonstep ? '#e6d2ff' : '#8fe6ff', font: res.moonstep ? 'Playfair Display' : undefined, weight: res.moonstep ? 900 : undefined });
+      if (res.moonstep) { S.play('motes_cyan', c.x, c.y, { scale: 1.6 }); if (!B.bossOf(G.st).ko) G.queueCounter = h.target; }
       await tw(t, { ox: -70, air: 34 }, 120, 'out');
       tw(t, { ox: 0, air: 0 }, 260, 'inout').then(() => { t.trail = false; });
     } else if (res.result === 'hit') {
@@ -551,7 +561,8 @@
       E.stop(60); S.shake(0.4);
       tw(t, { ox: -24 }, 80, 'out').then(() => tw(t, { ox: 0 }, 300));
       if (res.ko) { snd('thud'); tw(t, { rot: -0.25, oy: 8, alpha: 0.55 }, 500); }
-      if (res.counter && !G.st.actors.varric.ko) G.queueCounter = 'baird';
+      if (res.undertow) { S.play('wave_cyan', c.x, t.y - 10, { scale: 0.8, life: 500, layer: 'back' }); S.pop('SLOWED', c.x, t.top() - 40, { size: 24, color: '#8fe6ff' }); }
+      if (res.counter && !B.bossOf(G.st).ko) G.queueCounter = 'baird';
     }
     G.refresh();
     return res;
@@ -562,7 +573,8 @@
   // ===================================================================================
   M.enemy = async function (plan) {
     const fn = ENEMY[plan.key];
-    G.setContext({ icon: plan.move.unblockable ? 'skybreaker' : 'attack', title: plan.move.name, sub: G.st.phase === 2 ? 'The Unreturned King' : 'Varric', lines: wrap(plan.move.tell, 30), lineColor: '#d9cfe2' }, 2600);
+    const D = B.BOSSES[G.st.boss];
+    G.setContext({ icon: plan.move.unblockable ? 'skybreaker' : 'attack', title: plan.move.name, sub: G.st.phase === 2 ? D.title2 : D.name, lines: [plan.move.tell || ''], lineColor: '#d9cfe2' }, 2600);
     HUD.show.defense = plan.hits.length ? 1 : 0;
     await fn(plan);
     HUD.show.defense = 0;
@@ -577,10 +589,9 @@
     if (G.queueCounter && !G.st.over) { const id = G.queueCounter; G.queueCounter = null; await M.counter(id); }
   };
 
-  function wrap(s, n) { const out = []; let cur = ''; for (const w of (s || '').split(' ')) { if ((cur + ' ' + w).trim().length > n) { out.push(cur.trim()); cur = w; } else cur += ' ' + w; } if (cur.trim()) out.push(cur.trim()); return out.slice(0, 2); }
 
   M.counter = async function (id) {
-    const a = A(id), v = A('varric');
+    const a = A(id), v = BOSS();
     S.pop('COUNTER', a.center().x, a.top() - 20, { size: 36, color: '#ffd27a', font: 'Playfair Display', weight: 900 });
     snd('ting');
     await wait(200);
@@ -907,5 +918,277 @@
     tw(S.scr, { moon: 0.5, grade: 0.25 }, 800);
     await wait(700);
     G.music();
+  };
+
+  // ===================================================================================
+  // Selene (Act II): quick cuts, a slipping stance, a silver mark, Eclipse
+  // ===================================================================================
+  PLAYER.crescent_cut = async function (plan) {
+    const a = A('selene'), f = varricFront(120);
+    M.cam((a.x + f.x) / 2 + 60, f.y - 140, 1.12, 360);
+    await tw(a, { ox: -14, sq: 0.1 }, 140, 'out');
+    await dashTo(a, f.x, f.y, 150);
+    tw(a, { rot: 0.12 }, 70, 'out');
+    S.play('slash_silver', f.x + 80, f.y - 90, { scale: 1.2, rot: -0.3, light: { c: 'violet', r: 260, i: 0.8 } });
+    snd('slash', { vary: 0.15, rate: 1.15 });
+    M.hitVarric(plan, 0, { spark: 'spark_white', light: 'violet' });
+    await wait(140);
+    // a back-flip out of reach
+    tw(a, { rot: -0.5 }, 220, 'out').then(() => tw(a, { rot: 0 }, 160));
+    M.camHome(420);
+    await goHome(a, 360, true);
+  };
+
+  PLAYER.moonstep = async function (plan) {
+    const a = A('selene');
+    snd('ward', { rate: 1.4, vol: 0.6 }); snd('ting', { vol: 0.5 });
+    await tw(a, { sq: 0.12, oy: 4 }, 180, 'out');
+    a.glowColor = '#d9c4ff'; a.glow = 0.55; tw(a, { glow: 0.12 }, 700);
+    S.play('motes_cyan', a.x, a.y - 60, { scale: 1.8 });
+    S.play('impact_ring', a.x, a.y - 4, { scale: 1.3, layer: 'back' });
+    // three afterimages slide out and back: she is already somewhere else
+    a.trail = true; a.trailColor = '#c9a6ff';
+    await tw(a, { ox: -36 }, 110, 'out'); await tw(a, { ox: 30 }, 140, 'inout'); await tw(a, { ox: 0 }, 120, 'in');
+    a.trail = false;
+    S.pop('MOONSTEP', a.center().x, a.top() - 10, { size: 32, color: '#e6d2ff', font: 'Playfair Display', weight: 900 });
+    await tw(a, { sq: 0, oy: 0 }, 220);
+  };
+
+  PLAYER.silver_mark = async function (plan) {
+    const a = A('selene'), v = BOSS();
+    await tw(a, { ox: -10, rot: -0.08 }, 200, 'out');
+    snd('whoosh', { rate: 1.4 });
+    tw(a, { ox: 8, rot: 0.06 }, 90, 'in');
+    const c = a.center(), p = hitPoint(v);
+    const knife = S.play('spark_white', c.x, c.y - 10, { scale: 0.6, loop: true, light: { c: 'violet', r: 200, i: 0.9 } });
+    const trail = S.play('motes_cyan', c.x, c.y, { follow: () => ({ x: knife.x, y: knife.y }), loop: true });
+    await tw(knife, { x: p.x, y: p.y }, 260, 'in');
+    S.kill(knife); S.kill(trail);
+    snd('ting'); S.play('impact_ring', p.x, p.y, { scale: 2 });
+    M.hitVarric(plan, 0, { spark: 'spark_white', light: 'violet', stop: 50 });
+    if (G.markFx) S.kill(G.markFx);
+    G.markFx = S.play('reticle_cyan', 0, 0, { scale: 4, loop: true, layer: 'top', glow: 1.8, follow: () => hitPoint(BOSS()), light: { c: 'violet', r: 200, i: 0.6 } });
+    S.pop('MARKED', p.x, p.y - 120, { size: 36, color: '#e6d2ff', font: 'Playfair Display', weight: 900 });
+    await tw(a, { ox: 0, rot: 0 }, 260);
+  };
+
+  PLAYER.eclipse = async function (plan) {
+    const a = A('selene'), v = BOSS();
+    await root.Cine.cutIn('selene', 'ECLIPSE', 'FIVE CUTS OUT OF THE DARK', '#8a5cf0');
+    scr({ letterbox: 1, dark: 0.75 }, 260);
+    S.scr.gradeColor = 'rgba(110,70,220,1)'; tw(S.scr, { grade: 0.45 }, 300);
+    const p0 = hitPoint(v);
+    M.cam(p0.x - 40, p0.y + 40, 1.22, 300);
+    a.alpha = 0;
+    const spots = [[-180, 40, -0.4], [170, -60, 0.5], [-120, -170, 1.2], [200, 60, -1.0], [0, -120, 2.4]];
+    for (let i = 0; i < plan.hits.length; i++) {
+      const [dx, dy, rot] = spots[i % spots.length];
+      await wait(i ? 170 : 260);
+      a.alpha = 1; a.x = p0.x + dx; a.y = v.y + 20; a.air = Math.max(0, -dy); a.sx = dx > 0 ? -1 : 1;
+      a.flash = 1; a.flashColor = '#e6d2ff';
+      S.play(i % 2 ? 'cross_slash' : 'slash_silver', p0.x + dx * 0.2, p0.y + dy * 0.2, { scale: 2.6, rot, light: { c: 'violet', r: 360, i: 1 } });
+      snd(i % 2 ? 'slash_heavy' : 'slash', { vary: 0.15 });
+      if (i % 2) S.impactFrame(50, 1);
+      M.hitVarric(plan, i, { spark: 'spark_white', light: 'violet', stop: 50, shake: 0.4 });
+      await wait(60); a.alpha = 0;
+      if (G.pendingPhase || G.st.over) break;
+    }
+    // the moon comes back: one white flash, every cut shows at once
+    const h = a.home(); Object.assign(a, { x: h.x, y: h.y, air: 0, sx: 1, alpha: 1 });
+    S.flash('#f4ecff', 0.9, 300); snd('ting', { vol: 1 });
+    if (!G.st.over) root.Cine.bigWord('ECLIPSE', '#8a5cf0', 900);
+    for (let k = 0; k < 4; k++) S.play('cross_slash', p0.x + (Math.random() - 0.5) * 220, p0.y + (Math.random() - 0.5) * 200, { scale: 2 + Math.random(), rot: Math.random() * 3 });
+    await wait(500);
+    tw(S.scr, { grade: 0 }, 400).then(() => { S.scr.gradeColor = 'rgba(195,47,99,1)'; });
+    scr({ letterbox: 0, dark: 0 }, 400);
+    M.camHome(500);
+    await wait(400);
+  };
+
+  // ===================================================================================
+  // The Ancient Guardian (Act II). One painted body: it heaves, lunges, rises and slams; the
+  // claws, water, beam and halo are effects and props around it
+  // ===================================================================================
+  const GU = () => A('guardian');
+  // a point on its body, from the rig (sprite pixels), in field coordinates
+  function guPoint(px, py) {
+    const g = GU(), r = g.rig;
+    return { x: g.x + g.ox + (px - r.foot[0]) * g.sc * g.mir, y: g.y + g.oy - g.air + (py - r.foot[1]) * g.sc };
+  }
+  // rig.core and rig.claws are sprite pixels (from the sprite's top-left, like rig.foot)
+  M.core = () => { const r = GU().rig; return guPoint(r.core[0], r.core[1]); };
+  M.claw = i => { const r = GU().rig; return guPoint(r.claws[i][0], r.claws[i][1]); };
+  async function heave(g, ms, back) {
+    snd('rumble', { vol: 0.5, vary: 0.1 });
+    tw(g, { rot: back ? 0.035 : -0.02, sq: 0.06, ox: back ? 26 : -10 }, ms, 'out');
+    await tw(g, { oy: -10 }, ms, 'out');
+  }
+  async function settle(g, ms) { await tw(g, { rot: 0, sq: 0, ox: 0, oy: 0, air: 0, stx: 0 }, ms || 500, 'inout'); }
+
+  ENEMY.claw_sweep = async function (plan) {
+    const g = GU();
+    M.cam(760, 470, 1.02, 500);
+    await heave(g, 620, true);
+    await wait(160);
+    snd('slash_heavy', { rate: 0.7 }); snd('whoosh', { rate: 0.6 });
+    tw(g, { rot: -0.06, ox: -70, sq: -0.04 }, 160, 'in');
+    const cl = M.claw(1);
+    S.play('slash_crimson', cl.x - 60, cl.y - 40, { flip: -1, scale: 2.2, light: { c: 'crimson', r: 380, i: 1 } });
+    S.play('splash_cyan', cl.x, cl.y + 10, { scale: 1.2, layer: 'back' });
+    // the rake runs along the water toward the party, catching each of them in turn
+    const wave = S.play('wave_cyan', cl.x - 40, cl.y - 50, { scale: 1.8, loop: true, flip: -1, light: { c: 'cyan', r: 340, i: 0.9, dy: 60 } });
+    snd('blade_hum', { vol: 0.6, rate: 0.7 });
+    const speed = 0.95, x0 = wave.x, y0 = wave.y, t0 = E.t, mv = { stop: false };
+    (async () => { while (!mv.stop) { wave.x = x0 - (E.t - t0) * speed; wave.y = y0 + (x0 - wave.x) * 0.16; await E.frame(); } })();
+    const order = plan.hits.map((h, i) => i).sort((a, b) => A(plan.hits[b].target).x - A(plan.hits[a].target).x);
+    for (const hi of order) {
+      const t = A(plan.hits[hi].target);
+      const arrive = (x0 - t.x) / speed - (E.t - t0);
+      const def = await M.defend(plan.hits[hi], Math.max(140, arrive));
+      plan.hits[hi]._res = await land(plan, hi, def, { spark: 'spark_cyan', sfx: 'slash' });
+    }
+    await wait(350); mv.stop = true; S.kill(wave);
+    M.camHome(500);
+    await settle(g, 520);
+  };
+
+  ENEMY.ruin_slam = async function (plan) {
+    const g = GU(), h = plan.hits[0], t = A(h.target);
+    M.cam((g.x + t.x) / 2 - 60, 430, 1.0, 500);
+    // it rears up out of the water, both arms high; a red shadow gathers under the target
+    snd('rumble'); snd('riser', { vol: 0.6 });
+    S.play('splash_cyan', M.claw(0).x, M.claw(0).y, { scale: 1.1, layer: 'back' });
+    S.play('splash_cyan', M.claw(1).x, M.claw(1).y, { scale: 1.1, layer: 'back' });
+    tw(g, { sq: -0.12, rot: 0.05, ox: 30 }, 700, 'out');
+    await tw(g, { air: 70 }, 700, 'out');
+    const lead = 900 + Math.random() * 450;
+    const mark = S.play('well_crimson', t.x, t.y - 6, { scale: 1.6, loop: true, layer: 'back', light: { c: 'crimson', r: 240, i: 0.8, floor: t.y } });
+    const def = M.defend(h, lead);
+    await wait(lead - 200);
+    snd('whoosh', { rate: 0.5 });
+    tw(g, { air: 0, sq: 0.18, rot: -0.07, ox: Math.max(-300, (t.x + 200) - g.x) }, 200, 'in');
+    await wait(200);
+    const d = await def;
+    S.kill(mark);
+    S.flash('#d8fbff', 0.55); S.impactFrame(70, 0);
+    S.play('shockwave_cyan', t.x, t.y, { scale: 2.2, layer: 'back' });
+    S.play('splash_cyan', t.x, t.y + 6, { scale: 1.8, ay: 0.85 });
+    S.play('cracks_gold', t.x + 10, t.y + 4, { scale: 1.3, layer: 'back' });
+    snd('boom'); snd('impact_big'); S.shake(1.2);
+    h._res = await land(plan, 0, d, { sfx: 'impact_big', spark: 'spark_cyan' });
+    await wait(450);
+    M.camHome(500);
+    await settle(g, 700);
+  };
+
+  ENEMY.core_charge = async function () {
+    const g = GU(), c = M.core();
+    M.cam(c.x, c.y + 40, 1.6, 600);
+    snd('charge'); snd('riser');
+    await heave(g, 700, true);
+    G.chargeFx = [
+      S.play('well_crimson', 0, 0, { scale: 1.8, loop: true, layer: 'top', glow: 1.8, follow: M.core, light: { c: 'crimson', r: 520, i: 0.9 } }),
+      S.play('embers', 0, 0, { scale: 1.6, loop: true, follow: () => { const p = M.core(); return { x: p.x, y: p.y + 60 }; } }),
+    ];
+    g.glowColor = '#ff3050'; tw(g, { glow: 0.22 }, 800);
+    S.pop('CORE CHARGE', c.x, c.y - 90, { size: 44, color: '#ff6f9f', font: 'Playfair Display', weight: 900, life: 1800 });
+    G.setContext({ icon: 'skybreaker', title: 'Core Charge', sub: 'Charging', lines: ['Break him or sever it,', 'or ward the party.'] }, 0);
+    await wait(900); M.camHome(500); await settle(g, 400);
+  };
+
+  ENEMY.core_beam = async function (plan) {
+    const g = GU();
+    E.audio.stopMusic(300);
+    tw(S.scr, { letterbox: 1, dark: 0.35 }, 300);
+    const c0 = M.core();
+    M.cam(c0.x - 120, c0.y + 30, 1.5, 500);
+    await heave(g, 600, true);
+    await wait(500);   // the eye goes white before it fires
+    g.flash = 1; g.flashColor = '#ffffff';
+    snd('drone_hit'); snd('charge', { rate: 1.6 });
+    const lead = 650;
+    const shared = M.defend(plan.hits[0], lead);
+    M.cam(E.W / 2 - 80, E.H / 2 - 30, 1.0, lead, 'in');
+    await wait(lead);
+    const d = await shared;
+    // the beam lands on the near water and sweeps through the party
+    const ts = plan.hits.map(h => A(h.target)).sort((a, b) => b.x - a.x);
+    const c = M.core();
+    const aim = p => Math.atan2(p.y - 10 - c.y, p.x - c.x) - Math.PI;
+    const first = ts[0] || { x: c.x - 500, y: 640 }, last = ts[ts.length - 1] || first;
+    const len = Math.hypot(first.x - c.x, first.y - c.y) + 260;
+    const beam = S.play('beam_crimson', c.x, c.y, { ax: 1, ay: 0.5, scale: 1.6, sx: len / (120 * 1.6 * (E.fxm.beam_crimson.scale || 1)), loop: true, layer: 'top', glow: 2, rot: aim(first), light: { c: 'crimson', r: 700, i: 1 } });
+    S.flash('#ffd0e4', 0.9, 260); S.impactFrame(90, 0); E.stop(160);
+    snd('boom'); snd('blade_hum', { rate: 0.5 });
+    S.shake(1.4);
+    tw(g, { ox: 22, rot: 0.04 }, 200, 'out');
+    tw(beam, { rot: aim(last) }, 200 + 120 * ts.length, 'linear');
+    for (let i = 0; i < plan.hits.length; i++) {
+      const t = A(plan.hits[i].target);
+      S.play('splash_cyan', t.x, t.y + 6, { scale: 1.4, ay: 0.85 });
+      S.play('spark_crimson', t.center().x, t.center().y, { scale: 2 });
+      plan.hits[i]._res = await land(plan, i, d, { sfx: 'impact_big', spark: 'spark_crimson' });
+      await wait(110);
+    }
+    await wait(250);
+    tw(beam, { alpha: 0 }, 300).then(() => S.kill(beam));
+    if (G.chargeFx) { G.chargeFx.forEach(S.kill); G.chargeFx = null; }
+    tw(g, { glow: 0 }, 600);
+    tw(S.scr, { letterbox: 0, dark: 0 }, 600);
+    M.camHome(600);
+    await settle(g, 600);
+    G.music();
+  };
+
+  ENEMY.undertow = async function (plan) {
+    const g = GU();
+    M.cam(700, 520, 1.0, 500);
+    // it drags its arms back through the water: the current pulls toward it
+    await heave(g, 500, false);
+    snd('rumble', { vol: 0.9 }); snd('whoosh', { rate: 0.45 });
+    tw(g, { ox: 40, rot: 0.05 }, 900, 'inout');
+    const waves = [];
+    for (let k = 0; k < 3; k++) waves.push(S.play('wave_cyan', 260 + k * 160, 640 + k * 12, { scale: 1.5, loop: true, alpha: 0.85, light: { c: 'cyan', r: 260, i: 0.6, dy: 50 } }));
+    const lead = 700;
+    const shared = M.defend(plan.hits[0], lead);
+    for (const w of waves) tw(w, { x: w.x + 380 }, lead + 200, 'in');
+    await wait(lead);
+    const d = await shared;
+    for (let i = 0; i < plan.hits.length; i++) {
+      const t = A(plan.hits[i].target);
+      S.play('shockwave_cyan', t.x, t.y, { scale: 1.1, layer: 'back' });
+      plan.hits[i]._res = await land(plan, i, d, { sfx: 'impact', spark: 'spark_cyan' });
+    }
+    await wait(300);
+    for (const w of waves) tw(w, { alpha: 0 }, 300).then(() => S.kill(w));
+    M.camHome(500);
+    await settle(g, 600);
+  };
+
+  ENEMY.halo_fall = async function (plan) {
+    const g = GU();
+    M.cam(640, 460, 1.0, 500);
+    snd('blade_hum', { rate: 0.8 });
+    if (G.halo) { G.halo.glow = 1.2; tw(G.halo, { glow: 0.5 }, 700); }
+    await heave(g, 500, true);
+    const rhythm = plan.move.rhythm || [];
+    for (let i = 0; i < plan.hits.length; i++) {
+      const h = plan.hits[i], t = A(h.target);
+      const lead = rhythm[i] || 900;
+      const def = M.defend(h, lead);
+      // a ring of the halo breaks off and falls on the target
+      const ring = S.prop({ img: 'ch_guardian_halo', x: t.x + 30, y: -120, sc: 0.32, rot: Math.random() * 0.6 - 0.3, alpha: 0.95, glow: 0.8, sx: -1, light: true, lightC: 'cyan', lightR: 260, lightI: 0.9 });
+      snd('whoosh', { rate: 1.6, vol: 0.6 });
+      await tw(ring, { y: t.y - 30, rot: ring.rot + 1.6 }, lead, 'in');
+      const d = await def;
+      S.unprop(ring);
+      S.play('shockwave_cyan', t.x, t.y, { scale: 1.3, layer: 'back' });
+      S.play('spark_cyan', t.x, t.y - 40, { scale: 1.8, light: { c: 'cyan', r: 320, i: 1 } });
+      snd('shatter', { vol: 0.7 }); S.shake(0.6);
+      h._res = await land(plan, i, d, { sfx: 'impact', spark: 'spark_cyan' });
+    }
+    await wait(300);
+    M.camHome(500);
+    await settle(g, 500);
   };
 })(window);
