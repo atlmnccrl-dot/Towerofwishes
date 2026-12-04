@@ -270,5 +270,45 @@
   "fps": 26,
   "loop": false,
   "scale": 3
+ },
+ "wave_cyan": {
+  "w": 70,
+  "h": 110,
+  "frames": 8,
+  "fps": 18,
+  "loop": true,
+  "scale": 3
+ },
+ "beam_crimson": {
+  "w": 120,
+  "h": 40,
+  "frames": 8,
+  "fps": 20,
+  "loop": true,
+  "scale": 3
+ },
+ "well_crimson": {
+  "w": 96,
+  "h": 72,
+  "frames": 20,
+  "fps": 18,
+  "loop": true,
+  "scale": 3
+ },
+ "shockwave_cyan": {
+  "w": 180,
+  "h": 70,
+  "frames": 14,
+  "fps": 24,
+  "loop": false,
+  "scale": 3
+ },
+ "splash_cyan": {
+  "w": 140,
+  "h": 120,
+  "frames": 16,
+  "fps": 22,
+  "loop": false,
+  "scale": 3
  }
 }

@@ -342,6 +342,46 @@ def explosion(seed=9):
             return None
     return draw
 
+def water_splash(seed=19):
+    """A water splash: a crown of water thrown out in a V, a thin jet in the middle, droplets on
+    ballistic arcs and foam spreading on the surface. The base sits at 85% of the frame height."""
+    rnd = random.Random(seed)
+    drops = [(rnd.uniform(-1, 1), rnd.uniform(0.45, 1.0), rnd.choice((1, 1, 1.5, 2))) for _ in range(90)]
+    sheets = [(rnd.uniform(0.28, 1.0) * rnd.choice((-1, 1)), rnd.uniform(0.6, 1.0)) for _ in range(26)]
+    def draw(fr, i, n):
+        t = i / (n - 1)
+        cx, by = fr.w / 2, fr.h * 0.85
+        rise = math.sin(math.pi * min(1, t * 1.15)) ** 0.6     # 0 -> 1 -> 0
+        # the crown: streaks fanning out and up from the impact, thinning toward their tips
+        for sx, ln in sheets:
+            L = fr.h * 0.55 * ln * rise
+            ang = math.radians(90 - 38 * sx)
+            x1, y1 = cx + math.cos(ang) * L * (1 + 0.6 * t), by - math.sin(ang) * L
+            fr.line(cx + sx * 4, by, x1, y1, 0.55, 0.95, cov=1 - t ** 2)
+        # the jet
+        jh = fr.h * 0.7 * math.sin(math.pi * min(1, t * 1.4)) ** 0.8
+        for k in range(int(jh)):
+            wv = 2.5 * (1 - k / max(1, jh)) + 0.5
+            fr.line(cx - wv, by - k, cx + wv, by - k, 0.6 + 0.4 * k / max(1, jh), cov=1)
+        # droplets
+        for sx, v, size in drops:
+            tt = 0.15 + t * 1.05
+            x = cx + sx * fr.w * 0.5 * tt
+            y = by - fr.h * 0.9 * v * (tt * 2 - 2.3 * tt * tt) * (0.55 + 0.45 * (1 - abs(sx)))
+            if y > by:
+                continue
+            fr.disc(x, y, size * 0.5, 0.95 - 0.3 * t, 1.0)
+        # foam ring, spreading and breaking up
+        rx = fr.w * (0.1 + 0.38 * ease_out(t)); ry = rx * 0.16
+        r2 = random.Random(seed + i)
+        for k in range(110):
+            if r2.random() < 0.2 + 0.6 * t:
+                continue
+            a = k / 110 * math.tau
+            fr.px(cx + math.cos(a) * rx, by + math.sin(a) * ry, 0.7, 1.0)
+        return None
+    return draw
+
 def smoke_puffs(seed=10):
     rnd = random.Random(seed)
     puffs = [(rnd.uniform(-1, 1), rnd.uniform(0.2, 1), rnd.uniform(3, 7), rnd.uniform(0.6, 1)) for _ in range(16)]
@@ -516,6 +556,27 @@ def reticle(seed=19):
         fr.line(cx, cy - 3, cx, cy + 3, 0.62); fr.line(cx - 3, cy, cx + 3, cy, 0.62)
     return draw
 
+def beam(seed=40):
+    """A horizontal energy beam, looping: a white-hot core that pulses, a ragged sheath, flecks
+    torn off along it. Drawn stretched along x by the game (inst.sx)."""
+    rnd = random.Random(seed)
+    flecks = [(rnd.uniform(0, 1), rnd.uniform(-1, 1), rnd.uniform(0.4, 1)) for _ in range(60)]
+    def draw(fr, i, n):
+        t = i / n
+        cy = fr.h / 2
+        for xx in range(fr.w):
+            wob = math.sin(xx * 0.21 + t * math.tau * 2) * 1.2 + math.sin(xx * 0.07 - t * math.tau) * 0.8
+            half = fr.h * 0.22 + wob + 1.5 * math.sin(t * math.tau * 3)
+            for k in range(-int(half) - 2, int(half) + 3):
+                d = abs(k) / max(1, half)
+                if d <= 1.25:
+                    fr.px(xx, cy + k, max(0, 1.05 - d * 0.85), 1 if d <= 1 else 0.5)
+        for (u, v, life) in flecks:
+            x = ((u + t * 0.9) % 1) * fr.w
+            y = cy + v * fr.h * (0.25 + 0.2 * ((u * 7 + t) % 1))
+            fr.px(x, y, 0.6 * life, life)
+    return draw
+
 # ---------------------------------------------------------------------------
 if __name__ == '__main__':
     bake('spark_gold', 72, 72, 14, spark_burst(1), 'gold')
@@ -552,6 +613,12 @@ if __name__ == '__main__':
     bake('gravity_well', 96, 72, 20, gravity_well(), 'violet', fps=18, loop=True)
     bake('impact_ring', 64, 64, 10, impact_ring(), 'silver', fps=26)
     bake('impact_ring_gold', 64, 64, 10, impact_ring(2), 'gold', fps=26)
+    # Act II: the Ancient Guardian (water, the red core)
+    bake('wave_cyan', 70, 110, 8, crescent_wave(14), 'cyan', fps=18, loop=True, glow=1.2)
+    bake('beam_crimson', 120, 40, 8, beam(), 'crimson', fps=20, loop=True, glow=1.8, glow_r=4)
+    bake('well_crimson', 96, 72, 20, gravity_well(23), 'crimson', fps=18, loop=True)
+    bake('shockwave_cyan', 180, 70, 14, shockwave(7), 'cyan')
+    bake('splash_cyan', 140, 120, 16, water_splash(12), 'cyan', fps=22, glow=0.5, glow_r=3)
     # ambience: a tumbling crimson leaf (8 frames, 8x8) and a falling-water streak tile
     leaf = np.zeros((8, 64, 4), np.uint8)
     pal = [(255, 120, 160), (226, 60, 110), (160, 30, 80), (90, 20, 60)]
