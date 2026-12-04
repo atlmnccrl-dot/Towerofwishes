@@ -1,0 +1,32 @@
+{
+ "guardian_idle": {
+  "w": 835,
+  "h": 425,
+  "frames": 8,
+  "pad": 12
+ },
+ "ronan_b_idle": {
+  "w": 288,
+  "h": 218,
+  "frames": 8,
+  "pad": 12
+ },
+ "lys_b_idle": {
+  "w": 106,
+  "h": 147,
+  "frames": 8,
+  "pad": 12
+ },
+ "baird_b_idle": {
+  "w": 94,
+  "h": 123,
+  "frames": 8,
+  "pad": 12
+ },
+ "selene_idle": {
+  "w": 125,
+  "h": 185,
+  "frames": 8,
+  "pad": 12
+ }
+}
