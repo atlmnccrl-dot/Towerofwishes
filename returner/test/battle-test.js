@@ -66,3 +66,20 @@ for (const wins of [1, 2]) {
     if (to) process.exitCode = 1;
   }
 }
+
+// Act III: the Archivist, with the party after one Varric and one Guardian win (trees spent in order)
+function actThreeParty() {
+  const p = P.fresh();
+  P.grant(p, 'varric', []); P.join(p, 'selene'); P.grant(p, 'guardian', [], P.members(p));
+  for (const id of P.members(p)) for (const br of [0, 1, 0, 1, 0, 1]) { const n = P.TREES[id][br].nodes.find(n => !p.heroes[id].nodes.includes(n.id)); if (n) P.learn(p, id, n.id); }
+  return { boss: 'archivist', partyIds: P.FIGHTS.archivist.party, party: P.partyStats(p), lv: p.heroes.ronan.lv };
+}
+{
+  const o = actThreeParty();
+  for (const skill of [0, 0.35, 0.6, 0.85]) {
+    let w = 0, t = 0, to = 0, p2 = 0;
+    for (let i = 1; i <= runs; i++) { const r = play(i, skill, 'player', o); w += r.win; t += r.turns; to += r.timeout; p2 += r.phase2 ? 1 : 0; }
+    console.log(`archivist Lv ${o.lv} defence=${skill.toFixed(2)}  win ${(100 * w / runs).toFixed(0).padStart(3)}%  avg turns ${(t / runs).toFixed(1)}  reached phase 2 ${(100 * p2 / runs).toFixed(0)}%  timeouts ${to}`);
+    if (to) process.exitCode = 1;
+  }
+}

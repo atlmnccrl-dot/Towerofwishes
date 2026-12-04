@@ -131,11 +131,28 @@
     halo_fall:   { name: 'Halo Fall', boss: 'guardian', phase: 2, spread: true, hits: [{ pow: 0.8, parry: true, dodge: true }, { pow: 0.8, parry: true, dodge: true }, { pow: 0.8, parry: true, dodge: true }],
                    rhythm: [1000, 600, 1200], tell: 'Stone rings fall out of rhythm.' },
   });
+  // ---- the Archivist (Act III, approved 2026-12-04): quill, chains, pages; in phase two the book in
+  // its chest opens and unwrites a hero (that hero's skills and techniques are sealed) -------------
+  Object.assign(MOVES, {
+    quill_strike: { name: 'Quill Strike', boss: 'archivist', hits: [{ pow: 0.8, parry: true, dodge: true }, { pow: 0.95, parry: true, dodge: true }], rhythm: [700, 520],
+                    tell: 'The quill comes down twice. Parry the nib.' },
+    chain_lash:   { name: 'Chain Lash', boss: 'archivist', aoe: true, hits: [{ pow: 0.75, parry: true, dodge: true }],
+                    tell: 'Chains whip across the floor at all of you.' },
+    page_storm:   { name: 'Page Storm', boss: 'archivist', spread: true, hits: [{ pow: 0.55, parry: true, dodge: true }, { pow: 0.55, parry: true, dodge: true }, { pow: 0.55, parry: true, dodge: true }],
+                    rhythm: [800, 500, 900], tell: 'Torn pages fly like blades, out of rhythm.' },
+    ink_well:     { name: 'Ink Tide', boss: 'archivist', charge: true, releases: 'ink_tide', hits: [],
+                    tell: 'It dips the quill into the dark. Break it or sever the charge.' },
+    ink_tide:     { name: 'Ink Tide', boss: 'archivist', aoe: true, unblockable: true, hits: [{ pow: 1.8, parry: false, dodge: true, narrow: true }],
+                    tell: 'A wave of ink crosses the Archive.' },
+    unwrite:      { name: 'Unwrite', boss: 'archivist', phase: 2, seal: 2, hits: [{ pow: 0.65, parry: false, dodge: true, late: true }],
+                    tell: 'The book in its chest opens. Dodge late, or lose your skills.' },
+  });
   MOVES.skybreak_charge.releases = 'skybreak'; MOVES.king_returns_tell.releases = 'king_returns';
 
   const VARRIC = { name: 'Varric', title: 'The Returner', title2: 'The Unreturned King', lv: 30, hp: 6400, atk: 64, mag: 60, def: 28, spd: 9.6, brkMax: 100 };
   const GUARDIAN = { name: 'Ancient Guardian Ω', title: 'Ancient Guardian Ω', title2: 'Ancient Guardian Ω', lv: 32, hp: 13000, atk: 96, mag: 50, def: 36, spd: 8.4, brkMax: 140 };
-  const BOSSES = { varric: VARRIC, guardian: GUARDIAN };
+  const ARCHIVIST = { name: 'The Archivist', title: 'The Archivist', title2: 'The Archivist', lv: 36, hp: 17000, atk: 138, mag: 70, def: 40, spd: 9.4, brkMax: 150 };
+  const BOSSES = { varric: VARRIC, guardian: GUARDIAN, archivist: ARCHIVIST };
   const bossOf = s => s.actors[s.boss];
 
   // ---- state ----------------------------------------------------------------
@@ -157,13 +174,13 @@
       const p = Object.assign({}, PARTY[id], opts.party && opts.party[id]);
       s.actors[id] = { id, side: 'party', name: p.name, lv: p.lv, hp: p.hp, maxHp: p.hp, sp: Math.min(p.sp, p.maxSp), maxSp: p.maxSp,
         atk: p.atk, mag: p.mag, def: p.def, spd: p.spd, pips: p.pips, maxPips: 3, ct: 0, guard: false, barrier: 0,
-        intercept: false, bulwark: false, moonstep: false, ko: false, brkMul: p.brkMul || 1 };
+        intercept: false, bulwark: false, moonstep: false, sealed: 0, ko: false, brkMul: p.brkMul || 1 };
     }
     if (opts.items) for (const k in s.items) if (opts.items[k] != null) s.items[k] = opts.items[k];
     const D = BOSSES[boss];
     s.actors[boss] = { id: boss, side: 'enemy', name: D.name, lv: D.lv, hp: D.hp, maxHp: D.hp, atk: D.atk,
       mag: D.mag, def: D.def, spd: D.spd, brk: 0, brkMax: D.brkMax, ct: 0, broken: 0, stance: null,
-      charge: null, weaken: 0, mark: 0, blades: 0, halo: false, ko: false, lastMoves: [] };
+      charge: null, weaken: 0, mark: 0, blades: 0, halo: false, book: false, ko: false, lastMoves: [] };
     if (owner === 'player') s.actors.ronan.atk += 8;  // Skybreaker in Ronan's hands
     // opening order: the party in its order, then the boss (as in the reference timelines)
     party.forEach((id, i) => { s.actors[id].ct = i * 2; });
@@ -211,7 +228,7 @@
   }
 
   function beginTurn(s, a) {
-    if (a.side === 'party') { a.guard = false; a.intercept = false; a.moonstep = false; }
+    if (a.side === 'party') { a.guard = false; a.intercept = false; a.moonstep = false; a.sealedNow = a.sealed > 0; a.sealed = Math.max(0, a.sealed - 1); }
     if (a.side === 'enemy' && a.broken > 0) { a.broken = 0; a.brk = 0; }
   }
 
@@ -254,9 +271,11 @@
     if (act.combo) {
       const lead = s.actors[act.owner], part = s.actors[act.partner];
       if (lead.ko || part.ko) return 'Partner is down';
+      if (lead.sealedNow || part.sealedNow || lead.sealed || part.sealed) return 'Unwritten';
       if (lead.sp < act.sp || part.sp < act.partnerSp) return 'Not enough SP';
       return true;
     }
+    if (a.sealedNow && (act.menu === 'skills' || act.menu === 'techniques')) return 'Unwritten';
     if (act.sp && a.sp < act.sp) return 'Not enough SP';
     if (act.pipCost && a.pips < act.pipCost) return 'Needs ' + act.pipCost + ' ' + PARTY[id].pipName;
     if (key === 'echo_burial' && s.echoBest.dmg <= 0) return 'Nothing buried yet';
@@ -375,7 +394,9 @@
     if (move.stance) v.stance = move.stance;
     const pick = () => targets[Math.floor(s.rand() * targets.length)];
     // single-target moves favour whoever hurt him last or is weakest
-    const focus = targets.slice().sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[s.rand() < 0.5 ? 0 : Math.floor(s.rand() * targets.length)];
+    let focus = targets.slice().sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[s.rand() < 0.5 ? 0 : Math.floor(s.rand() * targets.length)];
+    if (move.seal) { const open = targets.filter(t => !t.sealed); const pool = open.length ? open : targets;
+      focus = pool.slice().sort((a, b) => (b.pips - a.pips) || (b.hp - a.hp))[0]; }
     for (let i = 0; i < move.hits.length; i++) {
       const h = move.hits[i];
       const group = move.aoe ? targets : [move.spread ? pick() : focus];
@@ -429,7 +450,20 @@
     const t = [['halo_fall', 3.2], ['claw_sweep', 2.4], ['ruin_slam', 2.6], ['undertow', 1.4]];
     return weighted(s, t.filter(([k]) => k !== last));
   }
-  const CHOOSE = { varric: [choosePhase1, choosePhase2], guardian: [guardianPhase1, guardianPhase2] };
+  // the Archivist: quill and chains, the ink charge; once the book opens, Unwrite on a strong hero
+  function archivistPhase1(s) {
+    const v = bossOf(s), last = v.lastMoves[0];
+    if (s.turn >= 5 && !v.lastMoves.slice(0, 3).some(k => k === 'ink_well' || k === 'ink_tide') && s.rand() < 0.4) return 'ink_well';
+    return weighted(s, [['quill_strike', 3], ['chain_lash', 2.6], ['page_storm', 2.2]].filter(([k]) => k !== last));
+  }
+  function archivistPhase2(s) {
+    const v = bossOf(s), last = v.lastMoves[0];
+    const unsealed = alive(s, 'party').filter(p => !p.sealed);
+    if (last !== 'unwrite' && unsealed.length && s.rand() < 0.38) return 'unwrite';
+    if (!v.lastMoves.slice(0, 3).some(k => k === 'ink_well' || k === 'ink_tide') && s.rand() < 0.3) return 'ink_well';
+    return weighted(s, [['quill_strike', 3], ['chain_lash', 2.4], ['page_storm', 2.8]].filter(([k]) => k !== last));
+  }
+  const CHOOSE = { varric: [choosePhase1, choosePhase2], guardian: [guardianPhase1, guardianPhase2], archivist: [archivistPhase1, archivistPhase2] };
 
   /* defence: 'none' | 'dodge' | 'parry'. Returns what happened, for the presentation. */
   function applyEnemyHit(s, plan, hi, defence) {
@@ -444,13 +478,14 @@
       return res; }
     if (defence === 'dodge' && h.dodge) { res.result = 'dodge'; return res; }
     if (plan.move.undertow) { t.ct += plan.move.undertow; res.undertow = true; }
+    if (plan.move.seal) { t.sealed = plan.move.seal; res.sealed = true; }
     let d = h.dmg;
     if (t.guard) d = Math.round(d * 0.5);
     if (t.bulwark) { d = Math.round(d * 0.6); res.counter = true; }
     if (t.barrier > 0) { const ab = Math.min(t.barrier, d); t.barrier -= ab; d -= ab; res.absorbed = ab; }
     t.hp = Math.max(0, t.hp - d);
     res.dmg = d;
-    if (t.hp === 0) { t.ko = true; res.ko = true; t.pips = 0; t.barrier = 0; }
+    if (t.hp === 0) { t.ko = true; res.ko = true; t.pips = 0; t.barrier = 0; t.sealed = 0; }
     // what Lys can bury
     if (d + res.absorbed > s.echoBest.dmg) s.echoBest = { dmg: d + res.absorbed, move: plan.key };
     if (d + res.absorbed >= 50) { const lys = s.actors.lys; if (!lys.ko) lys.pips = Math.min(3, lys.pips + 1); }
@@ -477,6 +512,7 @@
     s.phase = 2; s.flags.phase2Started = true;
     v.brk = 0; v.broken = 0; v.stance = null; v.charge = null;
     if (s.boss === 'guardian') { v.halo = true; v.spd = 9.6; v.atk += 7; }   // the halo relights
+    else if (s.boss === 'archivist') { v.book = true; v.spd = 10.4; v.atk += 6; }   // the book in its chest opens
     else { v.blades = 3; v.spd = 11.2; v.atk += 6; }
     v.ct = -1;  // he moves first
   }
@@ -519,7 +555,7 @@
     return { key: 'defend' };
   }
 
-  const api = { rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, GUARDIAN, BOSSES, bossOf, create, nextActor, preview, beginTurn, endTurn, available, canUse,
+  const api = { rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, GUARDIAN, ARCHIVIST, BOSSES, bossOf, create, nextActor, preview, beginTurn, endTurn, available, canUse,
     planPlayer, applyPlayerHit, finishPlayerAction, useItem, planEnemy, applyEnemyHit, finishEnemyAction, counterHit,
     enterPhase2, autoChoice, alive };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Battle = api;

@@ -11,6 +11,7 @@
   const FIGHTS = {
     varric:   { boss: 'varric',   party: ['ronan', 'lys', 'baird'] },
     guardian: { boss: 'guardian', party: ['ronan', 'lys', 'baird', 'selene'], joins: ['selene'] },
+    archivist:{ boss: 'archivist', party: ['ronan', 'lys', 'baird', 'selene'], joins: ['selene'] },
   };
 
   // experience needed to go from lv to lv + 1
@@ -103,7 +104,7 @@
   }
 
   // rewards for a fight; fallen heroes learn half as much
-  const REWARDS = { varric: { xp: 900, gold: 600 }, guardian: { xp: 1400, gold: 900 } };
+  const REWARDS = { varric: { xp: 900, gold: 600 }, guardian: { xp: 1400, gold: 900 }, archivist: { xp: 2000, gold: 1300 } };
   function grant(p, fightId, koIds, ids) {
     const r = REWARDS[fightId] || { xp: 300, gold: 150 };
     const out = { xp: r.xp, gold: r.gold, levels: {} };
