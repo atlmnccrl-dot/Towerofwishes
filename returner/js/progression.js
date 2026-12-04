@@ -5,7 +5,13 @@
   'use strict';
   const B = root.Battle || (typeof require !== 'undefined' ? require('./battle.js') : null);
   const BASE_LV = 12;
-  const HEROES = ['ronan', 'lys', 'baird'];
+  const HEROES = ['ronan', 'lys', 'baird', 'selene'];
+  const STARTERS = ['ronan', 'lys', 'baird'];
+  // the fights of the approved outline: who you face, who fights, who joins first
+  const FIGHTS = {
+    varric:   { boss: 'varric',   party: ['ronan', 'lys', 'baird'] },
+    guardian: { boss: 'guardian', party: ['ronan', 'lys', 'baird', 'selene'], joins: ['selene'] },
+  };
 
   // experience needed to go from lv to lv + 1
   function xpToNext(lv) { return 200 + 100 * (lv - BASE_LV); }
@@ -25,6 +31,10 @@
       { branch: 'Bulwark', nodes: [{ id: 'b_def', label: 'Defence +10%', def: 0.10 }, { id: 'b_hp1', label: 'Health +10%', hp: 0.10 }, { id: 'b_hp2', label: 'Health +10%', hp: 0.10 }] },
       { branch: 'Breaker', nodes: [{ id: 'b_atk', label: 'Attack +6%', atk: 0.06 }, { id: 'b_brk', label: 'Break power +20%', brk: 0.20 }, { id: 'b_def2', label: 'Defence +8%', def: 0.08 }] },
     ],
+    selene: [
+      { branch: 'Moon', nodes: [{ id: 's_atk1', label: 'Attack +6%', atk: 0.06 }, { id: 's_atk2', label: 'Attack +6%', atk: 0.06 }, { id: 's_brk', label: 'Break power +15%', brk: 0.15 }] },
+      { branch: 'Step', nodes: [{ id: 's_spd', label: 'Speed +0.6', spd: 0.6 }, { id: 's_hp', label: 'Health +8%', hp: 0.08 }, { id: 's_sp', label: 'Max SP +15', sp: 15 }] },
+    ],
   };
 
   // the Merchant's prices (items from the fight's own list)
@@ -33,7 +43,7 @@
   function fresh() {
     const heroes = {};
     for (const id of HEROES) heroes[id] = { lv: BASE_LV, xp: 0, points: 0, nodes: [] };
-    return { heroes, gold: 0, items: { tonic: 3, ether: 2, phoenix: 1 }, cleared: {} };
+    return { heroes, joined: STARTERS.slice(), gold: 0, items: { tonic: 3, ether: 2, phoenix: 1 }, cleared: {} };
   }
   // fill in anything missing from an older save
   function normalize(p) {
@@ -41,6 +51,8 @@
     if (!p || typeof p !== 'object') return f;
     p.heroes = p.heroes || {};
     for (const id of HEROES) p.heroes[id] = Object.assign({}, f.heroes[id], p.heroes[id]);
+    p.joined = Array.isArray(p.joined) ? p.joined.filter(id => HEROES.includes(id)) : STARTERS.slice();
+    for (const id of STARTERS) if (!p.joined.includes(id)) p.joined.unshift(id);
     p.gold = p.gold | 0; p.items = Object.assign({}, f.items, p.items); p.cleared = p.cleared || {};
     return p;
   }
@@ -81,14 +93,22 @@
     };
   }
   function partyStats(p) { const o = {}; for (const id of HEROES) o[id] = heroStats(p, id); return o; }
+  const members = p => HEROES.filter(id => p.joined.includes(id));
+  // a hero who joins mid-journey arrives at the party's level, with that level's skill points to spend
+  function join(p, id) {
+    if (p.joined.includes(id)) return false;
+    const cur = members(p), lv = Math.round(cur.reduce((n, k) => n + p.heroes[k].lv, 0) / cur.length);
+    p.heroes[id] = { lv, xp: 0, points: lv - BASE_LV, nodes: [] };
+    p.joined.push(id); return true;
+  }
 
   // rewards for a fight; fallen heroes learn half as much
-  const REWARDS = { varric: { xp: 900, gold: 600 } };
-  function grant(p, fightId, koIds) {
+  const REWARDS = { varric: { xp: 900, gold: 600 }, guardian: { xp: 1400, gold: 900 } };
+  function grant(p, fightId, koIds, ids) {
     const r = REWARDS[fightId] || { xp: 300, gold: 150 };
     const out = { xp: r.xp, gold: r.gold, levels: {} };
     p.gold += r.gold;
-    for (const id of HEROES) {
+    for (const id of ids || members(p)) {
       const h = p.heroes[id];
       h.xp += (koIds || []).includes(id) ? Math.round(r.xp / 2) : r.xp;
       const lv0 = h.lv;
@@ -105,6 +125,6 @@
     p.gold -= cost; p.items[item] = (p.items[item] || 0) + n; return true;
   }
 
-  const api = { BASE_LV, HEROES, TREES, SHOP, REWARDS, xpToNext, fresh, normalize, canLearn, learn, heroStats, partyStats, grant, buy, findNode };
+  const api = { BASE_LV, HEROES, STARTERS, FIGHTS, members, join, TREES, SHOP, REWARDS, xpToNext, fresh, normalize, canLearn, learn, heroStats, partyStats, grant, buy, findNode };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Prog = api;
 })(typeof window !== 'undefined' ? window : globalThis);

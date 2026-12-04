@@ -3,8 +3,8 @@
 const B = require('../js/battle.js');
 const runs = +process.argv[2] || 200;
 
-function play(seed, skill, owner) {
-  const s = B.create({ seed, skybreakerOwner: owner });
+function play(seed, skill, owner, opts) {
+  const s = B.create(Object.assign({ seed, skybreakerOwner: owner }, opts));
   const r = B.rng(seed * 7 + 1);
   let guard = 0, phase2At = null;
   while (!s.over && guard++ < 600) {
@@ -43,6 +43,26 @@ for (const owner of ['varric', 'player']) {
     let w = 0, t = 0, to = 0, p2 = 0;
     for (let i = 1; i <= runs; i++) { const r = play(i, skill, owner); w += r.win; t += r.turns; to += r.timeout; p2 += r.phase2 ? 1 : 0; }
     console.log(`owner=${owner.padEnd(6)} defence=${skill.toFixed(2)}  win ${(100 * w / runs).toFixed(0).padStart(3)}%  avg turns ${(t / runs).toFixed(1)}  reached phase 2 ${(100 * p2 / runs).toFixed(0)}%  timeouts ${to}`);
+    if (to) process.exitCode = 1;
+  }
+}
+
+// Act II: the Ancient Guardian, with the party as it stands after one Varric win (points spent
+// down each tree in order) and Selene joined at their level
+const P = require('../js/progression.js');
+function actTwoParty(wins) {
+  const p = P.fresh();
+  for (let i = 0; i < wins; i++) P.grant(p, 'varric', []);
+  P.join(p, 'selene');
+  for (const id of P.members(p)) for (const br of [0, 1, 0, 1, 0, 1]) { const n = P.TREES[id][br].nodes.find(n => !p.heroes[id].nodes.includes(n.id)); if (n) P.learn(p, id, n.id); }
+  return { boss: 'guardian', partyIds: P.FIGHTS.guardian.party, party: P.partyStats(p), lv: p.heroes.ronan.lv };
+}
+for (const wins of [1, 2]) {
+  const o = actTwoParty(wins);
+  for (const skill of [0, 0.35, 0.6, 0.85]) {
+    let w = 0, t = 0, to = 0, p2 = 0;
+    for (let i = 1; i <= runs; i++) { const r = play(i, skill, 'player', o); w += r.win; t += r.turns; to += r.timeout; p2 += r.phase2 ? 1 : 0; }
+    console.log(`guardian Lv ${o.lv} defence=${skill.toFixed(2)}  win ${(100 * w / runs).toFixed(0).padStart(3)}%  avg turns ${(t / runs).toFixed(1)}  reached phase 2 ${(100 * p2 / runs).toFixed(0)}%  timeouts ${to}`);
     if (to) process.exitCode = 1;
   }
 }
