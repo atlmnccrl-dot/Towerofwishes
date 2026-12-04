@@ -120,11 +120,13 @@
       lastPlayerPhys: false, echoBest: { dmg: 0, move: null }, flags: { ultUsed: false, phase2Started: false },
     };
     for (const id of ['ronan', 'lys', 'baird']) {
-      const p = PARTY[id];
-      s.actors[id] = { id, side: 'party', name: p.name, lv: p.lv, hp: p.hp, maxHp: p.hp, sp: p.sp, maxSp: p.maxSp,
+      // opts.party (from progression: levels and skill tree) overrides the reference values
+      const p = Object.assign({}, PARTY[id], opts.party && opts.party[id]);
+      s.actors[id] = { id, side: 'party', name: p.name, lv: p.lv, hp: p.hp, maxHp: p.hp, sp: Math.min(p.sp, p.maxSp), maxSp: p.maxSp,
         atk: p.atk, mag: p.mag, def: p.def, spd: p.spd, pips: p.pips, maxPips: 3, ct: 0, guard: false, barrier: 0,
-        intercept: false, bulwark: false, ko: false };
+        intercept: false, bulwark: false, ko: false, brkMul: p.brkMul || 1 };
     }
+    if (opts.items) for (const k in s.items) if (opts.items[k] != null) s.items[k] = opts.items[k];
     s.actors.varric = { id: 'varric', side: 'enemy', name: VARRIC.name, lv: VARRIC.lv, hp: VARRIC.hp, maxHp: VARRIC.hp, atk: VARRIC.atk,
       mag: VARRIC.mag, def: VARRIC.def, spd: VARRIC.spd, brk: 0, brkMax: VARRIC.brkMax, ct: 0, broken: 0, stance: null,
       charge: null, weaken: 0, blades: 0, ko: false, lastMoves: [] };
@@ -254,6 +256,7 @@
     const v = s.actors.varric, h = plan.hits[i];
     let brk = h.brk || 0;
     if (v.blades > 0 && !plan.act.severs) brk *= 0.5;
+    brk *= (s.actors[plan.actor] && s.actors[plan.actor].brkMul) || 1;   // skill-tree Break power
     v.hp = Math.max(0, v.hp - h.dmg);
     const wasBroken = v.broken > 0;
     if (!wasBroken) v.brk = Math.min(v.brkMax, v.brk + brk);

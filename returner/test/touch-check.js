@@ -33,15 +33,21 @@ const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (
     const r = E.cv.getBoundingClientRect();
     return { x: r.left + (gx + E.OX) / E.VW * r.width, y: r.top + gy / E.H * r.height };
   }, [gx, gy]);
-  const rowCentre = (i) => page.evaluate((i) => { const L = HUD.menuLayout(); return [L.x + L.w / 2, L.rows[i] + HUD.LG.rowH / 2]; }, i);
+  const rowCentre = (i) => page.evaluate((i) => { const L = HUD.menuLayout(); return [L.x + L.w / 2, L.rows[i] + L.rh / 2]; }, i);
+  // pick a row like a player: one tap if it is already highlighted, two otherwise
+  const choose = async (i) => { if (await page.evaluate(() => HUD.menu.sel) !== i) await tapRow(i); await tapRow(i); };
   const tapRow = async (i) => { const [gx, gy] = await rowCentre(i); const p = await toPage(gx, gy); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(250); };
   const rowCss = await page.evaluate(() => HUD.LG.rowH * E.viewScale);
   check(rowCss >= 30, 'menu rows are ' + rowCss.toFixed(1) + ' css px tall');
 
-  await tapRow(0); await tapRow(0);                 // title: Begin
+  await choose(0);                                  // title: Begin
+  await page.waitForFunction(() => G.screen === 'journey', null, { timeout: 5000 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: out + '/00-journey.png' });
+  await choose(0);                                  // journey: Act I
   await page.waitForFunction(() => G.screen === 'merchant', null, { timeout: 5000 });
   await page.waitForTimeout(500);
-  await tapRow(0); await tapRow(0);                 // merchant: Leave it
+  await choose(0);                                  // merchant: Leave it
   await page.waitForFunction(() => G.screen !== 'merchant', null, { timeout: 8000 });
   check(true, 'merchant choice tapped');
   // tap through the intro

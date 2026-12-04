@@ -64,10 +64,15 @@
   // ---- large interface (phones): a column of big buttons on the right edge --------------------
   const LG = { rowH: 78, w: 430, pad: 20 };
   U.LG = LG;
+  // the big list is used on phones for every menu, and everywhere for the journey screens
+  // ('list' mode: any number of rows, wider); f shrinks it on large screens
+  U.bigMenu = () => E.large || U.menu.mode === 'list';
   function menuLayout() {
-    const n = U.menu.items.length, h = n * LG.rowH + LG.pad * 2;
-    const x = W + E.OX - 16 - LG.w, y = H - 14 - h;
-    return { x, y, w: LG.w, h, rows: U.menu.items.map((_, i) => y + LG.pad + i * LG.rowH) };
+    const f = E.large ? 1 : 0.74, list = U.menu.mode === 'list';
+    const n = U.menu.items.length, rh = Math.round(LG.rowH * f), pad = Math.round(LG.pad * f);
+    const w = Math.round((list ? 600 : LG.w) * f), h = n * rh + pad * 2;
+    const x = W + E.OX - 16 - w, y = H - 14 - h;
+    return { x, y, w, h, f, rh, rows: U.menu.items.map((_, i) => y + pad + i * rh) };
   }
   U.menuLayout = menuLayout;
 
@@ -186,25 +191,25 @@
 
   function drawMenuLarge(ctx) {
     const k = U.show.menu; if (k <= 0.01) return;
-    const L = menuLayout(), items = U.menu.items, sub = U.menu.mode !== 'root', rh = LG.rowH;
+    const L = menuLayout(), items = U.menu.items, sub = U.menu.mode !== 'root', rh = L.rh, f = L.f;
     ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.3); ctx.translate((1 - k) * 480, 0);
     nine(ctx, img('menu_panel'), L.x, L.y, L.w, L.h, 18, 2);
     for (let i = 0; i < items.length; i++) {
       const it = items[i], y = L.rows[i], on = i === U.menu.sel, cy = y + rh / 2;
       if (on) {
-        hbar(ctx, img('menu_highlight'), L.x + 14, y + 5, L.w - 28, rh - 10);
+        hbar(ctx, img('menu_highlight'), L.x + 14 * f, y + 5 * f, L.w - 28 * f, rh - 10 * f);
         const bob = Math.sin(E.realT / 180) * 4, ar = img('menu_arrow');
-        if (ar) ctx.drawImage(ar, L.x - 44 + bob, cy - 23, 57, 45);
+        if (ar) ctx.drawImage(ar, L.x - 44 * f + bob, cy - 23 * f, 57 * f, 45 * f);
       } else if (i < items.length - 1 && !(i + 1 === U.menu.sel)) {
-        ctx.fillStyle = 'rgba(200,180,220,0.13)'; ctx.fillRect(L.x + 34, y + rh - 1, L.w - 68, 2);
+        ctx.fillStyle = 'rgba(200,180,220,0.13)'; ctx.fillRect(L.x + 34 * f, y + rh - 1, L.w - 68 * f, 2);
       }
       const col = it.ok === false ? '#6f6680' : COL.text;
       if (!sub) {
-        const ic = img('icon_' + it.icon); if (ic) ctx.drawImage(ic, L.x + 40, cy - 24, 51, 48);
-        txt(ctx, it.label, L.x + 112, cy + 1, 36, col, { weight: 600 });
+        const ic = img('icon_' + it.icon); if (ic) ctx.drawImage(ic, L.x + 40 * f, cy - 24 * f, 51 * f, 48 * f);
+        txt(ctx, it.label, L.x + 112 * f, cy + 1, 36 * f, col, { weight: 600 });
       } else {
-        txt(ctx, it.label, L.x + 40, cy + 1, it.label.length > 18 ? 27 : 31, col, { weight: 600 });
-        if (it.cost) txt(ctx, it.cost, L.x + L.w - 34, cy + 1, 25, it.ok === false ? '#6f6680' : (it.costCol || COL.cyan), { align: 'right', weight: 600 });
+        txt(ctx, it.label, L.x + 40 * f, cy + 1, (it.label.length > 22 ? 26 : it.label.length > 18 ? 28 : 31) * f, col, { weight: 600 });
+        if (it.cost) txt(ctx, it.cost, L.x + L.w - 46 * f, cy + 1, 25 * f, it.ok === false && !it.costCol ? '#6f6680' : (it.costCol || COL.cyan), { align: 'right', weight: 600 });
       }
     }
     ctx.restore();
@@ -425,22 +430,22 @@
     const L = -E.OX, R = E.OX;
     ctx.save(); ctx.translate(L, 0); drawBoss(ctx, st);
     ctx.save(); if (E.large) { const cs = cardScale(); ctx.translate(0, CARD_Y0); ctx.scale(cs, cs); ctx.translate(0, -CARD_Y0); } drawCards(ctx, st); ctx.restore();
-    if (!E.large) drawMenu(ctx); ctx.restore();
+    if (!U.bigMenu()) drawMenu(ctx); ctx.restore();
     ctx.save(); ctx.translate(R, 0); drawTurn(ctx, st); drawContext(ctx); ctx.restore();
     // the info panel sits right of centre; with the large menu it keeps clear of the button column
     const ix = E.large ? Math.min(Math.round(R * 0.5), W + E.OX - 16 - LG.w - 16 - 1336) : Math.round(R * 0.5);
     ctx.save(); ctx.translate(ix, 0); drawInfo(ctx, st); ctx.restore();
-    if (E.large) drawMenuLarge(ctx);
+    if (U.bigMenu()) drawMenuLarge(ctx);
     drawDefense(ctx);
   };
 
   // hit testing (canvas coords)
   U.hitMenu = function (p) {
     if (U.show.menu < 0.9) return -1;
-    if (E.large) {
+    if (U.bigMenu()) {
       const L = menuLayout();
       if (p.x < L.x - 30 || p.x > L.x + L.w + 20) return -1;
-      for (let i = 0; i < L.rows.length; i++) if (p.y >= L.rows[i] - (i === 0 ? 20 : 0) && p.y < L.rows[i] + LG.rowH + (i === L.rows.length - 1 ? 20 : 0)) return i;
+      for (let i = 0; i < L.rows.length; i++) if (p.y >= L.rows[i] - (i === 0 ? 20 : 0) && p.y < L.rows[i] + L.rh + (i === L.rows.length - 1 ? 20 : 0)) return i;
       return -1;
     }
     p = { x: p.x + E.OX, y: p.y };            // the menu is drawn E.OX further left

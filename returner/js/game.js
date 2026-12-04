@@ -16,6 +16,9 @@
     ctxTimer: 0,
   };
   M.bind(G);
+  const P = root.Prog, J = root.Journey;
+  G.save.prog = P.normalize(G.save.prog);
+  G.store = () => store(SAVE_KEY, G.save);
 
   G.applySettings = function () {
     S.settings.flashes = G.settings.flashes; S.settings.shake = G.settings.shake;
@@ -98,10 +101,13 @@
   }
 
   // ---- battle -----------------------------------------------------------------------------------
-  G.startBattle = async function () {
+  G.startBattle = async function (actId) {
+    G.fightId = actId || 'varric';
     const owner = G.save.skybreakerOwner || await merchant();
     G.save.skybreakerOwner = owner; store(SAVE_KEY, G.save);
-    G.st = B.create({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner });
+    // the party fights with its levels, skill trees and the items it carries
+    const prog = G.save.prog;
+    G.st = B.create({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner, party: P.partyStats(prog), items: prog.items });
     setupActors();
     G.screen = 'battle';
     U.show.menu = 0; U.show.info = 0; U.show.defense = 0; U.setContext(null);
@@ -172,8 +178,16 @@
     if (st.over === 'win') {
       const card = await C.victory(G);
       if (st.skybreakerOwner === 'varric') G.save.skybreakerOwner = 'player';
-      G.save.wins++; store(SAVE_KEY, G.save);
+      G.save.wins++;
+      // rewards: experience, levels, gold; the items used are spent
+      const prog = G.save.prog;
+      const r = P.grant(prog, G.fightId || 'varric', ['ronan', 'lys', 'baird'].filter(id => st.actors[id].ko));
+      prog.items = Object.assign({}, st.items);
+      store(SAVE_KEY, G.save);
+      const lines = Object.entries(r.levels).map(([id, [a, b]]) => B.PARTY[id].name + ' reached Lv ' + b + '!');
+      if (!lines.length) lines.push('Experience shared by the party.');
       endMenu(card, true);
+      G.setContext({ icon: 'items', title: 'Rewards', sub: '+' + r.xp + ' XP   ·   +' + r.gold + ' gold', lines: lines.slice(0, 3), lineColor: '#ffd27a' });
     } else {
       const card = await C.defeat(G);
       endMenu(card, false);
@@ -182,7 +196,7 @@
 
   function endMenu(card, won) {
     G.screen = 'end'; G.endCard = card;
-    U.setMenu([{ label: won ? 'Fight again' : 'Retry', icon: 'attack' }, { label: 'Title', icon: 'defend' }], 'root', 0);
+    U.setMenu([{ label: won ? 'Fight again' : 'Retry', icon: 'attack' }, { label: 'Journey', icon: 'techniques' }], 'root', won ? 1 : 0);
     E.tween(U.show, { menu: 1 }, 300, 'out');
     U.info = null;
   }
@@ -328,8 +342,8 @@
     if (G.settingsOpen) return;
     // the pause/settings button (top centre)
     const tb = topBtns(), inR = (b) => p.x >= b.x - 8 && p.x <= b.x + b.w + 8 && p.y <= b.y + b.h + 10;
-    if (type === 'down' && inR(tb.fs) && fsAvailable() && (G.screen === 'battle' || G.screen === 'title')) { toggleFullscreen(); return true; }
-    if (type === 'down' && inR(tb.pause) && (G.screen === 'battle' || G.screen === 'title')) { openSettings(); return true; }
+    if (type === 'down' && inR(tb.fs) && fsAvailable() && (G.screen === 'battle' || G.screen === 'title' || G.screen === 'journey')) { toggleFullscreen(); return true; }
+    if (type === 'down' && inR(tb.pause) && (G.screen === 'battle' || G.screen === 'title' || G.screen === 'journey')) { openSettings(); return true; }
     if (type === 'key' && (p === 'f' || p === 'F')) { toggleFullscreen(); return true; }
     if (type === 'key' && (p === 'p' || p === 'Escape') && G.screen === 'battle' && !U.show.menu) { openSettings(); return true; }
     if (G.screen === 'battle') {
@@ -340,6 +354,7 @@
       }
       if (type === 'down') { const d = U.hitDefense(p); if (d) { M.press(d); return true; } }
     }
+    if (G.screen === 'journey') return J.input(type, p);
     if (G.screen === 'title' || G.screen === 'merchant' || G.screen === 'end') return menuScreen(type, p);
   });
 
@@ -357,7 +372,7 @@
     E.audio.play('ui_ok', { vol: 0.6 });
     const label = U.menu.items[pick].label;
     if (G.screen === 'title') {
-      if (label === 'Begin') { E.tween(U.show, { menu: 0 }, 200); G.screen = 'battle-wait'; G.startBattle(); }
+      if (label === 'Begin') J.open(G, 'map');
       else if (label === 'Settings') openSettings();
     } else if (G.screen === 'merchant') {
       E.tween(U.show, { menu: 0 }, 200);
@@ -367,11 +382,12 @@
       if (G.endCard) C.drop(G.endCard);
       E.tween(U.show, { menu: 0 }, 200);
       U.setContext(null);
-      if (label === 'Title') toTitle(); else { G.screen = 'battle-wait'; G.startBattle(); }
+      if (label === 'Journey') J.open(G, 'map'); else { G.screen = 'battle-wait'; G.startBattle(G.fightId); }
     }
     return true;
   }
 
+  G.toTitle = () => toTitle();
   function toTitle() {
     G.screen = 'title'; G.st = null;
     setupTitleScene();
@@ -401,7 +417,7 @@
       ${opt('Intro', 'skipIntro', [[false, 'Always play'], [true, 'Skip if seen']])}
       ${opt('Music', 'music', [[0, 'Off'], [0.3, 'Low'], [0.55, 'Mid'], [0.8, 'High']])}
       ${opt('Sound', 'sfx', [[0, 'Off'], [0.5, 'Low'], [0.9, 'High']])}
-      <div class="row"><span>World state</span><div class="seg"><span class="note">Skybreaker: ${G.save.skybreakerOwner === 'player' ? 'yours' : G.save.skybreakerOwner === 'varric' ? 'Varric’s' : 'at the merchant'}</span><button id="resetWorld">Reset</button></div></div>
+      <div class="row"><span>Progress</span><div class="seg"><span class="note">Skybreaker: ${G.save.skybreakerOwner === 'player' ? 'yours' : G.save.skybreakerOwner === 'varric' ? 'Varric’s' : 'at the merchant'}</span><button id="resetWorld">Reset</button></div></div>
       <p class="keys">Menus: arrows + Enter, Esc back · Defence: J / Space parry, K / Shift dodge · P pause · F full screen</p>
       <p class="credits">Art: the author's own reference, cut and animated in tools/. Fonts: Chakra Petch, Pixelify Sans, Playfair Display, Cinzel (SIL OFL). Effects and sounds generated by tools/bake_fx.py and tools/make_sfx.py.</p>
       <div class="foot">${G.screen === 'battle' ? '<button id="restart">Restart fight</button><button id="quit">Title</button>' : ''}<button id="close">Close</button></div></div>`;
@@ -409,7 +425,7 @@
     el.onclick = ev => {
       const b = ev.target.closest('button'); if (!b) return;
       if (b.dataset.k) { G.settings[b.dataset.k] = JSON.parse(b.dataset.v); G.applySettings(); openSettings(); return; }
-      if (b.id === 'resetWorld') { G.save.skybreakerOwner = null; G.save.seenIntro = false; store(SAVE_KEY, G.save); openSettings(); return; }
+      if (b.id === 'resetWorld') { G.save.skybreakerOwner = null; G.save.seenIntro = false; G.save.prog = P.fresh(); store(SAVE_KEY, G.save); if (G.screen === 'journey') J.build(); openSettings(); return; }
       if (b.id === 'close') return closeSettings();
       if (b.id === 'restart' || b.id === 'quit') { closeSettings(); location.hash = b.id === 'restart' ? '#fight' : ''; location.reload(); }
     };
@@ -468,10 +484,11 @@
     S.draw(ctx, E.dt);
     if (G.screen === 'title') drawTitle(ctx);
     if (G.screen === 'merchant') drawMerchant(ctx);
+    if (G.screen === 'journey') J.draw(ctx);
     U.draw(ctx, G.st || G.titleSt);
     C.draw(ctx);
     // pause and full screen buttons (top centre), framed like the menu
-    if ((G.screen === 'battle' && !G.cine) || G.screen === 'title') {
+    if ((G.screen === 'battle' && !G.cine) || G.screen === 'title' || G.screen === 'journey') {
       const tb = topBtns(), s = tb.pause.h / 40;
       const frame = (b) => { ctx.globalAlpha = 0.85; U.nine(ctx, E.img.ui_menu_panel, b.x, b.y, b.w, b.h, 18, E.large ? 1 : 0.5); ctx.globalAlpha = 1; };
       ctx.save(); frame(tb.pause);

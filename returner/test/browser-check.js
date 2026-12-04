@@ -24,6 +24,10 @@ const srv = http.createServer((q, r) => {
   await page.waitForTimeout(800);
   await page.screenshot({ path: out + '/01-title.png' });
   await page.keyboard.press('Enter');
+  await page.waitForFunction(() => G.screen === 'journey', null, { timeout: 5000 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: out + '/01b-journey.png' });
+  await page.keyboard.press('Enter');   // Act I
   await page.waitForFunction(() => G.screen === 'merchant', null, { timeout: 5000 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: out + '/02-merchant.png' });
@@ -48,6 +52,19 @@ const srv = http.createServer((q, r) => {
   const st = await page.evaluate(() => ({ screen: G.screen, phase: G.st && G.st.phase, over: G.st && G.st.over, hp: G.st && G.st.actors.varric.hp, turn: G.st && G.st.turn }));
   await page.screenshot({ path: out + '/06-last.png' });
   console.log('state', JSON.stringify(st));
+  if (st.screen === 'end') {
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: out + '/07-end.png' });
+    console.log('progress', JSON.stringify(await page.evaluate(() => ({ gold: G.save.prog.gold, lv: G.save.prog.heroes.ronan.lv, pts: G.save.prog.heroes.ronan.points, items: G.save.prog.items, cleared: G.save.prog.cleared }))));
+    // the journey screens: map, party, a tree (learn a node), the shop (buy one)
+    await page.evaluate(() => Journey.open(G, 'map'));
+    await page.waitForTimeout(500); await page.screenshot({ path: out + '/08-journey.png' });
+    await page.evaluate(() => Journey.open(G, 'tree', 'ronan'));
+    await page.keyboard.press('Enter'); await page.waitForTimeout(500); await page.screenshot({ path: out + '/09-tree.png' });
+    await page.evaluate(() => Journey.open(G, 'shop'));
+    await page.keyboard.press('Enter'); await page.waitForTimeout(300); await page.screenshot({ path: out + '/10-shop.png' });
+    console.log('after', JSON.stringify(await page.evaluate(() => ({ gold: G.save.prog.gold, nodes: G.save.prog.heroes.ronan.nodes, tonic: G.save.prog.items.tonic }))));
+  }
   console.log(errors.length ? errors.slice(0, 20).join('\n') : 'no console errors');
   await browser.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1); });

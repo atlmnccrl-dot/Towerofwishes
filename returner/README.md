@@ -7,7 +7,8 @@ This folder is its own project. It shares no code, content or assets with Tower 
 
 ## How it plays
 
-Title → **the Merchant** (buy Skybreaker or leave it; the choice is saved) → Varric's entrance
+Title → **the Journey** (act map, party skill trees, the Merchant's shop; see `docs/STORY.md`)
+→ **the Merchant** (buy Skybreaker or leave it; the choice is saved) → Varric's entrance
 → the fight → phase two, **The Unreturned King** → victory or defeat (retry costs nothing).
 
 - **Turns:** the timeline at the top right shows who acts next (speed based).
@@ -70,6 +71,8 @@ phase-two name "The Unreturned King" (from the brief), the stats, and the title 
 
 | Path | Role |
 |---|---|
+| `js/progression.js` | Experience, levels, skill trees, gold, shop prices. Pure (`node test/progression-test.js`) |
+| `js/journey.js` | The act map, party/skill-tree and shop screens |
 | `js/battle.js` | Rules: party, actions, Varric's moves, turn order, Break, defence outcomes. Pure, runs in Node |
 | `js/engine.js` | Canvas, asset loading, game-time tweens, hit-stop, input, audio |
 | `js/scene.js` | The stage: actors (puppets), effects, lights, reflections, ambience, screen effects |
