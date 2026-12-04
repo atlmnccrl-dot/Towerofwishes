@@ -9,6 +9,9 @@ Anything not listed here is still a proposal and needs the author's OK before it
 regular enemy names and designs, item and gear names, new skill names, dialogue lines, and
 anything paid (there are **no** purchases, packs or ads, and none are planned).
 
+3. Acts III–V in detail, bosses, enemies and places (answered "Approve all", 2026-12-04), with
+   the art built from the two reference pictures (recombined and recoloured, plus pixel work).
+
 ## The Unreturned (story)
 Skybreaker brings whoever holds it back from death. **The cost:** each return makes the world
 forget something the returner loved. Varric was a king who came back too many times and lost
@@ -18,10 +21,28 @@ himself: **The Returner**.
    follows. Unknown to the player, Ronan dies here and returns.
 2. **Act II — The Drowned Ruins.** The Ancient Guardian Ω (built). **Selene joins**: she is
    Varric's daughter, the last person who still remembers him, and she is fading.
-3. **Act III — The Hollow Archive.**
-4. **Act IV — The Moon-Throne.** The Merchant is revealed as the Moon's Collector. Varric
-   remembers who he was and gives his life.
-5. **Act V — The Unreturned.** Breaking Skybreaker undoes every return.
+3. **Act III — The Hollow Archive.** Under the ruins, an endless library where every forgotten
+   thing is kept as a book. Ronan finds his own and learns he died in the courtyard; Lys finds the
+   tune he used to hum (the price of his first return); Selene's book is being erased line by line.
+   **Boss: the Archivist**, a tall hooded figure of stacked books and chains, quill-blade arms, a
+   blank page for a face; in phase two it opens the book in its chest and *unwrites* a hero (their
+   skills are sealed for a few turns). Enemies: Page Wraiths, Ink Hounds, Chained Readers,
+   Bookbound Sentinels.
+4. **Act IV — The Moon-Throne.** A stair climbs out of the Archive to a throne on the Moon's edge.
+   The Merchant is **the Moon's Collector**: he sells Skybreaker again and again so returners feed
+   the Moon with what they love. Varric sees Selene and remembers who he was; he fights beside the
+   party as a guest, then gives his life to break the Collector's guard. **Boss: the Collector**,
+   tall, masked and many-armed, each hand holding a lantern of stolen memories, a crimson Moon
+   halo; in phase two the throne rises behind him. Enemies: Lantern Bearers, Moon Moths, Hollow
+   Knights (returners who came back too many times), the Collector's Masks.
+5. **Act V — The Unreturned.** Inside the Moon: a pale sea of everything forgotten, the drowned
+   city's towers hanging upside down in the sky. **Boss: the Unreturned**, everything the returners
+   lost given a body, wearing Varric's crown and Ronan's face, in three phases; in the last the
+   party fights in the Skybreaker form. Breaking Skybreaker undoes every return, so Ronan's death in
+   the courtyard becomes real. **The player chooses the ending.**
+
+Background to Acts I–II: the drowned city was Varric's, lost when the world forgot it (the price of
+his first return). Selene is the last thing he loved: his returns are making the world forget her.
 
 **Two endings**
 - *Unreturned:* Ronan dies and is forgotten; Lys cries over his sword.
@@ -45,8 +66,10 @@ himself: **The Returner**.
 - No paid purchases, packs or ads.
 
 ## Art needed
-About 16 regular enemies, 3 more bosses, 3 more backgrounds, and Selene's battle frames.
-Still open: the author sends reference pictures, or I hand-draw pixel sprites.
+Places: the Hollow Archive, the Moon-Throne, Inside the Moon, the Moonwell Depths. Bosses: the
+Archivist, the Collector, the Unreturned. About 12 regular enemies; Varric as a guest fighter.
+Decided: built from the author's two reference pictures (recombined, recoloured, with pixel work),
+shipped as PNG files like the rest.
 
 ## Build order
 1. The engine handles any boss, groups and a party of four; the Guardian fight and Selene. *(The
