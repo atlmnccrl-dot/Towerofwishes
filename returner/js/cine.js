@@ -177,13 +177,69 @@
   }
 
   // ---- boss introduction ---------------------------------------------------------------------
+  // Filmed in the courtyard first (crane down, over the shoulder, a glimpse in the lightning,
+  // the drop, the rise), then the graphic cards (the name, Skybreaker), then back to him.
+  // A tap skips: every step jumps to its end state.
   C.bossIntro = async function (G) {
     C.skip = false;
-    const owner = G.st.skybreakerOwner;
-    S.scr.dark = 1; HUD.show.top = 0; HUD.show.turn = 0; HUD.show.cards = 0;
+    const M = root.Moves, owner = G.st.skybreakerOwner;
+    const v = S.actors.varric, ro = S.actors.ronan, ly = S.actors.lys, ba = S.actors.baird, vh = v.home();
+    const T = (o, p, ms, e) => C.skip ? (Object.assign(o, p), Promise.resolve()) : E.tween(o, p, ms, e);
+    const cam = (cx, cy, z, ms, e) => T(S.cam, { cx, cy, z }, ms, e || 'inout');
+    const cut = (cx, cy, z) => Object.assign(S.cam, { cx, cy, z });
+    HUD.show.top = 0; HUD.show.turn = 0; HUD.show.cards = 0;
+    const fxs = [];
+    // 1. from the blood moon down to the courtyard; he is not here yet
+    v.hidden = true;
+    S.scr.dark = 1; S.scr.letterbox = 1;
+    cut(1060, 150, 1.75);
     snd('wind', { vol: 0.6 });
-    await wait(500);
-    // 1. white void, his silhouette, the red streak across his eyes
+    T(S.scr, { dark: 0 }, 1500);
+    await cam(W / 2 - 60, H / 2 - 10, 1.12, 3200, 'inout');
+    // 2. over Ronan's shoulder: the empty courtyard, a bell, mist gathering where he will stand
+    cut(ro.x + 250, ro.y - 190, 1.55);
+    const mist = S.play('smoke', vh.x - 30, vh.y + 10, { scale: 3.8, ay: 1, loop: true, alpha: 0, layer: 'back', light: { c: 'crimson', r: 620, i: 0.9, floor: vh.y } });
+    fxs.push(mist);
+    T(mist, { alpha: 0.95 }, 1400);
+    snd('bell', { vol: 0.9 });
+    T(ro, { sx: ro.sx, oy: 4 }, 300);
+    await cam(ro.x + 290, ro.y - 200, 1.68, 1700, 'out');
+    // 3. lightning: for two frames he is standing in the mist, then gone
+    snd('crack', { vol: 0.8 });
+    v.hidden = false; v.sil = '#06050c'; v.x = vh.x; v.y = vh.y;
+    S.flash('#f4f0ff', 0.9, 120); S.impactFrame(110, 1);
+    await wait(140);
+    v.hidden = true; v.sil = null;
+    await wait(650);
+    // 4. the drop: wide, he falls out of the sky onto the stone
+    cut(W / 2 + 40, H / 2 - 30, 1.04);
+    v.hidden = false; v.air = 1150; v.sq = -0.18; v.stx = 0;
+    snd('whoosh', { rate: 0.55, vol: 0.9 });
+    S.scr.speedAng = Math.PI / 2; S.scr.speed = 0.8;
+    await T(v, { air: 0 }, 420, 'in');
+    S.scr.speed = 0;
+    v.sq = 0.22; v.oy = 28; v.wRot = 0.35;
+    snd('impact_big'); snd('boom', { vol: 0.8 }); snd('crack', { vol: 0.6 });
+    S.shake(1); if (!C.skip) E.stop(140);
+    S.flash('#ffffff', 0.85, 220); S.impactFrame(90, 0);
+    fxs.push(S.play('cracks_gold', vh.x - 30, vh.y + 12, { scale: 2.8, layer: 'back', light: { c: 'gold', r: 620, i: 0.9, floor: vh.y + 10 } }));
+    S.play('shockwave_gold', vh.x - 30, vh.y + 8, { scale: 2.9, layer: 'back' });
+    S.play('smoke', vh.x - 200, vh.y + 20, { scale: 2.2, ay: 1, alpha: 0.8 });
+    S.play('smoke', vh.x + 140, vh.y + 20, { scale: 2.0, ay: 1, alpha: 0.7, flip: -1 });
+    for (let i = 0; i < 6; i++) S.rubble.push({ k: i, x: vh.x - 260 + i * 95 + Math.random() * 30, y: vh.y + 10, vy: -520 - Math.random() * 380, g: 1500, floor: vh.y + 30 + Math.random() * 40, rot: 0, vr: (Math.random() - 0.5) * 6, s: 0.55 + Math.random() * 0.4, a: 1 });
+    T(mist, { alpha: 0 }, 900).then(() => S.kill(mist));
+    // the party flinches: Ronan braces, Baird raises the shield, Lys steadies her staff
+    for (const a of [ro, ly, ba]) { a.hurt = 0.9; T(a, { hurt: 0 }, 700, 'out'); }
+    T(ro, { sq: 0.1, oy: 8 }, 160).then(() => T(ro, { sq: 0, oy: 0 }, 500));
+    T(ba, { rot: -0.05, sq: 0.08 }, 160).then(() => T(ba, { rot: 0, sq: 0 }, 600));
+    T(ly, { rot: -0.06 }, 160).then(() => T(ly, { rot: 0 }, 700));
+    await wait(700);
+    // 5. low and close: he rises out of the crouch, the cape lifting
+    cut(vh.x - 40, vh.y - 150, 1.5);
+    T(v, { sq: 0, oy: 0, wRot: 0 }, 1500, 'inout');
+    snd('riser', { vol: 0.7 });
+    await cam(vh.x - 30, vh.y - 250, 1.7, 1700, 'inout');
+    // 6. the name, on a white void with his silhouette
     let streakK = 0;
     const void1 = layer((ctx, t) => {
       const g = ctx.createRadialGradient(W / 2, H * 0.45, 80, W / 2, H * 0.5, W * 0.7);
@@ -193,22 +249,20 @@
       silhouette(ctx, 'varric', W / 2 + 40, H + 260, sc, '#07060b');
       streak(ctx, H + 260 - 318 * sc, streakK * (0.75 + 0.25 * Math.sin(t / 60)));
     });
-    snd('bell', { vol: 0.9 });
-    await E.tween({}, {}, 1);
-    await wait(500);
-    streakK = 1; snd('drone_hit', { vol: 0.9 });
-    await wait(700);
-    // 2. the name
+    S.flash('#ffffff', 0.8, 160);
+    snd('drone_hit', { vol: 0.9 });
+    streakK = 1;
+    await wait(350);
     const name = layer((ctx, t) => {
-      const k = Math.min(1, t / 500);
+      const k = Math.min(1, t / 450);
       caText(ctx, 'VARRIC', W / 2, H * 0.19, 170, '#d9142c', { spread: 18 * (1 - k) + 3, alpha: k, glow: 'rgba(255,0,30,0.6)' });
-      const k2 = Math.min(1, Math.max(0, (t - 600) / 400));
+      const k2 = Math.min(1, Math.max(0, (t - 500) / 400));
       caText(ctx, 'THE RETURNER', W / 2, H * 0.19 + 112, 44, '#2a0a12', { font: CAPS, weight: 700, spread: 0, alpha: k2, dark: true });
     });
     snd('impact_big', { vol: 0.6 });
     await wait(1700);
     drop(void1); drop(name);
-    // 3. Skybreaker, as a line drawing with its note (the world remembers)
+    // 7. Skybreaker, as a line drawing with its note (the world remembers the Merchant)
     S.flash('#ffffff', 0.7, 200);
     const lines = owner === 'player'
       ? ['Now in Ronan’s hands.', 'He came for it anyway.', 'He carries grave-iron instead.']
@@ -228,9 +282,19 @@
       ctx.globalAlpha = 1;
     });
     snd('ting');
-    await wait(2700);
+    await wait(2600);
     drop(call);
-    // 4. the eyes
+    // 8. back in the courtyard, on the blade: he lifts it and it flares
+    cut(vh.x - 150, vh.y - 190, 1.85);
+    S.flash('#ffffff', 0.5, 160);
+    snd('blade_hum', { vol: 0.6 });
+    await T(v, { wRot: -0.5, oy: -4 }, 520, 'out');
+    const tip = v.weaponTip();
+    S.play('spark_gold', tip.x, tip.y, { scale: 2.2, light: { c: owner === 'player' ? 'violet' : 'gold', r: 420, i: 1 } });
+    S.play('impact_ring_gold', tip.x, tip.y, { scale: 1.6 });
+    snd('ting', { vol: 0.8 });
+    await cam(vh.x - 120, vh.y - 210, 2.0, 500, 'out');
+    // 9. the eyes, then white
     const eye = layer((ctx, t) => {
       ctx.fillStyle = '#000'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
       const z = 1 + t / 3000;
@@ -241,8 +305,15 @@
     snd('drone_hit');
     await wait(620);
     drop(eye);
+    // end state, whether it played or was skipped
+    for (const f of fxs) S.kill(f);
+    Object.assign(v, { hidden: false, sil: null, x: vh.x, y: vh.y, air: 0, oy: 0, sq: 0, stx: 0, wRot: 0, rot: 0 });
+    for (const a of [ro, ly, ba]) { const h = a.home(); Object.assign(a, { x: h.x, y: h.y, oy: 0, sq: 0, rot: 0, hurt: 0 }); }
+    S.scr.speed = 0;
+    Object.assign(S.cam, { cx: W / 2, cy: H / 2, z: 1 });
     S.flash('#ffffff', 1, 420);
     S.scr.dark = 0;
+    E.tween(S.scr, { letterbox: 0 }, 500, 'out');
     C.skip = false;
   };
 

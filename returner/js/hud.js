@@ -36,6 +36,41 @@
   }
   U.txt = txt; U.rich = rich; U.COL = COL;
 
+  // Stretch a frame cut from the reference without smearing it: corners stay at an even
+  // scale, edges and centre stretch from a thin strip in the middle of each side.
+  function nine(ctx, im, x, y, w, h, b, bs) {
+    if (!im) return;
+    const sw = im.width, sh = im.height, B = b * bs, mx = Math.floor(sw / 2) - 1, my = Math.floor(sh / 2) - 1;
+    ctx.drawImage(im, 0, 0, b, b, x, y, B, B);
+    ctx.drawImage(im, sw - b, 0, b, b, x + w - B, y, B, B);
+    ctx.drawImage(im, 0, sh - b, b, b, x, y + h - B, B, B);
+    ctx.drawImage(im, sw - b, sh - b, b, b, x + w - B, y + h - B, B, B);
+    ctx.drawImage(im, mx, 0, 2, b, x + B, y, w - 2 * B, B);
+    ctx.drawImage(im, mx, sh - b, 2, b, x + B, y + h - B, w - 2 * B, B);
+    ctx.drawImage(im, 0, my, b, 2, x, y + B, B, h - 2 * B);
+    ctx.drawImage(im, sw - b, my, b, 2, x + w - B, y + B, B, h - 2 * B);
+    ctx.drawImage(im, mx, my, 2, 2, x + B, y + B, w - 2 * B, h - 2 * B);
+  }
+  // the pointed highlight bar at any length: ends keep their shape, the middle stretches
+  function hbar(ctx, im, x, y, w, h) {
+    if (!im) return;
+    const e = 22, k = h / im.height, ew = Math.round(e * k);
+    ctx.drawImage(im, 0, 0, e, im.height, x, y, ew, h);
+    ctx.drawImage(im, im.width - e, 0, e, im.height, x + w - ew, y, ew, h);
+    ctx.drawImage(im, e, 0, im.width - 2 * e, im.height, x + ew, y, w - 2 * ew, h);
+  }
+  U.nine = nine; U.hbar = hbar;
+
+  // ---- large interface (phones): a column of big buttons on the right edge --------------------
+  const LG = { rowH: 78, w: 430, pad: 20 };
+  U.LG = LG;
+  function menuLayout() {
+    const n = U.menu.items.length, h = n * LG.rowH + LG.pad * 2;
+    const x = W + E.OX - 16 - LG.w, y = H - 14 - h;
+    return { x, y, w: LG.w, h, rows: U.menu.items.map((_, i) => y + LG.pad + i * LG.rowH) };
+  }
+  U.menuLayout = menuLayout;
+
   // ---- boss panel ------------------------------------------------------------------
   function drawBoss(ctx, st) {
     const k = U.show.top; if (k <= 0) return;
@@ -149,6 +184,32 @@
     ctx.restore();
   }
 
+  function drawMenuLarge(ctx) {
+    const k = U.show.menu; if (k <= 0.01) return;
+    const L = menuLayout(), items = U.menu.items, sub = U.menu.mode !== 'root', rh = LG.rowH;
+    ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.3); ctx.translate((1 - k) * 480, 0);
+    nine(ctx, img('menu_panel'), L.x, L.y, L.w, L.h, 18, 2);
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i], y = L.rows[i], on = i === U.menu.sel, cy = y + rh / 2;
+      if (on) {
+        hbar(ctx, img('menu_highlight'), L.x + 14, y + 5, L.w - 28, rh - 10);
+        const bob = Math.sin(E.realT / 180) * 4, ar = img('menu_arrow');
+        if (ar) ctx.drawImage(ar, L.x - 44 + bob, cy - 23, 57, 45);
+      } else if (i < items.length - 1 && !(i + 1 === U.menu.sel)) {
+        ctx.fillStyle = 'rgba(200,180,220,0.13)'; ctx.fillRect(L.x + 34, y + rh - 1, L.w - 68, 2);
+      }
+      const col = it.ok === false ? '#6f6680' : COL.text;
+      if (!sub) {
+        const ic = img('icon_' + it.icon); if (ic) ctx.drawImage(ic, L.x + 40, cy - 24, 51, 48);
+        txt(ctx, it.label, L.x + 112, cy + 1, 36, col, { weight: 600 });
+      } else {
+        txt(ctx, it.label, L.x + 40, cy + 1, it.label.length > 18 ? 27 : 31, col, { weight: 600 });
+        if (it.cost) txt(ctx, it.cost, L.x + L.w - 34, cy + 1, 25, it.ok === false ? '#6f6680' : (it.costCol || COL.cyan), { align: 'right', weight: 600 });
+      }
+    }
+    ctx.restore();
+  }
+
   // ---- ability info + diamond -------------------------------------------------------------------
   function drawInfo(ctx, st) {
     const k = U.show.info; if (k <= 0.01 || !U.info) return;
@@ -204,6 +265,8 @@
 
   // ---- party cards --------------------------------------------------------------------------------
   const CARD_X = { ronan: 0, lys: 390, baird: 760 };
+  const CARD_Y0 = H - 24;   // large interface: cards grow from the bottom-left corner, as far as the button column allows
+  const cardScale = () => Math.min(1.12, (W + E.OX - 16 - LG.w - 14 + E.OX) / 1172);
   U.CARD_X = CARD_X;
   function bar(ctx, imgK, x, y, w, k, ghost) {
     ctx.drawImage(img('bar_track'), x, y, w, 12);
@@ -273,7 +336,7 @@
     const c = U.context;
     U.show.context += ((c ? 1 : 0) - U.show.context) * Math.min(1, (E.dt || 16) / 120);
     const k = U.show.context; if (k <= 0.01 || !c) return;
-    ctx.save(); ctx.globalAlpha = k; ctx.translate((1 - k) * 380, 0);
+    ctx.save(); ctx.globalAlpha = k; ctx.translate((1 - k) * 380, E.large ? 128 - 766 : 0);
     ctx.drawImage(img('context_panel'), 1296, 766);
     const ic = c.icon === 'skybreaker' ? img('icon_skybreaker') : img('icon_' + c.icon);
     if (ic) {
@@ -291,10 +354,33 @@
 
   // ---- reactive defence prompt ------------------------------------------------------------------------
   U.DEF_BTNS = { dodge: { x: 980, y: 640, w: 210, h: 64 }, parry: { x: 1210, y: 640, w: 210, h: 64 } };
+  // large interface: two tall buttons stacked on the right edge, parry at the bottom
+  U.defBtns = function () {
+    if (!E.large) return U.DEF_BTNS;
+    const w = LG.w, h = 150, x = W + E.OX - 16 - w;
+    return { dodge: { x, y: H - 14 - 2 * h - 16, w, h }, parry: { x, y: H - 14 - h, w, h } };
+  };
+  function drawDefenseLarge(ctx) {
+    const d = U.defense, k = U.show.defense, B = U.defBtns();
+    for (const [key, b] of Object.entries(B)) {
+      const lit = d.pressed === key && E.realT - d.pressedAt < 200;
+      const off = (key === 'parry' && d.noParry);
+      ctx.save(); ctx.globalAlpha = k * (off ? 0.35 : 1);
+      nine(ctx, img('menu_panel'), b.x, b.y, b.w, b.h, 18, 2);
+      if (key === 'parry' || lit) hbar(ctx, img('menu_highlight'), b.x + 14, b.y + 14, b.w - 28, b.h - 28);
+      if (lit) { ctx.globalCompositeOperation = 'lighter'; hbar(ctx, img('menu_highlight'), b.x + 14, b.y + 14, b.w - 28, b.h - 28); ctx.globalCompositeOperation = 'source-over'; }
+      const ic = img(key === 'parry' ? 'icon_defend' : 'icon_skills');
+      if (ic) ctx.drawImage(ic, b.x + 46, b.y + b.h / 2 - 32, 68, 64);
+      txt(ctx, key === 'parry' ? 'PARRY' : 'DODGE', b.x + 138, b.y + b.h / 2 + 2, 54, key === 'parry' ? COL.text : COL.cyan, { weight: 700 });
+      ctx.restore();
+    }
+    if (d.label) txt(ctx, d.label, B.dodge.x + B.dodge.w / 2, B.dodge.y - 28, 26, COL.text, { align: 'center', weight: 600 });
+  }
   function drawDefense(ctx) {
     const k = U.show.defense; if (k <= 0.01) return;
     const d = U.defense;
     ctx.save(); ctx.globalAlpha = k;
+    if (E.large) { drawDefenseLarge(ctx); ctx.restore(); return; }
     for (const [key, b] of Object.entries(U.DEF_BTNS)) {
       const lit = d.pressed === key && E.realT - d.pressedAt < 200;
       const off = (key === 'parry' && d.noParry);
@@ -315,6 +401,9 @@
   U.cues = [];
   U.cue = function (x, y, impactAt, lead, color) { U.cues.push({ x, y, at: impactAt, lead, color: color || '#ffffff' }); };
   function drawCues(ctx) {
+    const v = root.Scene && root.Scene.view;
+    ctx.save();
+    if (v) { ctx.translate(W / 2, H / 2); ctx.scale(v.z, v.z); ctx.translate(-v.cx, -v.cy); }
     for (let i = U.cues.length - 1; i >= 0; i--) {
       const c = U.cues[i]; const left = c.at - E.t;
       if (left < -120) { U.cues.splice(i, 1); continue; }
@@ -326,6 +415,7 @@
       ctx.lineWidth = 2; ctx.globalAlpha *= 0.6; ctx.beginPath(); ctx.ellipse(0, 0, 40, 17, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
+    ctx.restore();
   }
 
   U.draw = function (ctx, st) {
@@ -333,15 +423,26 @@
     drawCues(ctx);
     // panels hug the real screen edges on wide screens: left ones move left by E.OX, right ones right
     const L = -E.OX, R = E.OX;
-    ctx.save(); ctx.translate(L, 0); drawBoss(ctx, st); drawCards(ctx, st); drawMenu(ctx); ctx.restore();
+    ctx.save(); ctx.translate(L, 0); drawBoss(ctx, st);
+    ctx.save(); if (E.large) { const cs = cardScale(); ctx.translate(0, CARD_Y0); ctx.scale(cs, cs); ctx.translate(0, -CARD_Y0); } drawCards(ctx, st); ctx.restore();
+    if (!E.large) drawMenu(ctx); ctx.restore();
     ctx.save(); ctx.translate(R, 0); drawTurn(ctx, st); drawContext(ctx); ctx.restore();
-    ctx.save(); ctx.translate(Math.round(R * 0.5), 0); drawInfo(ctx, st); ctx.restore();
+    // the info panel sits right of centre; with the large menu it keeps clear of the button column
+    const ix = E.large ? Math.min(Math.round(R * 0.5), W + E.OX - 16 - LG.w - 16 - 1336) : Math.round(R * 0.5);
+    ctx.save(); ctx.translate(ix, 0); drawInfo(ctx, st); ctx.restore();
+    if (E.large) drawMenuLarge(ctx);
     drawDefense(ctx);
   };
 
   // hit testing (canvas coords)
   U.hitMenu = function (p) {
     if (U.show.menu < 0.9) return -1;
+    if (E.large) {
+      const L = menuLayout();
+      if (p.x < L.x - 30 || p.x > L.x + L.w + 20) return -1;
+      for (let i = 0; i < L.rows.length; i++) if (p.y >= L.rows[i] - (i === 0 ? 20 : 0) && p.y < L.rows[i] + LG.rowH + (i === L.rows.length - 1 ? 20 : 0)) return i;
+      return -1;
+    }
     p = { x: p.x + E.OX, y: p.y };            // the menu is drawn E.OX further left
     const sub = U.menu.mode !== 'root';
     const rows = sub ? U.menu.items.map((_, i) => 563 + i * 38) : ROWS;
@@ -351,12 +452,13 @@
   };
   U.hitCard = function (p) {
     p = { x: p.x + E.OX, y: p.y };
+    if (E.large) { const cs = cardScale(); p = { x: p.x / cs, y: (p.y - CARD_Y0) / cs + CARD_Y0 }; }
     for (const [id, dx] of Object.entries(CARD_X)) if (p.x >= 40 + dx && p.x <= 412 + dx && p.y >= 770 && p.y <= 912) return id;
     return null;
   };
   U.hitDefense = function (p) {
     if (U.show.defense < 0.5) return null;
-    for (const [k, b] of Object.entries(U.DEF_BTNS)) if (p.x >= b.x - 10 && p.x <= b.x + b.w + 10 && p.y >= b.y - 14 && p.y <= b.y + b.h + 14) return k;
+    for (const [k, b] of Object.entries(U.defBtns())) if (p.x >= b.x - 10 && p.x <= b.x + b.w + 10 && p.y >= b.y - 14 && p.y <= b.y + b.h + 14) return k;
     return null;
   };
 })(window);

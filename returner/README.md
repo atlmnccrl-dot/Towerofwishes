@@ -33,13 +33,19 @@ Title → **the Merchant** (buy Skybreaker or leave it; the choice is saved) →
   UI frame, portrait and icon were cut out of the reference (`tools/cut_*.py`,
   `tools/make_plate.py`); nothing is a screenshot with invisible buttons.
 - 34 baked pixel effects (`tools/bake_fx.py`, PNG sheets with separate glow layers), the
-  boss entrance, the phase-two transition, victory and defeat sequences.
+  boss entrance (filmed in the courtyard: crane down, over the shoulder, a glimpse in the
+  lightning, his drop and landing, then the name and Skybreaker cards), the phase-two transition, victory and defeat sequences.
 - Sound: 26 effects, a wind loop and two music loops, all synthesised by `tools/make_sfx.py`
   (nothing to license).
 - Tests: `node test/battle-test.js 300` (balance: about 21–25 % wins with no defence,
   62–69 % with some, 89–94 % with good timing, 0 timeouts) and
   `NODE_PATH=$(npm root -g) node test/browser-check.js OUTDIR 40 [buy]` (plays the whole
-  fight in headless Chromium on full auto, screenshots, console errors).
+  fight in headless Chromium on full auto, screenshots, console errors) and
+  `NODE_PATH=$(npm root -g) node test/touch-check.js OUTDIR 844x390` (iPhone-sized touch run:
+  taps the real menu hit areas, opens a list, attacks, checks the PARRY / DODGE size).
+- **Phones:** short screens switch to the large interface (Settings → Interface size): a column
+  of big buttons on the right, tall PARRY / DODGE buttons, bigger pause and full-screen buttons,
+  a closer camera. The frames are stretched from the reference's own panels.
 
 **Limits and placeholders**
 - **Animation is cut-out puppetry.** The characters come from one still image, so attacks are

@@ -12,13 +12,14 @@
   const G = root.G = {
     screen: 'loading', st: null, defWin: null, blades: [], pendingPhase: false, queueCounter: null,
     save: load(SAVE_KEY, { skybreakerOwner: null, wins: 0, seenIntro: false }),
-    settings: load(SET_KEY, { anim: 1, assist: 'ring', flashes: true, shake: 1, auto: false, skipIntro: false, music: 0.55, sfx: 0.9 }),
+    settings: load(SET_KEY, { ui: 'auto', anim: 1, assist: 'ring', flashes: true, shake: 1, auto: false, skipIntro: false, music: 0.55, sfx: 0.9 }),
     ctxTimer: 0,
   };
   M.bind(G);
 
   G.applySettings = function () {
     S.settings.flashes = G.settings.flashes; S.settings.shake = G.settings.shake;
+    E.uiPref = G.settings.ui || 'auto'; if (E.fit) E.fit();
     E.audio.vol.music = G.settings.music; E.audio.vol.sfx = G.settings.sfx; E.audio.setVol();
     store(SET_KEY, G.settings);
   };
@@ -326,8 +327,9 @@
   E.input.on((type, p) => {
     if (G.settingsOpen) return;
     // the pause/settings button (top centre)
-    if (type === 'down' && p.x > 864 && p.x < 924 && p.y < 64 && fsAvailable() && (G.screen === 'battle' || G.screen === 'title')) { toggleFullscreen(); return true; }
-    if (type === 'down' && p.x > 800 && p.x < 864 && p.y < 64 && (G.screen === 'battle' || G.screen === 'title')) { openSettings(); return true; }
+    const tb = topBtns(), inR = (b) => p.x >= b.x - 8 && p.x <= b.x + b.w + 8 && p.y <= b.y + b.h + 10;
+    if (type === 'down' && inR(tb.fs) && fsAvailable() && (G.screen === 'battle' || G.screen === 'title')) { toggleFullscreen(); return true; }
+    if (type === 'down' && inR(tb.pause) && (G.screen === 'battle' || G.screen === 'title')) { openSettings(); return true; }
     if (type === 'key' && (p === 'f' || p === 'F')) { toggleFullscreen(); return true; }
     if (type === 'key' && (p === 'p' || p === 'Escape') && G.screen === 'battle' && !U.show.menu) { openSettings(); return true; }
     if (G.screen === 'battle') {
@@ -390,6 +392,7 @@
     const s = G.settings;
     const opt = (name, key, choices) => `<div class="row"><span>${name}</span><div class="seg">${choices.map(([v, l]) => `<button data-k="${key}" data-v='${JSON.stringify(v)}' class="${JSON.stringify(s[key]) === JSON.stringify(v) ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
     el.innerHTML = `<div class="panel"><h2>Settings</h2>
+      ${opt('Interface size', 'ui', [['auto', 'Auto'], ['large', 'Large'], ['standard', 'Standard']])}
       ${opt('Animation speed', 'anim', [[1, '1×'], [1.5, '1.5×'], [2, '2×']])}
       ${opt('Defence timing', 'assist', [['ring', 'Ring cue'], ['wide', 'Wide windows'], ['off', 'No cue'], ['auto', 'Automatic']])}
       ${opt('Flashes', 'flashes', [[true, 'On'], [false, 'Reduced']])}
@@ -461,29 +464,39 @@
     if (G.screen === 'loading') return;
     // game coordinates: the reference's 1672 px sit in the middle of a canvas as wide as the screen
     ctx.setTransform(1, 0, 0, 1, E.OX, 0);
+    S.baseZoom = E.large ? 1.1 : 1; S.baseDy = E.large ? 34 : 0; S.baseDx = E.large ? 40 : 0;
     S.draw(ctx, E.dt);
     if (G.screen === 'title') drawTitle(ctx);
     if (G.screen === 'merchant') drawMerchant(ctx);
     U.draw(ctx, G.st || G.titleSt);
     C.draw(ctx);
-    // pause button
+    // pause and full screen buttons (top centre), framed like the menu
     if ((G.screen === 'battle' && !G.cine) || G.screen === 'title') {
-      ctx.save(); ctx.globalAlpha = 0.75; ctx.fillStyle = 'rgba(22,20,42,0.8)'; ctx.fillRect(812, 14, 48, 40);
-      ctx.strokeStyle = '#c9a6c8'; ctx.lineWidth = 2; ctx.strokeRect(813, 15, 46, 38);
-      ctx.fillStyle = '#efe6ee'; ctx.fillRect(828, 24, 6, 20); ctx.fillRect(840, 24, 6, 20); ctx.restore();
-      if (fsAvailable()) {   // full screen toggle beside it
-        ctx.save(); ctx.globalAlpha = 0.75; ctx.fillStyle = 'rgba(22,20,42,0.8)'; ctx.fillRect(868, 14, 48, 40);
-        ctx.strokeStyle = '#c9a6c8'; ctx.lineWidth = 2; ctx.strokeRect(869, 15, 46, 38);
-        ctx.strokeStyle = '#efe6ee'; ctx.lineWidth = 3; ctx.beginPath();
+      const tb = topBtns(), s = tb.pause.h / 40;
+      const frame = (b) => { ctx.globalAlpha = 0.85; U.nine(ctx, E.img.ui_menu_panel, b.x, b.y, b.w, b.h, 18, E.large ? 1 : 0.5); ctx.globalAlpha = 1; };
+      ctx.save(); frame(tb.pause);
+      const px = tb.pause.x + tb.pause.w / 2, py = tb.pause.y + tb.pause.h / 2;
+      ctx.fillStyle = '#efe6ee'; ctx.fillRect(px - 9 * s, py - 10 * s, 6 * s, 20 * s); ctx.fillRect(px + 3 * s, py - 10 * s, 6 * s, 20 * s); ctx.restore();
+      if (fsAvailable()) {
+        const b = tb.fs; ctx.save(); frame(b);
+        ctx.strokeStyle = '#efe6ee'; ctx.lineWidth = 3 * s; ctx.beginPath();
         const inFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
-        for (const [x, y, dx, dy] of [[878, 24, 1, 1], [906, 24, -1, 1], [878, 44, 1, -1], [906, 44, -1, -1]]) {
-          if (inFs) { ctx.moveTo(x + dx * 8, y); ctx.lineTo(x + dx * 8, y + dy * 8); ctx.lineTo(x, y + dy * 8); }
-          else { ctx.moveTo(x, y + dy * 8); ctx.lineTo(x, y); ctx.lineTo(x + dx * 8, y); }
+        const cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = 14 * s, l = 8 * s;
+        for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          const x = cx + dx * r, y = cy + dy * (r - 4 * s);
+          if (inFs) { ctx.moveTo(x - dx * l, y); ctx.lineTo(x - dx * l, y - dy * l); ctx.lineTo(x, y - dy * l); }
+          else { ctx.moveTo(x, y - dy * l); ctx.lineTo(x, y); ctx.lineTo(x - dx * l, y); }
         }
         ctx.stroke(); ctx.restore();
       }
     }
   }
+
+  function topBtns() {
+    return E.large ? { pause: { x: 744, y: 10, w: 84, h: 70 }, fs: { x: 844, y: 10, w: 84, h: 70 } }
+      : { pause: { x: 812, y: 14, w: 48, h: 40 }, fs: { x: 868, y: 14, w: 48, h: 40 } };
+  }
+  G.topBtns = topBtns;
 
   // ---- full screen (desktop, Android, iPad; iPhone Safari has no full screen for pages) -----------
   function fsAvailable() { return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); }

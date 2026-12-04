@@ -292,7 +292,13 @@
   S.persistentLights = [];
   S.update = function (dt) {
     for (const a of Object.values(S.actors)) a.update();
-    for (const r of S.rubble) { r.y += r.vy * dt / 1000; r.rot += r.vr * dt / 1000; r.vy *= 0.995; }
+    for (const r of S.rubble) {
+      r.y += r.vy * dt / 1000; r.rot += r.vr * dt / 1000; r.vy *= 0.995;
+      // thrown debris (r.g): falls back, lands, fades
+      if (r.g) { r.vy += r.g * dt / 1000; if (r.y >= r.floor && r.vy > 0) { r.y = r.floor; r.vy = 0; r.vr = 0; r.g = 0; r.fade = true; } }
+      if (r.fade) r.a -= dt / 1800;
+    }
+    if (S.rubble.some(r => r.a <= 0)) S.rubble = S.rubble.filter(r => r.a > 0);
     const c = S.cam;
     if (c.shake > 0) c.shake = Math.max(0, c.shake - dt / 260);
     if (S.scr.flash > 0) S.scr.flash = Math.max(0, S.scr.flash - dt / (S.scr.flashDecay || 160));
@@ -317,10 +323,12 @@
     ctx.save();
     ctx.fillStyle = '#0b0a16'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
     // camera (clamped to the plate)
-    const z = Math.max(1, c.z);
+    // S.baseZoom brings the camera closer on phones (the large interface); S.baseDy lowers it
+    // a little so the fighters, not the sky, fill the frame
+    const z = Math.max(1, c.z) * (S.baseZoom || 1);
     // clamp to the widened plate: the view reaches E.OX past the reference on each side
     const hw = (W / 2 + E.OX) / z, hh = H / 2 / z, px = E.img.bg_wide ? E.PAD : E.OX;
-    const cx = Math.min(W + px - hw, Math.max(hw - px, c.cx)), cy = Math.min(H - hh, Math.max(hh, c.cy));
+    const cx = Math.min(W + px - hw, Math.max(hw - px, c.cx + (S.baseDx || 0))), cy = Math.min(H - hh, Math.max(hh, c.cy + (S.baseDy || 0)));
     const sh = c.shake * 14;
     ctx.translate(W / 2 + (Math.random() - 0.5) * sh, H / 2 + (Math.random() - 0.5) * sh);
     if (c.rot) ctx.rotate(c.rot);

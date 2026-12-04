@@ -22,6 +22,9 @@
       const k = Math.min(vw / VW, vh / H);
       canvas.style.width = Math.floor(VW * k) + 'px'; canvas.style.height = Math.floor(H * k) + 'px';
       E.viewScale = k;
+      // large interface: phones and other short screens (the canvas shows under ~600 css px tall)
+      const pref = E.uiPref || 'auto';
+      E.large = pref === 'large' || (pref === 'auto' && H * k < 600);
     };
     window.addEventListener('resize', fit); window.addEventListener('orientationchange', () => setTimeout(fit, 250)); fit();
     E.fit = fit;
@@ -72,6 +75,9 @@
   E.tween = function (obj, props, ms, ease) {
     ms = ms * (E.seqScale || 1);
     const from = {}; for (const k in props) from[k] = obj[k] || 0;
+    // the newest tween owns a property: older tweens on the same object let go of it
+    // (they still run to their end time, so code awaiting them keeps its timing)
+    for (const tw of E.tweens) if (tw.obj === obj) for (const k in props) if (k in tw.props) { if (tw.props === props) continue; tw.props = Object.assign({}, tw.props); delete tw.props[k]; }
     return new Promise(res => E.tweens.push({ obj, props, from, t0: E.t, ms: Math.max(1, ms), ease: EASE[ease || 'inout'], res }));
   };
   function stepTweens() {
