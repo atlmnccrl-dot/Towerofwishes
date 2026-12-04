@@ -10,6 +10,8 @@ This folder is its own project. It shares no code, content or assets with Tower 
 Title → **the Journey** (act map, party skill trees, the Merchant's shop; see `docs/STORY.md`)
 → **the Merchant** (buy Skybreaker or leave it; the choice is saved) → Varric's entrance
 → the fight → phase two, **The Unreturned King** → victory or defeat (retry costs nothing).
+Act II, **the Drowned Ruins**, opens once Varric falls: the Ancient Guardian Ω, and Selene joins
+(the party becomes four).
 
 - **Turns:** the timeline at the top right shows who acts next (speed based).
 - **Menu:** Attack / Skills / Techniques / Items / Defend, as in the reference. Techniques use
@@ -39,7 +41,9 @@ Title → **the Journey** (act map, party skill trees, the Merchant's shop; see 
 - Sound: 26 effects, a wind loop and two music loops, all synthesised by `tools/make_sfx.py`
   (nothing to license).
 - Tests: `node test/battle-test.js 300` (balance: about 21–25 % wins with no defence,
-  62–69 % with some, 89–94 % with good timing, 0 timeouts) and
+  62–69 % with some, 89–94 % with good timing, 0 timeouts; the Guardian at Lv 15 about
+  35 / 71 / 91 / 97 %), `NODE_PATH=$(npm root -g) node test/act2-check.js OUTDIR [844x390]`
+  (Act II in the browser: intro frames, the fight on full auto, a screenshot per move) and
   `NODE_PATH=$(npm root -g) node test/browser-check.js OUTDIR 40 [buy]` (plays the whole
   fight in headless Chromium on full auto, screenshots, console errors) and
   `NODE_PATH=$(npm root -g) node test/touch-check.js OUTDIR 844x390` (iPhone-sized touch run:
@@ -57,7 +61,13 @@ Title → **the Journey** (act map, party skill trees, the Merchant's shop; see 
 - **No merchant character or shop scene**: the Merchant is a choice card.
 - **Not tested:** a real phone or tablet, Safari, and the sound by ear (it was checked by
   level and length only).
-- The second reference (Ancient Guardian Ω with Selene) is **not built yet**.
+- **Act II** (from `art_source/ref_guardian.png`): the ruins plate (`tools/make_plate2.py`), the
+  Guardian, the party seen from behind and Selene (`tools/build_act2.py`), their portraits
+  (`tools/cut_act2_ui.py`). The field is the mirror image of that picture so the party keeps the
+  right-hand side, and every sprite is flipped back so it looks as drawn. The Guardian's moves
+  (Claw Sweep, Ruin Slam, Core Charge → Core Beam, Undertow, Halo Fall in phase two), its intro,
+  phase two and defeat scenes, and Selene's four actions are in. Act II attacks are still
+  puppetry with afterimages, like Act I. Not built yet: hero swaps and enemy groups.
 
 **Proposals awaiting the author's approval** (written for the build, not canon): the move,
 skill, item and technique names (Lunge, Severing Arc, Thread Cut, Severance: Hundred Seams,
