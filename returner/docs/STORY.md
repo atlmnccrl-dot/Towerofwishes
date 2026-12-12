@@ -85,4 +85,6 @@ shipped as PNG files like the rest.
   the Hollow Archive, recoloured and rebuilt from the ruins plate.
 - Bosses: Varric (Act I), the Ancient Guardian Ω (Act II), the Archivist (Act III; Unwrite seals a
   hero's skills in phase two). Each has two phases, an intro and a defeat scene.
+- Act III's regular enemies: Page Wraiths, Ink Hounds, Chained Readers, Bookbound Sentinels, in two
+  group fights before the Archivist (targeting; Inked, Bound and Guarded statuses).
 - Heroes: Ronan, Lys, Baird; Selene joins in Act II (Crescent Cut, Moonstep, Silver Mark, Eclipse).

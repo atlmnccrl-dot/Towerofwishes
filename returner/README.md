@@ -11,8 +11,9 @@ Title → **the Journey** (act map, party skill trees, the Merchant's shop; see 
 → **the Merchant** (buy Skybreaker or leave it; the choice is saved) → Varric's entrance
 → the fight → phase two, **The Unreturned King** → victory or defeat (retry costs nothing).
 Act II, **the Drowned Ruins**, opens once Varric falls: the Ancient Guardian Ω, and Selene joins
-(the party becomes four). Act III, **the Hollow Archive**, opens once the Guardian falls: the
-Archivist, whose phase two opens the book in its chest and *unwrites* a hero (skills and
+(the party becomes four). Act III, **the Hollow Archive**, opens once the Guardian falls: two
+fights against the Archive's own (Ink Hounds and a Page Wraith; then two Chained Readers and a
+Bookbound Sentinel), then the Archivist, whose phase two opens the book in its chest and *unwrites* a hero (skills and
 techniques sealed for two turns; dodge Unwrite late to avoid it).
 
 - **Turns:** the timeline at the top right shows who acts next (speed based).
@@ -48,6 +49,8 @@ techniques sealed for two turns; dodge Unwrite late to avoid it).
   `NODE_PATH=$(npm root -g) node test/act2-check.js OUTDIR [844x390]` (Act II in the browser:
   intro frames, the fight on full auto, a screenshot per move), `test/act3-check.js OUTDIR
   [844x390] [auto|off]` (the same for Act III; `off` lets hits land so Unwrite seals a hero) and
+  `test/group-check.js OUTDIR [844x390] [archive_1|archive_2]` (an Archive group fight: the
+  journey's next step, the target picker by keys and by a tap, then full auto to the end) and
   `NODE_PATH=$(npm root -g) node test/browser-check.js OUTDIR 40 [buy]` (plays the whole
   fight in headless Chromium on full auto, screenshots, console errors) and
   `NODE_PATH=$(npm root -g) node test/touch-check.js OUTDIR 844x390` (iPhone-sized touch run:
@@ -78,8 +81,17 @@ techniques sealed for two turns; dodge Unwrite late to avoid it).
   a blank page for a face, books and chains added in pixel work, a quill blade on his weapon
   rig, the chest book). Its moves (Quill Strike, Chain Lash, Page Storm, Ink Well → Ink Tide,
   Unwrite in phase two), intro, phase two and defeat scenes are in. New effects: pages, chains,
-  ink wave, ink splash, ink sigil. Not built yet: the Archive's regular enemies (Page Wraiths,
-  Ink Hounds, Chained Readers, Bookbound Sentinels), enemy groups and targeting.
+  ink wave, ink splash, ink sigil.
+- **Act III groups:** the four regular enemies (`tools/build_archive_foes.py`, run from `tools/`):
+  the Page Wraith (Varric's frame, cut into tapered strips of page below the waist), the Ink Hound
+  (the Guardian scaled down and inked), the Chained Reader (Lys's frame, a chain for a staff, an open
+  book) and the Bookbound Sentinel (Baird's frame in stone, a book cover for a shield). Fights can
+  hold several enemies: Attack and enemy skills open a target picker (arrows, or tap an enemy),
+  each enemy has a life bar overhead, the turn bar names twins A / B. Statuses: **Inked** (a Hound's
+  Bite: 6 % of max HP a turn, Mend washes it out), **Bound** (a Reader's chain: the hero's next
+  turn comes later), **Guarded** (a Sentinel covers an ally, who takes half until the Sentinel
+  moves again; Thread Cut or a Break ends it). Earthbreaker hits every enemy of a group. The
+  Journey plays Act III's three fights in order (Fight 1/3, 2/3, then the Archivist).
 
 **Proposals awaiting the author's approval** (written for the build, not canon): the move,
 skill, item and technique names (Lunge, Severing Arc, Thread Cut, Severance: Hundred Seams,
@@ -88,7 +100,10 @@ Debt of Flesh, Rising Verdict, Prism Lock; Crimson Tonic, Moon Ether, Ember of R
 Severance, Falling Heavens, King's Procession, Silent Reversal, Skybreak, Grave Cleave,
 Spectral Procession, Gravity Rend, Heaven's Rain, Sudden Descent, The King Returns), the
 phase-two name "The Unreturned King" (from the brief), the Archivist's move names (Quill
-Strike, Chain Lash, Page Storm, Ink Well, Ink Tide, Unwrite; drawn from the approved outline), the stats, and the title "Skybreaker".
+Strike, Chain Lash, Page Storm, Ink Well, Ink Tide, Unwrite; drawn from the approved outline), the
+Archive enemies' move names (Rake, Paper Cut, Bite, Pounce, Read Aloud, Bind, Shield Slam, Guard),
+the statuses Inked, Bound and Guarded, the two group line-ups and their hint texts, the stats, and
+the title "Skybreaker".
 
 ## Files
 
