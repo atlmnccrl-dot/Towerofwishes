@@ -15,6 +15,11 @@
     archive_1:{ foes: ['ink_hound', 'page_wraith', 'ink_hound'], party: ['ronan', 'lys', 'baird', 'selene'], joins: ['selene'] },
     archive_2:{ foes: ['chained_reader', 'bookbound_sentinel', 'chained_reader'], party: ['ronan', 'lys', 'baird', 'selene'], joins: ['selene'] },
     archivist:{ boss: 'archivist', party: ['ronan', 'lys', 'baird', 'selene'], joins: ['selene'] },
+    // Act IV: the Moon-Throne. Varric fights beside the party as a guest (approved outline); the
+    // line-ups are proposals
+    throne_1: { foes: ['lantern_bearer', 'moon_moth', 'lantern_bearer'], party: ['ronan', 'lys', 'baird', 'selene', 'varric'], joins: ['selene'], act: 4 },
+    throne_2: { foes: ['hollow_knight', 'collector_mask', 'hollow_knight'], party: ['ronan', 'lys', 'baird', 'selene', 'varric'], joins: ['selene'], act: 4 },
+    collector:{ boss: 'collector', party: ['ronan', 'lys', 'baird', 'selene', 'varric'], joins: ['selene'], act: 4 },
   };
 
   // experience needed to go from lv to lv + 1
@@ -96,7 +101,15 @@
       brkMul: 1 + mod.brk,
     };
   }
-  function partyStats(p) { const o = {}; for (const id of HEROES) o[id] = heroStats(p, id); return o; }
+  // a guest (Varric in Act IV) fights at the party's level, with no tree and no experience of his own
+  function guestStats(p, id) {
+    const cur = members(p), lv = Math.round(cur.reduce((n, k) => n + p.heroes[k].lv, 0) / cur.length);
+    const base = B.PARTY[id], n = lv - BASE_LV;
+    return { lv, hp: Math.round(base.hp * (1 + 0.055 * n)), maxSp: base.maxSp + 3 * n, sp: Math.min(base.maxSp + 3 * n, base.sp + 2 * n),
+      atk: Math.round(base.atk * (1 + 0.04 * n)), mag: Math.round(base.mag * (1 + 0.04 * n)), def: Math.round(base.def * (1 + 0.04 * n)),
+      spd: +(base.spd + 0.08 * n).toFixed(2), brkMul: 1 };
+  }
+  function partyStats(p) { const o = {}; for (const id of HEROES) o[id] = heroStats(p, id); o.varric = guestStats(p, 'varric'); return o; }
   const members = p => HEROES.filter(id => p.joined.includes(id));
   // a hero who joins mid-journey arrives at the party's level, with that level's skill points to spend
   function join(p, id) {
@@ -107,12 +120,13 @@
   }
 
   // rewards for a fight; fallen heroes learn half as much
-  const REWARDS = { varric: { xp: 900, gold: 600 }, guardian: { xp: 1400, gold: 900 }, archive_1: { xp: 700, gold: 450 }, archive_2: { xp: 800, gold: 500 }, archivist: { xp: 2000, gold: 1300 } };
+  const REWARDS = { varric: { xp: 900, gold: 600 }, guardian: { xp: 1400, gold: 900 }, archive_1: { xp: 700, gold: 450 }, archive_2: { xp: 800, gold: 500 }, archivist: { xp: 2000, gold: 1300 },
+    throne_1: { xp: 1100, gold: 650 }, throne_2: { xp: 1250, gold: 700 }, collector: { xp: 2600, gold: 1600 } };
   function grant(p, fightId, koIds, ids) {
     const r = REWARDS[fightId] || { xp: 300, gold: 150 };
     const out = { xp: r.xp, gold: r.gold, levels: {} };
     p.gold += r.gold;
-    for (const id of ids || members(p)) {
+    for (const id of (ids || members(p)).filter(id => p.heroes[id])) {   // guests take no experience
       const h = p.heroes[id];
       h.xp += (koIds || []).includes(id) ? Math.round(r.xp / 2) : r.xp;
       const lv0 = h.lv;
@@ -129,6 +143,6 @@
     p.gold -= cost; p.items[item] = (p.items[item] || 0) + n; return true;
   }
 
-  const api = { BASE_LV, HEROES, STARTERS, FIGHTS, members, join, TREES, SHOP, REWARDS, xpToNext, fresh, normalize, canLearn, learn, heroStats, partyStats, grant, buy, findNode };
+  const api = { BASE_LV, HEROES, STARTERS, FIGHTS, members, join, TREES, SHOP, REWARDS, xpToNext, fresh, normalize, canLearn, learn, heroStats, guestStats, partyStats, grant, buy, findNode };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Prog = api;
 })(typeof window !== 'undefined' ? window : globalThis);

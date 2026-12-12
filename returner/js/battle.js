@@ -26,6 +26,9 @@
     baird: { name: 'Baird', lv: 12, hp: 498, sp: 56, maxSp: 100, atk: 42, mag: 12, def: 34, spd: 8.8, pips: 1, pipName: 'Debt', role: 'Guardian — Debt of Flesh' },
     // joins in Act II (approved 2026-12-04): fast, dodges and counters
     selene:{ name: 'Selene', lv: 12, hp: 344, sp: 84, maxSp: 120, atk: 47, mag: 26, def: 18, spd: 12.6, pips: 0, pipName: 'Moon', role: 'Moonblade — Eclipse' },
+    // Act IV (approved outline): Varric remembers who he was and fights beside the party as a guest,
+    // at the party's level; his attacks cut through wards (he is a returner too)
+    varric:{ name: 'Varric', lv: 12, hp: 540, sp: 60, maxSp: 100, atk: 56, mag: 24, def: 26, spd: 10.0, pips: 1, pipName: 'Crown', role: 'The Returner — guest', guest: true },
   };
 
   // ---- actions --------------------------------------------------------------
@@ -74,6 +77,27 @@
                     desc: ['Marks the foe in silver.', 'The party builds {+50% Break}', 'for {2} of its turns.'] },
     eclipse:      { name: 'Eclipse', owner: 'selene', menu: 'techniques', kind: 'phys', target: 'enemy', pow: 0.5, brk: 6, pipCost: 3, hits: 5, ult: true,
                     desc: ['Five cuts out of the dark.', 'The more {Break} he has,', 'the harder each one lands.'] },
+    // Varric as a guest (Act IV). His own moves from the courtyard, now on the party's side (proposals)
+    v_severance:  { name: 'Royal Severance', owner: 'varric', menu: 'attack', kind: 'phys', target: 'enemy', pow: 1.05, brk: 12, pip: 1, pierces: true,
+                    desc: ['He sweeps low with the blade.', 'Cuts through {wards} and', '{guards}. Builds his {Crown}.'] },
+    v_procession: { name: "King's Procession", owner: 'varric', menu: 'skills', kind: 'phys', target: 'enemy', pow: 0.42, brk: 7, sp: 24, hits: 4, pierces: true,
+                    desc: ['Four measured strikes.', '{Heavy} Break, through', 'wards.'] },
+    v_cleave:     { name: 'Grave Cleave', owner: 'varric', menu: 'skills', kind: 'phys', target: 'enemy', pow: 0.85, brk: 15, sp: 18, hits: 2, pierces: true,
+                    desc: ['Two heavy cuts.', 'Deals {heavy} damage.'] },
+    v_king:       { name: 'The King Returns', owner: 'varric', menu: 'techniques', kind: 'phys', target: 'enemy', pow: 2.3, brk: 30, pipCost: 3, ult: true, pierces: true, sweep: true,
+                    desc: ['Everything he ever cut', 'comes back at once. Hits', '{every} enemy in a group.'] },
+    // two-hero combinations for the other pairs, from Act IV on (approved outline: "two-hero combos
+    // for any pair"; the names and numbers are proposals)
+    sigil_edge:   { name: 'Sigil Edge', owner: 'ronan', partner: 'lys', menu: 'techniques', kind: 'phys', target: 'enemy', pow: 0.95, brk: 14, sp: 18, partnerSp: 14, combo: true, hits: 2, pierces: true, fromAct: 4,
+                    desc: ['Lys writes a sigil on his blade;', 'Ronan cuts through {wards}.', 'Uses {both} turns.'] },
+    crossing_moons:{ name: 'Crossing Moons', owner: 'selene', partner: 'ronan', menu: 'techniques', kind: 'phys', target: 'enemy', pow: 0.6, brk: 10, sp: 18, partnerSp: 18, combo: true, hits: 4, fromAct: 4,
+                    desc: ['Two blades cross four times.', '{Heavy} Break.', 'Uses {both} turns.'] },
+    silver_echo:  { name: 'Silver Echo', owner: 'lys', partner: 'selene', menu: 'techniques', kind: 'mag', target: 'enemy', pow: 0.82, brk: 10, sp: 22, partnerSp: 14, combo: true, hits: 2, mark: 2, fromAct: 4,
+                    desc: ['Selene marks him in silver;', 'Lys echoes the mark twice.', '{Marks} him. Uses {both} turns.'] },
+    moonward:     { name: 'Moonward', owner: 'baird', partner: 'selene', menu: 'techniques', kind: 'phys', target: 'enemy', pow: 1.0, brk: 16, sp: 16, partnerSp: 16, combo: true, barrier: 90, fromAct: 4,
+                    desc: ['Baird holds the line; Selene', 'strikes from behind it. The', 'party gains a {90} {barrier}.'] },
+    moon_and_crown:{ name: 'Moon and Crown', owner: 'varric', partner: 'selene', menu: 'techniques', kind: 'phys', target: 'enemy', pow: 0.9, brk: 16, sp: 20, partnerSp: 16, combo: true, hits: 3, pierces: true, fromAct: 4,
+                    desc: ['Father and daughter, one', 'blade each. Cuts through', '{wards}. Uses {both} turns.'] },
     defend:       { name: 'Defend', menu: 'defend', kind: 'support', target: 'self', guard: true,
                     desc: ['Brace until your next turn.', 'Halves damage, wider {parry}', 'window, +12 SP.'] },
   };
@@ -170,17 +194,60 @@
     stand_guard: { name: 'Guard', foe: 'bookbound_sentinel', guards: true, hits: [],
                    tell: 'It stands over an ally: that ally takes half damage until it moves again.' },
   });
+  // ---- the Collector (Act IV, approved outline: masked, many-armed, lanterns of stolen memories, a
+  // crimson Moon halo, the throne rising in phase two). Move names and numbers are proposals -------
+  Object.assign(MOVES, {
+    lantern_lash:   { name: 'Lantern Lash', boss: 'collector', hits: [{ pow: 0.75, parry: true, dodge: true }, { pow: 0.9, parry: true, dodge: true }], rhythm: [650, 480],
+                      tell: 'Two lanterns swing on their chains. Parry them.' },
+    many_hands:     { name: 'Many Hands', boss: 'collector', spread: true, hits: [{ pow: 0.5, parry: true, dodge: true }, { pow: 0.5, parry: true, dodge: true }, { pow: 0.5, parry: true, dodge: true }, { pow: 0.55, parry: true, dodge: true }],
+                      rhythm: [700, 420, 900, 380], tell: 'Every hand reaches at once, out of rhythm.' },
+    price_of_return:{ name: 'Price of Return', boss: 'collector', aoe: true, tithe: true, hits: [{ pow: 0.55, parry: false, dodge: true }],
+                      tell: 'The lanterns brighten. Each of you pays something.' },
+    collection:     { name: 'The Collection', boss: 'collector', charge: true, releases: 'collected', hits: [],
+                      tell: 'He opens every lantern. Break him or sever it.' },
+    collected:      { name: 'The Collection', boss: 'collector', aoe: true, unblockable: true, hits: [{ pow: 1.9, parry: false, dodge: true, narrow: true }],
+                      tell: 'Everything he took is thrown back at you.' },
+    moon_tithe:     { name: 'Moon Tithe', boss: 'collector', phase: 2, tithe: true, hits: [{ pow: 1.2, parry: false, dodge: true, late: true }],
+                      tell: 'The mask turns to you. Dodge late, or forget.' },
+    halo_of_debts:  { name: 'Halo of Debts', boss: 'collector', phase: 2, aoe: true, hits: [{ pow: 0.5, parry: true, dodge: true }, { pow: 0.5, parry: true, dodge: true }],
+                      tell: 'The halo turns; its light cuts all of you, twice.' },
+  });
+  // ---- the Moon-Throne's own (Act IV regulars: the kinds are approved; moves and numbers are proposals)
+  Object.assign(MOVES, {
+    lantern_swing: { name: 'Lantern Swing', foe: 'lantern_bearer', hits: [{ pow: 1.0, parry: true, dodge: true }],
+                     tell: 'The crook swings the lantern at you.' },
+    gather:        { name: 'Gather', foe: 'lantern_bearer', tithe: true, hits: [{ pow: 0.6, parry: false, dodge: true, late: true }],
+                     tell: 'It holds the lantern up to you. What it takes, you forget.' },
+    wing_gust:     { name: 'Wing Gust', foe: 'moon_moth', aoe: true, hits: [{ pow: 0.5, parry: false, dodge: true }],
+                     tell: 'Its wings beat once over all of you.' },
+    moon_dust:     { name: 'Moon Dust', foe: 'moon_moth', dust: 22, hits: [{ pow: 0.7, parry: true, dodge: true }],
+                     tell: 'Pale dust in the eyes: whoever it catches acts later.' },
+    hollow_cut:    { name: 'Hollow Cut', foe: 'hollow_knight', hits: [{ pow: 0.6, parry: true, dodge: true }, { pow: 0.7, parry: true, dodge: true }], rhythm: [700, 520],
+                     tell: 'Two cuts with a broken sword.' },
+    grave_thrust:  { name: 'Grave Thrust', foe: 'hollow_knight', hits: [{ pow: 1.4, parry: false, dodge: true, late: true }],
+                     tell: 'It lunges the way Ronan does. Dodge late.' },
+    mourning_gaze: { name: 'Mourning Gaze', foe: 'collector_mask', aoe: true, hits: [{ pow: 0.45, parry: false, dodge: true, late: true }],
+                     tell: 'The mask weeps, and looks at all of you.' },
+    weep:          { name: 'Weep', foe: 'collector_mask', heals: 0.22, hits: [],
+                     tell: 'Its tears mend one of its own.' },
+  });
   const FOES = {
     page_wraith:        { name: 'Page Wraith', lv: 30, hp: 2900, atk: 190, def: 22, spd: 10.8, brkMax: 40, moves: [['rake', 3], ['paper_cut', 2]] },
     ink_hound:          { name: 'Ink Hound', lv: 29, hp: 2400, atk: 178, def: 16, spd: 12.6, brkMax: 34, moves: [['bite', 3], ['pounce', 2]] },
     chained_reader:     { name: 'Chained Reader', lv: 31, hp: 3000, atk: 265, def: 20, spd: 9.2, brkMax: 44, moves: [['read_aloud', 3], ['bind', 2]] },
     bookbound_sentinel: { name: 'Bookbound Sentinel', lv: 33, hp: 4600, atk: 285, def: 42, spd: 7.6, brkMax: 70, moves: [['shield_slam', 3], ['stand_guard', 2]] },
+    lantern_bearer:     { name: 'Lantern Bearer', lv: 37, hp: 6400, atk: 330, def: 26, spd: 10.0, brkMax: 48, moves: [['lantern_swing', 3], ['gather', 2]] },
+    moon_moth:          { name: 'Moon Moth', lv: 36, hp: 4700, atk: 305, def: 14, spd: 13.4, brkMax: 30, moves: [['wing_gust', 3], ['moon_dust', 2]] },
+    // returners who came back too many times: the first fall does not hold
+    hollow_knight:      { name: 'Hollow Knight', lv: 39, hp: 3900, atk: 260, def: 36, spd: 9.4, brkMax: 60, returns: 0.4, moves: [['hollow_cut', 3], ['grave_thrust', 2]] },
+    collector_mask:     { name: 'Collector’s Mask', lv: 38, hp: 2800, atk: 220, def: 20, spd: 11.2, brkMax: 40, moves: [['mourning_gaze', 3], ['weep', 2]] },
   };
 
   const VARRIC = { name: 'Varric', title: 'The Returner', title2: 'The Unreturned King', lv: 30, hp: 6400, atk: 64, mag: 60, def: 28, spd: 9.6, brkMax: 100 };
   const GUARDIAN = { name: 'Ancient Guardian Ω', title: 'Ancient Guardian Ω', title2: 'Ancient Guardian Ω', lv: 32, hp: 13000, atk: 96, mag: 50, def: 36, spd: 8.4, brkMax: 140 };
   const ARCHIVIST = { name: 'The Archivist', title: 'The Archivist', title2: 'The Archivist', lv: 36, hp: 18500, atk: 144, mag: 70, def: 40, spd: 9.4, brkMax: 150 };
-  const BOSSES = { varric: VARRIC, guardian: GUARDIAN, archivist: ARCHIVIST };
+  const COLLECTOR = { name: 'The Collector', title: 'The Collector', title2: 'The Collector', lv: 42, hp: 31000, atk: 330, mag: 80, def: 44, spd: 10.2, brkMax: 160 };
+  const BOSSES = { varric: VARRIC, guardian: GUARDIAN, archivist: ARCHIVIST, collector: COLLECTOR };
   const bossOf = s => s.actors[s.boss];
   // the enemy an action is aimed at, or the one acting (boss fights: always the boss)
   const foeOf = (s, id) => s.actors[id] || s.actors[s.boss] || alive(s, 'enemy')[0];
@@ -195,7 +262,7 @@
     const count = {};
     const enemies = foes ? foes.map(k => { count[k] = (count[k] || 0) + 1; return k + '_' + count[k]; }) : [boss];
     const s = {
-      boss, party, enemies, group: !!foes,
+      boss, party, enemies, group: !!foes, act: opts.act || 1,
       seed: opts.seed || 1, rand: rng(opts.seed || 1), time: 0, turn: 0,
       phase: 1, over: null, log: [],
       skybreakerOwner: owner,
@@ -208,7 +275,7 @@
       const p = Object.assign({}, PARTY[id], opts.party && opts.party[id]);
       s.actors[id] = { id, side: 'party', name: p.name, lv: p.lv, hp: p.hp, maxHp: p.hp, sp: Math.min(p.sp, p.maxSp), maxSp: p.maxSp,
         atk: p.atk, mag: p.mag, def: p.def, spd: p.spd, pips: p.pips, maxPips: 3, ct: 0, guard: false, barrier: 0,
-        intercept: false, bulwark: false, moonstep: false, sealed: 0, inked: 0, ko: false, brkMul: p.brkMul || 1 };
+        intercept: false, bulwark: false, moonstep: false, sealed: 0, inked: 0, ko: false, brkMul: p.brkMul || 1, guest: !!PARTY[id].guest };
     }
     if (opts.items) for (const k in s.items) if (opts.items[k] != null) s.items[k] = opts.items[k];
     const LET = 'ABCD';
@@ -217,7 +284,8 @@
       const many = foes && foes.filter(k => k === kind).length > 1;
       s.actors[id] = { id, kind, side: 'enemy', name: D.name + (many ? ' ' + LET[+id.split('_').pop() - 1] : ''), lv: D.lv, hp: D.hp, maxHp: D.hp, atk: D.atk,
         mag: D.mag || 0, def: D.def, spd: D.spd, brk: 0, brkMax: D.brkMax, ct: 0, broken: 0, stance: null,
-        charge: null, weaken: 0, mark: 0, blades: 0, halo: false, book: false, guardedBy: null, ko: false, lastMoves: [] };
+        charge: null, weaken: 0, mark: 0, blades: 0, halo: false, book: false, guardedBy: null, ko: false, lastMoves: [],
+        ward: kind === 'collector', returned: false };
     });
     if (owner === 'player') s.actors.ronan.atk += 8;  // Skybreaker in Ronan's hands
     // opening order: the party in its order, then the enemies (as in the reference timelines)
@@ -294,9 +362,11 @@
     if (v.broken) d *= 1.5;
     if (act.id === 'hundred_seams' && v.broken) d *= 1.35;
     if (act.id === 'eclipse') d *= v.broken ? 1.9 : 1 + 0.8 * v.brk / v.brkMax;
-    if (guarded(s, v)) d *= 0.5;
+    if (guarded(s, v) && !act.pierces) d *= 0.5;
+    if (v.ward && !act.pierces && a.id !== 'varric') d *= WARD;
     return Math.max(1, Math.round(d));
   }
+  const WARD = 0.55;     // the Collector's lanterns: what reaches him through them
 
   function enemyDamage(s, move, hit, target, v) {
     let d = hit.pow * v.atk * 3.0 * roll(s, 0.92, 1.08) - target.def * 0.9;
@@ -311,6 +381,8 @@
     const a = s.actors[id]; const list = [];
     for (const [k, act] of Object.entries(ACTIONS)) {
       if (act.owner !== id && act.partner !== id && act.menu !== 'defend') continue;
+      if (act.combo && (!s.actors[act.owner] || !s.actors[act.partner] || (act.fromAct || 1) > s.act)) continue;
+      if (s.actors[act.owner] && s.actors[act.owner].gone) continue;
       const ok = canUse(s, id, k);
       list.push({ id: k, act, ok: ok === true, why: ok === true ? null : ok });
     }
@@ -322,6 +394,7 @@
     if (!act) return 'unknown';
     if (act.combo) {
       const lead = s.actors[act.owner], part = s.actors[act.partner];
+      if (!lead || !part || (act.fromAct || 1) > s.act) return 'Not in this fight';
       if (lead.ko || part.ko) return 'Partner is down';
       if (lead.sealedNow || part.sealedNow || lead.sealed || part.sealed) return 'Unwritten';
       if (lead.sp < act.sp || part.sp < act.partnerSp) return 'Not enough SP';
@@ -353,7 +426,7 @@
       if (act.echo) {
         const base = s.echoBest.dmg * 0.9 + a.mag * 2.2;
         plan.echoMove = s.echoBest.move;
-        plan.hits.push({ dmg: Math.round(base * (v.broken ? 1.5 : 1) * (guarded(s, v) ? 0.5 : 1)), brk: act.brk, target: tid });
+        plan.hits.push({ dmg: Math.round(base * (v.broken ? 1.5 : 1) * (guarded(s, v) ? 0.5 : 1) * (v.ward ? WARD : 1)), brk: act.brk, target: tid });
       } else if (act.sweep && s.group) {
         // in a group fight a sweep (Earthbreaker) crosses the whole line, at a little less each
         plan.sweep = true;
@@ -380,6 +453,9 @@
     if (v.id === s.boss) {
       if (s.phase === 1 && v.hp <= v.maxHp * 0.5) { v.hp = Math.round(v.maxHp * 0.5); res.phaseShift = true; }
       if (s.phase === 2 && v.hp <= 0) { v.ko = true; res.ko = true; s.over = 'win'; }
+    } else if (v.hp <= 0 && FOES[v.kind] && FOES[v.kind].returns && !v.returned) {
+      // a Hollow Knight comes back once (it has done this too many times to stop)
+      v.returned = true; v.hp = Math.round(v.maxHp * FOES[v.kind].returns); v.brk = 0; v.broken = 0; v.charge = null; res.returned = true;
     } else if (v.hp <= 0) {
       v.ko = true; res.ko = true; v.charge = null; releaseGuard(s, v.id); v.guardedBy = null;
       if (!alive(s, 'enemy').length) { res.last = true; s.over = 'win'; }
@@ -438,7 +514,7 @@
   function useItem(s, id, item, targetId) {
     const a = s.actors[id], it = ITEMS[item], t = s.actors[targetId || id];
     if (!it || s.items[item] <= 0) return false;
-    if (it.revive) { if (!t.ko) return false; t.ko = false; t.hp = Math.round(t.maxHp * it.revive); }
+    if (it.revive) { if (!t.ko || t.gone) return false; t.ko = false; t.hp = Math.round(t.maxHp * it.revive); }
     else { if (t.ko) return false; if (it.heal) t.hp = Math.min(t.maxHp, t.hp + it.heal); if (it.sp) t.sp = Math.min(t.maxSp, t.sp + it.sp); }
     s.items[item]--;
     endTurn(s, a);
@@ -461,6 +537,10 @@
     if (move.guards) {             // the Sentinel stands over the ally in most danger
       const ward = alive(s, 'enemy').filter(e => e !== v).sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
       if (ward) { ward.guardedBy = v.id; plan.ward = ward.id; }
+    }
+    if (move.heals) {              // a Mask's tears mend the most hurt of its own (itself too)
+      const t = alive(s, 'enemy').slice().sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
+      if (t) plan.heal = { target: t.id, amount: Math.min(t.maxHp - t.hp, Math.round(t.maxHp * move.heals)) };
     }
     if (move.charge) v.charge = move.releases;
     if (move.stance) v.stance = move.stance;
@@ -539,10 +619,23 @@
   function chooseFoe(s, v) {
     let t = FOES[v.kind].moves;
     if (v.kind === 'bookbound_sentinel' && (alive(s, 'enemy').length < 2 || alive(s, 'enemy').some(e => e.guardedBy === v.id))) t = t.filter(([k]) => k !== 'stand_guard');
+    if (v.kind === 'collector_mask' && !alive(s, 'enemy').some(e => e.hp < e.maxHp * 0.8)) t = t.filter(([k]) => k !== 'weep');
     const fresh = t.filter(([k]) => k !== v.lastMoves[0]);
     return weighted(s, fresh.length ? fresh : t);
   }
-  const CHOOSE = { varric: [choosePhase1, choosePhase2], guardian: [guardianPhase1, guardianPhase2], archivist: [archivistPhase1, archivistPhase2] };
+  // the Collector: lanterns, many hands, the price; the charged Collection; on the throne, the tithe
+  function collectorPhase1(s) {
+    const v = bossOf(s), last = v.lastMoves[0];
+    if (s.turn >= 5 && !v.lastMoves.slice(0, 3).some(k => k === 'collection' || k === 'collected') && s.rand() < 0.38) return 'collection';
+    return weighted(s, [['lantern_lash', 3], ['many_hands', 2.6], ['price_of_return', 1.8]].filter(([k]) => k !== last));
+  }
+  function collectorPhase2(s) {
+    const v = bossOf(s), last = v.lastMoves[0];
+    if (!v.lastMoves.slice(0, 3).some(k => k === 'collection' || k === 'collected') && s.rand() < 0.3) return 'collection';
+    return weighted(s, [['moon_tithe', 2.4], ['halo_of_debts', 2.6], ['many_hands', 2.4], ['lantern_lash', 2]].filter(([k]) => k !== last));
+  }
+  const CHOOSE = { varric: [choosePhase1, choosePhase2], guardian: [guardianPhase1, guardianPhase2], archivist: [archivistPhase1, archivistPhase2],
+    collector: [collectorPhase1, collectorPhase2] };
 
   /* defence: 'none' | 'dodge' | 'parry'. Returns what happened, for the presentation. */
   function applyEnemyHit(s, plan, hi, defence) {
@@ -560,6 +653,10 @@
     if (plan.move.seal) { t.sealed = plan.move.seal; res.sealed = true; }
     if (plan.move.ink) { t.inked = plan.move.ink; res.inked = true; }
     if (plan.move.bind) { t.ct += plan.move.bind; res.bound = true; }
+    if (plan.move.dust) { t.ct += plan.move.dust; res.dusted = true; }
+    if (plan.move.tithe) {          // the Collector's price: what it takes, the hero forgets (Crown, Edge, Echo...)
+      res.taken = { pips: t.pips, sp: Math.min(t.sp, 20) }; t.pips = 0; t.sp -= res.taken.sp;
+    }
     let d = h.dmg;
     if (t.guard) d = Math.round(d * 0.5);
     if (t.bulwark) { d = Math.round(d * 0.6); res.counter = true; }
@@ -576,6 +673,7 @@
 
   function finishEnemyAction(s, plan) {
     const v = foeOf(s, plan.actor);
+    if (plan.heal) { const t = s.actors[plan.heal.target]; if (t && !t.ko) t.hp = Math.min(t.maxHp, t.hp + plan.heal.amount); }
     for (const p of alive(s, 'party')) if (p.bulwark) p.bulwark = false;
     endTurn(s, v);
     checkLoss(s);
@@ -585,7 +683,7 @@
   function counterHit(s, byId, foeId) {
     const a = s.actors[byId], v = foeOf(s, foeId);
     if (!v || v.ko) return { dmg: 0, wasted: true };
-    const d = Math.max(1, Math.round((a.atk * 3.0 * roll(s, 0.95, 1.05) - v.def) * (guarded(s, v) ? 0.5 : 1)));
+    const d = Math.max(1, Math.round((a.atk * 3.0 * roll(s, 0.95, 1.05) - v.def) * (guarded(s, v) ? 0.5 : 1) * (v.ward && a.id !== 'varric' ? WARD : 1)));
     return applyPlayerHit(s, { hits: [{ dmg: d, brk: 12, target: v.id }], act: {}, target: v.id }, 0);
   }
 
@@ -595,6 +693,15 @@
     v.brk = 0; v.broken = 0; v.stance = null; v.charge = null;
     if (s.boss === 'guardian') { v.halo = true; v.spd = 9.6; v.atk += 7; }   // the halo relights
     else if (s.boss === 'archivist') { v.book = true; v.spd = 10.4; v.atk += 6; }   // the book in its chest opens
+    else if (s.boss === 'collector') {
+      // the throne rises; Varric gives his life to break the lanterns' ward (approved outline). He
+      // leaves the party for good; the blow breaks the Collector, who loses his first turn
+      v.ward = false; v.throne = true; v.spd = 10.6; v.atk += 8;
+      const vr = s.actors.varric;
+      if (vr) { vr.ko = true; vr.gone = true; vr.hp = 0; vr.pips = 0; s.party = s.party.filter(id => id !== 'varric'); s.order = s.order.filter(id => id !== 'varric'); }
+      v.hp = Math.max(1, v.hp - Math.round(v.maxHp * 0.06)); v.broken = 1; s.flags.sacrifice = true;
+      v.ct = 40; checkLoss(s); return;      // if he was the last one standing, the fight is lost
+    }
     else { v.blades = 3; v.spd = 11.2; v.atk += 6; }
     v.ct = -1;  // he moves first
   }
@@ -643,6 +750,18 @@
       if (can('earthbreaker') && s.rand() < 0.4) return { key: 'earthbreaker' };
       return { key: 'shield_bash' };
     }
+    if (id === 'varric') {
+      if (can('v_king') && (v.broken || s.group || s.rand() < 0.5)) return { key: 'v_king' };
+      if (can('moon_and_crown') && s.rand() < 0.3) return { key: 'moon_and_crown' };
+      if (can('v_procession') && s.rand() < 0.45) return { key: 'v_procession' };
+      if (can('v_cleave') && s.rand() < 0.35) return { key: 'v_cleave' };
+      return { key: 'v_severance' };
+    }
+    // from Act IV, a hero sometimes calls a partner for a combination
+    if (s.act >= 4 && s.rand() < 0.22) {
+      const combos = Object.keys(ACTIONS).filter(k => ACTIONS[k].combo && ACTIONS[k].fromAct && ACTIONS[k].owner === id && can(k));
+      if (combos.length) return { key: combos[Math.floor(s.rand() * combos.length)] };
+    }
     if (id === 'selene') {
       if (can('eclipse') && (v.broken || v.brk > v.brkMax * 0.6 || s.rand() < 0.3)) return { key: 'eclipse' };
       if (!v.mark && !v.broken && can('silver_mark') && s.rand() < 0.35) return { key: 'silver_mark' };
@@ -652,7 +771,7 @@
     return { key: 'defend' };
   }
 
-  const api = { rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, GUARDIAN, ARCHIVIST, BOSSES, FOES, bossOf, foeOf, guarded, create, nextActor, preview, beginTurn, endTurn, available, canUse,
+  const api = { rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, GUARDIAN, ARCHIVIST, COLLECTOR, BOSSES, WARD, FOES, bossOf, foeOf, guarded, create, nextActor, preview, beginTurn, endTurn, available, canUse,
     planPlayer, applyPlayerHit, finishPlayerAction, useItem, planEnemy, applyEnemyHit, finishEnemyAction, counterHit,
     enterPhase2, autoChoice, alive };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Battle = api;
