@@ -52,6 +52,15 @@
       add('ch_' + k + '_idle', 'assets/chars/act3/' + k + '_idle.png');
       add('por_' + k + '_turn', 'assets/portraits/' + k + '_turn.png'); add('por_' + k + '_panel', 'assets/portraits/' + k + '_panel.png');
     }
+    // Act IV: the Moon-Throne, the Collector and his court; Varric fights beside the party
+    add('bg_throne', 'assets/bg/throne.png'); add('bg_throne_wide', 'assets/bg/throne_wide.png');
+    for (const n of ['collector_idle', 'collector_body', 'collector_halo', 'collector_throne']) add('ch_' + n, 'assets/chars/act4/' + n + '.png');
+    add('por_collector_turn', 'assets/portraits/collector_turn.png'); add('por_collector_panel', 'assets/portraits/collector_panel.png');
+    for (const k of ['lantern_bearer', 'moon_moth', 'hollow_knight', 'collector_mask']) {
+      add('ch_' + k + '_idle', 'assets/chars/act4/' + k + '_idle.png');
+      add('por_' + k + '_turn', 'assets/portraits/' + k + '_turn.png'); add('por_' + k + '_panel', 'assets/portraits/' + k + '_panel.png');
+    }
+    add('por_varric_card', 'assets/portraits/varric_card.png');
     for (const n of ['guardian', 'ronan_b', 'lys_b', 'baird_b', 'selene']) { add('ch_' + n + '_idle', 'assets/chars/act2/' + n + '_idle.png'); add('ch_' + n + '_body', 'assets/chars/act2/' + n + '_body.png'); }
     for (const f of ['boss_panel', 'menu_panel', 'menu_highlight', 'menu_arrow', 'info_panel', 'card_panel', 'bar_hp_full', 'bar_sp_full',
       'bar_track', 'pip_dim', 'pip_full', 'pip_empty', 'timeline', 'context_panel', 'icon_attack', 'icon_skills', 'icon_techniques',
@@ -62,8 +71,9 @@
       'ronan_weapon', 'ronan_weapon_skybreaker', 'varric_weapon_mask', 'varric_body', 'ronan_body', 'lys_body', 'baird_body']) add('ch_' + n, 'assets/chars/' + n + '.png');
     for (let i = 0; i < 6; i++) add('rubble_' + i, 'assets/chars/rubble_' + i + '.png');
     for (const f of ['leaf', 'water', 'page']) add('amb_' + f, 'assets/fx/amb_' + f + '.png');
-    const [fxm, anims, rigs, anims2, rigs2, anims3, rigs3] = await Promise.all([json('assets/fx/fx.json'), json('assets/chars/anims.json'), json('assets/chars/rigs.json'),
-      json('assets/chars/act2/anims.json'), json('assets/chars/act2/rigs.json'), json('assets/chars/act3/anims.json'), json('assets/chars/act3/rigs.json')]);
+    const [fxm, anims, rigs, anims2, rigs2, anims3, rigs3, anims4, rigs4] = await Promise.all([json('assets/fx/fx.json'), json('assets/chars/anims.json'), json('assets/chars/rigs.json'),
+      json('assets/chars/act2/anims.json'), json('assets/chars/act2/rigs.json'), json('assets/chars/act3/anims.json'), json('assets/chars/act3/rigs.json'),
+      json('assets/chars/act4/anims.json'), json('assets/chars/act4/rigs.json')]);
     // Act II rigs: 'home' is where each stands in the second reference; the field is the mirror image
     // of that picture (Scene.mirror), so the logical home is mirrored too
     for (const k in rigs2) rigs2[k].home = [W - rigs2[k].home[0], rigs2[k].home[1]];
@@ -74,7 +84,13 @@
     // where a hero stops in front of each (rig pixels from the foot, toward the party) and a default home
     const FRONT = { page_wraith: 70, ink_hound: 150, chained_reader: 40, bookbound_sentinel: 40 };
     for (const k in FRONT) if (rigs3[k]) { rigs3[k].front = FRONT[k]; rigs3[k].home = [1176, 566]; }
-    E.fxm = fxm; E.anims = Object.assign(anims, anims2, anims3); E.rigs = Object.assign(rigs, rigs2, rigs3);
+    // Act IV: the throne room is the same mirrored field; the Collector stands where the Archivist stood
+    if (rigs4.collector) { rigs4.collector.home = [1190, 520]; rigs4.collector.front = 150; }
+    const FRONT4 = { lantern_bearer: 50, moon_moth: 80, hollow_knight: 60, collector_mask: 30 };
+    for (const k in FRONT4) if (rigs4[k]) { rigs4[k].front = FRONT4[k]; rigs4[k].home = [1176, 566]; }
+    // Varric on the party's side (a guest): his own rig, a home among the heroes (logical, mirrored field)
+    if (rigs.varric) rigs.varric_guest = Object.assign({}, rigs.varric, { home: [W - 1150, 572] });
+    E.fxm = fxm; E.anims = Object.assign(anims, anims2, anims3, anims4); E.rigs = Object.assign(rigs, rigs2, rigs3, rigs4);
     for (const k of Object.keys(fxm)) { add('fx_' + k, 'assets/fx/' + k + '.png'); add('fxg_' + k, 'assets/fx/' + k + '_glow.png'); }
     let done = 0;
     await Promise.all(list.map(async ([k, src]) => {

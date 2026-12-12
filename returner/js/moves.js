@@ -56,8 +56,32 @@
     if (res.broke) M.breakFx(v);
     if (res.phaseShift) G.pendingPhase = true;
     if (res.ko && st.group) M.foeFalls(v.id);
+    if (res.returned) M.foeReturns(v.id);
+    // the Collector's lantern ward turns most blows (not Varric's, not a combo that pierces)
+    const fo = st.actors[v.id];
+    if (fo && fo.ward && !(plan.act && plan.act.pierces) && plan.actor !== 'varric' && (!M._wardT || E.t - M._wardT > 700)) {
+      M._wardT = E.t;
+      S.play('barrier_cyan', v.x, v.y - 30, { scale: 2.4 * v.sc, ay: 1, life: 420, alpha: 0.55 });
+      S.pop('WARDED', p.x, v.top() - 20, { size: 26, color: '#ff9fbf' });
+    } else if (fo && fo.ward && plan.act && plan.act.pierces) {
+      if (!M._pierceT || E.t - M._pierceT > 700) { M._pierceT = E.t; S.pop('PIERCE', p.x, v.top() - 20, { size: 26, color: '#ffd27a' }); }
+    }
     G.refresh();
     return res;
+  };
+
+  // a Hollow Knight gets up again, once
+  M.foeReturns = function (id) {
+    const a = A(id); if (!a) return;
+    const c = a.center();
+    snd('thud'); snd('drone_hit', { vol: 0.5, rate: 1.2 });
+    S.play('smoke', a.x, a.y - 20, { scale: 1.8 });
+    tw(a, { rot: 0.3, oy: 10, alpha: 0.6 }, 380, 'out').then(() => wait(380)).then(() => {
+      S.play('motes_cyan', c.x, c.y, { scale: 1.6, light: { c: 'cyan', r: 220, i: 0.7 } });
+      a.glowColor = '#8fffe8'; a.glow = 0.6; tw(a, { glow: 0 }, 900);
+      return tw(a, { rot: 0, oy: 0, alpha: 1 }, 500, 'out');
+    });
+    S.pop('IT RISES AGAIN', c.x, a.top() - 30, { size: 30, color: '#8fffe8', font: 'Playfair Display', weight: 900, life: 1500 });
   };
 
   // one of the Archive's own falls: it comes apart into pages (or ink) and is gone
@@ -65,6 +89,14 @@
     const a = A(id); if (!a || a._falling) return;
     a._falling = true;
     const c = a.center(), kind = G.st.actors[id].kind;
+    const FALL4 = { lantern_bearer: ['spark_crimson', 'smoke'], moon_moth: ['motes_cyan', 'motes_gold'], hollow_knight: ['smoke', 'motes_cyan'], collector_mask: ['cracks_gold', 'spark_crimson'] }[kind];
+    if (FALL4) {
+      snd(kind === 'collector_mask' ? 'shatter' : 'thud'); snd('wind', { vol: 0.4, rate: 1.3 });
+      S.play(FALL4[0], c.x, c.y, { scale: 1.8 }); S.play(FALL4[1], c.x, c.y - 40, { scale: 1.4 });
+      a.glowColor = kind === 'moon_moth' ? '#e6d2ff' : '#ff9fbf'; a.glow = 0.5;
+      tw(a, { glow: 0, oy: kind === 'moon_moth' ? 30 : 14, sq: 0.15, alpha: 0 }, 900, 'in').then(() => { a.hidden = true; });
+      return;
+    }
     snd('thud'); snd('wind', { vol: 0.4, rate: 1.3 });
     S.play(kind === 'ink_hound' ? 'splash_ink' : 'pages_burst', c.x, kind === 'ink_hound' ? a.y : c.y, { scale: 1.8, ay: kind === 'ink_hound' ? 0.85 : 0.5 });
     if (kind !== 'ink_hound') S.play('pages_burst', c.x, c.y - 60, { scale: 1.3 });
@@ -280,8 +312,8 @@
     S.play('sigil_cyan', lysTip(a).x, lysTip(a).y, { scale: 1.4, life: 1200, loop: true, light: { c: 'cyan', r: 400, i: 1 } });
     snd('ward');
     await wait(450);
-    for (const id of ['ronan', 'lys', 'baird']) {
-      const t = A(id); if (G.st.actors[id].ko) continue;
+    for (const id of G.st.party) {
+      const t = A(id); if (!t || G.st.actors[id].ko) continue;
       S.play('barrier_cyan', t.x, t.y - 40, { scale: 1.4 * t.sc, life: 1400, ay: 1, alpha: 0.9, light: { c: 'cyan', r: 220, i: 0.6 } });
       S.play('motes_cyan', t.x, t.y - 80, { scale: 1.5 });
       await wait(120);
@@ -599,6 +631,13 @@
       if (res.sealed) { S.play('sigil_ink', c.x, c.y, { scale: 1.2, life: 700 }); S.play('pages_burst', c.x, c.y, { scale: 1.0 }); S.pop('UNWRITTEN', c.x, t.top() - 40, { size: 26, color: '#8ff0ff' }); }
       if (res.inked) { S.play('splash_ink', c.x, t.y, { scale: 1.1, ay: 0.85 }); S.pop('INKED', c.x, t.top() - 40, { size: 24, color: '#b49cff' }); }
       if (res.bound) { S.pop('BOUND', c.x, t.top() - 40, { size: 24, color: '#c9c3d6' }); }
+      if (res.dusted) { S.play('motes_cyan', c.x, c.y - 20, { scale: 1.3 }); S.pop('SLOWED', c.x, t.top() - 40, { size: 24, color: '#e6d2ff' }); }
+      if (res.taken && (res.taken.pips || res.taken.sp)) {
+        const what = [res.taken.pips ? res.taken.pips + ' ' + (B.PARTY[h.target].pipName || 'pip') : null, res.taken.sp ? res.taken.sp + ' SP' : null].filter(Boolean).join(' · ');
+        S.pop('TAKEN: ' + what, c.x, t.top() - 70, { size: 24, color: '#ff9fbf' });
+        const lp = S.play('motes_gold', c.x, c.y, { scale: 1.1, loop: true, glow: 0.8 }), src = A(plan.actor);
+        if (src) { const to = src.center(); tw(lp, { x: to.x, y: to.y }, 700, 'in').then(() => S.kill(lp)); } else S.kill(lp);
+      }
       if (res.counter && !B.foeOf(G.st, plan.actor).ko) G.queueCounter = 'baird';
     }
     G.refresh();
@@ -1613,5 +1652,578 @@
     }
     await tw(a, { sq: 0, oy: 0 }, 300, 'inout');
     await wait(400);
+  };
+  // ===================================================================================
+  // Act IV: Varric beside the party, the two-hero combos, the Collector and his court.
+  // Their names and moves are proposals (docs/STORY.md).
+  // ===================================================================================
+  const VG = () => A('varric');
+  const partyOf = () => G.st.party.map(id => A(id)).filter((a, i) => a && !G.st.actors[G.st.party[i]].ko);
+
+  // Varric: one low sweep that runs along the stone
+  PLAYER.v_severance = async function (plan) {
+    const a = VG(), f = varricFront(150);
+    M.cam((a.x + f.x) / 2, f.y - 130, 1.1, 380);
+    await tw(a, { ox: -16, rot: -0.05, wRot: -1.0 }, 200, 'out');
+    await dashTo(a, f.x, f.y, 170);
+    tw(a, { wRot: 0.6, rot: 0.06 }, 90, 'in');
+    S.play('slash_gold', f.x + 100, f.y - 80, { scale: 1.4, rot: 0.2, light: { c: 'gold', r: 320, i: 0.9 } });
+    S.play('wave_gold', f.x + 70, f.y - 30, { scale: 1.1, life: 400 });
+    snd('slash_heavy', { vary: 0.1 });
+    M.hitVarric(plan, 0, { spark: 'spark_gold', light: 'gold' });
+    await wait(220);
+    M.camHome(450);
+    await goHome(a, 360, true);
+  };
+  // Varric: four cuts walking forward, the King's Procession as he once walked it
+  PLAYER.v_procession = async function (plan) {
+    const a = VG(), v = BOSS(), f = varricFront(160);
+    M.cam(v.x - 140, v.y - 140, 1.15, 400);
+    await tw(a, { ox: -12, wRot: -0.9 }, 180, 'out');
+    await dashTo(a, f.x, f.y, 180);
+    for (let i = 0; i < plan.hits.length; i++) {
+      tw(a, { wRot: i % 2 ? -1.0 : 0.9, rot: i % 2 ? -0.05 : 0.06, x: a.x + 18 }, 90, 'in');
+      const p = hitPoint(v);
+      S.play(i % 2 ? 'slash_gold' : 'cross_slash', p.x + (i % 2 ? 30 : -20), p.y - 20 + i * 12, { scale: 1.6, rot: i * 0.5, flip: i % 2 ? -1 : 1, light: { c: 'gold', r: 300, i: 0.9 } });
+      snd(i % 2 ? 'slash' : 'slash_heavy', { vary: 0.12 });
+      M.hitVarric(plan, i, { spark: 'spark_gold', light: 'gold', stop: 50, shake: 0.35 });
+      if (G.pendingPhase || G.st.over) break;
+      await wait(150);
+    }
+    await wait(200);
+    M.camHome(450);
+    await goHome(a, 380, true);
+  };
+  // Varric: up, and down through it, and up again
+  PLAYER.v_cleave = async function (plan) {
+    const a = VG(), v = BOSS(), f = varricFront(140);
+    M.cam(v.x - 120, v.y - 200, 1.08, 400);
+    await tw(a, { sq: 0.12, wRot: -1.3 }, 160, 'out');
+    snd('whoosh', { rate: 0.8 }); a.trail = true;
+    tw(a, { sq: -0.08 }, 120);
+    await tw(a, { x: f.x, y: f.y, air: 170 }, 300, 'out');
+    tw(a, { wRot: 1.2 }, 140, 'in');
+    await tw(a, { air: 0 }, 140, 'in');
+    a.trail = false;
+    S.play('slash_crimson', f.x + 100, f.y - 120, { scale: 2, rot: 1.2, light: { c: 'crimson', r: 360, i: 1 } });
+    S.play('cracks_gold', v.x, v.y + 6, { scale: 1.2, layer: 'back' });
+    snd('slash_heavy'); snd('boom', { vol: 0.5 }); S.shake(0.7);
+    M.hitVarric(plan, 0, { spark: 'spark_crimson', light: 'crimson', stop: 110 });
+    if (!G.pendingPhase && !G.st.over && plan.hits[1]) {
+      await wait(200);
+      tw(a, { wRot: -1.2, rot: -0.08 }, 120, 'in');
+      S.play('slash_gold', f.x + 100, f.y - 150, { scale: 1.8, rot: -1.1, flip: -1, light: { c: 'gold', r: 320, i: 1 } });
+      snd('slash');
+      M.hitVarric(plan, 1, { spark: 'spark_gold', light: 'gold' });
+    }
+    await wait(260);
+    M.camHome(450);
+    await goHome(a, 380, true);
+  };
+  // Varric's crown: The King Returns, from his own side of the field this time
+  PLAYER.v_king = async function (plan) {
+    const a = VG(), v = BOSS();
+    await root.Cine.cutIn('varric', 'THE KING RETURNS', 'VARRIC  ·  ALL THREE CROWNS', '#ffc04a');
+    scr({ letterbox: 1, dark: 0.55 }, 260);
+    M.cam(a.x, a.y - 200, 1.2, 400);
+    const aura = S.play('flame_aura', a.x, a.y + 10, { scale: 1.2, ay: 1, loop: true, layer: 'back', alpha: 0.85, light: { c: 'gold', r: 380, i: 1 }, follow: () => ({ x: a.x + a.ox, y: a.y + 10 - a.air }) });
+    snd('charge'); snd('riser');
+    a.glowColor = '#ffc04a'; tw(a, { glow: 0.5 }, 500);
+    await tw(a, { air: 260, wRot: -1.6 }, 600, 'out');
+    S.kill(aura);
+    const p = G.st.group ? { x: v.x, y: v.y } : hitPoint(v);
+    M.cam(p.x - 60, p.y - 160, 1.05, 300);
+    a.trail = true; snd('whoosh', { rate: 0.7 });
+    S.scr.speedAng = 0.6; S.scr.speed = 1;
+    await tw(a, { x: v.x - 160, y: v.y + 20, air: 0, wRot: 1.4 }, 260, 'in');
+    a.trail = false; S.scr.speed = 0;
+    S.flash('#fff3c8', 0.9, 260); S.impactFrame(120, 0); S.shake(1.3);
+    S.play('pillar_gold', v.x, v.y + 6, { ay: 1, scale: 1.8, light: { c: 'gold', r: 600, i: 1, floor: v.y } });
+    S.play('explosion_gold', v.x - 20, v.y - 80, { scale: 1.6, light: { c: 'gold', r: 520, i: 1 } });
+    S.play('cracks_gold', v.x, v.y + 6, { scale: 2.2, layer: 'back' });
+    root.Cine.bigWord('CROWN', '#ffc04a', 900);
+    M.hitVarric(plan, 0, { spark: 'spark_gold', light: 'gold', sfx: 'impact_big', stop: 220, shake: 1.2 });
+    await wait(600);
+    tw(a, { glow: 0 }, 500);
+    scr({ letterbox: 0, dark: 0 }, 400); M.camHome(500);
+    await goHome(a, 450, true);
+  };
+
+  // ---- two-hero combos --------------------------------------------------------------
+  // Ronan × Lys: her sigil on his blade; two cuts that pass through wards
+  PLAYER.sigil_edge = async function (plan) {
+    const r = A('ronan'), l = A('lys'), v = BOSS();
+    await root.Cine.cutIn('ronan', 'SIGIL EDGE', 'RONAN  ×  LYS', '#359ae2', 'lys');
+    const t = lysTip(l);
+    S.play('sigil_cyan', t.x, t.y, { scale: 1, life: 700, loop: true, light: { c: 'cyan', r: 260, i: 0.9 } });
+    snd('magic');
+    const bolt = S.play('spark_cyan', t.x, t.y, { scale: 0.8, loop: true, light: { c: 'cyan', r: 200, i: 1 } });
+    const rc = r.center();
+    await tw(bolt, { x: rc.x, y: rc.y }, 260, 'in'); S.kill(bolt);
+    r.glowColor = '#59d4ff'; r.glow = 0.6; r.trailColor = '#59d4ff';
+    const f = varricFront(150);
+    M.cam((r.x + f.x) / 2, f.y - 130, 1.12, 360);
+    await dashTo(r, f.x, f.y, 160);
+    for (let i = 0; i < plan.hits.length; i++) {
+      tw(r, { wRot: i ? -1.1 : 0.9, rot: i ? -0.06 : 0.08 }, 80, 'in');
+      const p = hitPoint(v);
+      S.play(i ? 'cross_slash' : 'slash_silver', p.x, p.y - 10, { scale: 2, rot: i ? 0.8 : -0.3, light: { c: 'cyan', r: 340, i: 1 } });
+      S.play('lightning_cyan', p.x, p.y - 200, { scale: 0.9 });
+      snd(i ? 'slash_heavy' : 'slash'); snd('crack', { vol: 0.5 });
+      M.hitVarric(plan, i, { spark: 'spark_cyan', light: 'cyan', stop: 70 });
+      if (G.pendingPhase || G.st.over) break;
+      await wait(200);
+    }
+    tw(r, { glow: 0 }, 500); r.trailColor = '#c32f63';
+    M.camHome(450);
+    await goHome(r, 380, true);
+  };
+  // Selene × Ronan: a crescent and a blade crossing, four times
+  PLAYER.crossing_moons = async function (plan) {
+    const se = A('selene'), r = A('ronan'), v = BOSS();
+    await root.Cine.cutIn('selene', 'CROSSING MOONS', 'SELENE  ×  RONAN', '#8a5cf0', 'ronan');
+    scr({ letterbox: 1, dark: 0.45 }, 260);
+    const p0 = hitPoint(v);
+    M.cam(p0.x - 60, p0.y, 1.18, 300);
+    const sides = [[-170, 20], [150, -30]];
+    for (let i = 0; i < plan.hits.length; i++) {
+      const who = i % 2 ? r : se, [dx, dy] = sides[(i >> 1) % 2 ? 1 - (i % 2) : i % 2];
+      who.trail = true; snd('dash', { vary: 0.2, vol: 0.6 });
+      await tw(who, { x: p0.x + dx, y: v.y + 20 + Math.max(0, dy), air: Math.max(0, -dy) }, 110, 'in');
+      who.trail = false; who.sx = dx > 0 ? -1 : 1;
+      S.play(i % 2 ? 'cross_crimson' : 'slash_silver', p0.x, p0.y, { scale: 2.2, rot: i * 0.9, light: { c: i % 2 ? 'crimson' : 'violet', r: 320, i: 1 } });
+      snd(i % 2 ? 'slash_heavy' : 'slash', { vary: 0.15 });
+      if (i === plan.hits.length - 1) S.impactFrame(70, 1);
+      M.hitVarric(plan, i, { spark: 'spark_white', light: i % 2 ? 'crimson' : 'violet', stop: 50, shake: 0.4 });
+      if (G.pendingPhase || G.st.over) break;
+      await wait(90);
+    }
+    for (const a of [se, r]) { a.sx = 1; a.air = 0; }
+    scr({ letterbox: 0, dark: 0 }, 400);
+    M.camHome(450);
+    goHome(se, 400, true); await goHome(r, 420, true);
+  };
+  // Lys × Selene: the knife marks it, the sigil answers twice
+  PLAYER.silver_echo = async function (plan) {
+    const l = A('lys'), se = A('selene'), v = BOSS();
+    await root.Cine.cutIn('lys', 'SILVER ECHO', 'LYS  ×  SELENE', '#a98cff', 'selene');
+    const c = se.center(), p = hitPoint(v);
+    tw(se, { ox: 8, rot: 0.06 }, 90, 'in');
+    const knife = S.play('spark_white', c.x, c.y - 10, { scale: 0.6, loop: true, light: { c: 'violet', r: 200, i: 0.9 } });
+    snd('whoosh', { rate: 1.4 });
+    await tw(knife, { x: p.x, y: p.y }, 240, 'in'); S.kill(knife);
+    snd('ting'); S.play('impact_ring', p.x, p.y, { scale: 2 });
+    if (G.markFx) S.kill(G.markFx);
+    const vh = v.rig.size[1] * v.sc, ms = G.st.group ? Math.max(1.6, Math.min(4, vh / 95)) : 4;
+    G.markFx = S.play('reticle_cyan', 0, 0, { scale: ms, loop: true, layer: 'top', glow: G.st.group ? 0.8 : 1.8, follow: () => hitPoint(v), light: { c: 'violet', r: 50 * ms, i: 0.6 } });
+    const t = lysTip(l);
+    S.play('sigil_cyan', t.x, t.y, { scale: 1.3, life: 900, loop: true, light: { c: 'cyan', r: 300, i: 1 } });
+    snd('magic');
+    for (let i = 0; i < plan.hits.length; i++) {
+      await wait(i ? 220 : 320);
+      S.play('lightning_violet', v.x, v.y - 260, { scale: 1.4, light: { c: 'violet', r: 400, i: 1 } });
+      snd('crack'); S.flash('#e6d2ff', 0.3);
+      M.hitVarric(plan, i, { spark: 'spark_cyan', light: 'violet' });
+      if (G.pendingPhase || G.st.over) break;
+    }
+    S.pop('MARKED', p.x, p.y - 120, { size: 36, color: '#e6d2ff', font: 'Playfair Display', weight: 900 });
+    tw(se, { ox: 0, rot: 0 }, 260);
+    await wait(500);
+  };
+  // Baird × Selene: he holds the line (a ward for everyone) while she goes over him
+  PLAYER.moonward = async function (plan) {
+    const b = A('baird'), se = A('selene'), v = BOSS();
+    await root.Cine.cutIn('baird', 'MOONWARD', 'BAIRD  ×  SELENE', '#59d4ff', 'selene');
+    M.cam(b.x - 80, b.y - 140, 1.12, 380);
+    snd('ward'); snd('clang', { rate: 0.6 });
+    await tw(b, { sq: 0.1, oy: 6 }, 200, 'out');
+    S.play('shockwave_cyan', b.x, b.y, { scale: 1.6, layer: 'back' });
+    for (const a of partyOf()) {
+      S.play('barrier_cyan', a.x, a.y - 40, { scale: 1.4 * a.sc, life: 1200, ay: 1, alpha: 0.9, light: { c: 'cyan', r: 200, i: 0.5 } });
+      S.pop('+' + (plan.act.barrier || 90), a.center().x, a.top() - 10, { size: 26, color: '#8fe6ff' });
+    }
+    await wait(300);
+    const f = varricFront(120);
+    se.trail = true; snd('whoosh', { rate: 1.2 });
+    M.cam(f.x, f.y - 180, 1.08, 300);
+    tw(se, { air: 220 }, 200, 'out').then(() => tw(se, { air: 0 }, 220, 'in'));
+    await tw(se, { x: f.x, y: f.y, rot: -0.6 }, 420, 'inout');
+    se.trail = false;
+    S.play('slash_silver', f.x + 90, f.y - 100, { scale: 2, rot: 1.1, light: { c: 'violet', r: 340, i: 1 } });
+    S.play('shockwave_violet', v.x, v.y, { scale: 1.2, layer: 'back' });
+    snd('slash_heavy'); S.impactFrame(60, 1);
+    M.hitVarric(plan, 0, { spark: 'spark_white', light: 'violet', sfx: 'impact_big', stop: 120, shake: 0.7 });
+    await wait(260);
+    tw(b, { sq: 0, oy: 0 }, 300);
+    M.camHome(450);
+    await goHome(se, 400, true);
+  };
+  // Varric × Selene: the old king and the new moon, three strikes, the last together
+  PLAYER.moon_and_crown = async function (plan) {
+    const a = VG(), se = A('selene'), v = BOSS();
+    await root.Cine.cutIn('varric', 'MOON AND CROWN', 'VARRIC  ×  SELENE', '#ffc04a', 'selene');
+    scr({ letterbox: 1, dark: 0.45 }, 260);
+    const f = varricFront(160), p = hitPoint(v);
+    M.cam(p.x - 100, p.y - 40, 1.12, 360);
+    dashTo(a, f.x, f.y, 200);
+    se.trail = true; snd('whoosh', { rate: 1.2 });
+    await tw(se, { x: f.x + 40, y: f.y + 30, air: 180 }, 260, 'out');
+    se.trail = false;
+    for (let i = 0; i < plan.hits.length; i++) {
+      const last = i === plan.hits.length - 1;
+      if (i === 0) { tw(a, { wRot: 1.0 }, 90, 'in'); S.play('slash_gold', p.x, p.y, { scale: 2, light: { c: 'gold', r: 320, i: 1 } }); snd('slash_heavy'); }
+      else if (i === 1) { tw(se, { air: 0, rot: 0.8 }, 120, 'in'); S.play('slash_silver', p.x, p.y - 40, { scale: 2, rot: 1.2, light: { c: 'violet', r: 320, i: 1 } }); snd('slash'); }
+      else {
+        tw(a, { wRot: -1.2 }, 90, 'in'); tw(se, { rot: -0.6 }, 90, 'in');
+        S.play('cross_slash', p.x, p.y, { scale: 3, light: { c: 'gold', r: 520, i: 1 } });
+        S.play('shockwave_gold', p.x, p.y, { scale: 2, layer: 'top' });
+        S.flash('#fff3c8', 0.6, 200); S.impactFrame(90, 0); snd('impact_big');
+      }
+      M.hitVarric(plan, i, { spark: i === 1 ? 'spark_white' : 'spark_gold', light: i === 1 ? 'violet' : 'gold', stop: last ? 160 : 60, shake: last ? 1 : 0.4 });
+      if (G.pendingPhase || G.st.over) break;
+      await wait(last ? 0 : 200);
+    }
+    await wait(350);
+    se.rot = 0; se.air = 0;
+    scr({ letterbox: 0, dark: 0 }, 400);
+    M.camHome(450);
+    goHome(se, 420, true); await goHome(a, 420, true);
+  };
+
+  // ---- the Collector --------------------------------------------------------------------
+  const CO = () => A('collector');
+  const coPt = p => { const a = CO(), r = a.rig; return { x: a.x + a.ox + (p[0] - r.foot[0]) * a.sc * a.mir, y: a.y + a.oy - a.air + (p[1] - r.foot[1]) * a.sc }; };
+  M.coFace = () => coPt(CO().rig.face);
+  M.coChest = () => coPt(CO().rig.chest);
+  const lampAt = i => coPt(CO().rig.lamps[i % 4]);
+  const lampKind = i => CO().rig.lampKinds[i % 4];
+  const LAMP_SPARK = { gold: 'spark_gold', cyan: 'spark_cyan', violet: 'spark_white', crimson: 'spark_crimson' };
+  async function coLift(a, ms) { snd('whoosh', { rate: 0.6, vol: 0.5 }); await tw(a, { sq: -0.05, oy: -14 }, ms, 'out'); }
+  async function coSettle(a, ms) { await tw(a, { rot: 0, sq: 0, ox: 0, oy: 0, air: 0, stx: 0 }, ms || 500, 'inout'); }
+
+  // he glides to one of them and swings two lanterns on their chains
+  ENEMY.lantern_lash = async function (plan) {
+    const a = CO(), t = A(plan.hits[0].target);
+    M.cam((a.x + t.x) / 2, 460, 1.02, 450);
+    await coLift(a, 380);
+    a.trail = true; snd('dash', { rate: 0.7 });
+    await tw(a, { ox: (t.x + 260) - a.x, stx: 0.1 }, 380, 'in');
+    tw(a, { stx: 0 }, 200); a.trail = false;
+    const rhythm = plan.move.rhythm || [650, 480];
+    for (let i = 0; i < plan.hits.length; i++) {
+      const h = plan.hits[i], tt = A(h.target), lead = rhythm[i] || 600;
+      const def = M.defend(h, lead);
+      const lp = lampAt(i ? 2 : 0), c = tt.center();
+      tw(a, { rot: i ? 0.05 : -0.05, sq: -0.04 }, lead * 0.7, 'out');
+      const lamp = S.play(LAMP_SPARK[lampKind(i ? 2 : 0)], lp.x, lp.y, { scale: 1, loop: true, light: { c: lampKind(i ? 2 : 0), r: 220, i: 0.9 } });
+      const ch = chainLine(lp.x, lp.y, lp.x + 1, lp.y, 0);
+      const t0 = E.t, m = E.fxm.chain_iron;
+      while (E.t - t0 < lead) {
+        const k = Math.min(1, (E.t - t0) / lead) ** 2, ex = lp.x + (c.x - lp.x) * k, ey = lp.y + (c.y - lp.y) * k - Math.sin(k * Math.PI) * 120;
+        lamp.x = ex; lamp.y = ey;
+        ch.sx = Math.max(0.05, Math.hypot(ex - lp.x, ey - lp.y) / (m.w * (m.scale || 1) * CHAIN_SC)); ch.rot = Math.atan2(ey - lp.y, ex - lp.x);
+        await E.frame();
+      }
+      snd('slash_heavy'); S.kill(lamp);
+      tw(ch, { alpha: 0 }, 200).then(() => S.kill(ch));
+      const d = await def;
+      S.play('slash_crimson', c.x, c.y - 10, { scale: 1.6, flip: i ? -1 : 1, light: { c: 'crimson', r: 280, i: 0.9 } });
+      h._res = await land(plan, i, d, { sfx: 'impact', spark: 'spark_crimson' });
+    }
+    await wait(250);
+    M.camHome(500);
+    await coSettle(a, 560);
+  };
+  // every hand at once: four lanterns, four chains, four of them (or one of them four times)
+  ENEMY.many_hands = async function (plan) {
+    const a = CO();
+    M.cam(820, 470, 0.98, 450);
+    await coLift(a, 420);
+    snd('clang', { rate: 0.6 }); snd('riser', { vol: 0.4 });
+    const rhythm = plan.move.rhythm || [700, 420, 900, 380];
+    for (let i = 0; i < plan.hits.length; i++) {
+      const h = plan.hits[i], t = A(h.target), lead = rhythm[i] || 600;
+      const def = M.defend(h, lead);
+      const lp = lampAt(i), c = t.center(), kind = lampKind(i);
+      const lamp = S.play(LAMP_SPARK[kind], lp.x, lp.y, { scale: 0.9, loop: true, light: { c: kind, r: 200, i: 0.9 } });
+      const ch = chainLine(lp.x, lp.y, lp.x + 1, lp.y, 0);
+      tw(a, { rot: i % 2 ? 0.04 : -0.04 }, lead * 0.5, 'out');
+      const t0 = E.t, m = E.fxm.chain_iron;
+      while (E.t - t0 < lead) {
+        const k = Math.min(1, (E.t - t0) / lead) ** 1.8, ex = lp.x + (c.x - lp.x) * k, ey = lp.y + (c.y - lp.y) * k - Math.sin(k * Math.PI) * 90;
+        lamp.x = ex; lamp.y = ey;
+        ch.sx = Math.max(0.05, Math.hypot(ex - lp.x, ey - lp.y) / (m.w * (m.scale || 1) * CHAIN_SC)); ch.rot = Math.atan2(ey - lp.y, ex - lp.x);
+        await E.frame();
+      }
+      S.kill(lamp); tw(ch, { alpha: 0 }, 160).then(() => S.kill(ch));
+      snd('impact', { vary: 0.15 });
+      const d = await def;
+      h._res = await land(plan, i, d, { sfx: 'impact', spark: LAMP_SPARK[kind] });
+    }
+    await wait(250);
+    M.camHome(500);
+    await coSettle(a, 500);
+  };
+  // the price: every lantern raised; what it hits, it takes
+  ENEMY.price_of_return = async function (plan) {
+    const a = CO(), f = M.coFace();
+    M.cam(f.x, f.y + 120, 1.3, 500);
+    await coLift(a, 500);
+    snd('drone_hit', { vol: 0.6 }); snd('riser', { vol: 0.6 });
+    for (let i = 0; i < 4; i++) { const lp = lampAt(i); S.play(LAMP_SPARK[lampKind(i)], lp.x, lp.y, { scale: 1.3, light: { c: lampKind(i), r: 260, i: 1 } }); }
+    await wait(350);
+    M.cam(E.W / 2 - 60, E.H / 2, 1.0, 500);
+    const lead = 1000, shared = M.defend(plan.hits[0], lead);
+    const wells = plan.hits.map(h => { const t = A(h.target); return S.play('well_crimson', t.x, t.y - 4, { scale: 0.9, loop: true, layer: 'back', glow: 0.6, light: { c: 'crimson', r: 200, i: 0.7, floor: t.y } }); });
+    await wait(lead);
+    const d = await shared;
+    S.flash('#ff7a9a', 0.35, 160); snd('boom', { vol: 0.6 });
+    for (let i = 0; i < plan.hits.length; i++) {
+      const t = A(plan.hits[i].target);
+      S.play('pillar_crimson', t.x, t.y + 4, { ay: 1, scale: 0.9, life: 500 });
+      plan.hits[i]._res = await land(plan, i, d, { sfx: 'impact', spark: 'spark_crimson' });
+    }
+    await wait(500);
+    wells.forEach(w => tw(w, { alpha: 0 }, 300).then(() => S.kill(w)));
+    M.camHome(500);
+    await coSettle(a, 500);
+  };
+  // the Collection: the lanterns drink the light (the charge)
+  ENEMY.collection = async function () {
+    const a = CO(), c = M.coChest();
+    M.cam(c.x, c.y + 60, 1.4, 600);
+    snd('charge'); snd('riser');
+    await tw(a, { sq: -0.08, oy: -20 }, 700, 'out');
+    G.chargeFx = [
+      S.play('gravity_well', 0, 0, { scale: 1.8, loop: true, glow: 0.8, follow: M.coChest, light: { c: 'crimson', r: 460, i: 1 } }),
+      S.play('well_crimson', a.x, a.y - 4, { scale: 2, loop: true, layer: 'back', glow: 0.6, light: { c: 'crimson', r: 380, i: 0.9, floor: a.y } }),
+    ];
+    for (let i = 0; i < 4; i++) { const lp = lampAt(i); S.play('motes_gold', lp.x, lp.y, { scale: 1.2 }); }
+    tw(S.scr, { moon: 0.8 }, 900);
+    a.glowColor = '#ff5f97'; tw(a, { glow: 0.25 }, 800);
+    S.pop('THE COLLECTION', c.x, c.y - 200, { size: 44, color: '#ff9fbf', font: 'Playfair Display', weight: 900, life: 1800 });
+    G.setContext({ icon: 'skybreaker', title: 'The Collection', sub: 'Charging', lines: ['Break him before it lands,', 'or dodge it at the very last.'] }, 0);
+    await wait(900); M.camHome(500);
+  };
+  ENEMY.collected = async function (plan) {
+    const a = CO(), c = M.coChest();
+    E.audio.stopMusic(300);
+    tw(S.scr, { letterbox: 1, dark: 0.35 }, 300);
+    M.cam(c.x - 120, c.y + 60, 1.25, 500);
+    snd('drone_hit'); snd('rumble');
+    // it pulls: every hero slides a little toward him
+    for (const h of plan.hits) { const t = A(h.target); tw(t, { ox: 40 }, 700, 'in'); }
+    await wait(500);
+    const lead = 750, shared = M.defend(plan.hits[0], lead);
+    M.cam(E.W / 2 - 60, E.H / 2 - 20, 1.0, lead, 'in');
+    await wait(lead - 200);
+    tw(a, { sq: 0.1, oy: 0 }, 200, 'in');
+    await wait(200);
+    const d = await shared;
+    S.flash('#ff7a9a', 0.6, 240); S.impactFrame(90, 0); S.shake(1.3); snd('boom');
+    const waves = [];
+    for (let k = 0; k < 3; k++) waves.push(S.play('wave_crimson', a.x - 120 - k * 30, a.y - 60 + k * 30, { scale: 2.2 + k * 0.2, loop: true, flip: -1, light: { c: 'crimson', r: 300, i: 0.7, dy: 60 } }));
+    for (const w of waves) tw(w, { x: 200 }, 500, 'in');
+    for (let i = 0; i < plan.hits.length; i++) {
+      const t = A(plan.hits[i].target);
+      S.play('spark_crimson', t.center().x, t.center().y, { scale: 1.6 });
+      plan.hits[i]._res = await land(plan, i, d, { sfx: 'impact_big', spark: 'spark_crimson' });
+      tw(t, { ox: 0 }, 400);
+      await wait(80);
+    }
+    await wait(300);
+    for (const w of waves) tw(w, { alpha: 0 }, 300).then(() => S.kill(w));
+    if (G.chargeFx) { G.chargeFx.forEach(S.kill); G.chargeFx = null; }
+    tw(a, { glow: 0 }, 600);
+    tw(S.scr, { letterbox: 0, dark: 0, moon: G.st.phase === 2 ? 0.45 : 0.2 }, 600);
+    M.camHome(600);
+    await coSettle(a, 600);
+    G.music();
+  };
+  // on the throne: the Moon itself comes down on one of them, late
+  ENEMY.moon_tithe = async function (plan) {
+    const a = CO(), h = plan.hits[0], t = A(h.target);
+    M.cam(t.x + 60, t.y - 200, 1.12, 500);
+    snd('riser', { vol: 0.7 });
+    tw(S.scr, { moon: 1 }, 800);
+    await coLift(a, 500);
+    const lead = 1250, def = M.defend(h, lead);
+    const mark = S.play('sigil_gold', t.x, t.y, { scale: 1.6, loop: true, layer: 'back', light: { c: 'crimson', r: 260, i: 0.8, floor: t.y } });
+    // it gathers, holds (the false moment), then falls
+    await wait(lead - 260);
+    snd('whoosh', { rate: 1.3 });
+    S.play('beam_crimson', t.x, t.y, { ay: 1, scale: 1.6, life: 500, light: { c: 'crimson', r: 480, i: 1, floor: t.y } });
+    await wait(260);
+    S.kill(mark);
+    const d = await def;
+    S.flash('#ff9fbf', 0.5, 200); S.shake(1); snd('boom');
+    S.play('shockwave_violet', t.x, t.y, { scale: 1.6, layer: 'back' });
+    h._res = await land(plan, 0, d, { sfx: 'impact_big', spark: 'spark_crimson' });
+    await wait(400);
+    tw(S.scr, { moon: 0.45 }, 800);
+    M.camHome(500);
+    await coSettle(a, 500);
+  };
+  // the halo goes out from him in two rings
+  ENEMY.halo_of_debts = async function (plan) {
+    const a = CO(), f = M.coFace();
+    M.cam(E.W / 2 - 40, E.H / 2 - 20, 1.0, 450);
+    snd('charge', { vol: 0.6 });
+    if (G.halo) { G.halo.glow = 1.4; }
+    await coLift(a, 420);
+    const n = Math.max(1, ...plan.hits.map(h => h.index + 1));
+    for (let k = 0; k < n; k++) {
+      const hs = plan.hits.map((h, i) => i).filter(i => plan.hits[i].index === k);
+      if (!hs.length) continue;
+      const lead = k ? 560 : 800, shared = M.defend(plan.hits[hs[0]], lead);
+      const ring = S.play('shockwave_violet', f.x, f.y, { scale: 0.5, loop: true, layer: 'top', light: { c: 'crimson', r: 360, i: 0.9 } });
+      tw(ring, { scale: 4, x: 400, y: 560 }, lead, 'in');
+      snd('whoosh', { rate: 0.8 + k * 0.2 });
+      await wait(lead);
+      S.kill(ring);
+      const d = await shared;
+      for (const i of hs) plan.hits[i]._res = await land(plan, i, d, { sfx: 'impact', spark: 'spark_crimson' });
+      if (G.halo) G.halo.glow = 1.2;
+    }
+    await wait(300);
+    M.camHome(500);
+    await coSettle(a, 500);
+  };
+
+  // ---- the Collector's court ------------------------------------------------------------
+  // Lantern Bearer: one heavy swing of the crook
+  ENEMY.lantern_swing = async function (plan) {
+    const a = FOE(), t = A(plan.hits[0].target), d = before(t, 160);
+    M.cam((a.x + t.x) / 2, 480, 1.06, 450);
+    await foeGo(a, d.x, d.y, 460);
+    await foeStrikes(plan, a, [760], 'slash_crimson', { scale: 1.6, light: { c: 'crimson', r: 280, i: 0.9 }, spark: 'spark_crimson', hit: 'impact' });
+    await wait(220);
+    M.camHome(450);
+    await foeHome(a, 460);
+  };
+  // Lantern Bearer: the lantern opens and draws a thread out of one of them (it comes late)
+  ENEMY.gather = async function (plan) {
+    const a = FOE(), h = plan.hits[0], t = A(h.target), lp = foePt(a, 'lamp');
+    M.cam((a.x + t.x) / 2, 460, 1.04, 450);
+    snd('magic', { rate: 0.7 });
+    tw(a, { sq: -0.06, oy: -8 }, 400, 'out');
+    const glow = S.play('spark_crimson', lp.x, lp.y, { scale: 1.3, loop: true, light: { c: 'crimson', r: 260, i: 1 } });
+    const lead = 1150, def = M.defend(h, lead);
+    const c = t.center();
+    const thread = S.play('motes_gold', c.x, c.y, { scale: 1, loop: true, glow: 0.8 });
+    await wait(lead - 200);
+    tw(thread, { x: lp.x, y: lp.y }, 400, 'in').then(() => S.kill(thread));
+    await wait(200);
+    const dd = await def;
+    S.play('spark_crimson', c.x, c.y, { scale: 1.6 });
+    h._res = await land(plan, 0, dd, { sfx: 'magic', spark: 'spark_crimson' });
+    await wait(400);
+    S.kill(glow);
+    M.camHome(450);
+    await tw(a, { sq: 0, oy: 0 }, 300, 'inout');
+  };
+  // Moon Moth: its wings beat once, hard; the gust crosses the whole line
+  ENEMY.wing_gust = async function (plan) {
+    const a = FOE();
+    M.cam(820, 470, 0.98, 450);
+    for (let k = 0; k < 2; k++) { snd('whoosh', { rate: 0.7, vol: 0.5 }); await tw(a, { sq: -0.12, air: 20 }, 160, 'out'); await tw(a, { sq: 0.08, air: 0 }, 160, 'in'); }
+    const lead = 900, shared = M.defend(plan.hits[0], lead);
+    const c = a.center();
+    const gust = S.play('wave_cyan', c.x - 80, c.y + 40, { scale: 2, loop: true, flip: -1, light: { c: 'violet', r: 260, i: 0.6 } });
+    tw(gust, { x: 260, y: c.y + 120 }, lead, 'in');
+    S.play('motes_cyan', c.x, c.y, { scale: 1.6 });
+    await wait(lead);
+    const d = await shared;
+    for (let i = 0; i < plan.hits.length; i++) {
+      const t = A(plan.hits[i].target);
+      S.play('motes_cyan', t.center().x, t.center().y, { scale: 1.2 });
+      plan.hits[i]._res = await land(plan, i, d, { sfx: 'impact', spark: 'spark_white' });
+    }
+    tw(gust, { alpha: 0 }, 300).then(() => S.kill(gust));
+    tw(a, { sq: 0 }, 200);
+    await wait(300);
+    M.camHome(450);
+  };
+  // Moon Moth: over one of them, dust falling, then the strike
+  ENEMY.moon_dust = async function (plan) {
+    const a = FOE(), h = plan.hits[0], t = A(h.target), d = before(t, 120);
+    M.cam((a.x + t.x) / 2, 450, 1.06, 450);
+    await foeGo(a, d.x, d.y - 10, 480, 80);
+    const dust = S.play('motes_cyan', t.center().x, t.top() - 40, { scale: 1.8, loop: true, light: { c: 'violet', r: 200, i: 0.6 } });
+    await foeStrikes(plan, a, [820], 'slash_silver', { scale: 1.4, light: { c: 'violet', r: 260, i: 0.8 }, spark: 'spark_white' });
+    S.kill(dust);
+    await wait(220);
+    M.camHome(450);
+    await foeHome(a, 480);
+  };
+  // Hollow Knight: two cuts of the broken blade
+  ENEMY.hollow_cut = async function (plan) {
+    const a = FOE(), t = A(plan.hits[0].target), d = before(t, 170);
+    M.cam((a.x + t.x) / 2, 480, 1.06, 450);
+    for (let k = 0; k < 2; k++) { snd('thud', { vol: 0.4 }); await wait(120); }
+    await foeGo(a, d.x, d.y, 480);
+    await foeStrikes(plan, a, plan.move.rhythm || [700, 520], 'slash_silver', { scale: 1.6, light: { c: 'cyan', r: 240, i: 0.7 }, spark: 'spark_white', sfx: 'slash_heavy' });
+    await wait(220);
+    M.camHome(450);
+    await foeHome(a, 480);
+  };
+  // Hollow Knight: draws all the way back and holds, then the thrust (late)
+  ENEMY.grave_thrust = async function (plan) {
+    const a = FOE(), h = plan.hits[0], t = A(h.target), d = before(t, 210);
+    M.cam((a.x + t.x) / 2, 480, 1.08, 450);
+    await foeGo(a, d.x, d.y, 460);
+    const lead = 1250, def = M.defend(h, lead);
+    snd('charge', { vol: 0.5 });
+    await tw(a, { ox: 40, rot: -0.08, sq: 0.08 }, lead * 0.55, 'out');
+    const p = foePt(a, 'face'); S.play('spark_cyan', p.x, p.y, { scale: 0.8, light: { c: 'cyan', r: 160, i: 0.9 } });
+    await wait(lead * 0.3);
+    snd('slash_heavy');
+    await tw(a, { ox: -60, rot: 0.06, sq: -0.06 }, lead * 0.15, 'in');
+    const dd = await def, c = t.center();
+    S.play('slash_silver', c.x, c.y, { scale: 2, rot: 0, light: { c: 'cyan', r: 300, i: 0.9 } });
+    S.play('impact_ring', c.x, c.y, { scale: 1.6 });
+    h._res = await land(plan, 0, dd, { sfx: 'impact_big', spark: 'spark_white' });
+    await wait(300);
+    M.camHome(450);
+    await foeHome(a, 500);
+  };
+  // Collector's Mask: it weeps and looks at all of them (late)
+  ENEMY.mourning_gaze = async function (plan) {
+    const a = FOE(), f = foePt(a, 'face');
+    M.cam(820, 470, 0.98, 450);
+    snd('drone_hit', { vol: 0.5, rate: 1.3 });
+    await tw(a, { sq: -0.05, oy: -12 }, 400, 'out');
+    const eye = S.play('spark_crimson', f.x, f.y, { scale: 1.1, loop: true, light: { c: 'crimson', r: 240, i: 1 } });
+    const lead = 1150, shared = M.defend(plan.hits[0], lead);
+    await wait(lead - 220);
+    S.play('shockwave_violet', f.x, f.y, { scale: 1.5, layer: 'top' });
+    snd('magic', { rate: 0.6 });
+    await wait(220);
+    S.kill(eye);
+    const d = await shared;
+    for (let i = 0; i < plan.hits.length; i++) {
+      const t = A(plan.hits[i].target), c = t.center();
+      S.play('sigil_ink', c.x, c.y, { scale: 0.8, life: 500 });
+      plan.hits[i]._res = await land(plan, i, d, { sfx: 'impact', spark: 'spark_crimson' });
+    }
+    await wait(300);
+    M.camHome(450);
+    await tw(a, { sq: 0, oy: 0 }, 300, 'inout');
+  };
+  // Collector's Mask: its tears mend one of its own
+  ENEMY.weep = async function (plan) {
+    const a = FOE(), f = foePt(a, 'face');
+    snd('heal', { rate: 0.8 });
+    await tw(a, { rot: 0.12, oy: 6 }, 380, 'out');
+    S.play('splash_cyan', f.x, f.y + 40, { scale: 0.9 });
+    const h = plan.heal, t = h && A(h.target);
+    if (t) {
+      const c = t.center();
+      S.play('motes_cyan', c.x, c.y, { scale: 1.8, light: { c: 'cyan', r: 220, i: 0.7 } });
+      t.glowColor = '#8fffd8'; t.glow = 0.5; tw(t, { glow: 0 }, 900);
+      S.pop('+' + h.amount, c.x, c.y - 40, { color: '#8fffc8', size: 36 });
+    }
+    await wait(500);
+    await tw(a, { rot: 0, oy: 0 }, 300, 'inout');
   };
 })(window);

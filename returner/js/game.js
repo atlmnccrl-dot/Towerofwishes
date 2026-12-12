@@ -47,10 +47,13 @@
     if (v.weaken) tags.push({ t: 'WEAKENED', c: '#8fe6ff' });
     if (v.mark) tags.push({ t: 'SILVER MARK', c: '#e6d2ff' });
     if (v.book) tags.push({ t: 'BOOK OPEN', c: '#8ff0ff' });
+    if (v.ward) tags.push({ t: 'WARDED', c: '#ff9fbf' });
+    if (v.throne) tags.push({ t: 'ON THE THRONE', c: '#ff5f97' });
+    if (v.returned === false && v.kind === 'hollow_knight') tags.push({ t: 'WILL RISE AGAIN', c: '#8fffe8' });
     if (st.group) {
       if (B.guarded(st, v)) tags.push({ t: 'GUARDED', c: '#c9c3d6' });
       if (v.ko) tags.push({ t: 'FALLEN', c: '#8a8298' });
-      U.boss.id = v.id; U.boss.portrait = v.kind; U.boss.name = v.name; U.boss.wields = null; U.boss.sub = 'The Hollow Archive';
+      U.boss.id = v.id; U.boss.portrait = v.kind; U.boss.name = v.name; U.boss.wields = null; U.boss.sub = G.stageName();
     } else { U.boss.id = null; U.boss.portrait = null; }
     if (G.markFx && !Object.values(st.actors).some(e => e.side === 'enemy' && e.mark && !e.ko)) { S.kill(G.markFx); G.markFx = null; }
     U.boss.tags = tags;
@@ -58,7 +61,7 @@
     while (G.blades.length > v.blades) M.shatterBlade();
     U.setTurnOrder(B.preview(st, 5));
     // sticky context (charges) clears when its condition is gone
-    if (G.ctxSticky && !v.charge && U.context && /Skybreak|King Returns|Core|Ink/.test(U.context.title)) { U.setContext(null); G.ctxSticky = false; }
+    if (G.ctxSticky && !v.charge && U.context && /Skybreak|King Returns|Core|Ink|Collection/.test(U.context.title)) { U.setContext(null); G.ctxSticky = false; }
   };
 
   // the enemy the panel shows in a group fight: the one being picked, else the one in play, else the first standing
@@ -107,8 +110,45 @@
     chained_reader:     { fps: 5, baseSc: 0.86, trailColor: '#8ff0ff', shadow: 0.9 },
     bookbound_sentinel: { fps: 4, baseSc: 0.92, trailColor: '#c9c3d6', shadow: 1.2 },
   };
-  function setupArchiveGroup() {
-    S.stage = 'archive'; S.mirror = true;
+  // Act IV: the Collector's court (a Moth and a Mask float: their rigs set the foot below the sprite)
+  Object.assign(FOE_LOOK, {
+    lantern_bearer: { fps: 6, baseSc: 0.92, trailColor: '#ff5f97', shadow: 0.9 },
+    moon_moth:      { fps: 9, baseSc: 0.78, trailColor: '#d9c6ff', shadow: 0.7 },
+    hollow_knight:  { fps: 5, baseSc: 0.86, trailColor: '#8fffe8', shadow: 1.1 },
+    collector_mask: { fps: 6, baseSc: 0.92, trailColor: '#ff3d6e', shadow: 0.8 },
+  });
+  const STAGE_NAME = { archive: 'The Hollow Archive', throne: 'The Moon-Throne' };
+  G.stageName = () => STAGE_NAME[S.stage] || '';
+  // Varric fights beside the party in Act IV: his own sprite (it faces the enemy on this side of the
+  // mirrored field), with the blade he carries by then
+  function addVarricGuest() {
+    if (!G.st.actors.varric) return;
+    S.addActor('varric', { sheet: 'varric_idle', rig: 'varric_guest', weapon: G.st.skybreakerOwner === 'player' ? 'varric_weapon_iron' : 'varric_weapon',
+      mir: -1, fps: 6, trailColor: '#ffc04a', baseSc: 0.56, shadow: 0.8 });
+  }
+  // a lantern's light, from a rig point (lamp kinds name the colours)
+  function lampLight(id, pt, c, r, i) {
+    return () => {
+      const a = S.actors[id]; if (!a || a.alpha < 0.3 || a.hidden || (G.st.actors[id] && G.st.actors[id].ko)) return null;
+      const rg = a.rig, x = a.x + a.ox + (pt[0] - rg.foot[0]) * a.sc * a.mir, y = a.y + a.oy - a.air + (pt[1] - rg.foot[1]) * a.sc;
+      return { x, y, r, i: i + 0.08 * Math.sin(E.t / 420 + x), c: S.LIGHTCOL[c] || c, floor: a.y + 10 };
+    };
+  }
+  function setupThroneGroup() { setupArchiveGroup('throne'); }
+  function setupThrone() {
+    S.stage = 'throne'; S.mirror = true;
+    // the throne stands behind him, sunk below the floor until phase two raises it
+    G.throne = S.prop({ img: 'ch_collector_throne', x: 0, y: 0, sx: -1, back: true, alpha: 0, ax: 0.5, ay: 1, rise: 0, glow: 0, light: false, lightC: 'crimson', lightR: 380, lightI: 0.5 });
+    G.halo = S.prop({ img: 'ch_collector_halo', x: 0, y: 0, sx: -1, back: true, alpha: 0.9, glow: 0.2, light: true, lightC: 'crimson', lightR: 360, lightI: 0.45 });
+    S.addActor('collector', { sheet: 'collector_idle', rig: 'collector', mir: 1, fps: 5, trailColor: '#ff3d6e', shadow: 1.1, baseSc: 1.0 });
+    addBackParty();
+    addVarricGuest();
+    const r = E.rigs.collector;
+    S.persistentLights = r.lamps.map((pt, i) => lampLight('collector', pt, r.lampKinds[i], 170, 0.5));
+    U.boss.name = 'The Collector'; U.boss.wields = null; U.boss.sub = 'The Moon-Throne';
+  }
+  function setupArchiveGroup(stage) {
+    S.stage = stage || 'archive'; S.mirror = true;
     const ids = G.st.enemies, slots = GROUP_SLOTS[ids.length] || GROUP_SLOTS[3];
     ids.forEach((id, i) => {
       const kind = G.st.actors[id].kind, L = FOE_LOOK[kind];
@@ -117,6 +157,9 @@
       a.phase = i * 3.1;                  // not all in step
     });
     addBackParty();
+    addVarricGuest();
+    // the Bearers' crooks carry a crimson lantern
+    const bearers = ids.filter(id => G.st.actors[id].kind === 'lantern_bearer').map(id => lampLight(id, E.rigs.lantern_bearer.lamp, 'crimson', 150, 0.55));
     // the Readers' open books light their faces; the Wraiths' eyes are cold points
     S.persistentLights = ids.filter(id => G.st.actors[id].kind === 'chained_reader').map(id => () => {
       const a = S.actors[id]; if (!a || a.alpha < 0.3 || G.st.actors[id].ko) return null;
@@ -127,8 +170,8 @@
       const a = S.actors[id]; if (!a || a.alpha < 0.3 || G.st.actors[id].ko) return null;
       const r = a.rig, x = a.x + a.ox + (r.chest[0] - r.foot[0]) * a.sc * a.mir, y = a.y + a.oy - a.air + (r.chest[1] - r.foot[1]) * a.sc;
       return { x, y, r: 130, i: 0.32, c: [170, 140, 255], floor: a.y + 10 };
-    }));
-    U.boss.wields = null; U.boss.sub = 'The Hollow Archive';
+    })).concat(bearers);
+    U.boss.wields = null; U.boss.sub = G.stageName();
   }
   function setupArchive() {
     S.stage = 'archive'; S.mirror = true;
@@ -147,11 +190,12 @@
 
   function setupActors() {
     S.actors = {}; S.fx = []; S.props = []; S.rubble = []; S.pops = [];
-    G.blades = []; G.pendingPhase = false; G.phaseAura = null; G.sigilStance = null; G.chargeFx = null; G.markFx = null; G.halo = null; G.book = null;
+    G.blades = []; G.pendingPhase = false; G.phaseAura = null; G.sigilStance = null; G.chargeFx = null; G.markFx = null; G.halo = null; G.book = null; G.throne = null;
     S.scr.moon = 0; S.scr.grade = 0; S.scr.mono = 0; S.scr.dark = 0; S.scr.letterbox = 0;
     if (G.st.boss === 'guardian') return setupRuins();
     if (G.st.boss === 'archivist') return setupArchive();
-    if (G.st.group) return setupArchiveGroup();
+    if (G.st.boss === 'collector') return setupThrone();
+    if (G.st.group) return G.st.act >= 4 ? setupThroneGroup() : setupArchiveGroup();
     S.stage = 'courtyard'; S.mirror = false;
     const owner = G.st.skybreakerOwner;
     S.addActor('varric', { sheet: 'varric_idle', weapon: owner === 'player' ? 'varric_weapon_iron' : 'varric_weapon', fps: 6, trailColor: '#ffc04a' });
@@ -208,7 +252,7 @@
     const prog = G.save.prog;
     for (const id of F.joins || []) P.join(prog, id);
     store(SAVE_KEY, G.save);
-    G.st = B.create({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner, boss: F.boss, foes: F.foes, partyIds: F.party, party: P.partyStats(prog), items: prog.items });
+    G.st = B.create({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner, boss: F.boss, foes: F.foes, partyIds: F.party, party: P.partyStats(prog), items: prog.items, act: F.act });
     G.tgt = null; G.lastTarget = null;
     setupActors();
     G.screen = 'battle';
@@ -219,6 +263,7 @@
       G.cine = true;
       if (F.boss === 'guardian') await C.guardianIntro(G);
       else if (F.boss === 'archivist') await C.archivistIntro(G);
+      else if (F.boss === 'collector') await C.collectorIntro(G);
       else await C.bossIntro(G);
       G.cine = false;
       seen[F.boss] = true; G.save.seenIntro = true; store(SAVE_KEY, G.save);
@@ -230,6 +275,9 @@
     E.tween(U.show, { top: 1, turn: 1, cards: 1 }, 500, 'out');
     if (G.fightId === 'archive_1') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Pick a target for each blow', lines: ['A Hound’s bite leaves ink in the wound:', 'Mend washes it out.'] }, 7000);
     else if (G.fightId === 'archive_2') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Pick a target for each blow', lines: ['A guarded foe takes half: break the', 'Sentinel, or Thread Cut its guard.'] }, 7000);
+    else if (G.fightId === 'throne_1') G.setContext({ icon: 'attack', title: 'Varric fights with you', sub: 'Two heroes, one blow', lines: ['A Bearer’s lantern takes your pips;', 'Moth dust slows the one it falls on.'] }, 7000);
+    else if (G.fightId === 'throne_2') G.setContext({ icon: 'attack', title: 'The Moon-Throne', sub: 'The hollow come back', lines: ['A Hollow Knight rises once more;', 'a Mask mends the others: cut it first.'] }, 7000);
+    else if (F.boss === 'collector') G.setContext({ icon: 'attack', title: 'The Collector', sub: 'Warded by his lanterns', lines: ['Only Varric and the combos', 'cut through his ward.'] }, 6500);
     else if (F.boss === 'guardian') G.setContext({ icon: 'attack', title: 'Selene joins', sub: 'Four in the party', lines: ['Watch the red eye:', 'break or sever it.'] }, 6000);
     else if (F.boss === 'archivist') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Every forgotten thing', lines: ['When the book opens, dodge', 'late or lose your skills.'] }, 6000);
     else if (owner === 'varric') G.setContext({ icon: 'skybreaker', title: 'Skybreaker', sub: '(Previously at Merchant)', lines: ['You didn’t buy it…', 'now he has it.'] }, 6000);
@@ -259,7 +307,9 @@
           if (B.canUse(st, a.id, choice.key) !== true) choice.key = 'defend';
           const plan = B.planPlayer(st, a.id, choice.key, choice.target);
           if (choice.key !== 'defend') G.setContext(null);
+          G.curKey = plan.key;
           await M.player(plan);
+          G.curKey = null;
           if (!plan._finished) B.finishPlayerAction(st, plan);
         }
         E.speed = 1;
@@ -282,6 +332,7 @@
         if (G.chargeFx) { G.chargeFx.forEach(S.kill); G.chargeFx = null; }
         if (st.boss === 'guardian') await C.guardianPhaseTwo(G);
         else if (st.boss === 'archivist') await C.archivistPhaseTwo(G);
+        else if (st.boss === 'collector') await C.collectorPhaseTwo(G);
         else await C.phaseTwo(G);
         B.enterPhase2(st);
         G.cine = false;
@@ -600,6 +651,15 @@
       bk.sc = ar.sc * 1.1;
       if (G.st && G.st.boss && B.bossOf(G.st).book) { bk.light = true; bk.glow += ((0.4 + 0.2 * Math.sin(E.t / 380)) - bk.glow) * Math.min(1, dt / 300); }
     }
+    // the Collector's halo hangs behind his head; the throne stands behind him once risen
+    const co = S.actors.collector;
+    if (co && G.halo && G.st && G.st.boss === 'collector') {
+      const r = co.rig, hx = co.x + co.ox + (r.halo[0] - r.foot[0]) * co.sc * co.mir, hy = co.y + co.oy - co.air + (r.halo[1] - r.foot[1]) * co.sc;
+      G.halo.x = hx; G.halo.y = hy + Math.sin(E.t / 900) * 3; G.halo.sc = co.sc * 1.05; G.halo.alpha = co.alpha * (co.hidden ? 0 : 0.92);
+      G.halo.rot = E.t / 9000;
+      G.halo.glow += ((G.st.phase === 2 ? 0.5 + 0.2 * Math.sin(E.t / 380) : 0.15) - G.halo.glow) * Math.min(1, dt / 300);
+      if (G.throne) { const t = G.throne; t.x = co.x + co.ox * 0.3; t.y = co.y - 40 + (1 - t.rise) * 380; t.sc = co.sc * 1.05; }
+    }
     if (U.show.defense > 0 && !G.defWin) { /* keep buttons while the move plays */ }
   }
 
@@ -611,7 +671,7 @@
     C.caText(ctx, 'SKYBREAKER', 70, 250, 118, '#f4f0ff', { spread: 3, glow: 'rgba(255,190,90,0.45)', align: 'left' });
     C.caText(ctx, 'VARRIC  \u2014  THE RETURNER', 76, 336, 30, '#ffd6e4', { font: 'Cinzel', weight: 700, spread: 0, align: 'left' });
     ctx.fillStyle = 'rgba(195,47,99,0.9)'; ctx.fillRect(76, 368, 360, 2);
-    U.txt(ctx, 'Working title \u00b7 Acts I\u2013III', 76, 394, 18, '#a99fb8');
+    U.txt(ctx, 'Working title \u00b7 Acts I\u2013IV', 76, 394, 18, '#a99fb8');
     ctx.restore();
   }
   function drawMerchant(ctx) {

@@ -13,7 +13,8 @@
     { id: 'guardian', num: 'II', name: 'The Drowned Ruins', short: 'Drowned Ruins', sub: 'Ancient Guardian Ω · Selene joins', ready: true, needs: 'varric' },
     { id: 'archivist', num: 'III', name: 'The Hollow Archive', short: 'Hollow Archive', sub: 'The Archivist', ready: true, needs: 'guardian',
       steps: ['archive_1', 'archive_2', 'archivist'] },
-    { id: 'collector', num: 'IV', name: 'The Moon-Throne', short: 'Moon-Throne', sub: 'The Collector', ready: false, needs: 'archivist' },
+    { id: 'collector', num: 'IV', name: 'The Moon-Throne', short: 'Moon-Throne', sub: 'The Collector · Varric fights beside you', ready: true, needs: 'archivist',
+      steps: ['throne_1', 'throne_2', 'collector'] },
     { id: 'unreturned', num: 'V', name: 'The Unreturned', short: 'The Unreturned', sub: 'Inside the Moon', ready: false, needs: 'collector' },
   ];
   J.ACTS = ACTS;

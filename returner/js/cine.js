@@ -99,7 +99,7 @@
   }
 
   // ---- technique cut-in -------------------------------------------------------------------
-  const EYE_CROPS = { ronan: [20, 30, 80, 34], lys: [25, 34, 75, 30], baird: [22, 34, 80, 30], selene: [22, 40, 68, 26] };
+  const EYE_CROPS = { ronan: [20, 30, 80, 34], lys: [25, 34, 75, 30], baird: [22, 34, 80, 30], selene: [22, 40, 68, 26], varric: [14, 38, 84, 30] };
   C.cutIn = async function (id, title, sub, color, partner) {
     snd('riser', { vol: 0.8 }); snd('ting', { vol: 0.6 });
     const l = layer((ctx, t) => {
@@ -389,6 +389,7 @@
   C.victory = async function (G) {
     if (G.st.boss === 'guardian') return guardianVictory(G);
     if (G.st.boss === 'archivist') return archivistVictory(G);
+    if (G.st.boss === 'collector') return collectorVictory(G);
     if (G.st.group) return groupVictory(G);
     const v = S.actors.varric;
     E.audio.stopMusic(600);
@@ -798,9 +799,11 @@
     for (const a of as) {
       if (C.skip) break;
       const kind = G.st.actors[a.id].kind, c = a.center();
+      const ENTER = { ink_hound: ['splash_ink', 'whoosh'], lantern_bearer: ['spark_crimson', 'ting'], moon_moth: ['motes_cyan', 'whoosh'],
+        hollow_knight: ['smoke', 'thud'], collector_mask: ['spark_crimson', 'ting'], bookbound_sentinel: ['pages_burst', 'thud'] }[kind] || ['pages_burst', 'whoosh'];
       if (kind === 'ink_hound') S.play('splash_ink', a.x, a.y, { scale: 1.6, ay: 0.85 });
-      else S.play('pages_burst', c.x, c.y, { scale: 1.6 });
-      snd(kind === 'bookbound_sentinel' ? 'thud' : 'whoosh', { vol: 0.6, rate: kind === 'ink_hound' ? 0.7 : 1 });
+      else S.play(ENTER[0], c.x, c.y, { scale: 1.6, light: kind === 'lantern_bearer' || kind === 'collector_mask' ? { c: 'crimson', r: 220, i: 0.7 } : null });
+      snd(ENTER[1], { vol: 0.6, rate: kind === 'ink_hound' ? 0.7 : 1 });
       a.sq = -0.12; T(a, { alpha: 1, sq: 0 }, 380, 'out');
       await wait(320);
     }
@@ -824,6 +827,212 @@
       caText(ctx, 'VICTORY', W / 2, H * 0.36 - 10, 140, '#f4f0ff', { spread: 10 * (1 - k) + 2, alpha: k });
     });
     await E.wait(1300);
+    return card;
+  }
+  // ---- Act IV: the Collector ------------------------------------------------------------------------
+  // a point of a rig on screen (logical field coordinates)
+  function rigPt(a, p) { const r = a.rig; return { x: a.x + a.ox + (p[0] - r.foot[0]) * a.sc * a.mir, y: a.y + a.oy - a.air + (p[1] - r.foot[1]) * a.sc }; }
+  C.rigPt = rigPt;
+  const LAMP_FX = { gold: 'spark_gold', cyan: 'spark_cyan', violet: 'spark_white', crimson: 'spark_crimson' };
+  // Filmed on the Moon-Throne: low behind the party under the crimson Moon, across to a dark
+  // shape; its four lanterns light one by one; the mask in close-up; the halo flares; the name on
+  // a crimson void with its silhouette; Varric draws his blade among the party. A tap skips.
+  C.collectorIntro = async function (G) {
+    C.skip = false;
+    const co = S.actors.collector, ro = S.actors.ronan, vr = S.actors.varric;
+    const party = ['ronan', 'lys', 'baird', 'selene', 'varric'].map(id => S.actors[id]).filter(Boolean);
+    const T = (o, p, ms, e) => C.skip ? (Object.assign(o, p), Promise.resolve()) : E.tween(o, p, ms, e);
+    const cam = (cx, cy, z, ms, e) => T(S.cam, { cx, cy, z }, ms, e || 'inout');
+    const cut = (cx, cy, z) => Object.assign(S.cam, { cx, cy, z });
+    HUD.show.top = 0; HUD.show.turn = 0; HUD.show.cards = 0;
+    const fxs = [];
+    // 1. under the Moon, behind the party; the court is dark
+    co.sil = '#0a0510'; co.alpha = 0;
+    const halo = G.halo; if (halo) halo.light = false;
+    S.scr.dark = 1; S.scr.letterbox = 1;
+    cut(ro.x - 40, ro.y - 140, 1.8);
+    T(S.scr, { dark: 0.5, moon: 0.4 }, 1600);
+    snd('wind', { vol: 0.5 }); snd('rumble', { vol: 0.4 });
+    await cam(co.x - 160, co.y - 200, 1.3, 1900, 'inout');
+    T(co, { alpha: 1 }, 900);
+    // 2. its lanterns light one by one
+    const r = co.rig;
+    for (let i = 0; i < r.lamps.length && !C.skip; i++) {
+      const p = rigPt(co, r.lamps[i]), kind = r.lampKinds[i];
+      fxs.push(S.play(LAMP_FX[kind] || 'spark_crimson', p.x, p.y, { scale: 1.2, light: { c: kind, r: 260, i: 0.9 } }));
+      snd('ting', { rate: 0.7 + i * 0.12, vol: 0.6 });
+      await wait(360);
+    }
+    // 3. the mask in close-up; the halo flares behind it
+    const f = rigPt(co, r.face);
+    cut(f.x, f.y + 30, 3.0);
+    co.sil = null; S.scr.dark = 0.55;
+    snd('drone_hit', { vol: 0.8 });
+    if (halo) { halo.light = true; halo.glow = 1.2; T(halo, { glow: 0.2 }, 1400); }
+    await cam(f.x, f.y + 30, 3.3, 1100, 'out');
+    T(S.scr, { dark: 0 }, 700);
+    // 4. it spreads its arms; the lanterns swing
+    cut(W / 2 - 20, H / 2 - 30, 1.05);
+    snd('whoosh', { rate: 0.6 }); snd('riser', { vol: 0.8 });
+    await T(co, { sq: -0.07, oy: -14 }, 800, 'out');
+    S.play('shockwave_violet', co.x, co.y - 120, { scale: 2.6, layer: 'top' });
+    snd('impact_big', { vol: 0.6 }); S.shake(0.8);
+    for (const a of party) { a.hurt = 0.7; T(a, { hurt: 0 }, 600, 'out'); }
+    await wait(450);
+    // 5. the name, on a crimson void with its silhouette
+    const void1 = layer((ctx, t) => {
+      const gr = ctx.createRadialGradient(W / 2, H * 0.5, 80, W / 2, H * 0.5, W * 0.7);
+      gr.addColorStop(0, '#ff4a6e'); gr.addColorStop(0.45, '#8a0f30'); gr.addColorStop(1, '#14040c');
+      ctx.fillStyle = gr; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
+      silhouette(ctx, 'collector', W / 2 + 10, H + 40, 1.6 + t / 12000, '#0b0910');
+      streak(ctx, H * 0.6, 0.75 + 0.25 * Math.sin(t / 60));
+    });
+    S.flash('#ffffff', 0.8, 160); snd('drone_hit', { vol: 0.9 });
+    await wait(350);
+    const name = layer((ctx, t) => {
+      const k = Math.min(1, t / 450);
+      caText(ctx, 'THE COLLECTOR', W / 2, H * 0.17, 128, '#f4f0ff', { spread: 18 * (1 - k) + 3, alpha: k, glow: 'rgba(255,0,60,0.7)' });
+      const k3 = Math.min(1, Math.max(0, (t - 600) / 400));
+      caText(ctx, 'THE MOON-THRONE', W / 2, H * 0.17 + 110, 34, '#ffd6e4', { font: CAPS, weight: 700, spread: 0, alpha: k3 });
+    });
+    snd('impact_big', { vol: 0.6 });
+    if (!C.skip) await wait(1900);
+    drop(void1); drop(name);
+    // 6. Varric draws his blade among the party
+    if (vr && !C.skip) {
+      const c = vr.center();
+      cut(c.x - 30, c.y - 20, 1.9);
+      snd('blade_hum', { vol: 0.6 });
+      await T(vr, { wRot: -0.5, sq: -0.05 }, 500, 'out');
+      S.play('spark_gold', vr.weaponTip().x, vr.weaponTip().y, { scale: 1.4, light: { c: 'gold', r: 300, i: 1 } });
+      snd('ting');
+      await wait(650);
+    }
+    // end state, whether it played or was skipped
+    for (const x of fxs) S.kill(x);
+    Object.assign(co, { hidden: false, sil: null, alpha: 1, oy: 0, air: 0, sq: 0, rot: 0, glow: 0 });
+    if (halo) { halo.light = true; halo.glow = 0.2; }
+    for (const a of party) { const h = a.home(); Object.assign(a, { hidden: false, x: h.x, y: h.y, air: 0, oy: 0, sq: 0, rot: 0, hurt: 0, wRot: 0 }); }
+    Object.assign(S.cam, { cx: W / 2, cy: H / 2, z: 1 });
+    S.flash('#ffffff', 1, 420);
+    S.scr.dark = 0; S.scr.moon = 0.2;
+    E.tween(S.scr, { letterbox: 0 }, 500, 'out');
+    C.skip = false;
+  };
+
+  // phase two: the throne rises behind him; Varric gives his life to break the lanterns' ward
+  // ("Last Return", approved outline). Played before Battle.enterPhase2 applies it.
+  C.collectorPhaseTwo = async function (G) {
+    const co = S.actors.collector, vr = S.actors.varric, M = root.Moves, th = G.throne, halo = G.halo;
+    HUD.show.menu = 0; HUD.show.info = 0;
+    E.audio.stopMusic(400);
+    if (G.markFx) { S.kill(G.markFx); G.markFx = null; }
+    // 1. he reels; the floor shakes and the throne comes up out of it
+    await E.tween(co, { oy: 16, rot: 0.04, sq: 0.06 }, 500, 'out');
+    M.cam(co.x, co.y - 200, 1.15, 900);
+    snd('rumble'); S.shake(0.9);
+    if (th) {
+      th.alpha = 1; th.rise = 0;
+      for (let k = 0; k < 4; k++) S.play('smoke', co.x + (k - 1.5) * 90, co.y - 10, { scale: 1.6 });
+      await E.tween(th, { rise: 1 }, 1500, 'out');
+      th.light = true; th.glow = 0.8; E.tween(th, { glow: 0.15 }, 1200);
+    }
+    snd('boom'); S.impactFrame(80, 1); S.flash('#ff7a9a', 0.6, 300);
+    if (halo) { halo.glow = 1.4; }
+    E.tween(S.scr, { moon: 1 }, 1200);
+    await E.tween(co, { oy: 0, rot: 0, sq: -0.05 }, 500, 'out');
+    await wait(400);
+    // 2. Varric (if he has fallen, he rises once more) steps out of the line
+    if (vr) {
+      const st = G.st.actors.varric;
+      Object.assign(vr, { hidden: false, alpha: 1, rot: 0, oy: 0 });
+      const c = vr.center();
+      M.cam(c.x - 40, c.y - 10, 1.8, 700);
+      await wait(700);
+      S.play('pillar_gold', vr.x, vr.y, { scale: 1.6, light: { c: 'gold', r: 420, i: 1 } });
+      S.play('motes_gold', c.x, c.y, { scale: 2 });
+      snd('charge'); snd('blade_hum');
+      vr.glowColor = '#ffc04a'; E.tween(vr, { glow: 0.35 }, 500);
+      await wait(700);
+      await C.cutIn('varric', 'Last Return', 'Varric · gives everything to break the ward', '#ffc04a');
+      // 3. one stroke across the court
+      const f = M.front(170);
+      vr.trail = true; snd('dash');
+      S.scr.speedAng = Math.PI; E.tween(S.scr, { speed: 0.7 }, 80);
+      await E.tween(vr, { x: f.x, y: f.y, wRot: -0.8 }, 260, 'in');
+      M.cam(co.x - 80, co.y - 160, 1.3, 300);
+      await E.tween(vr, { wRot: 1.1 }, 120, 'in');
+      E.tween(S.scr, { speed: 0 }, 200);
+      const p = co.center();
+      S.play('slash_gold', p.x, p.y, { scale: 3, flip: -1, light: { c: 'gold', r: 600, i: 1 } });
+      S.play('shockwave_gold', p.x, p.y, { scale: 3, layer: 'top' });
+      S.play('cracks_gold', p.x, p.y - 40, { scale: 2.4 });
+      snd('slash_heavy'); snd('shatter'); snd('impact_big');
+      S.impactFrame(120, 1); S.shake(1.3); E.stop(260);
+      S.pop('WARD BROKEN', p.x, p.y - 160, { size: 60, color: '#ffd27a', font: 'Playfair Display', weight: 900, life: 1800, shake: 16, stroke: '#3a0f22' });
+      if (halo) { halo.glow = 0; halo.light = false; }
+      co.flash = 1; co.hurt = 1;
+      E.tween(co, { oy: 20, sq: 0.08 }, 300, 'out');
+      await wait(900);
+      // 4. he does not come back: he goes out like a lantern, into gold motes
+      vr.trail = false;
+      M.cam(vr.x, vr.y - 120, 1.6, 900);
+      await E.tween(vr, { rot: -0.2, oy: 10, wRot: 1.6 }, 700, 'inout');
+      snd('bell', { rate: 0.8 });
+      for (let k = 0; k < 4; k++) { S.play('motes_gold', vr.x - 30 + k * 20, vr.y - 40 - k * 50, { scale: 1.6, light: { c: 'gold', r: 200, i: 0.6 } }); await wait(260); }
+      await E.tween(vr, { alpha: 0, glow: 0 }, 1100, 'in');
+      vr.hidden = true;
+      if (st) st.ko = true;
+    }
+    E.tween(co, { oy: 0, sq: 0 }, 400);
+    E.tween(S.scr, { moon: 0.45 }, 1200);
+    M.camHome(800);
+    G.setContext({ icon: 'skybreaker', title: 'Phase Two', sub: 'Varric is gone', lines: ['His ward is broken and he is open:', 'strike now. Watch the Moon Tithe.'] }, 5200);
+    await wait(900);
+  };
+
+  async function collectorVictory(G) {
+    const co = S.actors.collector, M = root.Moves, th = G.throne, halo = G.halo;
+    E.audio.stopMusic(600);
+    HUD.show.menu = 0; HUD.show.info = 0; HUD.show.defense = 0;
+    S.impactFrame(140, 1); S.flash('#ffffff', 1, 600); snd('boom');
+    if (G.chargeFx) { G.chargeFx.forEach(S.kill); G.chargeFx = null; }
+    await wait(300);
+    M.cam(co.x - 40, co.y - 180, 1.25, 900);
+    await wait(500);
+    // the lanterns go out one by one; what they held rises free
+    const r = co.rig;
+    for (let i = 0; i < r.lamps.length; i++) {
+      const p = rigPt(co, r.lamps[i]), kind = r.lampKinds[i];
+      S.play(kind === 'cyan' ? 'motes_cyan' : 'motes_gold', p.x, p.y, { scale: 1.8, light: { c: kind, r: 240, i: 0.8 } });
+      snd('ting', { rate: 1.1 - i * 0.1, vol: 0.6 });
+      await wait(420);
+    }
+    // the mask cracks; he sinks into the throne and the halo fades
+    const f = rigPt(co, r.face);
+    S.play('cracks_gold', f.x, f.y, { scale: 1.6 }); snd('shatter');
+    await wait(400);
+    snd('wind');
+    if (halo) E.tween(halo, { alpha: 0, glow: 0 }, 1400);
+    if (th) { th.light = false; E.tween(th, { glow: 0 }, 800); }
+    E.tween(co, { oy: 30, rot: 0.05 }, 1800, 'in');
+    for (let k = 0; k < 4; k++) { S.play('spark_crimson', co.x - 60 + k * 40, co.y - 40 - k * 70, { scale: 1.6 }); await wait(360); }
+    await E.tween(co, { alpha: 0 }, 700);
+    if (halo) halo.alpha = 0;
+    E.tween(S.scr, { moon: 0.1, grade: 0 }, 1500);
+    M.cam(W / 2, H / 2 - 20, 1.02, 900);
+    snd('bell');
+    const card = layer((ctx, t) => {
+      const k = Math.min(1, t / 700);
+      ctx.fillStyle = `rgba(5,4,12,${0.55 * k})`; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
+      streak(ctx, H * 0.36, k * 0.8, `rgba(255,120,150,${0.9 * k})`);
+      caText(ctx, 'VICTORY', W / 2, H * 0.36 - 10, 140, '#f4f0ff', { spread: 10 * (1 - k) + 2, alpha: k });
+      const k2 = Math.min(1, Math.max(0, (t - 700) / 500));
+      ctx.globalAlpha = k2; ctx.font = `italic 400 30px ${SERIF}`; ctx.textAlign = 'center'; ctx.fillStyle = '#d8d2e6';
+      ctx.fillText('The Collector has fallen. Varric is not coming back.', W / 2, H * 0.36 + 90);
+      ctx.globalAlpha = 1;
+    });
+    await E.wait(1600);
     return card;
   }
   C.drop = drop; C.layer = layer;

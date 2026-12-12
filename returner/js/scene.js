@@ -324,8 +324,36 @@
     }
     ctx.restore();
   }
+  // the Moon-Throne: the crimson Moon breathes behind the court, pale motes rise through the
+  // light, a crimson mist lies on the floor
+  function drawThroneBack(ctx) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const mx = 640, my = 300;
+    const mg = ctx.createRadialGradient(mx, my, 200, mx, my, 560 + S.scr.moon * 220);
+    mg.addColorStop(0, `rgba(255,70,110,${0.09 + 0.04 * Math.sin(E.t / 1900) + S.scr.moon * 0.3})`); mg.addColorStop(1, 'rgba(255,70,110,0)');
+    ctx.fillStyle = mg; ctx.fillRect(mx - 800, -100, 1600, 900);
+    for (let i = 0; i < 26; i++) {
+      const sp = 9 + (i * 7) % 13, x = (i * 211) % (W + 200) - 100 + Math.sin(E.t / 1500 + i) * 14;
+      const y = 640 - ((E.t / 1000 * sp + i * 97) % 640);
+      const k = 0.35 * Math.min(1, (640 - y) / 120) * Math.min(1, y / 120);
+      ctx.fillStyle = i % 3 ? `rgba(255,210,225,${k})` : `rgba(255,120,150,${k})`;
+      ctx.fillRect(Math.round(x / 3) * 3, Math.round(y / 3) * 3, 3, 3);
+    }
+    ctx.restore();
+    ctx.save();
+    for (let i = 0; i < 5; i++) {
+      const y = 500 + i * 34, sp = 5 + i * 3, w = 540 + i * 60;
+      const x = ((E.t / 1000 * sp + i * 431) % (W + 2 * E.PAD + w)) - E.PAD - w / 2;
+      const g = ctx.createRadialGradient(x, y, 10, x, y, w / 2);
+      g.addColorStop(0, `rgba(200,80,120,${0.06 + 0.02 * Math.sin(E.t / 1300 + i)})`); g.addColorStop(1, 'rgba(200,80,120,0)');
+      ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.18); ctx.translate(-x, -y);
+      ctx.fillStyle = g; ctx.fillRect(x - w / 2, y - w / 2, w, w); ctx.restore();
+    }
+    ctx.restore();
+  }
   function drawAmbienceBack(ctx, dt) {
     if (S.stage === 'ruins') return drawRuinsBack(ctx);
+    if (S.stage === 'throne') return drawThroneBack(ctx);
     if (S.stage === 'archive') return drawArchiveBack(ctx, dt);
     // moon breathing glow
     const mx = 1040, my = 64;
@@ -363,7 +391,7 @@
     for (const m of S.motes) {
       const y = (m.y - E.t / 1000 * 8 * m.s) % H; const x = m.x + Math.sin(E.t / 1500 + m.p) * 14;
       const k = 0.35 + 0.35 * Math.sin(E.t / 600 + m.p * 3);
-      ctx.fillStyle = S.stage === 'ruins' ? `rgba(140,255,230,${k * 0.5})` : S.stage === 'archive' ? `rgba(255,210,140,${k * 0.45})` : `rgba(150,200,255,${k * 0.6})`;
+      ctx.fillStyle = S.stage === 'ruins' ? `rgba(140,255,230,${k * 0.5})` : S.stage === 'archive' ? `rgba(255,210,140,${k * 0.45})` : S.stage === 'throne' ? `rgba(255,150,180,${k * 0.45})` : `rgba(150,200,255,${k * 0.6})`;
       ctx.fillRect(Math.round(x), Math.round(y < 0 ? y + H : y), 3, 3);
     }
     ctx.restore();
@@ -424,7 +452,7 @@
     ctx.save();
     ctx.fillStyle = '#0b0a16'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
     if (S.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
-    const PLATES = { courtyard: 'bg', ruins: 'bg_ruins', archive: 'bg_archive' }, pk = PLATES[S.stage] || 'bg';
+    const PLATES = { courtyard: 'bg', ruins: 'bg_ruins', archive: 'bg_archive', throne: 'bg_throne' }, pk = PLATES[S.stage] || 'bg';
     const plate = E.img[pk + '_wide'], plateN = E.img[pk];
     // camera (clamped to the plate)
     // S.baseZoom brings the camera closer on phones (the large interface); S.baseDy lowers it
