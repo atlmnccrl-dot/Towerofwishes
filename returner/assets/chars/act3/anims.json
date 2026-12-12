@@ -4,5 +4,29 @@
   "h": 409,
   "frames": 8,
   "pad": 12
+ },
+ "page_wraith_idle": {
+  "w": 372,
+  "h": 364,
+  "frames": 8,
+  "pad": 12
+ },
+ "ink_hound_idle": {
+  "w": 348,
+  "h": 193,
+  "frames": 8,
+  "pad": 12
+ },
+ "chained_reader_idle": {
+  "w": 185,
+  "h": 212,
+  "frames": 8,
+  "pad": 12
+ },
+ "bookbound_sentinel_idle": {
+  "w": 233,
+  "h": 243,
+  "frames": 8,
+  "pad": 12
  }
 }
