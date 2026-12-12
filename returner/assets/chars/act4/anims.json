@@ -1,0 +1,32 @@
+{
+ "collector_idle": {
+  "w": 463,
+  "h": 370,
+  "frames": 8,
+  "pad": 12
+ },
+ "lantern_bearer_idle": {
+  "w": 200,
+  "h": 218,
+  "frames": 8,
+  "pad": 12
+ },
+ "moon_moth_idle": {
+  "w": 309,
+  "h": 175,
+  "frames": 8,
+  "pad": 12
+ },
+ "hollow_knight_idle": {
+  "w": 294,
+  "h": 243,
+  "frames": 8,
+  "pad": 12
+ },
+ "collector_mask_idle": {
+  "w": 134,
+  "h": 191,
+  "frames": 8,
+  "pad": 12
+ }
+}
