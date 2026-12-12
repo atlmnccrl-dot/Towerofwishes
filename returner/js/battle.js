@@ -1,4 +1,5 @@
-/* Combat rules for the boss encounters (Varric, the Ancient Guardian). Pure logic: no DOM, runs in Node for tests.
+/* Combat rules for the boss encounters (Varric, the Ancient Guardian, the Archivist) and the
+ * Archive's group fights. Pure logic: no DOM, runs in Node for tests.
  *
  * The presentation layer asks for a plan (what an action will do, hit by hit), plays
  * the choreography, and calls applyHit() at each moment of impact with the defence the
@@ -55,7 +56,7 @@
                     desc: ['Drives the shield into him.', '{Low} damage, {heavy} Break.'] },
     intercept:    { name: 'Intercept', owner: 'baird', menu: 'skills', kind: 'support', target: 'self', sp: 14, intercept: true,
                     desc: ['Steps in front of the others.', 'Takes their hits until his', 'next turn, at {70%}.'] },
-    earthbreaker: { name: 'Earthbreaker', owner: 'baird', menu: 'skills', kind: 'phys', target: 'enemy', pow: 1.25, brk: 28, sp: 24, ranged: true,
+    earthbreaker: { name: 'Earthbreaker', owner: 'baird', menu: 'skills', kind: 'phys', target: 'enemy', pow: 1.25, brk: 28, sp: 24, ranged: true, sweep: true,
                     desc: ['A shockwave through stone.', 'Breaks a {counter stance}.', '{Heavy} Break.'] },
     debt_of_flesh:{ name: 'Debt of Flesh', owner: 'baird', menu: 'techniques', kind: 'phys', target: 'enemy', pipCost: 3, pow: 2.6, brk: 45, hpCost: 0.25, bulwark: true, ult: true,
                     desc: ['Pays a quarter of his life to', 'raise a bone-iron {bulwark}.', 'Crushing blow, then {counters}.'] },
@@ -149,24 +150,57 @@
   });
   MOVES.skybreak_charge.releases = 'skybreak'; MOVES.king_returns_tell.releases = 'king_returns';
 
+  // ---- the Archive's own (Act III regulars). The four kinds are approved (2026-12-04); their moves,
+  // numbers and the statuses Inked / Bound / Guarded are proposals awaiting the author ---------------
+  Object.assign(MOVES, {
+    rake:        { name: 'Rake', foe: 'page_wraith', hits: [{ pow: 0.55, parry: true, dodge: true, fast: true }, { pow: 0.6, parry: true, dodge: true, fast: true }], rhythm: [620, 400],
+                   tell: 'Two quick swipes of torn paper.' },
+    paper_cut:   { name: 'Paper Cut', foe: 'page_wraith', hits: [{ pow: 1.15, parry: false, dodge: true, late: true }],
+                   tell: 'A page turns edge-on. Dodge it late.' },
+    bite:        { name: 'Bite', foe: 'ink_hound', ink: 3, hits: [{ pow: 0.8, parry: true, dodge: true }],
+                   tell: 'It goes for the throat. Its ink stays in the wound.' },
+    pounce:      { name: 'Pounce', foe: 'ink_hound', hits: [{ pow: 1.15, parry: true, dodge: true, fast: true }],
+                   tell: 'It leaps with no warning.' },
+    read_aloud:  { name: 'Read Aloud', foe: 'chained_reader', aoe: true, hits: [{ pow: 0.6, parry: false, dodge: true }],
+                   tell: 'It reads from the book; the words cut all of you.' },
+    bind:        { name: 'Bind', foe: 'chained_reader', bind: 26, hits: [{ pow: 0.8, parry: true, dodge: true }],
+                   tell: 'Its chain whips out. Whoever it catches acts later.' },
+    shield_slam: { name: 'Shield Slam', foe: 'bookbound_sentinel', hits: [{ pow: 1.3, parry: true, dodge: true }],
+                   tell: 'The great book comes down like a door.' },
+    stand_guard: { name: 'Guard', foe: 'bookbound_sentinel', guards: true, hits: [],
+                   tell: 'It stands over an ally: that ally takes half damage until it moves again.' },
+  });
+  const FOES = {
+    page_wraith:        { name: 'Page Wraith', lv: 30, hp: 2900, atk: 190, def: 22, spd: 10.8, brkMax: 40, moves: [['rake', 3], ['paper_cut', 2]] },
+    ink_hound:          { name: 'Ink Hound', lv: 29, hp: 2400, atk: 178, def: 16, spd: 12.6, brkMax: 34, moves: [['bite', 3], ['pounce', 2]] },
+    chained_reader:     { name: 'Chained Reader', lv: 31, hp: 3000, atk: 265, def: 20, spd: 9.2, brkMax: 44, moves: [['read_aloud', 3], ['bind', 2]] },
+    bookbound_sentinel: { name: 'Bookbound Sentinel', lv: 33, hp: 4600, atk: 285, def: 42, spd: 7.6, brkMax: 70, moves: [['shield_slam', 3], ['stand_guard', 2]] },
+  };
+
   const VARRIC = { name: 'Varric', title: 'The Returner', title2: 'The Unreturned King', lv: 30, hp: 6400, atk: 64, mag: 60, def: 28, spd: 9.6, brkMax: 100 };
   const GUARDIAN = { name: 'Ancient Guardian Ω', title: 'Ancient Guardian Ω', title2: 'Ancient Guardian Ω', lv: 32, hp: 13000, atk: 96, mag: 50, def: 36, spd: 8.4, brkMax: 140 };
-  const ARCHIVIST = { name: 'The Archivist', title: 'The Archivist', title2: 'The Archivist', lv: 36, hp: 17000, atk: 138, mag: 70, def: 40, spd: 9.4, brkMax: 150 };
+  const ARCHIVIST = { name: 'The Archivist', title: 'The Archivist', title2: 'The Archivist', lv: 36, hp: 18500, atk: 144, mag: 70, def: 40, spd: 9.4, brkMax: 150 };
   const BOSSES = { varric: VARRIC, guardian: GUARDIAN, archivist: ARCHIVIST };
   const bossOf = s => s.actors[s.boss];
+  // the enemy an action is aimed at, or the one acting (boss fights: always the boss)
+  const foeOf = (s, id) => s.actors[id] || s.actors[s.boss] || alive(s, 'enemy')[0];
 
   // ---- state ----------------------------------------------------------------
   function create(opts) {
     opts = opts || {};
     const owner = opts.skybreakerOwner || 'varric';   // 'varric' (you passed) | 'player' (you bought it)
-    const boss = opts.boss || 'varric', party = opts.partyIds || ['ronan', 'lys', 'baird'];
+    // a boss fight (opts.boss), or a group of the Archive's own (opts.foes: a list of kinds)
+    const foes = opts.foes || null;
+    const boss = foes ? null : (opts.boss || 'varric'), party = opts.partyIds || ['ronan', 'lys', 'baird'];
+    const count = {};
+    const enemies = foes ? foes.map(k => { count[k] = (count[k] || 0) + 1; return k + '_' + count[k]; }) : [boss];
     const s = {
-      boss, party,
+      boss, party, enemies, group: !!foes,
       seed: opts.seed || 1, rand: rng(opts.seed || 1), time: 0, turn: 0,
       phase: 1, over: null, log: [],
       skybreakerOwner: owner,
       items: JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(ITEMS).map(([k, v]) => [k, v.count])))),
-      actors: {}, order: party.concat([boss]),
+      actors: {}, order: party.concat(enemies),
       lastPlayerPhys: false, echoBest: { dmg: 0, move: null }, flags: { ultUsed: false, phase2Started: false },
     };
     for (const id of party) {
@@ -174,17 +208,21 @@
       const p = Object.assign({}, PARTY[id], opts.party && opts.party[id]);
       s.actors[id] = { id, side: 'party', name: p.name, lv: p.lv, hp: p.hp, maxHp: p.hp, sp: Math.min(p.sp, p.maxSp), maxSp: p.maxSp,
         atk: p.atk, mag: p.mag, def: p.def, spd: p.spd, pips: p.pips, maxPips: 3, ct: 0, guard: false, barrier: 0,
-        intercept: false, bulwark: false, moonstep: false, sealed: 0, ko: false, brkMul: p.brkMul || 1 };
+        intercept: false, bulwark: false, moonstep: false, sealed: 0, inked: 0, ko: false, brkMul: p.brkMul || 1 };
     }
     if (opts.items) for (const k in s.items) if (opts.items[k] != null) s.items[k] = opts.items[k];
-    const D = BOSSES[boss];
-    s.actors[boss] = { id: boss, side: 'enemy', name: D.name, lv: D.lv, hp: D.hp, maxHp: D.hp, atk: D.atk,
-      mag: D.mag, def: D.def, spd: D.spd, brk: 0, brkMax: D.brkMax, ct: 0, broken: 0, stance: null,
-      charge: null, weaken: 0, mark: 0, blades: 0, halo: false, book: false, ko: false, lastMoves: [] };
+    const LET = 'ABCD';
+    enemies.forEach((id, i) => {
+      const kind = foes ? foes[i] : boss, D = foes ? FOES[kind] : BOSSES[boss];
+      const many = foes && foes.filter(k => k === kind).length > 1;
+      s.actors[id] = { id, kind, side: 'enemy', name: D.name + (many ? ' ' + LET[+id.split('_').pop() - 1] : ''), lv: D.lv, hp: D.hp, maxHp: D.hp, atk: D.atk,
+        mag: D.mag || 0, def: D.def, spd: D.spd, brk: 0, brkMax: D.brkMax, ct: 0, broken: 0, stance: null,
+        charge: null, weaken: 0, mark: 0, blades: 0, halo: false, book: false, guardedBy: null, ko: false, lastMoves: [] };
+    });
     if (owner === 'player') s.actors.ronan.atk += 8;  // Skybreaker in Ronan's hands
-    // opening order: the party in its order, then the boss (as in the reference timelines)
+    // opening order: the party in its order, then the enemies (as in the reference timelines)
     party.forEach((id, i) => { s.actors[id].ct = i * 2; });
-    s.actors[boss].ct = party.length * 2;
+    enemies.forEach((id, i) => { s.actors[id].ct = party.length * 2 + i * 1.5; });
     return s;
   }
 
@@ -227,29 +265,43 @@
     for (const x of Object.values(s.actors)) x.ct -= m;
   }
 
+  // returns what happened at the turn's start (ink damage), for the presentation
   function beginTurn(s, a) {
-    if (a.side === 'party') { a.guard = false; a.intercept = false; a.moonstep = false; a.sealedNow = a.sealed > 0; a.sealed = Math.max(0, a.sealed - 1); }
-    if (a.side === 'enemy' && a.broken > 0) { a.broken = 0; a.brk = 0; }
+    const info = {};
+    if (a.side === 'party') {
+      a.guard = false; a.intercept = false; a.moonstep = false; a.sealedNow = a.sealed > 0; a.sealed = Math.max(0, a.sealed - 1);
+      if (a.inked > 0) {          // Inked: the hound's ink eats a little of the wound each turn
+        const d = Math.max(1, Math.round(a.maxHp * 0.06));
+        a.hp = Math.max(0, a.hp - d); a.inked--; info.ink = d;
+        if (a.hp === 0) { a.ko = true; info.ko = true; a.pips = 0; a.barrier = 0; a.sealed = 0; a.inked = 0; checkLoss(s); }
+      }
+    }
+    if (a.side === 'enemy') {
+      if (a.broken > 0) { a.broken = 0; a.brk = 0; }
+      releaseGuard(s, a.id);      // a Sentinel's guard lasts until it moves again
+    }
+    return info;
   }
+  function releaseGuard(s, byId) { for (const e of Object.values(s.actors)) if (e.guardedBy === byId) e.guardedBy = null; }
+  const guarded = (s, v) => !!(v.guardedBy && s.actors[v.guardedBy] && !s.actors[v.guardedBy].ko);
 
   // ---- damage ---------------------------------------------------------------
   function roll(s, lo, hi) { return lo + (hi - lo) * s.rand(); }
 
-  function playerDamage(s, a, act, hitIndex) {
-    const v = bossOf(s);
+  function playerDamage(s, a, act, hitIndex, v) {
     const stat = act.kind === 'mag' ? a.mag : a.atk;
     let d = (act.pow || 0) * stat * 4.2 * roll(s, 0.93, 1.07) - v.def * 1.1;
     if (v.broken) d *= 1.5;
     if (act.id === 'hundred_seams' && v.broken) d *= 1.35;
     if (act.id === 'eclipse') d *= v.broken ? 1.9 : 1 + 0.8 * v.brk / v.brkMax;
+    if (guarded(s, v)) d *= 0.5;
     return Math.max(1, Math.round(d));
   }
 
-  function enemyDamage(s, move, hit, target) {
-    const v = bossOf(s);
+  function enemyDamage(s, move, hit, target, v) {
     let d = hit.pow * v.atk * 3.0 * roll(s, 0.92, 1.08) - target.def * 0.9;
     if (v.weaken > 0) d *= 0.8;
-    if (s.phase === 2) d *= 1.12;
+    if (s.phase === 2 && v.id === s.boss) d *= 1.12;
     if (s.boss === 'varric' && s.skybreakerOwner === 'player') d *= 0.92;
     return Math.max(1, Math.round(d));
   }
@@ -286,8 +338,10 @@
    * Nothing is applied until applyPlayerHit / finishPlayerAction. */
   function planPlayer(s, id, key, targetId) {
     const a = s.actors[id], act = Object.assign({ id: key }, ACTIONS[key]);
-    const v = bossOf(s);
-    const plan = { actor: id, key, act, target: targetId || (act.target === 'enemy' ? s.boss : id), hits: [], countered: false, echoMove: null };
+    let tid = targetId;
+    if (act.target === 'enemy') { const t = s.actors[tid]; if (!t || t.side !== 'enemy' || t.ko) tid = s.boss || (alive(s, 'enemy')[0] || {}).id; }
+    const v = act.target === 'enemy' ? s.actors[tid] : null;
+    const plan = { actor: id, key, act, target: tid || id, hits: [], countered: false, echoMove: null };
     if (act.target === 'enemy') {
       // Silent Reversal catches a direct physical strike (not ranged, not magic, not severing)
       if (v.stance === 'reversal' && act.kind === 'phys' && !act.ranged && !act.severs && !act.combo && !act.ult) {
@@ -299,16 +353,21 @@
       if (act.echo) {
         const base = s.echoBest.dmg * 0.9 + a.mag * 2.2;
         plan.echoMove = s.echoBest.move;
-        plan.hits.push({ dmg: Math.round(base * (v.broken ? 1.5 : 1)), brk: act.brk });
+        plan.hits.push({ dmg: Math.round(base * (v.broken ? 1.5 : 1) * (guarded(s, v) ? 0.5 : 1)), brk: act.brk, target: tid });
+      } else if (act.sweep && s.group) {
+        // in a group fight a sweep (Earthbreaker) crosses the whole line, at a little less each
+        plan.sweep = true;
+        for (const f of alive(s, 'enemy')) plan.hits.push({ dmg: Math.round(playerDamage(s, a, act, 0, f) * 0.8), brk: act.brk, target: f.id });
       } else {
-        for (let i = 0; i < n; i++) plan.hits.push({ dmg: playerDamage(s, a, act, i), brk: act.brk });
+        for (let i = 0; i < n; i++) plan.hits.push({ dmg: playerDamage(s, a, act, i, v), brk: act.brk, target: tid });
       }
     }
     return plan;
   }
 
   function applyPlayerHit(s, plan, i) {
-    const v = bossOf(s), h = plan.hits[i];
+    const h = plan.hits[i], v = foeOf(s, h.target || plan.target);
+    if (!v || v.ko) return { dmg: 0, broke: false, phaseShift: false, ko: false, wasted: true, target: v && v.id };
     let brk = h.brk || 0;
     if (v.mark > 0) brk *= 1.5;                                          // Silver Mark
     if (v.blades > 0 && !plan.act.severs) brk *= 0.5;
@@ -316,23 +375,29 @@
     v.hp = Math.max(0, v.hp - h.dmg);
     const wasBroken = v.broken > 0;
     if (!wasBroken) v.brk = Math.min(v.brkMax, v.brk + brk);
-    const res = { dmg: h.dmg, broke: false, phaseShift: false, ko: false };
-    if (!wasBroken && v.brk >= v.brkMax) { breakBoss(s); res.broke = true; }
-    if (s.phase === 1 && v.hp <= v.maxHp * 0.5) { v.hp = Math.round(v.maxHp * 0.5); res.phaseShift = true; }
-    if (s.phase === 2 && v.hp <= 0) { v.ko = true; res.ko = true; s.over = 'win'; }
+    const res = { dmg: h.dmg, broke: false, phaseShift: false, ko: false, target: v.id };
+    if (!wasBroken && v.brk >= v.brkMax) { breakBoss(s, v); res.broke = true; }
+    if (v.id === s.boss) {
+      if (s.phase === 1 && v.hp <= v.maxHp * 0.5) { v.hp = Math.round(v.maxHp * 0.5); res.phaseShift = true; }
+      if (s.phase === 2 && v.hp <= 0) { v.ko = true; res.ko = true; s.over = 'win'; }
+    } else if (v.hp <= 0) {
+      v.ko = true; res.ko = true; v.charge = null; releaseGuard(s, v.id); v.guardedBy = null;
+      if (!alive(s, 'enemy').length) { res.last = true; s.over = 'win'; }
+    }
     return res;
   }
 
-  function breakBoss(s) {
-    const v = bossOf(s);
+  function breakBoss(s, v) {
+    v = v || bossOf(s);
     v.broken = 1; v.charge = null; v.stance = null;
-    v.ct += 55;                      // loses his turn
+    v.ct += 55;                      // loses its turn
+    releaseGuard(s, v.id);           // a broken Sentinel drops its guard
     s.log.push('BREAK');
   }
 
   // effects that happen once per action (after the hits), returns notes for the UI
   function finishPlayerAction(s, plan) {
-    const a = s.actors[plan.actor], act = plan.act, v = bossOf(s);
+    const a = s.actors[plan.actor], act = plan.act, v = act.target === 'enemy' ? s.actors[plan.target] : null;
     const notes = [];
     if (plan.countered) {
       a.hp = Math.max(0, a.hp - plan.counterDmg); if (a.hp === 0) a.ko = true;
@@ -344,19 +409,22 @@
     if (act.pipCost) a.pips -= act.pipCost;
     if (act.pip) a.pips = Math.min(a.maxPips, a.pips + act.pip);
     if (act.hpCost) a.hp = Math.max(1, Math.round(a.hp * (1 - act.hpCost)));
-    if (act.severs) {
-      if (v.charge) { v.charge = null; notes.push('severed-charge'); }
-      if (v.stance) { v.stance = null; notes.push('severed-stance'); }
-      if (v.blades) { v.blades = 0; notes.push('severed-blades'); }
+    if (v && !v.ko) {
+      if (act.severs) {
+        if (v.charge) { v.charge = null; notes.push('severed-charge'); }
+        if (v.stance) { v.stance = null; notes.push('severed-stance'); }
+        if (v.blades) { v.blades = 0; notes.push('severed-blades'); }
+        if (v.guardedBy) { v.guardedBy = null; notes.push('severed-guard'); }   // cuts the Sentinel's guard off its ward
+      }
+      if (act.ranged && v.stance === 'reversal') { v.stance = null; notes.push('stance-broken'); }
+      if (act.shatters && v.blades > 0) { v.blades = Math.max(0, v.blades - act.shatters); notes.push('blade-shattered'); }
+      if (act.delay) { v.ct += act.delay; notes.push('delayed'); }
+      if (act.weaken) v.weaken = act.weaken;
+      if (act.mark) { v.mark = act.mark; notes.push('marked'); }
     }
-    if (act.ranged && v.stance === 'reversal') { v.stance = null; notes.push('stance-broken'); }
-    if (act.shatters && v.blades > 0) { v.blades = Math.max(0, v.blades - act.shatters); notes.push('blade-shattered'); }
-    if (act.delay) { v.ct += act.delay; notes.push('delayed'); }
-    if (act.weaken) v.weaken = act.weaken;
-    if (act.mark) { v.mark = act.mark; notes.push('marked'); }
     if (act.moonstep) a.moonstep = true;
     if (act.barrier) for (const p of alive(s, 'party')) p.barrier = act.barrier;
-    if (act.heal && plan.target) { const t = s.actors[plan.target]; if (!t.ko) t.hp = Math.min(t.maxHp, t.hp + act.heal); }
+    if (act.heal && plan.target) { const t = s.actors[plan.target]; if (!t.ko) { t.hp = Math.min(t.maxHp, t.hp + act.heal); if (t.inked) { t.inked = 0; notes.push('cleansed'); } } }
     if (act.intercept) a.intercept = true;
     if (act.bulwark) a.bulwark = true;
     if (act.guard) { a.guard = true; a.sp = Math.min(a.maxSp, a.sp + 12); }
@@ -378,18 +446,22 @@
   }
 
   // ---- the boss's choice --------------------------------------------------------
-  function planEnemy(s) {
-    const v = bossOf(s);
+  function planEnemy(s, id) {
+    const v = foeOf(s, id);
     let key;
     v.weaken = Math.max(0, v.weaken - 1);
     v.mark = Math.max(0, v.mark - 1);
     if (v.stance === 'reversal') v.stance = null;   // the stance lasts one round
     if (v.charge) key = v.charge;                    // a charge always releases (unless broken or severed first)
-    else key = CHOOSE[s.boss][s.phase - 1](s);
+    else key = v.id === s.boss ? CHOOSE[s.boss][s.phase - 1](s) : chooseFoe(s, v);
     v.charge = null;
     const move = Object.assign({ id: key }, MOVES[key]);
     const targets = alive(s, 'party');
-    const plan = { key, move, hits: [] };
+    const plan = { actor: v.id, key, move, hits: [] };
+    if (move.guards) {             // the Sentinel stands over the ally in most danger
+      const ward = alive(s, 'enemy').filter(e => e !== v).sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
+      if (ward) { ward.guardedBy = v.id; plan.ward = ward.id; }
+    }
     if (move.charge) v.charge = move.releases;
     if (move.stance) v.stance = move.stance;
     const pick = () => targets[Math.floor(s.rand() * targets.length)];
@@ -405,7 +477,7 @@
         const guardian = s.actors.baird;
         if (!guardian.ko && guardian.intercept && t.id !== 'baird') tgt = guardian;
         plan.hits.push({ index: i, target: tgt.id, intended: t.id, pow: h.pow, parry: h.parry, dodge: h.dodge, narrow: !!h.narrow,
-          late: !!h.late, fast: !!h.fast, blade: !!h.blade, dmg: enemyDamage(s, move, h, tgt) * (tgt !== t ? 0.7 : 1) | 0 });
+          late: !!h.late, fast: !!h.fast, blade: !!h.blade, dmg: enemyDamage(s, move, h, tgt, v) * (tgt !== t ? 0.7 : 1) | 0 });
       }
     }
     v.lastMoves.unshift(key); v.lastMoves.length = Math.min(v.lastMoves.length, 4);
@@ -463,29 +535,38 @@
     if (!v.lastMoves.slice(0, 3).some(k => k === 'ink_well' || k === 'ink_tide') && s.rand() < 0.3) return 'ink_well';
     return weighted(s, [['quill_strike', 3], ['chain_lash', 2.4], ['page_storm', 2.8]].filter(([k]) => k !== last));
   }
+  // the Archive's own: a weighted pick from its two moves, not the same twice running when it can help it
+  function chooseFoe(s, v) {
+    let t = FOES[v.kind].moves;
+    if (v.kind === 'bookbound_sentinel' && (alive(s, 'enemy').length < 2 || alive(s, 'enemy').some(e => e.guardedBy === v.id))) t = t.filter(([k]) => k !== 'stand_guard');
+    const fresh = t.filter(([k]) => k !== v.lastMoves[0]);
+    return weighted(s, fresh.length ? fresh : t);
+  }
   const CHOOSE = { varric: [choosePhase1, choosePhase2], guardian: [guardianPhase1, guardianPhase2], archivist: [archivistPhase1, archivistPhase2] };
 
   /* defence: 'none' | 'dodge' | 'parry'. Returns what happened, for the presentation. */
   function applyEnemyHit(s, plan, hi, defence) {
-    const h = plan.hits[hi], t = s.actors[h.target], v = bossOf(s);
+    const h = plan.hits[hi], t = s.actors[h.target], v = foeOf(s, plan.actor);
     const res = { target: t.id, dmg: 0, result: 'hit', absorbed: 0, ko: false, counter: false };
     if (t.ko) { res.result = 'miss'; return res; }
     // Moonstep: Selene slips the first dodgeable hit and answers it
     if (t.moonstep && h.dodge) { t.moonstep = false; res.result = 'dodge'; res.moonstep = true; res.counter = true; return res; }
     if (defence === 'parry' && h.parry) { res.result = 'parry'; v.brk = Math.min(v.brkMax, v.brk + (v.blades ? 5 : 10)); t.sp = Math.min(t.maxSp, t.sp + 4);
       if (t.id === 'ronan') t.pips = Math.min(t.maxPips, t.pips + 1);
-      if (v.brk >= v.brkMax && !v.broken) { breakBoss(s); res.broke = true; }
+      if (v.brk >= v.brkMax && !v.broken) { breakBoss(s, v); res.broke = true; }
       return res; }
     if (defence === 'dodge' && h.dodge) { res.result = 'dodge'; return res; }
     if (plan.move.undertow) { t.ct += plan.move.undertow; res.undertow = true; }
     if (plan.move.seal) { t.sealed = plan.move.seal; res.sealed = true; }
+    if (plan.move.ink) { t.inked = plan.move.ink; res.inked = true; }
+    if (plan.move.bind) { t.ct += plan.move.bind; res.bound = true; }
     let d = h.dmg;
     if (t.guard) d = Math.round(d * 0.5);
     if (t.bulwark) { d = Math.round(d * 0.6); res.counter = true; }
     if (t.barrier > 0) { const ab = Math.min(t.barrier, d); t.barrier -= ab; d -= ab; res.absorbed = ab; }
     t.hp = Math.max(0, t.hp - d);
     res.dmg = d;
-    if (t.hp === 0) { t.ko = true; res.ko = true; t.pips = 0; t.barrier = 0; t.sealed = 0; }
+    if (t.hp === 0) { t.ko = true; res.ko = true; t.pips = 0; t.barrier = 0; t.sealed = 0; t.inked = 0; }
     // what Lys can bury
     if (d + res.absorbed > s.echoBest.dmg) s.echoBest = { dmg: d + res.absorbed, move: plan.key };
     if (d + res.absorbed >= 50) { const lys = s.actors.lys; if (!lys.ko) lys.pips = Math.min(3, lys.pips + 1); }
@@ -494,17 +575,18 @@
   }
 
   function finishEnemyAction(s, plan) {
-    const v = bossOf(s);
+    const v = foeOf(s, plan.actor);
     for (const p of alive(s, 'party')) if (p.bulwark) p.bulwark = false;
     endTurn(s, v);
     checkLoss(s);
   }
 
   // counter damage when a parried chain completes or a bulwark answers
-  function counterHit(s, byId) {
-    const a = s.actors[byId], v = bossOf(s);
-    const d = Math.max(1, Math.round(a.atk * 3.0 * roll(s, 0.95, 1.05) - v.def));
-    return applyPlayerHit(s, { hits: [{ dmg: d, brk: 12 }], act: {} }, 0);
+  function counterHit(s, byId, foeId) {
+    const a = s.actors[byId], v = foeOf(s, foeId);
+    if (!v || v.ko) return { dmg: 0, wasted: true };
+    const d = Math.max(1, Math.round((a.atk * 3.0 * roll(s, 0.95, 1.05) - v.def) * (guarded(s, v) ? 0.5 : 1)));
+    return applyPlayerHit(s, { hits: [{ dmg: d, brk: 12, target: v.id }], act: {}, target: v.id }, 0);
   }
 
   function enterPhase2(s) {
@@ -520,10 +602,24 @@
   function checkLoss(s) { if (alive(s, 'party').length === 0) s.over = 'lose'; }
 
   // the party member's simple AI (used by tests and by "full auto")
+  // which enemy to hit: the boss, or in a group the one closest to falling that is not guarded
+  // (a guarded one only when every one is); a charging one first
+  function autoTarget(s) {
+    if (s.boss) return bossOf(s);
+    const es = alive(s, 'enemy');
+    const open = es.filter(e => !guarded(s, e));
+    const pool = open.length ? open : es;
+    return pool.find(e => e.charge) || pool.slice().sort((a, b) => a.hp - b.hp)[0];
+  }
   function autoChoice(s, id) {
-    const a = s.actors[id], v = bossOf(s);
+    const r = autoPick(s, id), act = ACTIONS[r.key];
+    if (act && act.target === 'enemy' && !r.target) r.target = autoTarget(s).id;
+    return r;
+  }
+  function autoPick(s, id) {
+    const a = s.actors[id], v = autoTarget(s);
     const can = k => canUse(s, id, k) === true;
-    const hurt = alive(s, 'party').filter(p => p.hp < p.maxHp * 0.45);
+    const hurt = alive(s, 'party').filter(p => p.hp < p.maxHp * 0.45 || (p.inked && p.hp < p.maxHp * 0.7));
     if (id === 'ronan') {
       if ((v.charge || v.blades) && can('thread_cut')) return { key: 'thread_cut' };
       if (v.stance === 'reversal') return { key: 'defend' };
@@ -540,6 +636,7 @@
     }
     if (id === 'baird') {
       if (v.stance === 'reversal' && can('earthbreaker')) return { key: 'earthbreaker' };
+      if (s.group && alive(s, 'enemy').length >= 2 && can('earthbreaker') && s.rand() < 0.6) return { key: 'earthbreaker' };
       if (can('debt_of_flesh') && a.hp > a.maxHp * 0.5) return { key: 'debt_of_flesh' };
       if (can('rising_verdict') && s.rand() < 0.3) return { key: 'rising_verdict' };
       if (hurt.length && can('intercept') && s.rand() < 0.4) return { key: 'intercept' };
@@ -555,7 +652,7 @@
     return { key: 'defend' };
   }
 
-  const api = { rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, GUARDIAN, ARCHIVIST, BOSSES, bossOf, create, nextActor, preview, beginTurn, endTurn, available, canUse,
+  const api = { rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, GUARDIAN, ARCHIVIST, BOSSES, FOES, bossOf, foeOf, guarded, create, nextActor, preview, beginTurn, endTurn, available, canUse,
     planPlayer, applyPlayerHit, finishPlayerAction, useItem, planEnemy, applyEnemyHit, finishEnemyAction, counterHit,
     enterPhase2, autoChoice, alive };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Battle = api;

@@ -11,6 +11,9 @@
   const FIGHTS = {
     varric:   { boss: 'varric',   party: ['ronan', 'lys', 'baird'] },
     guardian: { boss: 'guardian', party: ['ronan', 'lys', 'baird', 'selene'], joins: ['selene'] },
+    // Act III: through the Archive (groups of its own: the kinds are approved, the line-ups are proposals)
+    archive_1:{ foes: ['ink_hound', 'page_wraith', 'ink_hound'], party: ['ronan', 'lys', 'baird', 'selene'], joins: ['selene'] },
+    archive_2:{ foes: ['chained_reader', 'bookbound_sentinel', 'chained_reader'], party: ['ronan', 'lys', 'baird', 'selene'], joins: ['selene'] },
     archivist:{ boss: 'archivist', party: ['ronan', 'lys', 'baird', 'selene'], joins: ['selene'] },
   };
 
@@ -104,7 +107,7 @@
   }
 
   // rewards for a fight; fallen heroes learn half as much
-  const REWARDS = { varric: { xp: 900, gold: 600 }, guardian: { xp: 1400, gold: 900 }, archivist: { xp: 2000, gold: 1300 } };
+  const REWARDS = { varric: { xp: 900, gold: 600 }, guardian: { xp: 1400, gold: 900 }, archive_1: { xp: 700, gold: 450 }, archive_2: { xp: 800, gold: 500 }, archivist: { xp: 2000, gold: 1300 } };
   function grant(p, fightId, koIds, ids) {
     const r = REWARDS[fightId] || { xp: 300, gold: 150 };
     const out = { xp: r.xp, gold: r.gold, levels: {} };
