@@ -14,7 +14,12 @@ Act II, **the Drowned Ruins**, opens once Varric falls: the Ancient Guardian Ω,
 (the party becomes four). Act III, **the Hollow Archive**, opens once the Guardian falls: two
 fights against the Archive's own (Ink Hounds and a Page Wraith; then two Chained Readers and a
 Bookbound Sentinel), then the Archivist, whose phase two opens the book in its chest and *unwrites* a hero (skills and
-techniques sealed for two turns; dodge Unwrite late to avoid it).
+techniques sealed for two turns; dodge Unwrite late to avoid it). Act IV, **the Moon-Throne**,
+opens once the Archivist falls: Varric fights beside the party as a guest (five heroes), with
+two-hero combos for the other pairs; two fights against the Collector's court, then the
+Collector, whose lantern ward turns most blows (Varric and the piercing combos cut through it).
+At half his life the throne rises and Varric gives his life to break the ward: he leaves the
+party for good.
 
 - **Turns:** the timeline at the top right shows who acts next (speed based).
 - **Menu:** Attack / Skills / Techniques / Items / Defend, as in the reference. Techniques use
@@ -50,7 +55,9 @@ techniques sealed for two turns; dodge Unwrite late to avoid it).
   intro frames, the fight on full auto, a screenshot per move), `test/act3-check.js OUTDIR
   [844x390] [auto|off]` (the same for Act III; `off` lets hits land so Unwrite seals a hero) and
   `test/group-check.js OUTDIR [844x390] [archive_1|archive_2]` (an Archive group fight: the
-  journey's next step, the target picker by keys and by a tap, then full auto to the end) and
+  journey's next step, the target picker by keys and by a tap, then full auto to the end),
+  `test/act4-check.js OUTDIR [844x390] [throne_1|throne_2|collector]` (an Act IV fight from the
+  journey: intro, full auto, a screenshot per party and enemy move, the phase-two scene) and
   `NODE_PATH=$(npm root -g) node test/browser-check.js OUTDIR 40 [buy]` (plays the whole
   fight in headless Chromium on full auto, screenshots, console errors) and
   `NODE_PATH=$(npm root -g) node test/touch-check.js OUTDIR 844x390` (iPhone-sized touch run:
@@ -93,6 +100,21 @@ techniques sealed for two turns; dodge Unwrite late to avoid it).
   moves again; Thread Cut or a Break ends it). Earthbreaker hits every enemy of a group. The
   Journey plays Act III's three fights in order (Fight 1/3, 2/3, then the Archivist).
 
+- **Act IV** (built from both reference pictures): the Moon-Throne plate (`tools/make_plate4.py`,
+  the courtyard recoloured under a huge crimson Moon and a starfield, the falls turned to dust),
+  the Collector (`tools/build_collector.py`: Varric's frame in a velvet robe and starred mantle, a
+  porcelain mask, four sleeved arms each with a lantern, a segmented crimson halo and a throne as
+  separate sprites) and his court (`tools/build_throne_foes.py`): the Lantern Bearer (Lys's frame,
+  hooded, a crook with a lantern), the Moon Moth (Varric's cape cut into four wings), the Hollow
+  Knight (Ronan in ash, faceless, his blade snapped) and the Collector's Mask. Varric fights on the
+  party's side (his own sprite and moves, a card portrait cut from the reference). Rules: the
+  **Ward** (the Collector takes 55 % from everything but Varric and the piercing actions), the
+  **Price** (the tithe moves take a hero's pips and up to 20 SP), **Moon Dust** (slows a hero),
+  a **Hollow Knight returns once** at 40 %, a **Mask weeps** to mend the most hurt of its own, and
+  five combos (Sigil Edge, Crossing Moons, Silver Echo, Moonward, Moon and Crown). Each has its
+  choreography; the Collector has an intro, a phase-two scene (the throne rises; Varric's Last
+  Return breaks the ward and he fades into gold) and a defeat scene.
+
 **Proposals awaiting the author's approval** (written for the build, not canon): the move,
 skill, item and technique names (Lunge, Severing Arc, Thread Cut, Severance: Hundred Seams,
 Sigil Bolt, Ward, Hex of Stillness, Mend, Echo Burial, Shield Bash, Intercept, Earthbreaker,
@@ -103,7 +125,13 @@ phase-two name "The Unreturned King" (from the brief), the Archivist's move name
 Strike, Chain Lash, Page Storm, Ink Well, Ink Tide, Unwrite; drawn from the approved outline), the
 Archive enemies' move names (Rake, Paper Cut, Bite, Pounce, Read Aloud, Bind, Shield Slam, Guard),
 the statuses Inked, Bound and Guarded, the two group line-ups and their hint texts, the stats, and
-the title "Skybreaker".
+the title "Skybreaker". Act IV: Varric's guest moves (Royal Severance, King's Procession, Grave
+Cleave, The King Returns, reused from his boss moves), the combo names (Sigil Edge, Crossing
+Moons, Silver Echo, Moonward, Moon and Crown), the Collector's moves (Lantern Lash, Many Hands,
+Price of Return, The Collection, Moon Tithe, Halo of Debts), the court's moves (Lantern Swing,
+Gather, Wing Gust, Moon Dust, Hollow Cut, Grave Thrust, Mourning Gaze, Weep), the Ward and the
+Price mechanics, "Last Return", the two line-ups (two Bearers and a Moth; two Hollow Knights and
+a Mask), the hint texts, the victory line "Varric is not coming back.", and all the numbers.
 
 ## Files
 

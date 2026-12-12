@@ -87,4 +87,8 @@ shipped as PNG files like the rest.
   hero's skills in phase two). Each has two phases, an intro and a defeat scene.
 - Act III's regular enemies: Page Wraiths, Ink Hounds, Chained Readers, Bookbound Sentinels, in two
   group fights before the Archivist (targeting; Inked, Bound and Guarded statuses).
+- Act IV, the Moon-Throne (built): the plate, the Collector (ward; the throne and Varric's Last
+  Return in phase two), Lantern Bearers, Moon Moths, Hollow Knights, the Collector's Masks in two
+  group fights first; Varric as a guest; two-hero combos (Act IV on). Names and numbers are
+  proposals.
 - Heroes: Ronan, Lys, Baird; Selene joins in Act II (Crescent Cut, Moonstep, Silver Mark, Eclipse).
