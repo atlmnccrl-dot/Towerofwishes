@@ -11,7 +11,8 @@
   const ACTS = [
     { id: 'varric', num: 'I', name: 'The Courtyard', short: 'The Courtyard', sub: 'Varric — The Returner', ready: true },
     { id: 'guardian', num: 'II', name: 'The Drowned Ruins', short: 'Drowned Ruins', sub: 'Ancient Guardian Ω · Selene joins', ready: true, needs: 'varric' },
-    { id: 'archivist', num: 'III', name: 'The Hollow Archive', short: 'Hollow Archive', sub: 'The Archivist', ready: true, needs: 'guardian' },
+    { id: 'archivist', num: 'III', name: 'The Hollow Archive', short: 'Hollow Archive', sub: 'The Archivist', ready: true, needs: 'guardian',
+      steps: ['archive_1', 'archive_2', 'archivist'] },
     { id: 'collector', num: 'IV', name: 'The Moon-Throne', short: 'Moon-Throne', sub: 'The Collector', ready: false, needs: 'archivist' },
     { id: 'unreturned', num: 'V', name: 'The Unreturned', short: 'The Unreturned', sub: 'Inside the Moon', ready: false, needs: 'collector' },
   ];
@@ -21,6 +22,13 @@
   const prog = () => J.G.save.prog;
   const save = () => J.G.store();
   const isOpen = a => !a.needs || prog().cleared[a.needs];
+  // an act with steps plays them in order: its next fight is the first not yet won (the boss once all are)
+  const nextFight = a => (a.steps || [a.id]).find(f => !prog().cleared[f]) || a.id;
+  const stepNo = a => a.steps ? a.steps.indexOf(nextFight(a)) + 1 : 0;
+  const actSub = a => {
+    if (!a.steps || prog().cleared[a.id]) return a.sub;
+    const k = stepNo(a); return k < a.steps.length ? 'Battle ' + k + ' of ' + a.steps.length : a.sub;
+  };
 
   J.open = function (G, view, hero) {
     J.G = G; J.view = view || 'map'; J.hero = hero || null;
@@ -37,7 +45,7 @@
     if (J.view === 'map') {
       const pts = P.members(p).reduce((n, id) => n + p.heroes[id].points, 0);
       items = ACTS.map(a => ({ label: 'Act ' + a.num + ' · ' + a.short, act: a.id, ok: isOpen(a) && a.ready,
-        cost: !isOpen(a) ? 'Sealed' : !a.ready ? 'Soon' : p.cleared[a.id] ? 'Cleared' : 'Fight', costCol: p.cleared[a.id] ? '#8fe6ff' : isOpen(a) && a.ready ? '#ff5f97' : '#6f6680' }));
+        cost: !isOpen(a) ? 'Sealed' : !a.ready ? 'Soon' : p.cleared[a.id] ? 'Cleared' : a.steps ? 'Fight ' + stepNo(a) + '/' + a.steps.length : 'Fight', costCol: p.cleared[a.id] ? '#8fe6ff' : isOpen(a) && a.ready ? '#ff5f97' : '#6f6680' }));
       items.push({ label: 'Party', go: 'party', cost: pts ? pts + ' point' + (pts > 1 ? 's' : '') : '', costCol: '#ffd27a' });
       items.push({ label: 'The Merchant', go: 'shop', cost: p.gold + ' g', costCol: '#ffd27a' });
       items.push({ label: 'Title', go: 'title' });
@@ -77,7 +85,7 @@
         if (it.ok === false) { E.audio.play('ui_back', { vol: 0.5 }); return; }
         E.audio.play('ui_ok', { vol: 0.6 });
         E.tween(U.show, { menu: 0 }, 200);
-        J.G.screen = 'battle-wait'; J.G.startBattle(it.act);
+        J.G.screen = 'battle-wait'; J.G.startBattle(nextFight(ACTS.find(a => a.id === it.act)));
         return;
       }
       E.audio.play('ui_ok', { vol: 0.6 });
@@ -150,7 +158,7 @@
       diamond(ctx, x0 + 56, y + ch / 2, 22, p.cleared[a.id] ? '#8fe6ff' : open && a.ready ? '#c32f63' : '#2a2140', '#f4e6ff');
       txt(ctx, a.num, x0 + 56, y + ch / 2 + 2, a.num.length > 2 ? 20 : 24, '#fff', { align: 'center', weight: 700, font: 'Cinzel' });
       txt(ctx, a.name, x0 + 104, y + 34, 32, COL.text, { weight: 600 });
-      txt(ctx, open ? a.sub : 'Sealed until Act ' + ACTS[i - 1].num + ' is cleared', x0 + 104, y + 66, 22, open ? '#d9cfe2' : COL.dim);
+      txt(ctx, open ? actSub(a) : 'Sealed until Act ' + ACTS[i - 1].num + ' is cleared', x0 + 104, y + 66, 22, open ? '#d9cfe2' : COL.dim);
       const status = p.cleared[a.id] ? 'CLEARED' : !open ? 'SEALED' : !a.ready ? 'IN PROGRESS' : '';
       if (status) txt(ctx, status, x0 + w - 30, y + 34, 20, p.cleared[a.id] ? COL.cyan : COL.dim, { align: 'right', weight: 700 });
       ctx.restore();
