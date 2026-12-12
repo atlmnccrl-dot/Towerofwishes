@@ -36,7 +36,7 @@ function play(seed, skill, owner, opts) {
     }
     for (const k of Object.keys(s.actors)) { const x = s.actors[k]; if (Number.isNaN(x.hp) || Number.isNaN(x.ct)) throw new Error('NaN ' + k); }
   }
-  return { win: s.over === 'win', turns: s.turn, timeout: !s.over, phase2: phase2At };
+  return { win: s.over === 'win', turns: s.turn, timeout: !s.over, phase2: phase2At, phase: s.phase };
 }
 
 for (const owner of ['varric', 'player']) {
@@ -90,7 +90,7 @@ for (const fight of ['archive_1', 'archive_2', 'archivist']) {
 
 // Act IV: the Moon-Throne's two group fights, then the Collector; Varric fights as a guest. The party
 // as it stands after every fight before it, won once each (trees spent in order)
-const ROAD = ['varric', 'guardian', 'archive_1', 'archive_2', 'archivist', 'throne_1', 'throne_2', 'collector'];
+const ROAD = ['varric', 'guardian', 'archive_1', 'archive_2', 'archivist', 'throne_1', 'throne_2', 'collector', 'unreturned'];
 function partyBefore(fight) {
   const p = P.fresh();
   for (const f of ROAD) { if (f === fight) break; if (f === 'guardian') P.join(p, 'selene'); P.grant(p, f, [], P.members(p)); }
@@ -105,6 +105,17 @@ for (const fight of ['throne_1', 'throne_2', 'collector']) {
     let w = 0, t = 0, to = 0, p2 = 0;
     for (let i = 1; i <= runs; i++) { const r = play(i, skill, 'player', o); w += r.win; t += r.turns; to += r.timeout; p2 += r.phase2 ? 1 : 0; }
     console.log(`${fight.padEnd(9)} Lv ${o.lv} defence=${skill.toFixed(2)}  win ${(100 * w / runs).toFixed(0).padStart(3)}%  avg turns ${(t / runs).toFixed(1)}` + (o.boss ? `  reached phase 2 ${(100 * p2 / runs).toFixed(0)}%` : '') + `  timeouts ${to}`);
+    if (to) process.exitCode = 1;
+  }
+}
+
+// Act V: the Unreturned (three phases; the party in the Skybreaker form in the last)
+{
+  const o = partyBefore('unreturned');
+  for (const skill of [0, 0.35, 0.6, 0.85]) {
+    let w = 0, t = 0, to = 0, p3 = 0;
+    for (let i = 1; i <= runs; i++) { const r = play(i, skill, 'player', o); w += r.win; t += r.turns; to += r.timeout; p3 += r.phase === 3 ? 1 : 0; }
+    console.log(`unreturned Lv ${o.lv} defence=${skill.toFixed(2)}  win ${(100 * w / runs).toFixed(0).padStart(3)}%  avg turns ${(t / runs).toFixed(1)}  reached phase 3 ${(100 * p3 / runs).toFixed(0)}%  timeouts ${to}`);
     if (to) process.exitCode = 1;
   }
 }
@@ -174,4 +185,30 @@ for (const fight of ['throne_1', 'throne_2', 'collector']) {
   const plan = B.planEnemy(g, m.id);
   if (plan.key === 'weep') { B.finishEnemyAction(g, plan); ok(m.hp > 1000, 'Weep mends the Mask'); }
   else ok(B.MOVES.weep.heals > 0, 'Weep heals (not picked this seed)');
+}
+
+// Act V rules: three phases; the boss only falls in the last; the Skybreaker form raises the fallen,
+// fills the pips and opens Skybreaker to every hero
+{
+  const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+  const IDS = ['ronan', 'lys', 'baird', 'selene'];
+  const s = B.create({ seed: 3, boss: 'unreturned', partyIds: IDS, act: 5 });
+  const u = s.actors.unreturned;
+  ok(!B.available(s, 'lys').some(x => x.id === 'skybreaker') && B.canUse(s, 'ronan', 'skybreaker') !== true, 'no Skybreaker before the last phase');
+  u.hp = Math.round(u.maxHp * 0.67);
+  const h1 = B.applyPlayerHit(s, { hits: [{ dmg: 900, brk: 0, target: u.id }], act: {}, target: u.id }, 0);
+  ok(h1.phaseShift && !s.over, 'phase one ends at two thirds');
+  B.enterPhase2(s);
+  ok(s.phase === 2 && !s.skyform, 'phase two: the drowned crown');
+  s.actors.lys.ko = true; s.actors.lys.hp = 0; s.actors.baird.pips = 0;
+  u.hp = Math.round(u.maxHp * 0.34);
+  const h2 = B.applyPlayerHit(s, { hits: [{ dmg: 900, brk: 0, target: u.id }], act: {}, target: u.id }, 0);
+  ok(h2.phaseShift && !s.over && u.hp > 0, 'phase two ends at one third, the boss stands');
+  B.enterPhase2(s);
+  ok(s.phase === 3 && s.skyform, 'phase three: the Skybreaker form');
+  ok(!s.actors.lys.ko && s.actors.lys.hp >= s.actors.lys.maxHp * 0.5 && s.actors.baird.pips === s.actors.baird.maxPips, 'the fallen rise, the pips fill');
+  ok(IDS.every(id => B.available(s, id).some(x => x.id === 'skybreaker')), 'every hero can use Skybreaker');
+  u.hp = 5;
+  const h3 = B.applyPlayerHit(s, { hits: [{ dmg: 50, brk: 0, target: u.id }], act: {}, target: u.id }, 0);
+  ok(s.over === 'win' && !h3.phaseShift, 'it falls in the last phase');
 }

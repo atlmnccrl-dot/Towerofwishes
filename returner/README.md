@@ -19,7 +19,12 @@ opens once the Archivist falls: Varric fights beside the party as a guest (five 
 two-hero combos for the other pairs; two fights against the Collector's court, then the
 Collector, whose lantern ward turns most blows (Varric and the piercing combos cut through it).
 At half his life the throne rises and Varric gives his life to break the ward: he leaves the
-party for good.
+party for good. Act V, **the Unreturned**, opens once the Collector falls: inside the Moon, one
+fight in three phases against the Unreturned (Varric's crown, Ronan's face). At two thirds its crown
+drowns and it fights with echoes of the bosses before it; at one third Skybreaker's light cracks it
+open and the party takes the **Skybreaker form** (the fallen stand, every hero can use Skybreaker).
+When it falls, Skybreaker breaks and the player chooses the ending: **Unreturned** (Ronan) or
+**Remembered** (Selene takes his place). The choice is saved and shown on the Journey.
 
 - **Turns:** the timeline at the top right shows who acts next (speed based).
 - **Menu:** Attack / Skills / Techniques / Items / Defend, as in the reference. Techniques use
@@ -57,7 +62,10 @@ party for good.
   `test/group-check.js OUTDIR [844x390] [archive_1|archive_2]` (an Archive group fight: the
   journey's next step, the target picker by keys and by a tap, then full auto to the end),
   `test/act4-check.js OUTDIR [844x390] [throne_1|throne_2|collector]` (an Act IV fight from the
-  journey: intro, full auto, a screenshot per party and enemy move, the phase-two scene) and
+  journey: intro, full auto, a screenshot per party and enemy move, the phase-two scene),
+  `test/act5-check.js OUTDIR [844x390] [ronan|selene] [full]` (the Unreturned from the journey:
+  intro, the three phases on full auto with its health cut to a quarter unless `full`, the ending
+  choice, the chosen ending and the end card) and
   `NODE_PATH=$(npm root -g) node test/browser-check.js OUTDIR 40 [buy]` (plays the whole
   fight in headless Chromium on full auto, screenshots, console errors) and
   `NODE_PATH=$(npm root -g) node test/touch-check.js OUTDIR 844x390` (iPhone-sized touch run:
@@ -115,6 +123,18 @@ party for good.
   choreography; the Collector has an intro, a phase-two scene (the throne rises; Varric's Last
   Return breaks the ward and he fades into gold) and a defeat scene.
 
+- **Act V** (built from both reference pictures): the Inside the Moon plate (`tools/make_plate5.py`:
+  the ruins plate turned over so the drowned towers hang from the sky, recoloured pearl and pale
+  violet, a pale sea below) and the Unreturned (`tools/build_unreturned.py`: Varric's frame in a
+  pale robe and a cape of sea and light, Ronan's face from his card portrait with crimson eyes,
+  Varric's crown, Skybreaker drained pale; a phase-three version cracked with gold). Rules: three
+  phases (cuts at two thirds and one third), the echoes in phase two (Ink Tide, Core Beam, Price of
+  Return, from the earlier bosses), the **Skybreaker form** in phase three (the fallen rise at half
+  health, everyone to at least 60 % HP and SP, full pips, seals and ink cleared, +10 SP a turn,
+  blows ×1.3, and Skybreaker in every hero's Techniques), the Last Return (a charge, not in the
+  first turns of a phase). Each move has its choreography; the boss has an intro, two phase scenes,
+  a defeat scene and the two endings with an end card.
+
 **Proposals awaiting the author's approval** (written for the build, not canon): the move,
 skill, item and technique names (Lunge, Severing Arc, Thread Cut, Severance: Hundred Seams,
 Sigil Bolt, Ward, Hex of Stillness, Mend, Echo Burial, Shield Bash, Intercept, Earthbreaker,
@@ -132,6 +152,10 @@ Price of Return, The Collection, Moon Tithe, Halo of Debts), the court's moves (
 Gather, Wing Gust, Moon Dust, Hollow Cut, Grave Thrust, Mourning Gaze, Weep), the Ward and the
 Price mechanics, "Last Return", the two line-ups (two Bearers and a Moth; two Hollow Knights and
 a Mask), the hint texts, the victory line "Varric is not coming back.", and all the numbers.
+Act V: the phase names "The Drowned Crown" and "The Skybreaker Form", the Unreturned's moves (Crown
+Sweep, Borrowed Seams, Forgotten Name, The Last Return, Echo: Ink Tide, Echo: Core Beam, Echo: Price
+of Return, Skyfall, Unmaking), the Skybreaker technique and the form's rules, the ending-choice
+screen ("Ronan" / "Selene") and the ending lines and titles, the hint texts, and all the numbers.
 
 ## Files
 

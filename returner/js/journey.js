@@ -15,7 +15,7 @@
       steps: ['archive_1', 'archive_2', 'archivist'] },
     { id: 'collector', num: 'IV', name: 'The Moon-Throne', short: 'Moon-Throne', sub: 'The Collector · Varric fights beside you', ready: true, needs: 'archivist',
       steps: ['throne_1', 'throne_2', 'collector'] },
-    { id: 'unreturned', num: 'V', name: 'The Unreturned', short: 'The Unreturned', sub: 'Inside the Moon', ready: false, needs: 'collector' },
+    { id: 'unreturned', num: 'V', name: 'The Unreturned', short: 'The Unreturned', sub: 'Inside the Moon · the last battle', ready: true, needs: 'collector' },
   ];
   J.ACTS = ACTS;
   const ITEM_IC = { tonic: 'motes_gold', ether: 'motes_cyan', phoenix: 'flame_gold' };
@@ -27,6 +27,7 @@
   const nextFight = a => (a.steps || [a.id]).find(f => !prog().cleared[f]) || a.id;
   const stepNo = a => a.steps ? a.steps.indexOf(nextFight(a)) + 1 : 0;
   const actSub = a => {
+    if (a.id === 'unreturned' && J.G.save.ending) return 'Ending: ' + (J.G.save.ending === 'remembered' ? 'Remembered' : 'Unreturned');
     if (!a.steps || prog().cleared[a.id]) return a.sub;
     const k = stepNo(a); return k < a.steps.length ? 'Battle ' + k + ' of ' + a.steps.length : a.sub;
   };

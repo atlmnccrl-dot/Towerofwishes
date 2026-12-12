@@ -98,6 +98,9 @@
                     desc: ['Baird holds the line; Selene', 'strikes from behind it. The', 'party gains a {90} {barrier}.'] },
     moon_and_crown:{ name: 'Moon and Crown', owner: 'varric', partner: 'selene', menu: 'techniques', kind: 'phys', target: 'enemy', pow: 0.9, brk: 16, sp: 20, partnerSp: 16, combo: true, hits: 3, pierces: true, fromAct: 4,
                     desc: ['Father and daughter, one', 'blade each. Cuts through', '{wards}. Uses {both} turns.'] },
+    // Act V, phase three: the party fights in the Skybreaker form (approved outline); every hero has it
+    skybreaker:   { name: 'Skybreaker', owner: 'any', menu: 'techniques', kind: 'phys', target: 'enemy', pow: 1.55, brk: 36, sp: 28, pierces: true, skyform: true,
+                    desc: ['The form lends its blade.', 'A {great} blow that cuts', 'through everything.'] },
     defend:       { name: 'Defend', menu: 'defend', kind: 'support', target: 'self', guard: true,
                     desc: ['Brace until your next turn.', 'Halves damage, wider {parry}', 'window, +12 SP.'] },
   };
@@ -212,6 +215,33 @@
     halo_of_debts:  { name: 'Halo of Debts', boss: 'collector', phase: 2, aoe: true, hits: [{ pow: 0.5, parry: true, dodge: true }, { pow: 0.5, parry: true, dodge: true }],
                       tell: 'The halo turns; its light cuts all of you, twice.' },
   });
+  // ---- the Unreturned (Act V, approved outline: everything the returners lost, given a body, wearing
+  // Varric's crown and Ronan's face, three phases). Move names and numbers are proposals ---------------
+  Object.assign(MOVES, {
+    crown_sweep:     { name: 'Crown Sweep', boss: 'unreturned', aoe: true, hits: [{ pow: 0.64, parry: true, dodge: true }],
+                       tell: 'Varric’s sweep, in a pale blade. It crosses all of you.' },
+    borrowed_seams:  { name: 'Borrowed Seams', boss: 'unreturned', spread: true, hits: [{ pow: 0.3, parry: true, dodge: true, fast: true }, { pow: 0.3, parry: true, dodge: true, fast: true },
+                       { pow: 0.3, parry: true, dodge: true, fast: true }, { pow: 0.3, parry: true, dodge: true }, { pow: 0.4, parry: true, dodge: true }], rhythm: [560, 380, 380, 640, 320],
+                       tell: 'Ronan’s own technique, turned on you. Five cuts.' },
+    forgotten_name:  { name: 'Forgotten Name', boss: 'unreturned', seal: 2, hits: [{ pow: 0.9, parry: false, dodge: true, late: true }],
+                       tell: 'It says a hero’s name, and the world forgets it. Dodge late.' },
+    last_return:     { name: 'The Last Return', boss: 'unreturned', charge: true, releases: 'returned_all', hits: [],
+                       tell: 'Every return there ever was gathers in it. Break it, or sever it.' },
+    returned_all:    { name: 'The Last Return', boss: 'unreturned', aoe: true, unblockable: true, hits: [{ pow: 1.3, parry: false, dodge: true, narrow: true }],
+                       tell: 'Everything comes back at once.' },
+    // phase two: the drowned crown; it remembers what you fought
+    echo_tide:       { name: 'Echo: Ink Tide', boss: 'unreturned', phase: 2, aoe: true, ink: 2, hits: [{ pow: 0.46, parry: false, dodge: true }],
+                       tell: 'The Archive’s ink, remembered. It stays in the wound.' },
+    echo_beam:       { name: 'Echo: Core Beam', boss: 'unreturned', phase: 2, hits: [{ pow: 1.3, parry: false, dodge: true, late: true }],
+                       tell: 'The Guardian’s eye, remembered. Dodge late.' },
+    echo_price:      { name: 'Echo: Price of Return', boss: 'unreturned', phase: 2, aoe: true, tithe: true, hits: [{ pow: 0.4, parry: false, dodge: true }],
+                       tell: 'The Collector’s lanterns, remembered. Each of you pays.' },
+    // phase three: cracked with Skybreaker's light
+    skyfall:         { name: 'Skyfall', boss: 'unreturned', phase: 3, aoe: true, hits: [{ pow: 0.6, parry: true, dodge: true }, { pow: 0.6, parry: true, dodge: true }],
+                       tell: 'The sky inside the Moon comes down, twice.' },
+    unmaking:        { name: 'Unmaking', boss: 'unreturned', phase: 3, hits: [{ pow: 1.55, parry: false, dodge: true, late: true }],
+                       tell: 'It reaches for one of you, to undo them. Dodge late.' },
+  });
   // ---- the Moon-Throne's own (Act IV regulars: the kinds are approved; moves and numbers are proposals)
   Object.assign(MOVES, {
     lantern_swing: { name: 'Lantern Swing', foe: 'lantern_bearer', hits: [{ pow: 1.0, parry: true, dodge: true }],
@@ -247,7 +277,10 @@
   const GUARDIAN = { name: 'Ancient Guardian Ω', title: 'Ancient Guardian Ω', title2: 'Ancient Guardian Ω', lv: 32, hp: 13000, atk: 96, mag: 50, def: 36, spd: 8.4, brkMax: 140 };
   const ARCHIVIST = { name: 'The Archivist', title: 'The Archivist', title2: 'The Archivist', lv: 36, hp: 18500, atk: 144, mag: 70, def: 40, spd: 9.4, brkMax: 150 };
   const COLLECTOR = { name: 'The Collector', title: 'The Collector', title2: 'The Collector', lv: 42, hp: 31000, atk: 330, mag: 80, def: 44, spd: 10.2, brkMax: 160 };
-  const BOSSES = { varric: VARRIC, guardian: GUARDIAN, archivist: ARCHIVIST, collector: COLLECTOR };
+  const UNRETURNED = { name: 'The Unreturned', title: 'The Unreturned', title2: 'The Drowned Crown', title3: 'The Unreturned', lv: 48, hp: 32000, atk: 195, mag: 90, def: 48, spd: 10.4, brkMax: 180, phases: 3 };
+  const BOSSES = { varric: VARRIC, guardian: GUARDIAN, archivist: ARCHIVIST, collector: COLLECTOR, unreturned: UNRETURNED };
+  // where each phase ends (fraction of max HP); a boss falls only in its last phase
+  const PHASE_CUTS = { 2: [0.5], 3: [0.66, 0.33] };
   const bossOf = s => s.actors[s.boss];
   // the enemy an action is aimed at, or the one acting (boss fights: always the boss)
   const foeOf = (s, id) => s.actors[id] || s.actors[s.boss] || alive(s, 'enemy')[0];
@@ -338,6 +371,7 @@
     const info = {};
     if (a.side === 'party') {
       a.guard = false; a.intercept = false; a.moonstep = false; a.sealedNow = a.sealed > 0; a.sealed = Math.max(0, a.sealed - 1);
+      if (s.skyform) a.sp = Math.min(a.maxSp, a.sp + 10);
       if (a.inked > 0) {          // Inked: the hound's ink eats a little of the wound each turn
         const d = Math.max(1, Math.round(a.maxHp * 0.06));
         a.hp = Math.max(0, a.hp - d); a.inked--; info.ink = d;
@@ -364,14 +398,16 @@
     if (act.id === 'eclipse') d *= v.broken ? 1.9 : 1 + 0.8 * v.brk / v.brkMax;
     if (guarded(s, v) && !act.pierces) d *= 0.5;
     if (v.ward && !act.pierces && a.id !== 'varric') d *= WARD;
+    if (s.skyform) d *= SKYFORM;
     return Math.max(1, Math.round(d));
   }
   const WARD = 0.55;     // the Collector's lanterns: what reaches him through them
+  const SKYFORM = 1.3;   // the Skybreaker form: every blow lands harder
 
   function enemyDamage(s, move, hit, target, v) {
     let d = hit.pow * v.atk * 3.0 * roll(s, 0.92, 1.08) - target.def * 0.9;
     if (v.weaken > 0) d *= 0.8;
-    if (s.phase === 2 && v.id === s.boss) d *= 1.12;
+    if (s.phase >= 2 && v.id === s.boss) d *= 1.12;
     if (s.boss === 'varric' && s.skybreakerOwner === 'player') d *= 0.92;
     return Math.max(1, Math.round(d));
   }
@@ -380,7 +416,8 @@
   function available(s, id) {
     const a = s.actors[id]; const list = [];
     for (const [k, act] of Object.entries(ACTIONS)) {
-      if (act.owner !== id && act.partner !== id && act.menu !== 'defend') continue;
+      if (act.owner !== id && act.partner !== id && act.menu !== 'defend' && act.owner !== 'any') continue;
+      if (act.skyform && !s.skyform) continue;
       if (act.combo && (!s.actors[act.owner] || !s.actors[act.partner] || (act.fromAct || 1) > s.act)) continue;
       if (s.actors[act.owner] && s.actors[act.owner].gone) continue;
       const ok = canUse(s, id, k);
@@ -403,6 +440,7 @@
     if (a.sealedNow && (act.menu === 'skills' || act.menu === 'techniques')) return 'Unwritten';
     if (act.sp && a.sp < act.sp) return 'Not enough SP';
     if (act.pipCost && a.pips < act.pipCost) return 'Needs ' + act.pipCost + ' ' + PARTY[id].pipName;
+    if (act.skyform && !s.skyform) return 'Not yet';
     if (key === 'echo_burial' && s.echoBest.dmg <= 0) return 'Nothing buried yet';
     return true;
   }
@@ -451,8 +489,9 @@
     const res = { dmg: h.dmg, broke: false, phaseShift: false, ko: false, target: v.id };
     if (!wasBroken && v.brk >= v.brkMax) { breakBoss(s, v); res.broke = true; }
     if (v.id === s.boss) {
-      if (s.phase === 1 && v.hp <= v.maxHp * 0.5) { v.hp = Math.round(v.maxHp * 0.5); res.phaseShift = true; }
-      if (s.phase === 2 && v.hp <= 0) { v.ko = true; res.ko = true; s.over = 'win'; }
+      const np = BOSSES[s.boss].phases || 2, cut = PHASE_CUTS[np][s.phase - 1];
+      if (s.phase < np && v.hp <= v.maxHp * cut) { v.hp = Math.round(v.maxHp * cut); res.phaseShift = true; }
+      if (s.phase === np && v.hp <= 0) { v.ko = true; res.ko = true; s.over = 'win'; }
     } else if (v.hp <= 0 && FOES[v.kind] && FOES[v.kind].returns && !v.returned) {
       // a Hollow Knight comes back once (it has done this too many times to stop)
       v.returned = true; v.hp = Math.round(v.maxHp * FOES[v.kind].returns); v.brk = 0; v.broken = 0; v.charge = null; res.returned = true;
@@ -634,8 +673,27 @@
     if (!v.lastMoves.slice(0, 3).some(k => k === 'collection' || k === 'collected') && s.rand() < 0.3) return 'collection';
     return weighted(s, [['moon_tithe', 2.4], ['halo_of_debts', 2.6], ['many_hands', 2.4], ['lantern_lash', 2]].filter(([k]) => k !== last));
   }
+  // the Unreturned: Varric's sweep, Ronan's seams, the forgotten name, the Last Return; in phase two the
+  // echoes of the bosses before it; in phase three the sky falls
+  const notRecent = (v, ks, n) => !v.lastMoves.slice(0, n).some(k => ks.includes(k));
+  function unreturnedPhase1(s) {
+    const v = bossOf(s), last = v.lastMoves[0];
+    if (s.turn >= 6 && notRecent(v, ['last_return', 'returned_all'], 4) && s.rand() < 0.35) return 'last_return';
+    const t = [['crown_sweep', 3], ['borrowed_seams', 2.6], ['forgotten_name', alive(s, 'party').some(p => !p.sealed) ? 1.6 : 0]];
+    return weighted(s, t.filter(([k, w]) => k !== last && w > 0));
+  }
+  function unreturnedPhase2(s) {
+    const v = bossOf(s), last = v.lastMoves[0];
+    if (s.turn >= s.flags.shiftAt + 5 && notRecent(v, ['last_return', 'returned_all'], 5) && s.rand() < 0.2) return 'last_return';
+    return weighted(s, [['echo_tide', 1.8], ['echo_beam', 2.6], ['echo_price', 1.4], ['borrowed_seams', 1.8], ['forgotten_name', alive(s, 'party').some(p => !p.sealed) ? 1.4 : 0]].filter(([k, w]) => k !== last && w > 0));
+  }
+  function unreturnedPhase3(s) {
+    const v = bossOf(s), last = v.lastMoves[0];
+    if (s.turn >= s.flags.shiftAt + 5 && notRecent(v, ['last_return', 'returned_all'], 5) && s.rand() < 0.22) return 'last_return';
+    return weighted(s, [['skyfall', 2.8], ['unmaking', 2.4], ['borrowed_seams', 2.2], ['forgotten_name', 1.2]].filter(([k]) => k !== last));
+  }
   const CHOOSE = { varric: [choosePhase1, choosePhase2], guardian: [guardianPhase1, guardianPhase2], archivist: [archivistPhase1, archivistPhase2],
-    collector: [collectorPhase1, collectorPhase2] };
+    collector: [collectorPhase1, collectorPhase2], unreturned: [unreturnedPhase1, unreturnedPhase2, unreturnedPhase3] };
 
   /* defence: 'none' | 'dodge' | 'parry'. Returns what happened, for the presentation. */
   function applyEnemyHit(s, plan, hi, defence) {
@@ -693,6 +751,23 @@
     v.brk = 0; v.broken = 0; v.stance = null; v.charge = null;
     if (s.boss === 'guardian') { v.halo = true; v.spd = 9.6; v.atk += 7; }   // the halo relights
     else if (s.boss === 'archivist') { v.book = true; v.spd = 10.4; v.atk += 6; }   // the book in its chest opens
+    else if (s.boss === 'unreturned') {
+      s.phase = s.flags.drowned ? 3 : 2;           // the first shift drowns the crown, the second breaks it
+      s.flags.shiftAt = s.turn;                    // no Last Return in the first turns of a phase
+      if (s.phase === 2) { s.flags.drowned = true; v.spd = 10.8; v.atk += 10; }
+      else {
+        // the last phase: the party takes the Skybreaker form (approved outline). The fallen rise,
+        // every hero is whole enough to finish it, the pips fill
+        s.phase = 3; s.skyform = true; v.spd = 11.0; v.atk += 10;
+        for (const id of s.party) {
+          const p = s.actors[id]; if (p.gone) continue;
+          if (p.ko) { p.ko = false; p.hp = Math.round(p.maxHp * 0.5); }
+          p.hp = Math.max(p.hp, Math.round(p.maxHp * 0.6)); p.sp = Math.max(p.sp, Math.round(p.maxSp * 0.6)); p.pips = p.maxPips;
+          p.sealed = 0; p.sealedNow = false; p.inked = 0;
+        }
+      }
+      v.ct = -1; return;
+    }
     else if (s.boss === 'collector') {
       // the throne rises; Varric gives his life to break the lanterns' ward (approved outline). He
       // leaves the party for good; the blow breaks the Collector, who loses his first turn
@@ -727,6 +802,7 @@
     const a = s.actors[id], v = autoTarget(s);
     const can = k => canUse(s, id, k) === true;
     const hurt = alive(s, 'party').filter(p => p.hp < p.maxHp * 0.45 || (p.inked && p.hp < p.maxHp * 0.7));
+    if (s.skyform && can('skybreaker') && (v.broken || v.charge || s.rand() < 0.4)) return { key: 'skybreaker' };
     if (id === 'ronan') {
       if ((v.charge || v.blades) && can('thread_cut')) return { key: 'thread_cut' };
       if (v.stance === 'reversal') return { key: 'defend' };
@@ -771,7 +847,7 @@
     return { key: 'defend' };
   }
 
-  const api = { rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, GUARDIAN, ARCHIVIST, COLLECTOR, BOSSES, WARD, FOES, bossOf, foeOf, guarded, create, nextActor, preview, beginTurn, endTurn, available, canUse,
+  const api = { rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, GUARDIAN, ARCHIVIST, COLLECTOR, UNRETURNED, BOSSES, WARD, SKYFORM, FOES, bossOf, foeOf, guarded, create, nextActor, preview, beginTurn, endTurn, available, canUse,
     planPlayer, applyPlayerHit, finishPlayerAction, useItem, planEnemy, applyEnemyHit, finishEnemyAction, counterHit,
     enterPhase2, autoChoice, alive };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Battle = api;

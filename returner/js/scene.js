@@ -7,7 +7,7 @@
     cam: { cx: W / 2, cy: H / 2, z: 1, shake: 0, shakeT: 0, rot: 0 },
     actors: {}, fx: [], pops: [], lights: [], leaves: [], motes: [], rubble: [], props: [],
     scr: { flash: 0, flashColor: '#ffffff', dark: 0, darkColor: '#05040c', letterbox: 0, speed: 0, speedAng: 0, speedRadial: false,
-      impact: 0, impactStyle: 0, moon: 0, grade: 0, gradeColor: 'rgba(195,47,99,1)', vignette: 0.55, sepia: 0, mono: 0, uiFade: 1, bars: 0 },
+      impact: 0, impactStyle: 0, moon: 0, gold: 0, grade: 0, gradeColor: 'rgba(195,47,99,1)', vignette: 0.55, sepia: 0, mono: 0, uiFade: 1, bars: 0 },
     settings: { flashes: true, shake: 1 },
     floorY: 600,
     // the place: 'courtyard' (Act I) or 'ruins' (Act II). mirror: the ruins are drawn as a mirror image
@@ -351,9 +351,38 @@
     }
     ctx.restore();
   }
+  // inside the Moon: a pale glow on the drowned horizon, bubbles of light rising from the sea, slow
+  // bright bands on the water; once Skybreaker's light breaks through (scr.gold) the glow turns gold
+  function drawMoonBack(ctx) {
+    const gold = S.scr.gold || 0;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const hx = 760, hy = 420;
+    const hg = ctx.createRadialGradient(hx, hy, 120, hx, hy, 700 + S.scr.moon * 260);
+    const a0 = 0.08 + 0.03 * Math.sin(E.t / 2300) + S.scr.moon * 0.3;
+    hg.addColorStop(0, `rgba(${200 + 55 * gold | 0},${205 + 10 * gold | 0},${235 - 135 * gold | 0},${a0 + gold * 0.08})`);
+    hg.addColorStop(1, 'rgba(200,205,235,0)');
+    ctx.fillStyle = hg; ctx.fillRect(hx - 900, -100, 1800, 1000);
+    for (let i = 0; i < 30; i++) {
+      const sp = 7 + (i * 5) % 11, x = (i * 197) % (W + 200) - 100 + Math.sin(E.t / 1700 + i * 1.3) * 18;
+      const y = 700 - ((E.t / 1000 * sp + i * 83) % 700);
+      const k = 0.32 * Math.min(1, (700 - y) / 140) * Math.min(1, y / 140);
+      ctx.fillStyle = (i % 4 === 0 && gold > 0) ? `rgba(255,210,120,${k})` : i % 3 ? `rgba(225,228,245,${k})` : `rgba(190,180,230,${k})`;
+      ctx.fillRect(Math.round(x / 3) * 3, Math.round(y / 3) * 3, 3, 3);
+    }
+    for (let i = 0; i < 6; i++) {
+      const y = 470 + i * 26, ph = E.t / (2600 + i * 300) + i * 2.1;
+      const x = W / 2 + Math.sin(ph) * 380 - 260 + i * 70, w = 220 + i * 40;
+      const g = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+      const k = 0.05 + 0.03 * Math.sin(ph * 1.7);
+      g.addColorStop(0, 'rgba(230,230,255,0)'); g.addColorStop(0.5, `rgba(230,230,255,${k})`); g.addColorStop(1, 'rgba(230,230,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - w / 2, y, w, 3);
+    }
+    ctx.restore();
+  }
   function drawAmbienceBack(ctx, dt) {
     if (S.stage === 'ruins') return drawRuinsBack(ctx);
     if (S.stage === 'throne') return drawThroneBack(ctx);
+    if (S.stage === 'moon') return drawMoonBack(ctx);
     if (S.stage === 'archive') return drawArchiveBack(ctx, dt);
     // moon breathing glow
     const mx = 1040, my = 64;
@@ -391,7 +420,7 @@
     for (const m of S.motes) {
       const y = (m.y - E.t / 1000 * 8 * m.s) % H; const x = m.x + Math.sin(E.t / 1500 + m.p) * 14;
       const k = 0.35 + 0.35 * Math.sin(E.t / 600 + m.p * 3);
-      ctx.fillStyle = S.stage === 'ruins' ? `rgba(140,255,230,${k * 0.5})` : S.stage === 'archive' ? `rgba(255,210,140,${k * 0.45})` : S.stage === 'throne' ? `rgba(255,150,180,${k * 0.45})` : `rgba(150,200,255,${k * 0.6})`;
+      ctx.fillStyle = S.stage === 'ruins' ? `rgba(140,255,230,${k * 0.5})` : S.stage === 'archive' ? `rgba(255,210,140,${k * 0.45})` : S.stage === 'throne' ? `rgba(255,150,180,${k * 0.45})` : S.stage === 'moon' ? `rgba(225,225,250,${k * 0.45})` : `rgba(150,200,255,${k * 0.6})`;
       ctx.fillRect(Math.round(x), Math.round(y < 0 ? y + H : y), 3, 3);
     }
     ctx.restore();
@@ -452,7 +481,7 @@
     ctx.save();
     ctx.fillStyle = '#0b0a16'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
     if (S.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
-    const PLATES = { courtyard: 'bg', ruins: 'bg_ruins', archive: 'bg_archive', throne: 'bg_throne' }, pk = PLATES[S.stage] || 'bg';
+    const PLATES = { courtyard: 'bg', ruins: 'bg_ruins', archive: 'bg_archive', throne: 'bg_throne', moon: 'bg_moon' }, pk = PLATES[S.stage] || 'bg';
     const plate = E.img[pk + '_wide'], plateN = E.img[pk];
     // camera (clamped to the plate)
     // S.baseZoom brings the camera closer on phones (the large interface); S.baseDy lowers it

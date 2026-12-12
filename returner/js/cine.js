@@ -390,6 +390,7 @@
     if (G.st.boss === 'guardian') return guardianVictory(G);
     if (G.st.boss === 'archivist') return archivistVictory(G);
     if (G.st.boss === 'collector') return collectorVictory(G);
+    if (G.st.boss === 'unreturned') return unreturnedVictory(G);
     if (G.st.group) return groupVictory(G);
     const v = S.actors.varric;
     E.audio.stopMusic(600);
@@ -1035,5 +1036,275 @@
     await E.wait(1600);
     return card;
   }
+  // ===================================================================================
+  // Act V: inside the Moon, the Unreturned (approved outline; staging and text are proposals)
+  // ===================================================================================
+  const PEARL_VOID = (ctx, inner, mid, outer) => {
+    const gr = ctx.createRadialGradient(W / 2, H * 0.5, 80, W / 2, H * 0.5, W * 0.7);
+    gr.addColorStop(0, inner); gr.addColorStop(0.45, mid); gr.addColorStop(1, outer);
+    ctx.fillStyle = gr; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
+  };
+  C.unreturnedIntro = async function (G) {
+    C.skip = false;
+    const un = S.actors.unreturned, ro = S.actors.ronan;
+    const party = ['ronan', 'lys', 'baird', 'selene'].map(id => S.actors[id]).filter(Boolean);
+    const T = (o, p, ms, e) => C.skip ? (Object.assign(o, p), Promise.resolve()) : E.tween(o, p, ms, e);
+    const cam = (cx, cy, z, ms, e) => T(S.cam, { cx, cy, z }, ms, e || 'inout');
+    const cut = (cx, cy, z) => Object.assign(S.cam, { cx, cy, z });
+    HUD.show.top = 0; HUD.show.turn = 0; HUD.show.cards = 0;
+    // 1. the pale sea, behind the party; nothing stands on it yet
+    un.alpha = 0; un.oy = 160;
+    S.scr.dark = 1; S.scr.letterbox = 1;
+    cut(ro.x - 40, ro.y - 160, 1.7);
+    T(S.scr, { dark: 0.35, moon: 0.4 }, 1800);
+    snd('wind', { vol: 0.5 });
+    await cam(W / 2 + 120, H / 2 - 120, 1.25, 2000, 'inout');
+    // 2. it rises out of the sea, the water running off it
+    snd('rumble', { vol: 0.5 }); S.shake(0.4);
+    S.play('splash_cyan', un.x, un.y + 6, { scale: 2.2, ay: 0.85 });
+    T(un, { alpha: 1 }, 900);
+    await T(un, { oy: 0 }, 1600, 'out');
+    S.play('splash_cyan', un.x - 40, un.y + 6, { scale: 1.4, ay: 0.85 });
+    await wait(300);
+    // 3. the face: Ronan's own; the party sees it
+    const f = root.Moves.urFace();
+    cut(f.x, f.y + 20, 3.2);
+    snd('drone_hit', { vol: 0.8 });
+    S.play('spark_crimson', f.x, f.y, { scale: 0.8 });
+    await cam(f.x, f.y + 20, 3.5, 1200, 'out');
+    const rc = ro.center();
+    cut(rc.x, rc.y - 60, 2.2);
+    ro.hurt = 0.6; T(ro, { hurt: 0, ox: -10 }, 700, 'out');
+    await wait(900);
+    // 4. Varric's crown, on it
+    const cr = root.Moves.urCrown();
+    cut(cr.x, cr.y + 30, 2.8);
+    S.play('spark_gold', cr.x, cr.y, { scale: 1.3, light: { c: 'gold', r: 260, i: 1 } });
+    snd('ting', { rate: 0.7 }); snd('bell', { vol: 0.5 });
+    await wait(1000);
+    // 5. the name on a pale void, with its shape
+    const void1 = layer((ctx, t) => {
+      PEARL_VOID(ctx, '#e8e4f4', '#7d7896', '#0c0a14');
+      silhouette(ctx, 'unreturned', W / 2 + 10, H + 40, 1.6 + t / 12000, '#0b0910');
+      streak(ctx, H * 0.6, 0.75 + 0.25 * Math.sin(t / 60), 'rgba(255,230,180,0.9)');
+    });
+    S.flash('#ffffff', 0.8, 160); snd('drone_hit', { vol: 0.9 });
+    await wait(350);
+    const name = layer((ctx, t) => {
+      const k = Math.min(1, t / 450);
+      caText(ctx, 'THE UNRETURNED', W / 2, H * 0.17, 120, '#f4f0ff', { spread: 18 * (1 - k) + 3, alpha: k, glow: 'rgba(200,190,255,0.7)' });
+      const k3 = Math.min(1, Math.max(0, (t - 600) / 400));
+      caText(ctx, 'INSIDE THE MOON', W / 2, H * 0.17 + 106, 34, '#2a2540', { font: CAPS, weight: 700, spread: 0, alpha: k3 });
+    });
+    snd('impact_big', { vol: 0.6 });
+    if (!C.skip) await wait(1900);
+    drop(void1); drop(name);
+    // 6. Ronan raises his blade against his own face
+    if (!C.skip) {
+      cut(rc.x - 30, rc.y - 20, 1.9);
+      snd('blade_hum', { vol: 0.6 });
+      await T(ro, { wRot: -0.5, sq: -0.05 }, 500, 'out');
+      await wait(600);
+    }
+    Object.assign(un, { hidden: false, sil: null, alpha: 1, oy: 0, air: 0, sq: 0, rot: 0, glow: 0 });
+    for (const a of party) { const h = a.home(); Object.assign(a, { hidden: false, x: h.x, y: h.y, air: 0, oy: 0, ox: 0, sq: 0, rot: 0, hurt: 0, wRot: 0 }); }
+    Object.assign(S.cam, { cx: W / 2, cy: H / 2, z: 1 });
+    S.flash('#ffffff', 1, 420);
+    S.scr.dark = 0; S.scr.moon = 0.15;
+    E.tween(S.scr, { letterbox: 0 }, 500, 'out');
+    C.skip = false;
+  };
+
+  // phase two: the crown drowns; what the party fought rises behind it as echoes
+  C.unreturnedPhaseTwo = async function (G) {
+    const un = S.actors.unreturned, M = root.Moves;
+    HUD.show.menu = 0; HUD.show.info = 0;
+    E.audio.stopMusic(400);
+    if (G.markFx) { S.kill(G.markFx); G.markFx = null; }
+    await E.tween(un, { oy: 16, rot: 0.04 }, 500, 'out');
+    M.cam(un.x, un.y - 180, 1.15, 900);
+    snd('rumble'); S.shake(0.8);
+    S.play('splash_cyan', un.x, un.y + 6, { scale: 2.4, ay: 0.85 });
+    await E.tween(un, { oy: 220, alpha: 0.2 }, 900, 'in');
+    // the echoes, on a pale void: the Guardian, the Archivist, the Collector
+    const echoes = layer((ctx, t) => {
+      const k = Math.min(1, t / 500);
+      ctx.globalAlpha = k; PEARL_VOID(ctx, '#d6d2ea', '#545072', '#08070e'); ctx.globalAlpha = 1;
+      const ids = ['guardian', 'archivist', 'collector'];
+      ids.forEach((id, i) => {
+        const ki = Math.min(1, Math.max(0, (t - 250 - i * 380) / 400));
+        if (ki <= 0) return;
+        ctx.globalAlpha = ki * 0.85;
+        silhouette(ctx, id, W / 2 + (i - 1) * 470, H - 40, id === 'guardian' ? 0.55 : 0.85, '#1a1626');
+        ctx.globalAlpha = 1;
+      });
+      const k2 = Math.min(1, Math.max(0, (t - 1400) / 400));
+      caText(ctx, 'THE DROWNED CROWN', W / 2, H * 0.17, 96, '#f4f0ff', { spread: 14 * (1 - k2) + 3, alpha: k2, glow: 'rgba(200,190,255,0.7)' });
+      caText(ctx, 'IT REMEMBERS WHAT YOU FOUGHT', W / 2, H * 0.17 + 92, 30, '#2a2540', { font: CAPS, weight: 700, spread: 0, alpha: k2 });
+    });
+    for (let i = 0; i < 3; i++) { await wait(380); snd('drone_hit', { vol: 0.5, rate: 0.8 + i * 0.15 }); }
+    await wait(1700);
+    drop(echoes);
+    S.flash('#ffffff', 0.7, 240);
+    // it comes back up, with the echoes' marks on it
+    S.play('splash_ink', un.x, un.y + 6, { scale: 2.0, ay: 0.85 });
+    await E.tween(un, { oy: 0, alpha: 1, rot: 0 }, 900, 'out');
+    un.glowColor = '#b49cff'; un.glow = 0.4; E.tween(un, { glow: 0 }, 1200);
+    snd('impact_big', { vol: 0.6 }); S.shake(0.6);
+    E.tween(S.scr, { moon: 0.4 }, 1200);
+    M.camHome(800);
+    G.setContext({ icon: 'skybreaker', title: 'Phase Two', sub: 'The Drowned Crown', lines: ['It uses the bosses you beat:', 'ink, the red eye, the price.'] }, 5200);
+    await wait(900);
+  };
+
+  // phase three: Skybreaker's light cracks it open, and the party takes the Skybreaker form
+  C.unreturnedPhaseThree = async function (G) {
+    const un = S.actors.unreturned, M = root.Moves, ro = S.actors.ronan;
+    HUD.show.menu = 0; HUD.show.info = 0;
+    E.audio.stopMusic(400);
+    if (G.markFx) { S.kill(G.markFx); G.markFx = null; }
+    await E.tween(un, { oy: 16, rot: 0.05, sq: 0.06 }, 500, 'out');
+    const c = un.center();
+    M.cam(c.x, c.y, 1.4, 700);
+    for (let k = 0; k < 4; k++) {
+      S.play('cracks_gold', c.x + (k - 1.5) * 40, c.y - 60 + k * 50, { scale: 1.2 });
+      snd('shatter', { vol: 0.5, rate: 1 + k * 0.1 }); S.shake(0.4);
+      await wait(260);
+    }
+    // the light gets out: the cracked body
+    S.flash('#fff3c8', 0.9, 300); S.impactFrame(100, 1);
+    un.sheet = 'unreturned_p3_idle'; un.anim = E.anims.unreturned_p3_idle; un.rig = E.rigs.unreturned_p3;
+    un.glowColor = '#ffc04a'; un.glow = 0.6; E.tween(un, { glow: 0.12 }, 1400);
+    E.tween(S.scr, { gold: 1, moon: 0.5 }, 1400);
+    await wait(600);
+    // every hero stands in it (the fallen rise)
+    const party = G.st.party.map(id => S.actors[id]).filter(Boolean);
+    const rc = ro.center();
+    M.cam(W / 2 - 300, H / 2 + 40, 1.15, 700);
+    await wait(500);
+    for (const a of party) {
+      Object.assign(a, { hidden: false, alpha: 1, rot: 0, oy: 0 });
+      S.play('pillar_gold', a.x, a.y + 6, { ay: 1, scale: 1.2, light: { c: 'gold', r: 300, i: 1, floor: a.y } });
+      snd('ting', { rate: 0.8 + 0.1 * party.indexOf(a) });
+      await wait(260);
+    }
+    G.skyform = true; G.skyformAuras();
+    await C.cutIn('ronan', 'THE SKYBREAKER FORM', 'EVERY HERO  ·  ONE BLADE', '#ffc04a');
+    E.tween(un, { oy: 0, rot: 0, sq: 0 }, 400);
+    M.camHome(800);
+    G.setContext({ icon: 'skybreaker', title: 'Phase Three', sub: 'The Skybreaker form', lines: ['Every hero can use Skybreaker', '(Techniques). The fallen stand.'] }, 6000);
+    await wait(900);
+  };
+
+  async function unreturnedVictory(G) {
+    const un = S.actors.unreturned, M = root.Moves;
+    E.audio.stopMusic(600);
+    HUD.show.menu = 0; HUD.show.info = 0; HUD.show.defense = 0;
+    S.impactFrame(140, 1); S.flash('#ffffff', 1, 600); snd('boom');
+    if (G.chargeFx) { G.chargeFx.forEach(S.kill); G.chargeFx = null; }
+    await wait(300);
+    const f = M.urFace(), cr = M.urCrown();
+    M.cam(f.x, f.y + 40, 2.0, 900);
+    await wait(700);
+    // the crown falls; the face it borrowed goes back
+    const crown = S.play('spark_gold', cr.x, cr.y, { scale: 1.4, loop: true, light: { c: 'gold', r: 240, i: 1 } });
+    snd('ting', { rate: 0.6 });
+    E.tween(crown, { y: un.y - 10, x: cr.x - 40 }, 900, 'in').then(() => { snd('clang', { vol: 0.6 }); S.kill(crown); S.play('spark_gold', cr.x - 40, un.y - 10, { scale: 1.6 }); });
+    S.play('cracks_gold', f.x, f.y, { scale: 1.4 }); snd('shatter');
+    await wait(1000);
+    M.cam(un.x - 40, un.y - 180, 1.2, 800);
+    // it comes apart into everything it was made of
+    for (let k = 0; k < 6; k++) { S.play(k % 2 ? 'motes_gold' : 'motes_cyan', un.x - 80 + k * 30, un.y - 40 - k * 60, { scale: 1.6, light: { c: k % 2 ? 'gold' : 'white', r: 200, i: 0.6 } }); await wait(220); }
+    snd('wind');
+    await E.tween(un, { alpha: 0, glow: 0 }, 1200, 'in');
+    un.hidden = true;
+    M.cam(W / 2, H / 2 - 20, 1.02, 900);
+    await wait(600);
+  }
+
+  // ---- the endings ---------------------------------------------------------------------------
+  // the field beat: the one who pays stands in the light and goes out like a lantern
+  async function fadeOut(id) {
+    const a = S.actors[id], M = root.Moves; if (!a) return;
+    const c = a.center();
+    M.cam(c.x, c.y - 40, 1.7, 900);
+    await wait(700);
+    S.play('pillar_gold', a.x, a.y + 6, { ay: 1, scale: 1.3, light: { c: 'gold', r: 360, i: 1, floor: a.y } });
+    snd('bell', { rate: 0.8 });
+    a.glowColor = '#ffc04a'; E.tween(a, { glow: 0.6 }, 600);
+    for (let k = 0; k < 4; k++) { S.play('motes_gold', a.x - 30 + k * 20, a.y - 40 - k * 50, { scale: 1.6, light: { c: 'gold', r: 200, i: 0.6 } }); await wait(260); }
+    await E.tween(a, { alpha: 0, glow: 0 }, 1300, 'in');
+    a.hidden = true;
+  }
+  // lines one by one on black (no narration voice; centred, serif)
+  async function storyLines(lines, bg) {
+    const shown = [];
+    const l = layer((ctx, t) => {
+      ctx.fillStyle = '#05040a'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
+      if (bg) bg(ctx, t);
+      shown.forEach((w, i) => {
+        const k = Math.min(1, (E.t - w.t0) / 700);
+        ctx.globalAlpha = k * (w.dim ? 0.55 : 1); ctx.font = `italic 400 ${w.size || 44}px ${SERIF}`; ctx.textAlign = 'center';
+        ctx.fillStyle = w.color || '#ece6f4';
+        ctx.fillText(w.s, W / 2, H * 0.28 + i * 72);
+        ctx.globalAlpha = 1;
+      });
+    });
+    for (const w of lines) {
+      if (w.clear) { shown.length = 0; await wait(300); continue; }
+      shown.push(Object.assign({ t0: E.t }, w));
+      await wait(w.hold || 1900);
+    }
+    await wait(1200);
+    return l;
+  }
+  C.ending = async function (G, which) {
+    C.skip = false;
+    HUD.show.top = 0; HUD.show.turn = 0; HUD.show.cards = 0; HUD.show.menu = 0;
+    G.skyform = false; (G.skyAuras || []).forEach(S.kill); G.skyAuras = [];
+    E.tween(S.scr, { letterbox: 1 }, 500);
+    // Skybreaker breaks
+    const ro = S.actors.ronan, rc = ro.center();
+    root.Moves.cam(rc.x, rc.y - 20, 1.8, 800);
+    await wait(900);
+    S.play('cracks_gold', rc.x + 30, rc.y - 20, { scale: 1.2 }); snd('shatter');
+    S.flash('#ffffff', 1, 700); S.impactFrame(160, 1);
+    E.tween(S.scr, { gold: 0, moon: 0 }, 1500);
+    await wait(900);
+    let l;
+    if (which === 'unreturned') {
+      await fadeOut('ronan');
+      l = await storyLines([
+        { s: 'Skybreaker breaks.' }, { s: 'Every return is undone.' },
+        { s: 'In the courtyard, Ronan’s death becomes real.' },
+        { s: 'The world forgets he was ever there.', color: '#ff9fbf' },
+        { clear: true },
+        { s: 'Lys finds a sword she cannot place.' },
+        { s: 'She cries over it, and cannot say why.', color: '#8fe6ff', hold: 2600 },
+      ]);
+    } else {
+      await fadeOut('selene');
+      l = await storyLines([
+        { s: 'Skybreaker breaks.' }, { s: 'Every return is undone.' },
+        { s: 'Selene takes Ronan’s place.', color: '#e6d2ff' },
+        { clear: true },
+        { s: 'Ronan wakes in the courtyard, alive.' },
+        { s: 'He remembers her.', color: '#ffd27a', hold: 2600 },
+      ]);
+    }
+    drop(l);
+    snd('bell');
+    const card = layer((ctx, t) => {
+      const k = Math.min(1, t / 900);
+      ctx.fillStyle = '#05040a'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
+      streak(ctx, H * 0.4, k * 0.8, `rgba(255,220,160,${0.9 * k})`);
+      caText(ctx, which === 'unreturned' ? 'UNRETURNED' : 'REMEMBERED', W / 2, H * 0.4 - 14, 120, '#f4f0ff', { spread: 10 * (1 - k) + 2, alpha: k });
+      const k2 = Math.min(1, Math.max(0, (t - 800) / 600));
+      caText(ctx, 'THE END', W / 2, H * 0.4 + 86, 36, '#ffd27a', { font: CAPS, weight: 700, spread: 2, alpha: k2 });
+    });
+    await E.wait(1800);
+    C.skip = false;
+    return card;
+  };
   C.drop = drop; C.layer = layer;
 })(window);

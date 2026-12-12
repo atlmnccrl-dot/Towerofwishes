@@ -91,4 +91,7 @@ shipped as PNG files like the rest.
   Return in phase two), Lantern Bearers, Moon Moths, Hollow Knights, the Collector's Masks in two
   group fights first; Varric as a guest; two-hero combos (Act IV on). Names and numbers are
   proposals.
+- Act V, the Unreturned (built): the Inside the Moon plate, the Unreturned in three phases (the
+  drowned crown and its echoes; the Skybreaker form), the ending choice and both endings. Move
+  names, the form's rules, the ending text and the numbers are proposals.
 - Heroes: Ronan, Lys, Baird; Selene joins in Act II (Crescent Cut, Moonstep, Silver Mark, Eclipse).

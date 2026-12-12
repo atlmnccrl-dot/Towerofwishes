@@ -61,6 +61,10 @@
       add('por_' + k + '_turn', 'assets/portraits/' + k + '_turn.png'); add('por_' + k + '_panel', 'assets/portraits/' + k + '_panel.png');
     }
     add('por_varric_card', 'assets/portraits/varric_card.png');
+    // Act V: inside the Moon, the Unreturned
+    add('bg_moon', 'assets/bg/moon.png'); add('bg_moon_wide', 'assets/bg/moon_wide.png');
+    for (const n of ['unreturned_idle', 'unreturned_body', 'unreturned_p3_idle', 'unreturned_p3_body', 'unreturned_weapon']) add('ch_' + n, 'assets/chars/act5/' + n + '.png');
+    add('por_unreturned_turn', 'assets/portraits/unreturned_turn.png'); add('por_unreturned_panel', 'assets/portraits/unreturned_panel.png');
     for (const n of ['guardian', 'ronan_b', 'lys_b', 'baird_b', 'selene']) { add('ch_' + n + '_idle', 'assets/chars/act2/' + n + '_idle.png'); add('ch_' + n + '_body', 'assets/chars/act2/' + n + '_body.png'); }
     for (const f of ['boss_panel', 'menu_panel', 'menu_highlight', 'menu_arrow', 'info_panel', 'card_panel', 'bar_hp_full', 'bar_sp_full',
       'bar_track', 'pip_dim', 'pip_full', 'pip_empty', 'timeline', 'context_panel', 'icon_attack', 'icon_skills', 'icon_techniques',
@@ -71,9 +75,9 @@
       'ronan_weapon', 'ronan_weapon_skybreaker', 'varric_weapon_mask', 'varric_body', 'ronan_body', 'lys_body', 'baird_body']) add('ch_' + n, 'assets/chars/' + n + '.png');
     for (let i = 0; i < 6; i++) add('rubble_' + i, 'assets/chars/rubble_' + i + '.png');
     for (const f of ['leaf', 'water', 'page']) add('amb_' + f, 'assets/fx/amb_' + f + '.png');
-    const [fxm, anims, rigs, anims2, rigs2, anims3, rigs3, anims4, rigs4] = await Promise.all([json('assets/fx/fx.json'), json('assets/chars/anims.json'), json('assets/chars/rigs.json'),
+    const [fxm, anims, rigs, anims2, rigs2, anims3, rigs3, anims4, rigs4, anims5, rigs5] = await Promise.all([json('assets/fx/fx.json'), json('assets/chars/anims.json'), json('assets/chars/rigs.json'),
       json('assets/chars/act2/anims.json'), json('assets/chars/act2/rigs.json'), json('assets/chars/act3/anims.json'), json('assets/chars/act3/rigs.json'),
-      json('assets/chars/act4/anims.json'), json('assets/chars/act4/rigs.json')]);
+      json('assets/chars/act4/anims.json'), json('assets/chars/act4/rigs.json'), json('assets/chars/act5/anims.json'), json('assets/chars/act5/rigs.json')]);
     // Act II rigs: 'home' is where each stands in the second reference; the field is the mirror image
     // of that picture (Scene.mirror), so the logical home is mirrored too
     for (const k in rigs2) rigs2[k].home = [W - rigs2[k].home[0], rigs2[k].home[1]];
@@ -90,7 +94,9 @@
     for (const k in FRONT4) if (rigs4[k]) { rigs4[k].front = FRONT4[k]; rigs4[k].home = [1176, 566]; }
     // Varric on the party's side (a guest): his own rig, a home among the heroes (logical, mirrored field)
     if (rigs.varric) rigs.varric_guest = Object.assign({}, rigs.varric, { home: [W - 1150, 572] });
-    E.fxm = fxm; E.anims = Object.assign(anims, anims2, anims3, anims4); E.rigs = Object.assign(rigs, rigs2, rigs3, rigs4);
+    // Act V: the Unreturned stands on the pale sea where the Collector sat
+    for (const k of ['unreturned', 'unreturned_p3']) if (rigs5[k]) { rigs5[k].home = [1190, 530]; rigs5[k].front = 130; }
+    E.fxm = fxm; E.anims = Object.assign(anims, anims2, anims3, anims4, anims5); E.rigs = Object.assign(rigs, rigs2, rigs3, rigs4, rigs5);
     for (const k of Object.keys(fxm)) { add('fx_' + k, 'assets/fx/' + k + '.png'); add('fxg_' + k, 'assets/fx/' + k + '_glow.png'); }
     let done = 0;
     await Promise.all(list.map(async ([k, src]) => {

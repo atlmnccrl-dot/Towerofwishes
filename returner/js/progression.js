@@ -20,6 +20,7 @@
     throne_1: { foes: ['lantern_bearer', 'moon_moth', 'lantern_bearer'], party: ['ronan', 'lys', 'baird', 'selene', 'varric'], joins: ['selene'], act: 4 },
     throne_2: { foes: ['hollow_knight', 'collector_mask', 'hollow_knight'], party: ['ronan', 'lys', 'baird', 'selene', 'varric'], joins: ['selene'], act: 4 },
     collector:{ boss: 'collector', party: ['ronan', 'lys', 'baird', 'selene', 'varric'], joins: ['selene'], act: 4 },
+    unreturned:{ boss: 'unreturned', party: ['ronan', 'lys', 'baird', 'selene'], joins: ['selene'], act: 5 },
   };
 
   // experience needed to go from lv to lv + 1
@@ -121,7 +122,7 @@
 
   // rewards for a fight; fallen heroes learn half as much
   const REWARDS = { varric: { xp: 900, gold: 600 }, guardian: { xp: 1400, gold: 900 }, archive_1: { xp: 700, gold: 450 }, archive_2: { xp: 800, gold: 500 }, archivist: { xp: 2000, gold: 1300 },
-    throne_1: { xp: 1100, gold: 650 }, throne_2: { xp: 1250, gold: 700 }, collector: { xp: 2600, gold: 1600 } };
+    throne_1: { xp: 1100, gold: 650 }, throne_2: { xp: 1250, gold: 700 }, collector: { xp: 2600, gold: 1600 }, unreturned: { xp: 4000, gold: 2500 } };
   function grant(p, fightId, koIds, ids) {
     const r = REWARDS[fightId] || { xp: 300, gold: 150 };
     const out = { xp: r.xp, gold: r.gold, levels: {} };

@@ -1,0 +1,14 @@
+{
+ "unreturned_idle": {
+  "w": 392,
+  "h": 400,
+  "frames": 8,
+  "pad": 12
+ },
+ "unreturned_p3_idle": {
+  "w": 392,
+  "h": 400,
+  "frames": 8,
+  "pad": 12
+ }
+}

@@ -32,7 +32,7 @@
     if (G.st.skybreakerOwner === 'player') return 'varric_weapon_iron';
     return G.st.phase === 2 ? 'varric_weapon_p2' : 'varric_weapon';
   };
-  G.music = function () { E.audio.playMusic(G.st && G.st.phase === 2 ? 'music_p2' : 'music_p1', 1200); };
+  G.music = function () { E.audio.playMusic(G.st && G.st.phase >= 2 ? 'music_p2' : 'music_p1', 1200); };
 
   G.setContext = function (c, ms) { U.setContext(c); G.ctxTimer = ms ? E.t + ms : 0; G.ctxSticky = !ms; };
 
@@ -61,7 +61,7 @@
     while (G.blades.length > v.blades) M.shatterBlade();
     U.setTurnOrder(B.preview(st, 5));
     // sticky context (charges) clears when its condition is gone
-    if (G.ctxSticky && !v.charge && U.context && /Skybreak|King Returns|Core|Ink|Collection/.test(U.context.title)) { U.setContext(null); G.ctxSticky = false; }
+    if (G.ctxSticky && !v.charge && U.context && /Skybreak|King Returns|Core|Ink|Collection|Last Return/.test(U.context.title)) { U.setContext(null); G.ctxSticky = false; }
   };
 
   // the enemy the panel shows in a group fight: the one being picked, else the one in play, else the first standing
@@ -117,7 +117,7 @@
     hollow_knight:  { fps: 5, baseSc: 0.86, trailColor: '#8fffe8', shadow: 1.1 },
     collector_mask: { fps: 6, baseSc: 0.92, trailColor: '#ff3d6e', shadow: 0.8 },
   });
-  const STAGE_NAME = { archive: 'The Hollow Archive', throne: 'The Moon-Throne' };
+  const STAGE_NAME = { archive: 'The Hollow Archive', throne: 'The Moon-Throne', moon: 'Inside the Moon' };
   G.stageName = () => STAGE_NAME[S.stage] || '';
   // Varric fights beside the party in Act IV: his own sprite (it faces the enemy on this side of the
   // mirrored field), with the blade he carries by then
@@ -147,6 +147,38 @@
     S.persistentLights = r.lamps.map((pt, i) => lampLight('collector', pt, r.lampKinds[i], 170, 0.5));
     U.boss.name = 'The Collector'; U.boss.wields = null; U.boss.sub = 'The Moon-Throne';
   }
+  // Act V: inside the Moon. The Unreturned stands on the pale sea; no Varric (he gave his life)
+  function setupMoon() {
+    S.stage = 'moon'; S.mirror = true;
+    const p3 = G.st.phase >= 3;
+    S.addActor('unreturned', { sheet: p3 ? 'unreturned_p3_idle' : 'unreturned_idle', rig: p3 ? 'unreturned_p3' : 'unreturned', weapon: 'unreturned_weapon',
+      mir: 1, fps: 5, trailColor: '#e6e2ff', shadow: 1.1, baseSc: 1.12 });
+    addBackParty();
+    G.skyAuras = [];
+    S.persistentLights = [() => {
+      // the crown catches the pale light; in phase three it burns gold
+      const a = S.actors.unreturned; if (!a || a.alpha < 0.5 || !M.urCrown) return null;
+      const c = M.urCrown(), gold = G.st && G.st.phase >= 3;
+      return { x: c.x, y: c.y, r: gold ? 300 : 220, i: (gold ? 0.55 : 0.35) + 0.08 * Math.sin(E.t / 600), c: gold ? [255, 196, 90] : [230, 225, 255], floor: a.y + 20 };
+    }, () => {
+      // Ronan's face, with crimson eyes
+      const a = S.actors.unreturned; if (!a || a.alpha < 0.5 || !M.urFace) return null;
+      const f = M.urFace();
+      return { x: f.x, y: f.y, r: 120, i: 0.3 + 0.1 * Math.sin(E.t / 300), c: [235, 50, 110], floor: a.y + 20 };
+    }];
+    U.boss.name = 'The Unreturned'; U.boss.wields = null; U.boss.sub = 'Inside the Moon';
+  }
+  // the Skybreaker form: a gold flame around each hero standing (phase three)
+  G.skyformAuras = function () {
+    (G.skyAuras || []).forEach(S.kill); G.skyAuras = [];
+    for (const id of G.st.party) {
+      const a = S.actors[id]; if (!a) continue;
+      const f = S.play('flame_gold', a.x, a.y + 10, { scale: 0.8, ay: 1, loop: true, layer: 'back', alpha: 0.35, glow: 0.8, light: { c: 'gold', r: 200, i: 0.5 } });
+      f.follow = () => { const down = G.st && G.st.actors[id].ko; f.alpha += ((down || a.hidden ? 0 : 0.35) - f.alpha) * Math.min(1, E.dt / 200); return { x: a.x + a.ox, y: a.y + 10 - a.air }; };
+      G.skyAuras.push(f);
+      a.glowColor = '#ffc04a'; a.glow = 0.18;
+    }
+  };
   function setupArchiveGroup(stage) {
     S.stage = stage || 'archive'; S.mirror = true;
     const ids = G.st.enemies, slots = GROUP_SLOTS[ids.length] || GROUP_SLOTS[3];
@@ -190,11 +222,12 @@
 
   function setupActors() {
     S.actors = {}; S.fx = []; S.props = []; S.rubble = []; S.pops = [];
-    G.blades = []; G.pendingPhase = false; G.phaseAura = null; G.sigilStance = null; G.chargeFx = null; G.markFx = null; G.halo = null; G.book = null; G.throne = null;
+    G.blades = []; G.pendingPhase = false; G.phaseAura = null; G.sigilStance = null; G.chargeFx = null; G.markFx = null; G.halo = null; G.book = null; G.throne = null; G.skyAuras = null; G.skyform = false; S.scr.gold = 0;
     S.scr.moon = 0; S.scr.grade = 0; S.scr.mono = 0; S.scr.dark = 0; S.scr.letterbox = 0;
     if (G.st.boss === 'guardian') return setupRuins();
     if (G.st.boss === 'archivist') return setupArchive();
     if (G.st.boss === 'collector') return setupThrone();
+    if (G.st.boss === 'unreturned') return setupMoon();
     if (G.st.group) return G.st.act >= 4 ? setupThroneGroup() : setupArchiveGroup();
     S.stage = 'courtyard'; S.mirror = false;
     const owner = G.st.skybreakerOwner;
@@ -242,6 +275,17 @@
     });
   }
 
+  // ---- the ending: who stays unreturned (Act V) -----------------------------------------------
+  function endingChoice() {
+    G.screen = 'ending';
+    return new Promise(res => {
+      G.endingChoice = res;
+      E.tween(U.show, { top: 0, turn: 0, cards: 0 }, 300);
+      U.setMenu([{ label: 'Ronan', icon: 'attack' }, { label: 'Selene', icon: 'techniques' }], 'root', 0);
+      E.tween(U.show, { menu: 1 }, 300, 'out');
+    });
+  }
+
   // ---- battle -----------------------------------------------------------------------------------
   G.startBattle = async function (actId) {
     G.fightId = actId || 'varric';
@@ -264,6 +308,7 @@
       if (F.boss === 'guardian') await C.guardianIntro(G);
       else if (F.boss === 'archivist') await C.archivistIntro(G);
       else if (F.boss === 'collector') await C.collectorIntro(G);
+      else if (F.boss === 'unreturned') await C.unreturnedIntro(G);
       else await C.bossIntro(G);
       G.cine = false;
       seen[F.boss] = true; G.save.seenIntro = true; store(SAVE_KEY, G.save);
@@ -277,6 +322,7 @@
     else if (G.fightId === 'archive_2') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Pick a target for each blow', lines: ['A guarded foe takes half: break the', 'Sentinel, or Thread Cut its guard.'] }, 7000);
     else if (G.fightId === 'throne_1') G.setContext({ icon: 'attack', title: 'Varric fights with you', sub: 'Two heroes, one blow', lines: ['A Bearer’s lantern takes your pips;', 'Moth dust slows the one it falls on.'] }, 7000);
     else if (G.fightId === 'throne_2') G.setContext({ icon: 'attack', title: 'The Moon-Throne', sub: 'The hollow come back', lines: ['A Hollow Knight rises once more;', 'a Mask mends the others: cut it first.'] }, 7000);
+    else if (F.boss === 'unreturned') G.setContext({ icon: 'skybreaker', title: 'The Unreturned', sub: 'Inside the Moon', lines: ['It fights with everything you lost.', 'Three phases: hold on to the last.'] }, 6500);
     else if (F.boss === 'collector') G.setContext({ icon: 'attack', title: 'The Collector', sub: 'Warded by his lanterns', lines: ['Only Varric and the combos', 'cut through his ward.'] }, 6500);
     else if (F.boss === 'guardian') G.setContext({ icon: 'attack', title: 'Selene joins', sub: 'Four in the party', lines: ['Watch the red eye:', 'break or sever it.'] }, 6000);
     else if (F.boss === 'archivist') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Every forgotten thing', lines: ['When the book opens, dodge', 'late or lose your skills.'] }, 6000);
@@ -333,6 +379,7 @@
         if (st.boss === 'guardian') await C.guardianPhaseTwo(G);
         else if (st.boss === 'archivist') await C.archivistPhaseTwo(G);
         else if (st.boss === 'collector') await C.collectorPhaseTwo(G);
+        else if (st.boss === 'unreturned') await (st.phase === 1 ? C.unreturnedPhaseTwo(G) : C.unreturnedPhaseThree(G));
         else await C.phaseTwo(G);
         B.enterPhase2(st);
         G.cine = false;
@@ -342,7 +389,15 @@
       await E.wait(160);
     }
     if (st.over === 'win') {
-      const card = await C.victory(G);
+      let card = await C.victory(G);
+      if (st.boss === 'unreturned') {
+        // Skybreaker breaks and every return is undone: the player chooses who stays unreturned
+        const ending = await endingChoice();
+        G.save.ending = ending; store(SAVE_KEY, G.save);
+        G.screen = 'battle'; G.cine = true;
+        card = await C.ending(G, ending);
+        G.cine = false;
+      }
       if (st.boss === 'varric' && st.skybreakerOwner === 'varric') G.save.skybreakerOwner = 'player';
       G.save.wins++;
       // rewards: experience, levels, gold; the items used are spent
@@ -379,7 +434,7 @@
   const ACT_FX = { lunge: 'slash_silver', severing_arc: 'cross_crimson', thread_cut: 'cross_slash', hundred_seams: 'cross_crimson', sigil_bolt: 'sigil_cyan',
     ward: 'barrier_cyan', hex_stillness: 'lightning_cyan', mend: 'motes_cyan', echo_burial: 'spark_cyan', shield_bash: 'impact_ring', intercept: 'impact_ring_gold',
     earthbreaker: 'shockwave_violet', debt_of_flesh: 'flame_aura', rising_verdict: 'slash_silver', prism_lock: 'barrier_cyan', defend: 'impact_ring',
-    crescent_cut: 'slash_silver', moonstep: 'motes_cyan', silver_mark: 'reticle_cyan', eclipse: 'cross_slash' };
+    crescent_cut: 'slash_silver', moonstep: 'motes_cyan', silver_mark: 'reticle_cyan', eclipse: 'cross_slash', skybreaker: 'pillar_gold' };
 
   function actionInfo(id, key) {
     const act = B.ACTIONS[key];
@@ -390,7 +445,7 @@
     meta.push(act.kind === 'phys' ? 'Physical' : act.kind === 'mag' ? 'Magic' : 'Support');
     if (act.brk) meta.push('Break ' + (act.brk >= 28 ? '+++' : act.brk >= 15 ? '++' : '+'));
     return { key, name: act.name, desc: act.desc, meta: meta.join('  ·  '), icon: act.menu === 'attack' ? 'attack' : act.menu === 'defend' ? 'defend' : act.menu === 'skills' ? 'skills' : 'techniques',
-      owner: act.combo ? act.owner : id, fx: ACT_FX[key], color: COLOR[act.owner || id] || [200, 160, 255] };
+      owner: act.combo ? act.owner : id, fx: ACT_FX[key], color: COLOR[act.owner === 'any' ? id : act.owner || id] || [200, 160, 255] };
   }
 
   function rootInfo(id, sel) {
@@ -407,7 +462,7 @@
       return Object.entries(B.ITEMS).map(([k, it]) => ({ label: it.name, cost: '×' + st.items[k], ok: st.items[k] > 0, item: k, costCol: '#ffd27a' }))
         .concat([{ label: 'Back', back: true }]);
     }
-    const list = Object.entries(B.ACTIONS).filter(([k, a]) => a.menu === cat && (a.owner === id || a.partner === id));
+    const list = Object.entries(B.ACTIONS).filter(([k, a]) => a.menu === cat && (a.owner === id || a.partner === id || (a.owner === 'any' && (!a.skyform || st.skyform))));
     return list.map(([k, a]) => {
       const ok = B.canUse(st, id, k) === true;
       const cost = a.pipCost ? a.pipCost + '◆' : a.combo ? 'Combo' : a.sp ? a.sp + ' SP' : '';
@@ -547,7 +602,7 @@
       if (type === 'down') { const d = U.hitDefense(p); if (d) { M.press(d); return true; } }
     }
     if (G.screen === 'journey') return J.input(type, p);
-    if (G.screen === 'title' || G.screen === 'merchant' || G.screen === 'end') return menuScreen(type, p);
+    if (G.screen === 'title' || G.screen === 'merchant' || G.screen === 'end' || G.screen === 'ending') return menuScreen(type, p);
   });
 
   function menuScreen(type, p) {
@@ -570,6 +625,10 @@
       E.tween(U.show, { menu: 0 }, 200);
       G.screen = 'battle-wait';
       G.merchantChoice(label === 'Buy it' ? 'player' : 'varric');
+    } else if (G.screen === 'ending') {
+      E.tween(U.show, { menu: 0 }, 200);
+      G.screen = 'battle-wait';
+      G.endingChoice(label === 'Selene' ? 'remembered' : 'unreturned');
     } else if (G.screen === 'end') {
       if (G.endCard) C.drop(G.endCard);
       E.tween(U.show, { menu: 0 }, 200);
@@ -671,7 +730,7 @@
     C.caText(ctx, 'SKYBREAKER', 70, 250, 118, '#f4f0ff', { spread: 3, glow: 'rgba(255,190,90,0.45)', align: 'left' });
     C.caText(ctx, 'VARRIC  \u2014  THE RETURNER', 76, 336, 30, '#ffd6e4', { font: 'Cinzel', weight: 700, spread: 0, align: 'left' });
     ctx.fillStyle = 'rgba(195,47,99,0.9)'; ctx.fillRect(76, 368, 360, 2);
-    U.txt(ctx, 'Working title \u00b7 Acts I\u2013IV', 76, 394, 18, '#a99fb8');
+    U.txt(ctx, 'Working title \u00b7 Acts I\u2013V', 76, 394, 18, '#a99fb8');
     ctx.restore();
   }
   function drawMerchant(ctx) {
@@ -690,6 +749,22 @@
     ctx.restore();
   }
 
+  function drawEnding(ctx) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(6,5,14,0.78)'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
+    C.caText(ctx, 'SKYBREAKER BREAKS', W / 2 + 150, 170, 60, '#f4f0ff', { spread: 2 });
+    ctx.save(); ctx.translate(W / 2 + 150 - 330, 260); ctx.scale(1.8, 1.8); ctx.drawImage(E.img.ui_context_panel, 0, 0); ctx.restore();
+    const ic = E.img.ui_icon_skybreaker;
+    ctx.save(); ctx.translate(W / 2 + 150 - 300, 282); ctx.scale(1.8, 1.8); ctx.drawImage(ic, 0, 0);
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3 + 0.25 * Math.sin(E.realT / 300); ctx.drawImage(ic, 0, 0); ctx.restore();
+    U.txt(ctx, 'Every return is undone', W / 2 + 150 - 120, 312, 36, '#efe6ee');
+    U.txt(ctx, '(Choose the ending)', W / 2 + 150 - 120, 360, 26, '#a99fb8');
+    U.txt(ctx, 'Ronan died in the courtyard.', W / 2 + 150 - 120, 420, 28, '#ff5f97');
+    U.txt(ctx, 'Someone must stay unreturned:', W / 2 + 150 - 120, 460, 28, '#ff5f97');
+    U.txt(ctx, 'Ronan, or Selene in his place.', W / 2 + 150 - 120, 496, 28, '#ff5f97');
+    ctx.restore();
+  }
+
   function draw() {
     const ctx = E.ctx;
     if (G.screen === 'loading') return;
@@ -699,6 +774,7 @@
     S.draw(ctx, E.dt);
     if (G.screen === 'title') drawTitle(ctx);
     if (G.screen === 'merchant') drawMerchant(ctx);
+    if (G.screen === 'ending') drawEnding(ctx);
     if (G.screen === 'journey') J.draw(ctx);
     U.draw(ctx, G.st || G.titleSt);
     C.draw(ctx);

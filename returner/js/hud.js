@@ -92,7 +92,7 @@
     ctx.save(); ctx.globalAlpha = k; ctx.translate(0, (1 - k) * -40);
     ctx.drawImage(img('boss_panel'), 18, 12);
     const por = E.img['por_' + (U.boss.portrait || st.boss || 'varric') + '_panel']; if (por) ctx.drawImage(por, 30, 20);
-    if (st.phase === 2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + 0.15 * Math.sin(E.t / 300); ctx.fillStyle = '#ff3d8a'; ctx.fillRect(30, 20, 81, 72); ctx.restore(); }
+    if (st.phase >= 2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + 0.15 * Math.sin(E.t / 300); ctx.fillStyle = st.phase >= 3 ? '#ffc04a' : '#ff3d8a'; ctx.fillRect(30, 20, 81, 72); ctx.restore(); }
     txt(ctx, U.boss.name, 129, 43, U.boss.name.length > 24 ? 23 : 26, COL.text);
     ctx.font = `500 22px ${FONT}`;
     const v = st.actors[U.boss.id || st.boss || 'varric'];
