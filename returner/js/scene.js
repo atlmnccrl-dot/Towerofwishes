@@ -29,7 +29,8 @@
     });
     this.anim = E.anims[this.sheet];
   }
-  Actor.prototype.home = function () { return { x: this.rig.home[0], y: this.rig.home[1] }; };
+  // homePos: a place of its own (several enemies of one kind share a rig but not a spot)
+  Actor.prototype.home = function () { const h = this.homePos || this.rig.home; return { x: h[0], y: h[1] }; };
   Actor.prototype.frame = function () {
     const a = this.anim; const n = a.frames;
     return Math.floor((E.t / 1000 * this.fps + this.phase)) % n;
@@ -144,7 +145,7 @@
   };
 
   Actor.prototype.update = function () {
-    if (this.depth !== false) this.sc = (this.baseSc || 1) * (1 + (this.y - this.rig.home[1]) * 0.0009);
+    if (this.depth !== false) this.sc = (this.baseSc || 1) * (1 + (this.y - this.home().y) * 0.0009);
     if (this.trail && E.t - this.lastGhost > 34) {
       this.lastGhost = E.t;
       this.ghosts.push({ t: E.t, p: { x: this.x, y: this.y, ox: this.ox, oy: this.oy, air: this.air, rot: this.rot } });
@@ -153,6 +154,14 @@
     if (this.flash > 0) this.flash = Math.max(0, this.flash - E.dt / 140);
     if (this.hurt > 0) { this.hurt = Math.max(0, this.hurt - E.dt / 300); this.hx = (Math.random() - 0.5) * 8 * this.hurt; this.hy = 0; }
     else { this.hx = 0; this.hy = 0; }
+  };
+
+  // a point on the field to the screen (the HUD's space), through the camera and the mirror
+  S.toScreen = function (x, y) {
+    const v = S.view || { cx: W / 2, cy: H / 2, z: 1, mirror: S.mirror };
+    let sx = W / 2 + (x - v.cx) * v.z; const sy = H / 2 + (y - v.cy) * v.z;
+    if (v.mirror) sx = W - sx;
+    return { x: sx, y: sy };
   };
 
   S.addActor = function (id, opt) { const a = new Actor(id, opt); const h = a.home(); a.x = h.x; a.y = h.y; S.actors[id] = a; return a; };

@@ -19,8 +19,8 @@
 
   // ---- helpers ---------------------------------------------------------------------
   function hitPoint(a) { const c = a.center(); return { x: c.x, y: c.y }; }
-  // the boss being fought (Varric in Act I, the Guardian in Act II) and the spot in front of it
-  const BOSS = () => A(G.st.boss);
+  // the enemy in play: the boss, or in a group fight the one an action is aimed at (or that is acting)
+  const BOSS = () => A(G.tgt && S.actors[G.tgt] ? G.tgt : G.st.boss);
   M.BOSS = BOSS;
   function varricFront(dist) { const v = BOSS(); return { x: v.x - (dist || 150) - (v.rig.front || 0) * v.sc, y: v.y + 18 }; }
   M.front = varricFront;
@@ -40,8 +40,11 @@
   // impact on Varric: damage number, reaction, sparks, hit-stop
   M.hitVarric = function (plan, i, opt) {
     opt = opt || {};
-    const st = G.st, v = BOSS();
+    // a sweep (Earthbreaker in a group) lands on every enemy at its one moment of impact
+    if (plan.sweep && i === 0) { let r0; for (let k = plan.hits.length - 1; k >= 0; k--) r0 = M.hitVarric(Object.assign({}, plan, { sweep: false }), k, opt); return r0; }
+    const st = G.st, h = plan.hits[i], v = (h && h.target && A(h.target)) || BOSS();
     const res = B.applyPlayerHit(st, plan, i);
+    if (res.wasted) return res;          // the target already fell: the blow cuts air
     const p = hitPoint(v);
     const crit = res.dmg > 260;
     S.pop(res.dmg, p.x + (Math.random() - 0.5) * 60, p.y - 40, { size: crit ? 54 : 42, color: crit ? '#ffd27a' : '#fff4f8', shake: crit ? 12 : 0 });
@@ -50,14 +53,42 @@
     snd(opt.sfx || 'impact', { vary: 0.12, vol: 0.9 });
     E.stop(opt.stop || (crit ? 110 : 60));
     S.shake(opt.shake || (crit ? 0.6 : 0.3));
-    if (res.broke) M.breakFx();
+    if (res.broke) M.breakFx(v);
     if (res.phaseShift) G.pendingPhase = true;
+    if (res.ko && st.group) M.foeFalls(v.id);
     G.refresh();
     return res;
   };
 
-  M.breakFx = function () {
-    const v = BOSS(); const p = hitPoint(v);
+  // one of the Archive's own falls: it comes apart into pages (or ink) and is gone
+  M.foeFalls = function (id) {
+    const a = A(id); if (!a || a._falling) return;
+    a._falling = true;
+    const c = a.center(), kind = G.st.actors[id].kind;
+    snd('thud'); snd('wind', { vol: 0.4, rate: 1.3 });
+    S.play(kind === 'ink_hound' ? 'splash_ink' : 'pages_burst', c.x, kind === 'ink_hound' ? a.y : c.y, { scale: 1.8, ay: kind === 'ink_hound' ? 0.85 : 0.5 });
+    if (kind !== 'ink_hound') S.play('pages_burst', c.x, c.y - 60, { scale: 1.3 });
+    a.glowColor = '#e8dcc0'; a.glow = 0.5;
+    tw(a, { glow: 0, oy: 14, sq: 0.15, alpha: 0 }, 900, 'in').then(() => { a.hidden = true; });
+  };
+
+  // ink eats at a hero at the start of its turn
+  M.inkTick = async function (id, info) {
+    const a = A(id); if (!a) return;
+    const c = a.center();
+    S.play('splash_ink', c.x, a.y, { scale: 0.9, ay: 0.85 });
+    a.flash = 0.7; a.flashColor = '#3c3358'; a.hurt = 0.6;
+    S.pop(info.ink, c.x, c.y - 40, { color: '#b49cff', size: 34 });
+    S.pop('INKED', c.x, a.top() - 30, { size: 22, color: '#b49cff' });
+    if (HUD.cards[id]) HUD.cards[id].flash = 1;
+    snd('impact', { vol: 0.5, rate: 0.7 });
+    if (info.ko) { snd('thud'); tw(a, { rot: -0.25, oy: 8, alpha: 0.55 }, 500); }
+    await wait(600);
+    a.flashColor = '#ffffff';
+  };
+
+  M.breakFx = function (who) {
+    const v = who || BOSS(); const p = hitPoint(v);
     S.play('impact_ring_gold', p.x, p.y, { scale: 3 });
     S.play('spark_gold', p.x, p.y, { scale: 2.4, light: { c: 'gold', r: 420, i: 1 } });
     S.pop('BREAK', p.x, p.y - 120, { size: 64, color: '#ffd27a', font: 'Playfair Display', weight: 900, life: 1500, shake: 16, stroke: '#3a0f22' });
@@ -65,7 +96,9 @@
     S.impactFrame(70); S.shake(0.8); E.stop(140);
     if (G.sigilStance) { S.kill(G.sigilStance); G.sigilStance = null; }
     if (G.chargeFx) { G.chargeFx.forEach(S.kill); G.chargeFx = null; }
-    G.setContext({ icon: 'skybreaker', title: 'Break', sub: B.BOSSES[G.st.boss].name.split(' ').slice(-2).join(' ') + ' is open', lines: ['He loses his next turn.', 'Every blow lands harder.'], lineColor: '#ffd27a' }, 2600);
+    const foe = G.st.actors[v.id] || B.bossOf(G.st);
+    G.setContext({ icon: 'skybreaker', title: 'Break', sub: (G.st.boss ? B.BOSSES[G.st.boss].name.split(' ').slice(-2).join(' ') : foe.name) + ' is open',
+      lines: [G.st.boss === 'varric' ? 'He loses his next turn.' : 'It loses its next turn.', 'Every blow lands harder.'], lineColor: '#ffd27a' }, 2600);
   };
 
   // simple anticipation -> dash -> strike rhythm used by melee moves
@@ -89,6 +122,7 @@
   // ===================================================================================
   M.player = async function (plan) {
     const fn = PLAYER[plan.key] || PLAYER.lunge;
+    if (plan.act.target === 'enemy') G.tgt = plan.target;
     if (plan.countered) return counteredBy(plan);
     await fn(plan);
   };
@@ -548,7 +582,7 @@
       snd('whoosh', { vary: 0.2, vol: 0.7 });
       t.trail = true;
       S.pop(res.moonstep ? 'MOONSTEP' : 'DODGE', c.x, t.top() - 10, { size: res.moonstep ? 34 : 30, color: res.moonstep ? '#e6d2ff' : '#8fe6ff', font: res.moonstep ? 'Playfair Display' : undefined, weight: res.moonstep ? 900 : undefined });
-      if (res.moonstep) { S.play('motes_cyan', c.x, c.y, { scale: 1.6 }); if (!B.bossOf(G.st).ko) G.queueCounter = h.target; }
+      if (res.moonstep) { S.play('motes_cyan', c.x, c.y, { scale: 1.6 }); if (!B.foeOf(G.st, plan.actor).ko) G.queueCounter = h.target; }
       await tw(t, { ox: -70, air: 34 }, 120, 'out');
       tw(t, { ox: 0, air: 0 }, 260, 'inout').then(() => { t.trail = false; });
     } else if (res.result === 'hit') {
@@ -563,7 +597,9 @@
       if (res.ko) { snd('thud'); tw(t, { rot: -0.25, oy: 8, alpha: 0.55 }, 500); }
       if (res.undertow) { S.play('wave_cyan', c.x, t.y - 10, { scale: 0.8, life: 500, layer: 'back' }); S.pop('SLOWED', c.x, t.top() - 40, { size: 24, color: '#8fe6ff' }); }
       if (res.sealed) { S.play('sigil_ink', c.x, c.y, { scale: 1.2, life: 700 }); S.play('pages_burst', c.x, c.y, { scale: 1.0 }); S.pop('UNWRITTEN', c.x, t.top() - 40, { size: 26, color: '#8ff0ff' }); }
-      if (res.counter && !B.bossOf(G.st).ko) G.queueCounter = 'baird';
+      if (res.inked) { S.play('splash_ink', c.x, t.y, { scale: 1.1, ay: 0.85 }); S.pop('INKED', c.x, t.top() - 40, { size: 24, color: '#b49cff' }); }
+      if (res.bound) { S.pop('BOUND', c.x, t.top() - 40, { size: 24, color: '#c9c3d6' }); }
+      if (res.counter && !B.foeOf(G.st, plan.actor).ko) G.queueCounter = 'baird';
     }
     G.refresh();
     return res;
@@ -574,8 +610,10 @@
   // ===================================================================================
   M.enemy = async function (plan) {
     const fn = ENEMY[plan.key];
-    const D = B.BOSSES[G.st.boss];
-    G.setContext({ icon: plan.move.unblockable ? 'skybreaker' : 'attack', title: plan.move.name, sub: G.st.phase === 2 ? D.title2 : D.name, lines: [plan.move.tell || ''], lineColor: '#d9cfe2' }, 2600);
+    G.tgt = plan.actor || G.st.boss;
+    const D = G.st.boss ? B.BOSSES[G.st.boss] : null;
+    const sub = D ? (G.st.phase === 2 ? D.title2 : D.name) : G.st.actors[plan.actor].name;
+    G.setContext({ icon: plan.move.unblockable ? 'skybreaker' : 'attack', title: plan.move.name, sub, lines: [plan.move.tell || ''], lineColor: '#d9cfe2' }, 2600);
     HUD.show.defense = plan.hits.length ? 1 : 0;
     await fn(plan);
     HUD.show.defense = 0;
@@ -596,7 +634,8 @@
     S.pop('COUNTER', a.center().x, a.top() - 20, { size: 36, color: '#ffd27a', font: 'Playfair Display', weight: 900 });
     snd('ting');
     await wait(200);
-    const res = B.counterHit(G.st, id);
+    const res = B.counterHit(G.st, id, G.tgt);
+    if (res.wasted) return;
     if (id === 'lys') {
       S.play('lightning_cyan', v.x, v.y - 280, { scale: 1.4, light: { c: 'cyan', r: 380, i: 1 } });
     } else {
@@ -608,8 +647,9 @@
     const p = hitPoint(v);
     S.pop(res.dmg, p.x, p.y - 40, { size: 44 });
     v.flash = 1; v.hurt = 1; E.stop(90); S.shake(0.5); snd('impact');
-    if (res.broke) M.breakFx();
+    if (res.broke) M.breakFx(v);
     if (res.phaseShift) G.pendingPhase = true;
+    if (res.ko && G.st.group) M.foeFalls(v.id);
     G.refresh();
     await wait(200);
     if (id !== 'lys') await goHome(a, 360, true);
@@ -968,7 +1008,9 @@
     snd('ting'); S.play('impact_ring', p.x, p.y, { scale: 2 });
     M.hitVarric(plan, 0, { spark: 'spark_white', light: 'violet', stop: 50 });
     if (G.markFx) S.kill(G.markFx);
-    G.markFx = S.play('reticle_cyan', 0, 0, { scale: 4, loop: true, layer: 'top', glow: 1.8, follow: () => hitPoint(BOSS()), light: { c: 'violet', r: 200, i: 0.6 } });
+    // the reticle fits the one marked: full size on a boss, smaller on one of a group
+    const vh = v.rig.size[1] * v.sc, ms = G.st.group ? Math.max(1.6, Math.min(4, vh / 95)) : 4;
+    G.markFx = S.play('reticle_cyan', 0, 0, { scale: ms, loop: true, layer: 'top', glow: G.st.group ? 0.8 : 1.8, follow: () => hitPoint(v), light: { c: 'violet', r: 50 * ms, i: 0.6 } });
     S.pop('MARKED', p.x, p.y - 120, { size: 36, color: '#e6d2ff', font: 'Playfair Display', weight: 900 });
     await tw(a, { ox: 0, rot: 0 }, 260);
   };
@@ -1383,5 +1425,193 @@
     await wait(400);
     M.camHome(500);
     await arSettle(a, 500);
+  };
+
+  // ===================================================================================
+  // The Archive's own (Act III group fights). Their moves and names are proposals.
+  // ===================================================================================
+  const FOE = () => A(G.tgt);
+  function foePt(a, key) {
+    const r = a.rig, p = r[key] || r.chest;
+    return { x: a.x + a.ox + (p[0] - r.foot[0]) * a.sc * a.mir, y: a.y + a.oy - a.air + (p[1] - r.foot[1]) * a.sc };
+  }
+  const before = (t, d) => ({ x: t.x + d, y: t.y + 4 });      // in front of a hero, on the enemies' side
+  async function foeGo(a, x, y, ms, hop) {
+    a.trail = true;
+    if (hop) tw(a, { air: hop }, ms / 2, 'out').then(() => tw(a, { air: 0 }, ms / 2, 'in'));
+    await tw(a, { x, y }, ms, 'inout');
+    a.trail = false;
+  }
+  async function foeHome(a, ms) {
+    const h = a.home(); a.trail = true;
+    await tw(a, { x: h.x, y: h.y, ox: 0, oy: 0, rot: 0, sq: 0, air: 0, stx: 0 }, ms || 420, 'inout');
+    a.trail = false;
+  }
+  // close-in blows: for each hit a wind-up away from the hero, then the strike on the beat
+  async function foeStrikes(plan, a, rhythm, fx, opt) {
+    opt = opt || {};
+    for (let i = 0; i < plan.hits.length; i++) {
+      const h = plan.hits[i], t = A(h.target), lead = rhythm[i] || 650;
+      const def = M.defend(h, lead);
+      tw(a, { rot: -0.07, ox: 16, sq: 0.06 }, lead * 0.72, 'out');
+      await wait(lead * 0.72);
+      snd(opt.sfx || 'slash', { vary: 0.12 });
+      tw(a, { rot: 0.1, ox: -28, sq: -0.04 }, lead * 0.28, 'in');
+      await wait(lead * 0.28);
+      const d = await def, c = t.center();
+      S.play(fx, c.x, c.y - 10, { scale: opt.scale || 1.4, flip: i % 2 ? -1 : 1, light: opt.light || { c: 'white', r: 240, i: 0.7 } });
+      h._res = await land(plan, i, d, { sfx: opt.hit || 'impact', spark: opt.spark || 'spark_white' });
+    }
+  }
+
+  // Page Wraith: glides in, two quick swipes of torn paper
+  ENEMY.rake = async function (plan) {
+    const a = FOE(), t = A(plan.hits[0].target), d = before(t, 150);
+    M.cam((a.x + t.x) / 2, 480, 1.06, 450);
+    snd('whoosh', { rate: 0.8 });
+    S.play('pages_burst', a.center().x, a.center().y, { scale: 1.1 });
+    await foeGo(a, d.x, d.y, 420);
+    await foeStrikes(plan, a, plan.move.rhythm || [620, 400], 'slash_silver', { scale: 1.5 });
+    await wait(220);
+    M.camHome(450);
+    await foeHome(a, 440);
+  };
+  // Page Wraith: one page turns edge-on and flies; it comes late
+  ENEMY.paper_cut = async function (plan) {
+    const a = FOE(), h = plan.hits[0], t = A(h.target);
+    M.cam((a.x + t.x) / 2, 470, 1.04, 450);
+    tw(a, { sq: -0.06, oy: -10 }, 400, 'out');
+    snd('whoosh', { rate: 1.3, vol: 0.6 });
+    const src = foePt(a, 'chest');
+    const page = S.play('pages_burst', src.x, src.y, { scale: 0.7, loop: true, glow: 0.6 });
+    const lead = 1000, def = M.defend(h, lead);
+    await wait(300);
+    const c = t.center();
+    await tw(page, { x: c.x, y: c.y }, lead - 300, 'in');
+    S.kill(page);
+    const dd = await def;
+    S.play('slash_silver', c.x, c.y, { scale: 1.8, rot: 0.6 });
+    h._res = await land(plan, 0, dd, { sfx: 'slash', spark: 'spark_white' });
+    await wait(250);
+    M.camHome(450);
+    await tw(a, { sq: 0, oy: 0 }, 400, 'inout');
+  };
+  // Ink Hound: crouches, leaps, bites; the ink stays
+  ENEMY.bite = async function (plan) {
+    const a = FOE(), h = plan.hits[0], t = A(h.target), d = before(t, 190);
+    M.cam((a.x + t.x) / 2, 520, 1.08, 400);
+    const lead = 950, def = M.defend(h, lead);
+    snd('rumble', { vol: 0.4, rate: 1.6 });
+    await tw(a, { sq: 0.16, ox: 14 }, 330, 'out');
+    snd('dash', { rate: 0.8 });
+    a.sq = -0.12; a.trail = true;
+    tw(a, { air: 90 }, 230, 'out').then(() => tw(a, { air: 0 }, 230, 'in'));
+    await tw(a, { x: d.x, y: d.y, ox: 0 }, 460, 'inout');
+    a.trail = false; a.sq = 0.12; tw(a, { sq: 0 }, 200);
+    await wait(Math.max(0, lead - 330 - 460));
+    const dd = await def, c = t.center();
+    S.play('slash_crimson', c.x, c.y - 10, { scale: 1.3, rot: -0.4 });
+    h._res = await land(plan, 0, dd, { sfx: 'slash_heavy', spark: 'spark_crimson' });
+    await wait(260);
+    M.camHome(450);
+    await foeHome(a, 420);
+  };
+  // Ink Hound: no wind-up at all
+  ENEMY.pounce = async function (plan) {
+    const a = FOE(), h = plan.hits[0], t = A(h.target), d = before(t, 180);
+    M.cam((a.x + t.x) / 2, 520, 1.06, 300);
+    const lead = 560, def = M.defend(h, lead);
+    snd('dash');
+    a.sq = -0.15; a.trail = true;
+    tw(a, { air: 120 }, lead / 2, 'out').then(() => tw(a, { air: 0 }, lead / 2, 'in'));
+    await tw(a, { x: d.x, y: d.y }, lead, 'in');
+    a.trail = false; a.sq = 0.18; tw(a, { sq: 0 }, 240);
+    const dd = await def, c = t.center();
+    S.play('impact_ring', c.x, c.y + 20, { scale: 1.6 }); S.play('splash_ink', t.x, t.y, { scale: 1.2, ay: 0.85 });
+    S.shake(0.5);
+    h._res = await land(plan, 0, dd, { sfx: 'impact_big', spark: 'spark_white' });
+    await wait(260);
+    M.camHome(450);
+    await foeHome(a, 460);
+  };
+  // Chained Reader: reads from the book; the words fly at all of them at once
+  ENEMY.read_aloud = async function (plan) {
+    const a = FOE();
+    const b = foePt(a, 'book');
+    M.cam(800, 480, 0.98, 450);
+    snd('magic', { rate: 0.8 }); snd('riser', { vol: 0.5 });
+    const glyph = S.play('sigil_ink', b.x, b.y - 10, { scale: 1.2, loop: true, glow: 1.2, light: { c: 'cyan', r: 300, i: 0.9 } });
+    tw(a, { sq: -0.05 }, 500, 'out');
+    const lead = 1050, def = M.defend(plan.hits[0], lead);
+    await wait(450);
+    const words = plan.hits.map(h => { const p = S.play('pages_burst', b.x, b.y, { scale: 0.8, loop: true, glow: 0.8 }); const c = A(h.target).center(); tw(p, { x: c.x, y: c.y }, lead - 450, 'in'); return p; });
+    await wait(lead - 450);
+    words.forEach(S.kill); S.kill(glyph);
+    const dd = await def;
+    S.flash('#bff4ff', 0.25, 140);
+    for (let i = 0; i < plan.hits.length; i++) {
+      const c = A(plan.hits[i].target).center();
+      S.play('sigil_ink', c.x, c.y, { scale: 0.9, life: 500 });
+      plan.hits[i]._res = await land(plan, i, dd, { sfx: 'magic', spark: 'spark_cyan' });
+    }
+    await wait(300);
+    M.camHome(450);
+    await tw(a, { sq: 0 }, 300);
+  };
+  // Chained Reader: the chain whips out and holds
+  ENEMY.bind = async function (plan) {
+    const a = FOE(), h = plan.hits[0], t = A(h.target);
+    M.cam((a.x + t.x) / 2, 470, 1.02, 450);
+    const hand = foePt(a, 'chest');
+    tw(a, { rot: -0.05, ox: 10 }, 300, 'out');
+    snd('clang', { rate: 0.7, vol: 0.6 }); snd('whoosh', { rate: 0.6 });
+    const lead = 820, def = M.defend(h, lead);
+    const ch = chainLine(hand.x, hand.y, hand.x + 1, hand.y, 0);
+    const t0 = E.t, m = E.fxm.chain_iron;
+    while (E.t - t0 < lead) {
+      const k = Math.min(1, (E.t - t0) / lead) ** 1.6, c = t.center();
+      const ex = hand.x + (c.x - hand.x) * k, ey = hand.y + (c.y - hand.y) * k;
+      ch.sx = Math.max(0.05, Math.hypot(ex - hand.x, ey - hand.y) / (m.w * (m.scale || 1) * CHAIN_SC)); ch.rot = Math.atan2(ey - hand.y, ex - hand.x);
+      await E.frame();
+    }
+    const dd = await def;
+    h._res = await land(plan, 0, dd, { sfx: 'clang', spark: 'spark_white' });
+    await wait(350);
+    tw(ch, { alpha: 0 }, 250).then(() => S.kill(ch));
+    M.camHome(450);
+    await tw(a, { rot: 0, ox: 0 }, 300, 'inout');
+  };
+  // Bookbound Sentinel: walks in, lifts the great book, brings it down
+  ENEMY.shield_slam = async function (plan) {
+    const a = FOE(), h = plan.hits[0], t = A(h.target), d = before(t, 170);
+    M.cam((a.x + t.x) / 2, 480, 1.06, 500);
+    for (let k = 0; k < 2; k++) { snd('thud', { vol: 0.5 }); S.shake(0.2); await wait(140); }
+    await foeGo(a, d.x, d.y, 520);
+    const lead = 900, def = M.defend(h, lead);
+    snd('riser', { vol: 0.5 });
+    await tw(a, { oy: -26, sq: -0.1, rot: -0.06 }, lead * 0.75, 'out');
+    tw(a, { oy: 6, sq: 0.14, rot: 0.05 }, lead * 0.25, 'in');
+    await wait(lead * 0.25);
+    const dd = await def, c = t.center();
+    S.play('impact_ring', t.x, t.y, { scale: 2.2, ay: 0.5 }); S.play('shockwave_violet', t.x, t.y + 4, { scale: 1.2, layer: 'back' });
+    S.shake(0.8);
+    h._res = await land(plan, 0, dd, { sfx: 'impact_big', spark: 'spark_white' });
+    await wait(300);
+    M.camHome(450);
+    await foeHome(a, 560);
+  };
+  // Bookbound Sentinel: stands over an ally; a pale ward holds round it
+  ENEMY.stand_guard = async function (plan) {
+    const a = FOE(), w = plan.ward && A(plan.ward);
+    snd('clang', { rate: 0.5 }); snd('bell', { vol: 0.4, rate: 0.8 });
+    await tw(a, { sq: 0.08, oy: 4 }, 260, 'out');
+    if (w) {
+      const c = w.center();
+      S.play('barrier_cyan', w.x, w.y - 20, { scale: 1.6 * w.sc, ay: 1, life: 900, alpha: 0.9 });
+      S.play('pages_burst', c.x, c.y, { scale: 1.2 });
+      S.pop('GUARDED', c.x, w.top() - 30, { size: 30, color: '#c9c3d6', font: 'Playfair Display', weight: 900 });
+    }
+    await tw(a, { sq: 0, oy: 0 }, 300, 'inout');
+    await wait(400);
   };
 })(window);

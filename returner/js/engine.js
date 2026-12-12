@@ -47,6 +47,11 @@
     add('bg_archive', 'assets/bg/archive.png'); add('bg_archive_wide', 'assets/bg/archive_wide.png');
     add('por_archivist_turn', 'assets/portraits/archivist_turn.png'); add('por_archivist_panel', 'assets/portraits/archivist_panel.png');
     for (const n of ['archivist_idle', 'archivist_body', 'archivist_weapon', 'archivist_book']) add('ch_' + n, 'assets/chars/act3/' + n + '.png');
+    // the Archive's own (group fights)
+    for (const k of ['page_wraith', 'ink_hound', 'chained_reader', 'bookbound_sentinel']) {
+      add('ch_' + k + '_idle', 'assets/chars/act3/' + k + '_idle.png');
+      add('por_' + k + '_turn', 'assets/portraits/' + k + '_turn.png'); add('por_' + k + '_panel', 'assets/portraits/' + k + '_panel.png');
+    }
     for (const n of ['guardian', 'ronan_b', 'lys_b', 'baird_b', 'selene']) { add('ch_' + n + '_idle', 'assets/chars/act2/' + n + '_idle.png'); add('ch_' + n + '_body', 'assets/chars/act2/' + n + '_body.png'); }
     for (const f of ['boss_panel', 'menu_panel', 'menu_highlight', 'menu_arrow', 'info_panel', 'card_panel', 'bar_hp_full', 'bar_sp_full',
       'bar_track', 'pip_dim', 'pip_full', 'pip_empty', 'timeline', 'context_panel', 'icon_attack', 'icon_skills', 'icon_techniques',
@@ -66,6 +71,9 @@
     // Act III: the Archive is laid out like the ruins (the same mirrored field); the Archivist stands
     // where the Guardian rose, on the far side of the water (logical coordinates)
     if (rigs3.archivist) { rigs3.archivist.home = [1176, 566]; rigs3.archivist.front = 110; }
+    // where a hero stops in front of each (rig pixels from the foot, toward the party) and a default home
+    const FRONT = { page_wraith: 70, ink_hound: 150, chained_reader: 40, bookbound_sentinel: 40 };
+    for (const k in FRONT) if (rigs3[k]) { rigs3[k].front = FRONT[k]; rigs3[k].home = [1176, 566]; }
     E.fxm = fxm; E.anims = Object.assign(anims, anims2, anims3); E.rigs = Object.assign(rigs, rigs2, rigs3);
     for (const k of Object.keys(fxm)) { add('fx_' + k, 'assets/fx/' + k + '.png'); add('fxg_' + k, 'assets/fx/' + k + '_glow.png'); }
     let done = 0;

@@ -38,7 +38,7 @@
 
   G.refresh = function () {
     const st = G.st; if (!st) return;
-    const v = B.bossOf(st), tags = [];
+    const v = st.boss ? B.bossOf(st) : G.focusFoe(), tags = [];
     if (v.broken) tags.push({ t: 'BROKEN', c: '#ffd27a' });
     if (v.stance === 'reversal') tags.push({ t: 'REVERSAL STANCE', c: '#ffd27a' });
     if (v.charge) tags.push({ t: v.charge === 'king_returns' ? 'THE KING RETURNS' : B.MOVES[v.charge].name.toUpperCase() + ' CHARGING', c: '#ff5f97' });
@@ -47,13 +47,27 @@
     if (v.weaken) tags.push({ t: 'WEAKENED', c: '#8fe6ff' });
     if (v.mark) tags.push({ t: 'SILVER MARK', c: '#e6d2ff' });
     if (v.book) tags.push({ t: 'BOOK OPEN', c: '#8ff0ff' });
-    if (!v.mark && G.markFx) { S.kill(G.markFx); G.markFx = null; }
+    if (st.group) {
+      if (B.guarded(st, v)) tags.push({ t: 'GUARDED', c: '#c9c3d6' });
+      if (v.ko) tags.push({ t: 'FALLEN', c: '#8a8298' });
+      U.boss.id = v.id; U.boss.portrait = v.kind; U.boss.name = v.name; U.boss.wields = null; U.boss.sub = 'The Hollow Archive';
+    } else { U.boss.id = null; U.boss.portrait = null; }
+    if (G.markFx && !Object.values(st.actors).some(e => e.side === 'enemy' && e.mark && !e.ko)) { S.kill(G.markFx); G.markFx = null; }
     U.boss.tags = tags;
     // keep spectral blade props in step with the rules
     while (G.blades.length > v.blades) M.shatterBlade();
     U.setTurnOrder(B.preview(st, 5));
     // sticky context (charges) clears when its condition is gone
     if (G.ctxSticky && !v.charge && U.context && /Skybreak|King Returns|Core|Ink/.test(U.context.title)) { U.setContext(null); G.ctxSticky = false; }
+  };
+
+  // the enemy the panel shows in a group fight: the one being picked, else the one in play, else the first standing
+  G.focusFoe = function () {
+    const st = G.st, tp = U.targetPick;
+    if (tp && tp.foes && st.actors[tp.sel]) return st.actors[tp.sel];
+    const t = G.tgt && st.actors[G.tgt];
+    if (t && t.side === 'enemy' && !t.ko) return t;
+    return st.enemies.map(id => st.actors[id]).find(e => !e.ko) || st.actors[st.enemies[0]];
   };
 
   // ---- set up the field ---------------------------------------------------------------
@@ -83,6 +97,39 @@
   }
   // Act III: the Hollow Archive (built on the ruins, so the same mirrored field); the Archivist
   // stands where the Guardian rose, facing the party, the quill in its hand
+  // Act III group fights: the Archive's own, spread over the floor where the Archivist will stand
+  // (logical places: the field is mirrored, so a larger x is further left on screen; a larger y is nearer)
+  // on the heroes' floor band (screen y 600–710), the first slot nearest the party
+  const GROUP_SLOTS = { 1: [[1150, 660]], 2: [[1100, 660], [1310, 620]], 3: [[1070, 655], [1300, 610], [1250, 720]] };
+  const FOE_LOOK = {
+    page_wraith:        { fps: 6, baseSc: 0.62, trailColor: '#e8dcc0', shadow: 0.7 },
+    ink_hound:          { fps: 8, baseSc: 0.72, trailColor: '#7a67a8', shadow: 1.3 },
+    chained_reader:     { fps: 5, baseSc: 0.86, trailColor: '#8ff0ff', shadow: 0.9 },
+    bookbound_sentinel: { fps: 4, baseSc: 0.92, trailColor: '#c9c3d6', shadow: 1.2 },
+  };
+  function setupArchiveGroup() {
+    S.stage = 'archive'; S.mirror = true;
+    const ids = G.st.enemies, slots = GROUP_SLOTS[ids.length] || GROUP_SLOTS[3];
+    ids.forEach((id, i) => {
+      const kind = G.st.actors[id].kind, L = FOE_LOOK[kind];
+      const a = S.addActor(id, Object.assign({ sheet: kind + '_idle', rig: kind, mir: 1 }, L));
+      a.homePos = slots[i % slots.length]; a.x = a.homePos[0]; a.y = a.homePos[1];
+      a.phase = i * 3.1;                  // not all in step
+    });
+    addBackParty();
+    // the Readers' open books light their faces; the Wraiths' eyes are cold points
+    S.persistentLights = ids.filter(id => G.st.actors[id].kind === 'chained_reader').map(id => () => {
+      const a = S.actors[id]; if (!a || a.alpha < 0.3 || G.st.actors[id].ko) return null;
+      const r = a.rig, x = a.x + a.ox + (r.book[0] - r.foot[0]) * a.sc * a.mir, y = a.y + a.oy - a.air + (r.book[1] - r.foot[1]) * a.sc;
+      return { x, y, r: 150, i: 0.5 + 0.1 * Math.sin(E.t / 500 + x), c: [90, 220, 255], floor: a.y + 10 };
+    }).concat(ids.filter(id => G.st.actors[id].kind === 'ink_hound').map(id => () => {
+      // a faint violet sheen keeps the Hounds' ink from sinking into the dark floor
+      const a = S.actors[id]; if (!a || a.alpha < 0.3 || G.st.actors[id].ko) return null;
+      const r = a.rig, x = a.x + a.ox + (r.chest[0] - r.foot[0]) * a.sc * a.mir, y = a.y + a.oy - a.air + (r.chest[1] - r.foot[1]) * a.sc;
+      return { x, y, r: 130, i: 0.32, c: [170, 140, 255], floor: a.y + 10 };
+    }));
+    U.boss.wields = null; U.boss.sub = 'The Hollow Archive';
+  }
   function setupArchive() {
     S.stage = 'archive'; S.mirror = true;
     S.addActor('archivist', { sheet: 'archivist_idle', rig: 'archivist', weapon: 'archivist_weapon', mir: 1, fps: 5, trailColor: '#e8dcc0', shadow: 1.1, baseSc: 1.18 });
@@ -104,6 +151,7 @@
     S.scr.moon = 0; S.scr.grade = 0; S.scr.mono = 0; S.scr.dark = 0; S.scr.letterbox = 0;
     if (G.st.boss === 'guardian') return setupRuins();
     if (G.st.boss === 'archivist') return setupArchive();
+    if (G.st.group) return setupArchiveGroup();
     S.stage = 'courtyard'; S.mirror = false;
     const owner = G.st.skybreakerOwner;
     S.addActor('varric', { sheet: 'varric_idle', weapon: owner === 'player' ? 'varric_weapon_iron' : 'varric_weapon', fps: 6, trailColor: '#ffc04a' });
@@ -160,12 +208,14 @@
     const prog = G.save.prog;
     for (const id of F.joins || []) P.join(prog, id);
     store(SAVE_KEY, G.save);
-    G.st = B.create({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner, boss: F.boss, partyIds: F.party, party: P.partyStats(prog), items: prog.items });
+    G.st = B.create({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner, boss: F.boss, foes: F.foes, partyIds: F.party, party: P.partyStats(prog), items: prog.items });
+    G.tgt = null; G.lastTarget = null;
     setupActors();
     G.screen = 'battle';
     U.show.menu = 0; U.show.info = 0; U.show.defense = 0; U.setContext(null);
     const seen = G.save.seen = G.save.seen || { varric: !!G.save.seenIntro };
-    if (!(G.settings.skipIntro && seen[F.boss])) {
+    if (F.foes) { G.cine = true; await C.groupIntro(G); G.cine = false; }
+    else if (!(G.settings.skipIntro && seen[F.boss])) {
       G.cine = true;
       if (F.boss === 'guardian') await C.guardianIntro(G);
       else if (F.boss === 'archivist') await C.archivistIntro(G);
@@ -178,7 +228,9 @@
     U.turnSlots = [];
     G.refresh();
     E.tween(U.show, { top: 1, turn: 1, cards: 1 }, 500, 'out');
-    if (F.boss === 'guardian') G.setContext({ icon: 'attack', title: 'Selene joins', sub: 'Four in the party', lines: ['Watch the red eye:', 'break or sever it.'] }, 6000);
+    if (G.fightId === 'archive_1') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Pick a target for each blow', lines: ['A Hound’s bite leaves ink in the wound:', 'Mend washes it out.'] }, 7000);
+    else if (G.fightId === 'archive_2') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Pick a target for each blow', lines: ['A guarded foe takes half: break the', 'Sentinel, or Thread Cut its guard.'] }, 7000);
+    else if (F.boss === 'guardian') G.setContext({ icon: 'attack', title: 'Selene joins', sub: 'Four in the party', lines: ['Watch the red eye:', 'break or sever it.'] }, 6000);
     else if (F.boss === 'archivist') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Every forgotten thing', lines: ['When the book opens, dodge', 'late or lose your skills.'] }, 6000);
     else if (owner === 'varric') G.setContext({ icon: 'skybreaker', title: 'Skybreaker', sub: '(Previously at Merchant)', lines: ['You didn’t buy it…', 'now he has it.'] }, 6000);
     else G.setContext({ icon: 'skybreaker', title: 'Skybreaker', sub: '(Bought at Merchant)', lines: ['It is in Ronan’s hands.', 'He came for it anyway.'] }, 6000);
@@ -191,8 +243,10 @@
     while (!st.over) {
       G.refresh();
       const a = B.nextActor(st);
-      B.beginTurn(st, a);
+      const info = B.beginTurn(st, a);
+      if (info.ink) await M.inkTick(a.id, info);
       G.refresh();
+      if (a.ko || st.over) { await E.wait(200); continue; }
       if (a.side === 'party') {
         U.active = a.id;
         const choice = G.settings.auto ? B.autoChoice(st, a.id) : await command(a);
@@ -213,11 +267,12 @@
       } else {
         U.active = null;
         await E.wait(250);
-        const plan = B.planEnemy(st);
+        const plan = B.planEnemy(st, a.id);
+        G.tgt = a.id;
         G.refresh();
         await M.enemy(plan);
         B.finishEnemyAction(st, plan);
-        if (!B.bossOf(st).stance && G.sigilStance && plan.key !== 'silent_reversal') { S.kill(G.sigilStance); G.sigilStance = null; }
+        if (st.boss && !B.bossOf(st).stance && G.sigilStance && plan.key !== 'silent_reversal') { S.kill(G.sigilStance); G.sigilStance = null; }
       }
       G.refresh();
       if (G.pendingPhase && !st.over) {
@@ -334,11 +389,26 @@
         G.pickResolve = (v) => { U.targetPick = null; G.pickResolve = null; res(v); };
       });
 
+      // in a group fight, which enemy: arrows / A-D move along the line as the screen shows it, Enter or a tap picks
+      const pickFoe = () => new Promise(res => {
+        const st = G.st, ids = st.enemies.filter(x => !st.actors[x].ko)
+          .sort((p, q) => S.toScreen(S.actors[p].x, 0).x - S.toScreen(S.actors[q].x, 0).x);
+        if (ids.length <= 1) return res(ids[0] || null);
+        const prev = G.lastTarget && ids.includes(G.lastTarget) ? G.lastTarget : ids[0];
+        U.targetPick = { ids, sel: prev, foes: true };
+        G.pickResolve = (v) => { U.targetPick = null; G.pickResolve = null; if (v) G.lastTarget = v; G.refresh(); res(v); };
+        G.refresh();
+      });
+
       const confirm = async () => {
         if (mode === 'root') {
           const cat = ROOT[sel].cat;
           E.audio.play('ui_ok', { vol: 0.6 });
-          if (cat === 'attack') { const k = rootInfo(id, sel).key; return done({ key: k }); }
+          if (cat === 'attack') {
+            const k = rootInfo(id, sel).key;
+            if (G.st.group) { const t = await pickFoe(); if (!t) return; return done({ key: k, target: t }); }
+            return done({ key: k });
+          }
           if (cat === 'defend') return done({ key: 'defend' });
           (G.lastSel = G.lastSel || {})[id] = sel;
           mode = cat; sel = 0; show(); return;
@@ -359,6 +429,10 @@
           if (!t) return;
           return done({ key: it.key, target: t });
         }
+        if (act.target === 'enemy' && G.st.group && !(act.sweep && G.st.group)) {
+          const t = await pickFoe(); if (!t) return;
+          return done({ key: it.key, target: t });
+        }
         done({ key: it.key });
       };
       const back = () => { if (U.targetPick) { G.pickResolve(null); return; } if (mode !== 'root') { E.audio.play('ui_back', { vol: 0.5 }); sel = ROOT.findIndex(r => r.cat === mode); mode = 'root'; show(); } };
@@ -370,13 +444,19 @@
           const tp = U.targetPick;
           if (type === 'key') {
             const i = tp.ids.indexOf(tp.sel);
-            if (p === 'ArrowLeft' || p === 'a') tp.sel = tp.ids[(i - 1 + tp.ids.length) % tp.ids.length];
-            else if (p === 'ArrowRight' || p === 'd') tp.sel = tp.ids[(i + 1) % tp.ids.length];
+            const prevK = p === 'ArrowLeft' || p === 'a' || (tp.foes && (p === 'ArrowUp' || p === 'w'));
+            const nextK = p === 'ArrowRight' || p === 'd' || (tp.foes && (p === 'ArrowDown' || p === 's'));
+            if (prevK || nextK) { tp.sel = tp.ids[(i + (prevK ? -1 : 1) + tp.ids.length) % tp.ids.length]; E.audio.play('ui_move', { vol: 0.35 }); if (tp.foes) G.refresh(); }
             else if (p === 'Enter' || p === ' ' || p === 'z') G.pickResolve(tp.sel);
             else if (p === 'Escape' || p === 'Backspace' || p === 'x') G.pickResolve(null);
             return true;
           }
-          if (type === 'down') { const c = U.hitCard(p); if (c && tp.ids.includes(c)) G.pickResolve(c); else if (U.hitMenu(p) < 0) G.pickResolve(null); return true; }
+          if (type === 'down') {
+            const c = tp.foes ? U.hitFoe(p) : U.hitCard(p);
+            if (c && tp.ids.includes(c)) G.pickResolve(c); else if (U.hitMenu(p) < 0) G.pickResolve(null);
+            return true;
+          }
+          if (type === 'move' && tp.foes) { const c = U.hitFoe(p); if (c && tp.ids.includes(c) && c !== tp.sel) { tp.sel = c; G.refresh(); } }
           return;
         }
         if (type === 'key') {
@@ -510,7 +590,7 @@
     const gu = S.actors.guardian, h = G.halo;
     if (gu && h) {
       h.x = W - 510 + gu.ox; h.y = 165 + gu.oy * 0.9 - gu.air + Math.sin(E.t / 900) * 3;
-      if (G.st && B.bossOf(G.st).halo) { h.light = true; h.glow += ((0.35 + 0.2 * Math.sin(E.t / 400)) - h.glow) * Math.min(1, dt / 300); }
+      if (G.st && G.st.boss && B.bossOf(G.st).halo) { h.light = true; h.glow += ((0.35 + 0.2 * Math.sin(E.t / 400)) - h.glow) * Math.min(1, dt / 300); }
     }
     // the chest book rides on the Archivist; once open it glows and its pages stir
     const ar = S.actors.archivist, bk = G.book;
@@ -518,7 +598,7 @@
       const r = ar.rig;
       bk.x = ar.x + ar.ox + (r.chest[0] - r.foot[0]) * ar.sc * ar.mir; bk.y = ar.y + ar.oy - ar.air + (r.chest[1] - r.foot[1]) * ar.sc + Math.sin(E.t / 800) * 2;
       bk.sc = ar.sc * 1.1;
-      if (G.st && B.bossOf(G.st).book) { bk.light = true; bk.glow += ((0.4 + 0.2 * Math.sin(E.t / 380)) - bk.glow) * Math.min(1, dt / 300); }
+      if (G.st && G.st.boss && B.bossOf(G.st).book) { bk.light = true; bk.glow += ((0.4 + 0.2 * Math.sin(E.t / 380)) - bk.glow) * Math.min(1, dt / 300); }
     }
     if (U.show.defense > 0 && !G.defWin) { /* keep buttons while the move plays */ }
   }

@@ -389,6 +389,7 @@
   C.victory = async function (G) {
     if (G.st.boss === 'guardian') return guardianVictory(G);
     if (G.st.boss === 'archivist') return archivistVictory(G);
+    if (G.st.group) return groupVictory(G);
     const v = S.actors.varric;
     E.audio.stopMusic(600);
     HUD.show.menu = 0; HUD.show.info = 0; HUD.show.defense = 0;
@@ -778,6 +779,51 @@
       ctx.globalAlpha = 1;
     });
     await E.wait(1600);
+    return card;
+  }
+  // ---- Act III group fights ------------------------------------------------------------------------
+  // a short entrance: low behind the party, then across to the enemies as each one comes out of the
+  // dark (pages for the paper ones, a splash for the hounds). A tap skips to the end state.
+  C.groupIntro = async function (G) {
+    C.skip = false;
+    const M = root.Moves, ids = G.st.enemies, as = ids.map(id => S.actors[id]);
+    const T = (o, p, ms, e) => C.skip ? (Object.assign(o, p), Promise.resolve()) : E.tween(o, p, ms, e);
+    const ro = S.actors.ronan;
+    HUD.show.top = 0; HUD.show.turn = 0; HUD.show.cards = 0;
+    for (const a of as) a.alpha = 0;
+    S.scr.letterbox = 1;
+    Object.assign(S.cam, { cx: ro.x - 40, cy: ro.y - 110, z: 1.6 });
+    snd('wind', { vol: 0.4 });
+    await T(S.cam, { cx: 1180, cy: 470, z: 1.15 }, 1100, 'inout');
+    for (const a of as) {
+      if (C.skip) break;
+      const kind = G.st.actors[a.id].kind, c = a.center();
+      if (kind === 'ink_hound') S.play('splash_ink', a.x, a.y, { scale: 1.6, ay: 0.85 });
+      else S.play('pages_burst', c.x, c.y, { scale: 1.6 });
+      snd(kind === 'bookbound_sentinel' ? 'thud' : 'whoosh', { vol: 0.6, rate: kind === 'ink_hound' ? 0.7 : 1 });
+      a.sq = -0.12; T(a, { alpha: 1, sq: 0 }, 380, 'out');
+      await wait(320);
+    }
+    if (!C.skip) await wait(450);
+    for (const a of as) Object.assign(a, { alpha: 1, sq: 0 });
+    Object.assign(S.cam, { cx: W / 2, cy: H / 2, z: 1 });
+    E.tween(S.scr, { letterbox: 0 }, 450, 'out');
+    C.skip = false;
+  };
+
+  async function groupVictory(G) {
+    E.audio.stopMusic(600);
+    HUD.show.menu = 0; HUD.show.info = 0; HUD.show.defense = 0;
+    S.flash('#ffffff', 0.7, 500); snd('boom', { vol: 0.6 });
+    await wait(900);
+    snd('bell');
+    const card = layer((ctx, t) => {
+      const k = Math.min(1, t / 700);
+      ctx.fillStyle = `rgba(5,4,12,${0.5 * k})`; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
+      streak(ctx, H * 0.36, k * 0.8, `rgba(232,220,192,${0.9 * k})`);
+      caText(ctx, 'VICTORY', W / 2, H * 0.36 - 10, 140, '#f4f0ff', { spread: 10 * (1 - k) + 2, alpha: k });
+    });
+    await E.wait(1300);
     return card;
   }
   C.drop = drop; C.layer = layer;

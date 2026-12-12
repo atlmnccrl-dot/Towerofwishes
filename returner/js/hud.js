@@ -91,11 +91,12 @@
     const k = U.show.top; if (k <= 0) return;
     ctx.save(); ctx.globalAlpha = k; ctx.translate(0, (1 - k) * -40);
     ctx.drawImage(img('boss_panel'), 18, 12);
-    const por = E.img['por_' + (st.boss || 'varric') + '_panel']; if (por) ctx.drawImage(por, 30, 20);
+    const por = E.img['por_' + (U.boss.portrait || st.boss || 'varric') + '_panel']; if (por) ctx.drawImage(por, 30, 20);
     if (st.phase === 2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + 0.15 * Math.sin(E.t / 300); ctx.fillStyle = '#ff3d8a'; ctx.fillRect(30, 20, 81, 72); ctx.restore(); }
     txt(ctx, U.boss.name, 129, 43, U.boss.name.length > 24 ? 23 : 26, COL.text);
     ctx.font = `500 22px ${FONT}`;
-    const v = st.actors[st.boss || 'varric'];
+    const v = st.actors[U.boss.id || st.boss || 'varric'];
+    if (U._hpFor !== v.id) { U._hpFor = v.id; U._hpShow = null; }   // the strip follows whichever enemy is in focus
     const lab = U.boss.wields ? 'Wields:' : 'Lv ' + v.lv;
     txt(ctx, lab, 129, 75, 22, COL.dim);
     const wx = 129 + ctx.measureText(lab + ' ').width + 2;
@@ -149,14 +150,19 @@
     for (let i = 0; i < U.turnSlots.length; i++) {
       const s = U.turnSlots[i];
       s.x += (s.target - s.x) * Math.min(1, E.dt / 90); s.a = Math.min(1, s.a + E.dt / 250);
-      const p = E.img['por_' + s.id + '_turn']; if (!p) continue;
-      const ko = st.actors[s.id] && st.actors[s.id].ko;
+      const who = st.actors[s.id];
+      const p = E.img['por_' + ((who && who.kind) || s.id) + '_turn']; if (!p) continue;
+      const ko = who && who.ko;
       ctx.save(); ctx.globalAlpha = k * s.a * (ko ? 0.4 : 1);
       ctx.drawImage(p, Math.round(s.x), 14);
       if (i === 0) {   // current turn: bright parallelogram frame
         const x0 = Math.round(s.x), w = p.width - 1, h = p.height - 1;
         ctx.strokeStyle = '#f6f2ff'; ctx.lineWidth = 3; ctx.shadowColor = 'rgba(255,255,255,0.8)'; ctx.shadowBlur = 8;
         ctx.beginPath(); ctx.moveTo(x0 + 13, 15); ctx.lineTo(x0 + w, 15); ctx.lineTo(x0 + w - 12, 14 + h); ctx.lineTo(x0 + 1, 14 + h); ctx.closePath(); ctx.stroke();
+      }
+      // two of a kind: the letter tells them apart
+      if (who && who.side === 'enemy' && st.group && / [A-D]$/.test(who.name)) {
+        ctx.shadowBlur = 0; txt(ctx, who.name.slice(-1), Math.round(s.x) + p.width - 24, 72, 18, '#fff4f8', { weight: 700 });
       }
       ctx.restore();
     }
@@ -350,6 +356,7 @@
       if (a.bulwark) tags.push(['BULWARK', COL.gold]);
       if (a.barrier > 0) tags.push(['WARD ' + a.barrier, COL.cyan]);
       if (a.sealed > 0) tags.push(['UNWRITTEN ' + a.sealed, '#8ff0ff']);
+      if (a.inked > 0) tags.push(['INKED ' + a.inked, '#b49cff']);
       let tx = 160 + dx;
       for (const [t, col] of tags) { txt(ctx, t, tx, 768, 14, col, { weight: 700 }); ctx.font = `700 14px ${FONT}`; tx += ctx.measureText(t).width + 12; }
       ctx.restore();
@@ -450,9 +457,57 @@
     ctx.restore();
   }
 
+  // group fights: a slim life bar over each enemy, its name and a pointer while it is being picked,
+  // and a pale shield while a Sentinel guards it
+  function foeBox(a) {
+    const S = root.Scene, r = a.rig, z = (S.view && S.view.z) || 1;
+    const top = S.toScreen(a.x + a.ox, a.y + a.oy - a.air - r.foot[1] * a.sc), foot = S.toScreen(a.x + a.ox, a.y + a.oy - a.air);
+    const w = Math.min(r.size[0] * a.sc * z, 300);
+    return { x: foot.x, top: top.y, bottom: foot.y, w };
+  }
+  function drawFoeMarks(ctx, st) {
+    const k = Math.min(U.show.top, U.show.cards); if (!st.group || k <= 0.01 || !root.Scene) return;
+    const tp = U.targetPick && U.targetPick.foes ? U.targetPick : null;
+    ctx.save(); ctx.globalAlpha = k;
+    for (const id of st.enemies) {
+      const v = st.actors[id], a = root.Scene.actors[id]; if (!a || v.ko || a.hidden) continue;
+      const b = foeBox(a), y = Math.max(150, b.top - 18), bw = 110, x = Math.round(b.x - bw / 2);
+      ctx.fillStyle = 'rgba(10,6,20,0.85)'; ctx.fillRect(x - 2, y - 2, bw + 4, 10);
+      ctx.fillStyle = '#c32f63'; ctx.fillRect(x, y, bw * v.hp / v.maxHp, 6);
+      const bk = v.broken ? 1 : v.brk / v.brkMax;
+      ctx.fillStyle = v.broken ? '#ffb03a' : '#e8b45a'; ctx.fillRect(x, y + 6, bw * bk, 2);
+      if (root.Battle.guarded(st, v)) {           // a small shield mark beside the bar
+        ctx.fillStyle = '#c9c3d6'; ctx.beginPath(); const sx = x + bw + 12, sy = y - 4;
+        ctx.moveTo(sx - 7, sy); ctx.lineTo(sx + 7, sy); ctx.lineTo(sx + 7, sy + 8); ctx.lineTo(sx, sy + 14); ctx.lineTo(sx - 7, sy + 8); ctx.closePath(); ctx.fill();
+      }
+      if (tp && tp.sel === id) {
+        const bob = Math.sin(E.realT / 160) * 5;
+        ctx.fillStyle = '#fff4f8'; ctx.shadowColor = 'rgba(255,90,150,0.9)'; ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.moveTo(b.x - 16, y - 38 + bob); ctx.lineTo(b.x + 16, y - 38 + bob); ctx.lineTo(b.x, y - 16 + bob); ctx.closePath(); ctx.fill();
+        ctx.shadowBlur = 0;
+        txt(ctx, v.name, b.x, y - 54 + bob, 24, '#fff4f8', { align: 'center', weight: 700 });
+      }
+    }
+    ctx.restore();
+  }
+  U.hitFoe = function (p) {
+    const st = root.G && root.G.st; if (!st || !st.group || !root.Scene) return null;
+    let best = null, bd = 1e9;
+    for (const id of st.enemies) {
+      const v = st.actors[id], a = root.Scene.actors[id]; if (!a || v.ko) continue;
+      const b = foeBox(a);
+      if (p.x >= b.x - b.w / 2 - 20 && p.x <= b.x + b.w / 2 + 20 && p.y >= b.top - 60 && p.y <= b.bottom + 30) {
+        const d = Math.abs(p.x - b.x) + Math.abs(p.y - (b.top + b.bottom) / 2) * 0.5;
+        if (d < bd) { bd = d; best = id; }
+      }
+    }
+    return best;
+  };
+
   U.draw = function (ctx, st) {
     if (!st) return;
     drawCues(ctx);
+    drawFoeMarks(ctx, st);
     // panels hug the real screen edges on wide screens: left ones move left by E.OX, right ones right
     const L = -E.OX, R = E.OX;
     ctx.save(); ctx.translate(L, 0); drawBoss(ctx, st);
