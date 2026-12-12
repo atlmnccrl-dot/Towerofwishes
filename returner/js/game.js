@@ -118,7 +118,7 @@
     collector_mask: { fps: 6, baseSc: 0.92, trailColor: '#ff3d6e', shadow: 0.8 },
   });
   const STAGE_NAME = { archive: 'The Hollow Archive', throne: 'The Moon-Throne', moon: 'Inside the Moon' };
-  G.stageName = () => STAGE_NAME[S.stage] || '';
+  G.stageName = () => S.stage === 'depths' ? 'The Moonwell Depths · Floor ' + G.depthFloor : STAGE_NAME[S.stage] || '';
   // Varric fights beside the party in Act IV: his own sprite (it faces the enemy on this side of the
   // mirrored field), with the blade he carries by then
   function addVarricGuest() {
@@ -228,6 +228,7 @@
     if (G.st.boss === 'archivist') return setupArchive();
     if (G.st.boss === 'collector') return setupThrone();
     if (G.st.boss === 'unreturned') return setupMoon();
+    if (G.st.group && G.depthFloor) return setupArchiveGroup('depths');
     if (G.st.group) return G.st.act >= 4 ? setupThroneGroup() : setupArchiveGroup();
     S.stage = 'courtyard'; S.mirror = false;
     const owner = G.st.skybreakerOwner;
@@ -289,14 +290,17 @@
   // ---- battle -----------------------------------------------------------------------------------
   G.startBattle = async function (actId) {
     G.fightId = actId || 'varric';
-    const F = P.FIGHTS[G.fightId] || P.FIGHTS.varric;
+    // the Moonwell Depths: the next floor down, or the deepest cleared floor again (farming)
+    const depth = /^depths/.test(G.fightId);
+    const F = depth ? P.depthFight(G.save.prog, G.fightId === 'depths_farm' ? Math.max(1, G.save.prog.depth.best) : undefined) : P.FIGHTS[G.fightId] || P.FIGHTS.varric;
+    G.depthFloor = depth ? F.depth : 0;
     const owner = G.save.skybreakerOwner || await merchant();
     G.save.skybreakerOwner = owner;
     // the party fights with its levels, skill trees and the items it carries; Selene joins in Act II
     const prog = G.save.prog;
     for (const id of F.joins || []) P.join(prog, id);
     store(SAVE_KEY, G.save);
-    G.st = B.create({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner, boss: F.boss, foes: F.foes, partyIds: F.party, party: P.partyStats(prog), items: prog.items, act: F.act });
+    G.st = B.create({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner, boss: F.boss, foes: F.foes, partyIds: F.party, party: P.partyStats(prog), items: prog.items, act: F.act, foeScale: F.foeScale });
     G.tgt = null; G.lastTarget = null;
     setupActors();
     G.screen = 'battle';
@@ -318,7 +322,8 @@
     U.turnSlots = [];
     G.refresh();
     E.tween(U.show, { top: 1, turn: 1, cards: 1 }, 500, 'out');
-    if (G.fightId === 'archive_1') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Pick a target for each blow', lines: ['A Hound’s bite leaves ink in the wound:', 'Mend washes it out.'] }, 7000);
+    if (depth) G.setContext({ icon: 'attack', title: 'Floor ' + F.depth, sub: G.fightId === 'depths_farm' ? 'Farming the deepest floor' : 'The Moonwell Depths', lines: ['Each floor pays Echoes and a piece of gear.', 'Losing costs nothing.'] }, 6000);
+    else if (G.fightId === 'archive_1') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Pick a target for each blow', lines: ['A Hound’s bite leaves ink in the wound:', 'Mend washes it out.'] }, 7000);
     else if (G.fightId === 'archive_2') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Pick a target for each blow', lines: ['A guarded foe takes half: break the', 'Sentinel, or Thread Cut its guard.'] }, 7000);
     else if (G.fightId === 'throne_1') G.setContext({ icon: 'attack', title: 'Varric fights with you', sub: 'Two heroes, one blow', lines: ['A Bearer’s lantern takes your pips;', 'Moth dust slows the one it falls on.'] }, 7000);
     else if (G.fightId === 'throne_2') G.setContext({ icon: 'attack', title: 'The Moon-Throne', sub: 'The hollow come back', lines: ['A Hollow Knight rises once more;', 'a Mask mends the others: cut it first.'] }, 7000);
@@ -402,13 +407,17 @@
       G.save.wins++;
       // rewards: experience, levels, gold; the items used are spent
       const prog = G.save.prog;
-      const r = P.grant(prog, G.fightId || 'varric', st.party.filter(id => st.actors[id].ko), st.party);
+      const r = P.grant(prog, G.fightId || 'varric', st.party.filter(id => st.actors[id].ko), st.party, Math.random);
       prog.items = Object.assign({}, st.items);
       store(SAVE_KEY, G.save);
-      const lines = Object.entries(r.levels).map(([id, [a, b]]) => B.PARTY[id].name + ' reached Lv ' + b + '!');
+      // the drops first (the best piece on top), then the levels
+      const lines = r.drops.slice().sort((a, b) => P.power(b) - P.power(a)).map(it => 'Found: ' + P.RARITY[it.rarity].name + ' ' + P.itemName(it))
+        .concat(Object.entries(r.levels).map(([id, [a, b]]) => B.PARTY[id].name + ' reached Lv ' + b + '!'));
       if (!lines.length) lines.push('Experience shared by the party.');
       endMenu(card, true);
-      G.setContext({ icon: 'items', title: 'Rewards', sub: '+' + r.xp + ' XP   ·   +' + r.gold + ' gold', lines: lines.slice(0, 3), lineColor: '#ffd27a' });
+      const best = r.drops.slice().sort((a, b) => P.power(b) - P.power(a))[0];
+      G.setContext({ icon: 'items', title: 'Rewards', sub: '+' + r.xp + ' XP  ·  +' + r.gold + ' gold' + (r.echoes ? '  ·  +' + r.echoes + ' Echoes' : ''), lines: lines.slice(0, 3),
+        lineColor: best ? P.RARITY[best.rarity].color : '#ffd27a' });
     } else {
       const card = await C.defeat(G);
       endMenu(card, false);
@@ -417,7 +426,7 @@
 
   function endMenu(card, won) {
     G.screen = 'end'; G.endCard = card;
-    U.setMenu([{ label: won ? 'Fight again' : 'Retry', icon: 'attack' }, { label: 'Journey', icon: 'techniques' }], 'root', won ? 1 : 0);
+    U.setMenu([{ label: won ? (G.fightId === 'depths' ? 'Next floor' : 'Fight again') : 'Retry', icon: 'attack' }, { label: 'Journey', icon: 'techniques' }], 'root', won ? 1 : 0);
     E.tween(U.show, { menu: 1 }, 300, 'out');
     U.info = null;
   }

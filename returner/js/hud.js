@@ -80,9 +80,13 @@
   function menuLayout() {
     const f = E.large ? 1 : 0.74, list = U.menu.mode === 'list';
     const n = U.menu.items.length, rh = Math.round(LG.rowH * f), pad = Math.round(LG.pad * f);
-    const w = Math.round((list ? 600 : LG.w) * f), h = n * rh + pad * 2;
+    // a long list scrolls: a window of rows around the selection (rows outside it are null)
+    const max = Math.max(3, Math.floor((H - 40 - pad * 2) / rh)), vis = Math.min(n, max);
+    const first = n > max ? Math.max(0, Math.min(n - max, U.menu.sel - Math.floor(max / 2))) : 0;
+    const w = Math.round((list ? 600 : LG.w) * f), h = vis * rh + pad * 2;
     const x = W + E.OX - 16 - w, y = H - 14 - h;
-    return { x, y, w, h, f, rh, rows: U.menu.items.map((_, i) => y + pad + i * rh) };
+    return { x, y, w, h, f, rh, first, more: { up: first > 0, down: first + vis < n },
+      rows: U.menu.items.map((_, i) => i >= first && i < first + vis ? y + pad + (i - first) * rh : null) };
   }
   U.menuLayout = menuLayout;
 
@@ -216,7 +220,14 @@
     const L = menuLayout(), items = U.menu.items, sub = U.menu.mode !== 'root', rh = L.rh, f = L.f;
     ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.3); ctx.translate((1 - k) * 480, 0);
     nine(ctx, img('menu_panel'), L.x, L.y, L.w, L.h, 18, 2);
+    if (L.more.up || L.more.down) {
+      ctx.fillStyle = COL.dim;
+      const tri = (cx, cy, d) => { ctx.beginPath(); ctx.moveTo(cx - 12 * f, cy); ctx.lineTo(cx + 12 * f, cy); ctx.lineTo(cx, cy + d * 12 * f); ctx.fill(); };
+      if (L.more.up) tri(L.x + L.w / 2, L.y + 14 * f, -1);
+      if (L.more.down) tri(L.x + L.w / 2, L.y + L.h - 14 * f, 1);
+    }
     for (let i = 0; i < items.length; i++) {
+      if (L.rows[i] == null) continue;
       const it = items[i], y = L.rows[i], on = i === U.menu.sel, cy = y + rh / 2;
       if (on) {
         hbar(ctx, img('menu_highlight'), L.x + 14 * f, y + 5 * f, L.w - 28 * f, rh - 10 * f);
@@ -530,7 +541,7 @@
     if (U.bigMenu()) {
       const L = menuLayout();
       if (p.x < L.x - 30 || p.x > L.x + L.w + 20) return -1;
-      for (let i = 0; i < L.rows.length; i++) if (p.y >= L.rows[i] - (i === 0 ? 20 : 0) && p.y < L.rows[i] + L.rh + (i === L.rows.length - 1 ? 20 : 0)) return i;
+      for (let i = 0; i < L.rows.length; i++) if (L.rows[i] != null && p.y >= L.rows[i] - (i === L.first ? 20 : 0) && p.y < L.rows[i] + L.rh + (L.rows[i + 1] == null ? 20 : 0)) return i;
       return -1;
     }
     p = { x: p.x + E.OX, y: p.y };            // the menu is drawn E.OX further left

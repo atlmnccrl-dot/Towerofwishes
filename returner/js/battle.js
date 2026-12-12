@@ -315,7 +315,9 @@
     enemies.forEach((id, i) => {
       const kind = foes ? foes[i] : boss, D = foes ? FOES[kind] : BOSSES[boss];
       const many = foes && foes.filter(k => k === kind).length > 1;
-      s.actors[id] = { id, kind, side: 'enemy', name: D.name + (many ? ' ' + LET[+id.split('_').pop() - 1] : ''), lv: D.lv, hp: D.hp, maxHp: D.hp, atk: D.atk,
+      // opts.foeScale (the Moonwell Depths): a group grown or shrunk to its floor
+      const fs = foes && opts.foeScale, hp0 = fs ? Math.round(D.hp * fs.hp) : D.hp;
+      s.actors[id] = { id, kind, side: 'enemy', name: D.name + (many ? ' ' + LET[+id.split('_').pop() - 1] : ''), lv: fs ? fs.lv : D.lv, hp: hp0, maxHp: hp0, atk: fs ? Math.round(D.atk * fs.atk) : D.atk,
         mag: D.mag || 0, def: D.def, spd: D.spd, brk: 0, brkMax: D.brkMax, ct: 0, broken: 0, stance: null,
         charge: null, weaken: 0, mark: 0, blades: 0, halo: false, book: false, guardedBy: null, ko: false, lastMoves: [],
         ward: kind === 'collector', returned: false };

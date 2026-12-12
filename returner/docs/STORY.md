@@ -94,4 +94,7 @@ shipped as PNG files like the rest.
 - Act V, the Unreturned (built): the Inside the Moon plate, the Unreturned in three phases (the
   drowned crown and its echoes; the Skybreaker form), the ending choice and both endings. Move
   names, the form's rules, the ending text and the numbers are proposals.
+- Progression (built): gear with rarities, upgrades, sets and loot; the Moonwell Depths (open
+  after Act II, endless, with a farm floor) and Echoes; the New Moon and Moon Sigils; training
+  while away (can be turned off). Names, odds and numbers are proposals (see the README).
 - Heroes: Ronan, Lys, Baird; Selene joins in Act II (Crescent Cut, Moonstep, Silver Mark, Eclipse).

@@ -135,6 +135,24 @@ When it falls, Skybreaker breaks and the player chooses the ending: **Unreturned
   first turns of a phase). Each move has its choreography; the boss has an intro, two phase scenes,
   a defeat scene and the two endings with an end card.
 
+- **Progression** (`js/progression.js`, the Journey's Gear, Moonwell Depths and New Moon
+  screens): **gear** (a weapon, armour and two charms per hero; four rarities; upgrades to +10;
+  three sets with 2- and 4-piece bonuses; every won fight drops a piece, a boss or every fifth
+  floor two; a bag of 60, the weakest spare piece sold when it is full; spare pieces sold in
+  bulk), the **Moonwell Depths** (open once Act II is cleared: endless floors of the Archive's
+  and, after the Collector, the Moon-Throne's enemies, growing about 9 % in health and 6 % in
+  attack a floor, in a teal drowned-library plate, `tools/make_plate6.py`; each floor pays XP,
+  gold and Echoes; Farm replays the deepest floor for half the Echoes), **Echoes** (+1 % Attack,
+  Magic, Health or Defence for the whole party per rank, no cap, each rank 16 % dearer), the
+  **New Moon** (after the ending: the story, levels, gold, items and floors start over; gear,
+  Echoes and Sigils stay; each Moon Sigil gives +2 % to every stat and +5 % XP and gold) and
+  **training while away** (3 XP a minute while the game is closed, from 10 minutes up to 8 hours;
+  it can be turned off under Party). Tests: `node test/progression-test.js` (gear, the Depths,
+  the New Moon, training) and `NODE_PATH=$(npm root -g) node test/depths-check.js OUTDIR
+  [844x390]` (the screens in the browser: training, floor one on auto, loot, wearing and
+  upgrading, an Echo, the New Moon). A simulated party starting after Act II reaches about
+  floor 50 in 200 fights. No paid purchases.
+
 **Proposals awaiting the author's approval** (written for the build, not canon): the move,
 skill, item and technique names (Lunge, Severing Arc, Thread Cut, Severance: Hundred Seams,
 Sigil Bolt, Ward, Hex of Stillness, Mend, Echo Burial, Shield Bash, Intercept, Earthbreaker,
@@ -156,6 +174,12 @@ Act V: the phase names "The Drowned Crown" and "The Skybreaker Form", the Unretu
 Sweep, Borrowed Seams, Forgotten Name, The Last Return, Echo: Ink Tide, Echo: Core Beam, Echo: Price
 of Return, Skyfall, Unmaking), the Skybreaker technique and the form's rules, the ending-choice
 screen ("Ronan" / "Selene") and the ending lines and titles, the hint texts, and all the numbers.
+Progression: the gear names (Oath Blade, Tide Staff, Lantern Maul, Oath Mail, Tide Robe, Lantern
+Plate, Oath Sigil, Tide Pearl, Moon Feather, Lantern Ember), the rarity names and odds (Common,
+Rare, Epic, Legendary), the set names and bonuses (Crimson Oath, Silver Tide, Hollow Lantern),
+upgrade and sale prices, the bag size, the Depths' opening after Act II, its look, line-ups, growth
+and rewards, Farm, the Echo stats and costs, what the New Moon keeps and what a Sigil gives, the
+training rate and cap, and the screen labels.
 
 ## Files
 

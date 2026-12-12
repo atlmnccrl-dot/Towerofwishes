@@ -19,10 +19,13 @@
   ];
   J.ACTS = ACTS;
   const ITEM_IC = { tonic: 'motes_gold', ether: 'motes_cyan', phoenix: 'flame_gold' };
+  // a short notice on the journey (training while away, the New Moon): above the menu when there is room
+  const notice = n => { n.t = E.realT; J.notice = n; };
+  const S_FLASH = () => root.Scene && root.Scene.flash && root.Scene.flash('#e6d2ff', 0.8, 600);
 
   const prog = () => J.G.save.prog;
   const save = () => J.G.store();
-  const isOpen = a => !a.needs || prog().cleared[a.needs];
+  const isOpen = a => !a.needs || !!prog().cleared[a.needs];
   // an act with steps plays them in order: its next fight is the first not yet won (the boss once all are)
   const nextFight = a => (a.steps || [a.id]).find(f => !prog().cleared[f]) || a.id;
   const stepNo = a => a.steps ? a.steps.indexOf(nextFight(a)) + 1 : 0;
@@ -37,6 +40,13 @@
     if (G.endCard) { C.drop(G.endCard); G.endCard = null; }
     G.screen = 'journey'; G.st = null; U.info = null; U.setContext(null);
     U.show.top = 0; U.show.turn = 0; U.show.cards = 0;
+    // training while away (optional): the party trained while the game was closed
+    const tr = P.trainAway(prog(), Date.now());
+    if (tr) {
+      save();
+      const lv = Object.entries(tr.levels).map(([id, [a, b]]) => B.PARTY[id].name + ' reached Lv ' + b + '!');
+      notice({ title: 'While you were away', sub: 'Trained ' + (tr.min >= 60 ? Math.floor(tr.min / 60) + ' h ' : '') + (tr.min % 60) + ' min  ·  +' + tr.xp + ' XP each', lines: lv.length ? lv.slice(0, 2) : ['The party kept training.'], color: '#ffd27a' });
+    } else save();
     build();
     E.tween(U.show, { menu: 1 }, 300, 'out');
   };
@@ -48,12 +58,55 @@
       const pts = P.members(p).reduce((n, id) => n + p.heroes[id].points, 0);
       items = ACTS.map(a => ({ label: 'Act ' + a.num + ' · ' + a.short, act: a.id, ok: isOpen(a) && a.ready,
         cost: !isOpen(a) ? 'Sealed' : !a.ready ? 'Soon' : p.cleared[a.id] ? 'Cleared' : a.steps ? 'Fight ' + stepNo(a) + '/' + a.steps.length : 'Fight', costCol: p.cleared[a.id] ? '#8fe6ff' : isOpen(a) && a.ready ? '#ff5f97' : '#6f6680' }));
+      const dOpen = P.depthOpen(p);
+      items.push({ label: 'Moonwell Depths', go: 'depths', ok: dOpen, cost: dOpen ? 'Floor ' + p.depth.floor : 'Sealed', costCol: dOpen ? '#8fffe8' : '#6f6680' });
       items.push({ label: 'Party', go: 'party', cost: pts ? pts + ' point' + (pts > 1 ? 's' : '') : '', costCol: '#ffd27a' });
+      items.push({ label: 'Gear', go: 'gear', cost: p.bag.length + ' / ' + P.BAG_MAX, costCol: '#d9cfe2' });
       items.push({ label: 'The Merchant', go: 'shop', cost: p.gold + ' g', costCol: '#ffd27a' });
+      if (P.newMoonOpen(p) || p.moons) items.push({ label: 'New Moon', go: 'newmoon', cost: P.sigilsFor(p) ? '+' + P.sigilsFor(p) + ' Sigils' : '', costCol: '#e6d2ff' });
       items.push({ label: 'Title', go: 'title' });
     } else if (J.view === 'party') {
       items = P.members(p).map(id => ({ label: B.PARTY[id].name + '  ·  Lv ' + p.heroes[id].lv, hero: id, cost: p.heroes[id].points ? p.heroes[id].points + ' pt' : '', costCol: '#ffd27a' }));
+      items.push({ label: 'Train while away', train: true, cost: p.train.on ? 'On' : 'Off', costCol: p.train.on ? '#8fe6ff' : '#6f6680' });
       items.push({ label: 'Back', back: true });
+    } else if (J.view === 'depths') {
+      items = [{ label: 'Descend · Floor ' + p.depth.floor, fight: 'depths', cost: 'Fight', costCol: '#ff5f97' }];
+      if (p.depth.best) items.push({ label: 'Farm · Floor ' + p.depth.best, fight: 'depths_farm', cost: '½ Echoes', costCol: '#8fffe8' });
+      for (const k of Object.keys(P.ECHO_STATS)) {
+        const c = P.echoCost(p, k);
+        items.push({ label: 'Echo of ' + P.ECHO_STATS[k] + '  ·  ' + (p.echo[k] || 0), echo: k, ok: p.echoes >= c, cost: c + ' Echoes', costCol: p.echoes >= c ? '#8fffe8' : '#6f6680' });
+      }
+      items.push({ label: 'Back', back: true });
+    } else if (J.view === 'gear') {
+      items = P.members(p).map(id => ({ label: B.PARTY[id].name, hero: id, cost: P.SLOTS.filter(sl => p.heroes[id].gear[sl] != null).length + ' / 4 worn', costCol: '#d9cfe2' }));
+      for (const r of ['common', 'rare']) {
+        const n = p.bag.filter(it => P.RARITIES.indexOf(it.rarity) <= P.RARITIES.indexOf(r) && !P.owner(p, it.uid)).length;
+        items.push({ label: 'Sell spare ' + (r === 'common' ? 'Common' : 'Common & Rare'), sell: r, ok: n > 0, cost: n + ' piece' + (n === 1 ? '' : 's'), costCol: n ? '#ffd27a' : '#6f6680' });
+      }
+      items.push({ label: 'Back', back: true });
+    } else if (J.view === 'kit') {
+      items = P.SLOTS.map(sl => { const it = P.byUid(p, p.heroes[J.hero].gear[sl]);
+        return { label: P.SLOT_NAME[sl] + ' · ' + (it ? P.itemName(it) : 'empty'), slot: sl, cost: it ? P.RARITY[it.rarity].name : '', costCol: it ? P.RARITY[it.rarity].color : '#6f6680' }; });
+      items.push({ label: 'Back', back: true });
+    } else if (J.view === 'slot') {
+      const cur = P.byUid(p, p.heroes[J.hero].gear[J.slot]);
+      items = [];
+      if (cur) {
+        const c = P.upgradeCost(cur);
+        items.push({ label: 'Upgrade ' + P.itemName(cur), up: cur.uid, ok: !!c && p.gold >= c, cost: c ? c + ' g' : 'Max', costCol: c && p.gold >= c ? '#ffd27a' : '#6f6680' });
+        items.push({ label: 'Take it off', off: true });
+      }
+      const pool = p.bag.filter(it => P.fits(it, J.slot) && it.uid !== (cur && cur.uid)).sort((a, b) => P.power(b) - P.power(a));
+      for (const it of pool) {
+        const o = P.owner(p, it.uid);
+        items.push({ label: P.itemName(it) + (o ? '  (' + B.PARTY[o.id].name + ')' : ''), wear: it.uid, cost: P.RARITY[it.rarity].name + ' ' + it.ilvl, costCol: P.RARITY[it.rarity].color });
+      }
+      if (!pool.length && !cur) items.push({ label: 'Nothing for this slot yet', ok: false });
+      items.push({ label: 'Back', back: true });
+    } else if (J.view === 'newmoon') {
+      const n = P.sigilsFor(p);
+      items = [{ label: J.sure ? 'Yes: begin the New Moon' : 'Begin the New Moon', moon: true, ok: n > 0, cost: n ? '+' + n + ' Sigils' : 'Finish the story', costCol: n ? '#e6d2ff' : '#6f6680' },
+        { label: 'Back', back: true }];
     } else if (J.view === 'tree') {
       items = [];
       for (const br of P.TREES[J.hero]) br.nodes.forEach((n, i) => {
@@ -72,8 +125,11 @@
 
   function back() {
     E.audio.play('ui_back', { vol: 0.5 });
+    J.sure = false;
     if (J.view === 'tree') { J.view = 'party'; J.hero = null; }
-    else if (J.view === 'party' || J.view === 'shop') J.view = 'map';
+    else if (J.view === 'slot') { J.view = 'kit'; J.slot = null; }
+    else if (J.view === 'kit') { J.view = 'gear'; J.hero = null; }
+    else if (J.view === 'party' || J.view === 'shop' || J.view === 'depths' || J.view === 'gear' || J.view === 'newmoon') J.view = 'map';
     else { E.tween(U.show, { menu: 0 }, 200); return J.G.toTitle(); }
     build();
   }
@@ -90,11 +146,50 @@
         J.G.screen = 'battle-wait'; J.G.startBattle(nextFight(ACTS.find(a => a.id === it.act)));
         return;
       }
+      if (it.ok === false) { E.audio.play('ui_back', { vol: 0.5 }); return; }
       E.audio.play('ui_ok', { vol: 0.6 });
       if (it.go === 'title') { E.tween(U.show, { menu: 0 }, 200); return J.G.toTitle(); }
       J.view = it.go; build(); return;
     }
-    if (J.view === 'party') { E.audio.play('ui_ok', { vol: 0.6 }); J.view = 'tree'; J.hero = it.hero; build(); return; }
+    if (J.view === 'party') {
+      if (it.train) { p.train.on = !p.train.on; p.train.at = Date.now(); save(); E.audio.play('ui_ok', { vol: 0.6 }); build(); return; }
+      E.audio.play('ui_ok', { vol: 0.6 }); J.view = 'tree'; J.hero = it.hero; build(); return;
+    }
+    if (J.view === 'depths') {
+      if (it.fight) {
+        E.audio.play('ui_ok', { vol: 0.6 }); E.tween(U.show, { menu: 0 }, 200);
+        J.G.screen = 'battle-wait'; J.G.startBattle(it.fight); return;
+      }
+      if (P.buyEcho(p, it.echo)) { E.audio.play('heal', { vol: 0.6 }); E.audio.play('ting', { vol: 0.5 }); J.flash = { echo: it.echo, t: E.realT }; save(); }
+      else E.audio.play('ui_back', { vol: 0.5 });
+      build(); return;
+    }
+    if (J.view === 'gear') {
+      if (it.sell) {
+        if (it.ok === false) { E.audio.play('ui_back', { vol: 0.5 }); return; }
+        const r = P.salvageAll(p, it.sell); save(); E.audio.play('ting', { vol: 0.7 });
+        J.flash = { sold: r.gold, t: E.realT }; build(); return;
+      }
+      E.audio.play('ui_ok', { vol: 0.6 }); J.view = 'kit'; J.hero = it.hero; build(); return;
+    }
+    if (J.view === 'kit') { E.audio.play('ui_ok', { vol: 0.6 }); J.view = 'slot'; J.slot = it.slot; J.sel['slot' + J.hero] = 0; build(); return; }
+    if (J.view === 'slot') {
+      if (it.ok === false && !it.wear) { E.audio.play('ui_back', { vol: 0.5 }); return; }
+      if (it.up) { if (P.upgrade(p, it.up)) { E.audio.play('ting', { vol: 0.7 }); E.audio.play('heal', { vol: 0.5 }); J.flash = { up: it.up, t: E.realT }; save(); } else E.audio.play('ui_back', { vol: 0.5 }); build(); return; }
+      if (it.off) { P.equip(p, J.hero, J.slot, null); save(); E.audio.play('ui_ok', { vol: 0.6 }); build(); return; }
+      if (it.wear) { P.equip(p, J.hero, J.slot, it.wear); save(); E.audio.play('clang', { vol: 0.5 }); E.audio.play('ui_ok', { vol: 0.6 }); J.view = 'kit'; J.slot = null; build(); return; }
+    }
+    if (J.view === 'newmoon') {
+      if (it.ok === false) { E.audio.play('ui_back', { vol: 0.5 }); return; }
+      if (!J.sure) { J.sure = true; E.audio.play('ui_move', { vol: 0.6 }); build(); return; }
+      J.sure = false;
+      const n = P.newMoon(p);
+      // the world forgets: the Merchant's choice and the ending go with the story
+      J.G.save.skybreakerOwner = null; J.G.save.ending = null; J.G.save.seen = {};
+      save(); E.audio.play('bell'); S_FLASH();
+      notice({ title: 'The New Moon', sub: '+' + n + ' Moon Sigils  ·  ' + p.sigils + ' in all', lines: ['The story begins again.', 'Gear, Echoes and Sigils stay with you.'], color: '#e6d2ff' });
+      J.view = 'map'; build(); return;
+    }
     if (J.view === 'tree') {
       if (P.learn(p, J.hero, it.node)) { E.audio.play('heal', { vol: 0.6 }); E.audio.play('ting', { vol: 0.5 }); J.flash = { node: it.node, t: E.realT }; save(); }
       else E.audio.play('ui_back', { vol: 0.5 });
@@ -181,7 +276,13 @@
       const k = h.xp / P.xpToNext(h.lv), bw = cw - tx - 18;
       ctx.fillStyle = 'rgba(10,6,20,0.85)'; ctx.fillRect(x + tx, y + 104, bw, 8);
       ctx.fillStyle = '#c32f63'; ctx.fillRect(x + tx, y + 104, bw * k, 8);
-      if (h.points) txt(ctx, h.points + ' pt', x + cw - 22, y + 80, 22, COL.gold, { align: 'right', weight: 700 });
+      // unspent skill points: a gold badge on the portrait's corner
+      if (h.points) {
+        const bx = x + 18, by = y + 20 + (110 - ps) / 2 + 6, s = String(h.points), r = s.length > 1 ? 17 : 14;
+        ctx.save(); ctx.fillStyle = '#ffd27a'; ctx.strokeStyle = '#2a1830'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+        txt(ctx, s, bx, by + 1, s.length > 1 ? 18 : 20, '#2a1830', { align: 'center', weight: 800, shadow: false });
+      }
     });
   }
 
@@ -229,6 +330,144 @@
     txt(ctx, 'Items you use are spent when you win. Lose, and you keep them.', x0 + 4, 540, 24, COL.dim);
   }
 
+  // ---- gear, the Depths, the New Moon --------------------------------------------------------
+  const STAT_NAME = { atk: 'Attack', mag: 'Magic', def: 'Defence', hp: 'Health', sp: 'Max SP', spd: 'Speed', brk: 'Break' };
+  const fmtStat = (k, v) => k === 'brk' ? '+' + Math.round(v * 100) + '%' : k === 'spd' ? '+' + v.toFixed(2) : '+' + v;
+  // one piece: its name in its rarity's colour, level, set, stats (and the difference to another)
+  function itemCard(ctx, it, x, y, w, other, label) {
+    frame(ctx, x, y, w, 250);
+    const R = P.RARITY[it.rarity], G0 = P.GEAR[it.base], st = P.itemStats(it), os = other ? P.itemStats(other) : null;
+    if (label) txt(ctx, label, x + 30, y + 38, 20, COL.dim, { weight: 700 });
+    txt(ctx, P.itemName(it), x + 30, y + (label ? 76 : 50), 34, R.color, { weight: 700 });
+    txt(ctx, R.name + '  ·  item level ' + it.ilvl + '  ·  ' + P.SETS[G0.set].name, x + 30, y + (label ? 110 : 86), 22, '#d9cfe2');
+    let yy = y + (label ? 150 : 130);
+    for (const [k, v] of Object.entries(st)) {
+      txt(ctx, STAT_NAME[k], x + 30, yy, 26, COL.text, { weight: 600 });
+      txt(ctx, fmtStat(k, v), x + 250, yy, 26, COL.gold, { weight: 700 });
+      if (os) {
+        const d = v - (os[k] || 0);
+        if (Math.abs(d) > 1e-6) txt(ctx, (d > 0 ? '▲ ' : '▼ ') + (k === 'brk' ? Math.round(Math.abs(d) * 100) + '%' : k === 'spd' ? Math.abs(d).toFixed(2) : Math.abs(d)), x + 400, yy, 24, d > 0 ? '#8fffc8' : '#ff7fa6', { weight: 700 });
+      }
+      yy += 34;
+    }
+    if (os) for (const k of Object.keys(os)) if (!(k in st)) { txt(ctx, STAT_NAME[k], x + 30, yy, 26, COL.dim); txt(ctx, '▼ ' + fmtStat(k, os[k]).slice(1), x + 400, yy, 24, '#ff7fa6', { weight: 700 }); yy += 34; }
+  }
+  function statsStrip(ctx, id, x0, y, w) {
+    const p = prog(), st = P.heroStats(p, id);
+    frame(ctx, x0, y, w, 120);
+    const por = E.img['por_' + id + '_card']; if (por) ctx.drawImage(por, x0 + 16, y + 5, 110, 110);
+    const stats = [['HP', st.hp], ['SP', st.maxSp], ['ATK', st.atk], ['MAG', st.mag], ['DEF', st.def], ['SPD', st.spd], ['BRK', Math.round(st.brkMul * 100) + '%']];
+    const sw = (w - 160) / stats.length;
+    stats.forEach(([k, v], i) => { txt(ctx, k, x0 + 146 + i * sw, y + 40, 20, COL.dim, { weight: 600 }); txt(ctx, String(v), x0 + 146 + i * sw, y + 80, 28, COL.text, { weight: 600 }); });
+  }
+  function setLines(ctx, id, x, y) {
+    const g = P.gearStats(prog(), id);
+    const on = Object.entries(g.sets).filter(([, n]) => n >= 2);
+    if (!on.length) { txt(ctx, 'No set bonus yet: wear two pieces of one set.', x, y, 22, COL.dim); return; }
+    on.forEach(([st, n], i) => {
+      const S = P.SETS[st];
+      txt(ctx, S.name + ' (' + n + ')', x, y + i * 64, 26, COL.gold, { weight: 700 });
+      txt(ctx, S.desc.filter((_, k) => (k === 0 && n >= 2) || (k === 1 && n >= 4)).join('   ·   '), x, y + 30 + i * 64, 22, '#d9cfe2');
+    });
+  }
+  function drawGear(ctx) {
+    const p = prog(), { x0, x1 } = leftArea(), w = Math.min(900, x1 - x0);
+    title(ctx, 'GEAR', p.bag.length + ' / ' + P.BAG_MAX + ' pieces   ·   Gold ' + p.gold);
+    const ids = P.members(p);
+    ids.forEach((id, i) => {
+      const y = 196 + i * 150;
+      frame(ctx, x0, y, w, 138, U.menu.items[U.menu.sel] && U.menu.items[U.menu.sel].hero === id);
+      const por = E.img['por_' + id + '_card']; if (por) ctx.drawImage(por, x0 + 16, y + 14, 110, 110);
+      txt(ctx, B.PARTY[id].name, x0 + 146, y + 40, 30, COL.text, { weight: 600 });
+      P.SLOTS.forEach((sl, k) => {
+        const it = P.byUid(p, p.heroes[id].gear[sl]), cx = x0 + 146 + (k % 2) * ((w - 170) / 2), cy = y + 78 + Math.floor(k / 2) * 34;
+        txt(ctx, it ? P.itemName(it) : P.SLOT_NAME[sl] + ': —', cx, cy, 22, it ? P.RARITY[it.rarity].color : COL.dim, { weight: it ? 600 : 400 });
+      });
+    });
+    const lit = J.flash && J.flash.sold != null ? Math.max(0, 1 - (E.realT - J.flash.t) / 1400) : 0;
+    if (lit) { ctx.save(); ctx.globalAlpha = lit; txt(ctx, 'Sold for ' + J.flash.sold + ' gold', x0 + 10, 196 + ids.length * 150 + 30, 30, COL.gold, { weight: 700 }); ctx.restore(); }
+    else txt(ctx, 'Every fight drops gear; bosses and every fifth floor drop two.', x0 + 10, 196 + ids.length * 150 + 30, 22, COL.dim);
+  }
+  function drawKit(ctx) {
+    const p = prog(), id = J.hero, { x0, x1 } = leftArea(), w = Math.min(900, x1 - x0);
+    title(ctx, B.PARTY[id].name.toUpperCase(), 'Weapon, armour and two charms');
+    statsStrip(ctx, id, x0, 196, w);
+    const sel = U.menu.items[U.menu.sel], it = sel && sel.slot && P.byUid(p, p.heroes[id].gear[sel.slot]);
+    if (it) itemCard(ctx, it, x0, 336, w, null, P.SLOT_NAME[sel.slot].toUpperCase());
+    else { frame(ctx, x0, 336, w, 250); txt(ctx, sel && sel.slot ? 'Nothing worn here.' : '', x0 + 30, 420, 28, COL.dim); }
+    frame(ctx, x0, 606, w, 160); txt(ctx, 'SETS', x0 + 30, 646, 22, COL.dim, { weight: 700 }); setLines(ctx, id, x0 + 30, 686);
+  }
+  function drawSlot(ctx) {
+    const p = prog(), id = J.hero, { x0, x1 } = leftArea(), w = Math.min(900, x1 - x0);
+    const cur = P.byUid(p, p.heroes[id].gear[J.slot]), sel = U.menu.items[U.menu.sel];
+    title(ctx, P.SLOT_NAME[J.slot].toUpperCase(), B.PARTY[id].name + '   ·   Gold ' + p.gold);
+    const pick = sel && (sel.wear ? P.byUid(p, sel.wear) : sel.up ? cur : null);
+    if (pick) itemCard(ctx, pick, x0, 196, w, sel.wear ? cur : null, sel.wear ? 'COMPARED WITH WHAT IS WORN' : 'WORN');
+    else if (cur) itemCard(ctx, cur, x0, 196, w, null, 'WORN');
+    if (sel && sel.up && cur) {
+      const c = P.upgradeCost(cur);
+      const lit = J.flash && J.flash.up === cur.uid ? Math.max(0, 1 - (E.realT - J.flash.t) / 800) : 0;
+      txt(ctx, c ? 'Each upgrade adds 10% to every stat (up to +' + P.MAX_UP + ').' : 'Fully upgraded.', x0 + 10, 490, 24, '#d9cfe2');
+      if (lit) txt(ctx, '+' + cur.up, x0 + w - 60, 250 - 30 * (1 - lit), 44, COL.gold, { weight: 700, align: 'right' });
+    }
+    if (sel && sel.wear) { const it = P.byUid(p, sel.wear); txt(ctx, 'Sells for ' + P.salvageValue(it) + ' gold if left spare.', x0 + 10, 490, 22, COL.dim); }
+  }
+  function drawDepths(ctx) {
+    const p = prog(), { x0, x1 } = leftArea(), w = Math.min(900, x1 - x0);
+    title(ctx, 'MOONWELL DEPTHS', 'Echoes ' + p.echoes + '   ·   Deepest floor ' + p.depth.best);
+    const sel = U.menu.items[U.menu.sel];
+    const fl = sel && sel.fight === 'depths_farm' ? Math.max(1, p.depth.best) : p.depth.floor;
+    const F = P.depthFight(p, fl), rw = P.depthReward(fl), k = 1 + P.SIGIL.gain * p.sigils;
+    frame(ctx, x0, 196, w, 250, sel && !!sel.fight);
+    txt(ctx, 'FLOOR ' + fl, x0 + 30, 240, 30, COL.text, { weight: 700, font: 'Cinzel' });
+    const names = F.foes.map(kd => B.FOES[kd].name);
+    txt(ctx, names.join('  ·  '), x0 + 30, 284, 24, '#d9cfe2');
+    txt(ctx, 'Foes at ' + Math.round(F.foeScale.hp * 100) + '% health and ' + Math.round(F.foeScale.atk * 100) + '% attack', x0 + 30, 322, 22, COL.dim);
+    txt(ctx, 'Win: +' + Math.round(rw.xp * k) + ' XP  ·  +' + Math.round(rw.gold * k) + ' gold  ·  +' + Math.round((sel && sel.fight === 'depths_farm' ? Math.ceil(rw.echoes / 2) : rw.echoes) * k) + ' Echoes', x0 + 30, 366, 24, COL.gold, { weight: 600 });
+    txt(ctx, (fl % 5 === 0 ? 'A fifth floor: two pieces of gear.' : 'One piece of gear.') + '  Losing costs nothing.', x0 + 30, 404, 22, '#d9cfe2');
+    // the Echoes bought so far (permanent, for the whole party, no cap)
+    frame(ctx, x0, 466, w, 210);
+    txt(ctx, 'ECHOES  ·  permanent, for the whole party, no cap', x0 + 30, 508, 22, COL.dim, { weight: 700 });
+    Object.keys(P.ECHO_STATS).forEach((kk, i) => {
+      const x = x0 + 30 + (i % 2) * (w / 2), y = 560 + Math.floor(i / 2) * 60;
+      const lit = J.flash && J.flash.echo === kk ? Math.max(0, 1 - (E.realT - J.flash.t) / 700) : 0;
+      diamond(ctx, x + 14, y - 8, 12 + lit * 8, (p.echo[kk] || 0) ? '#8fffe8' : '#1c1730', '#d8fff6');
+      txt(ctx, P.ECHO_STATS[kk] + ' +' + (p.echo[kk] || 0) + '%', x + 44, y, 28, COL.text, { weight: 600 });
+    });
+    if (p.sigils) txt(ctx, 'Moon Sigils: ' + p.sigils + '  (+' + Math.round(p.sigils * P.SIGIL.stat * 100) + '% to every stat)', x0 + 10, 710, 22, '#e6d2ff');
+  }
+  function drawNewMoon(ctx) {
+    const p = prog(), { x0, x1 } = leftArea(), w = Math.min(900, x1 - x0), n = P.sigilsFor(p), open = P.newMoonOpen(p);
+    title(ctx, 'THE NEW MOON', 'Moon Sigils ' + p.sigils + '   ·   New Moons ' + p.moons);
+    frame(ctx, x0, 196, w, 470, true);
+    const L = [
+      ['The story starts over from the Courtyard.', COL.text],
+      ['Kept: gear, Echoes and Moon Sigils.', '#8fffe8'],
+      ['Lost: levels, skill points, gold, items, the acts', '#ff9fbf'],
+      ['cleared and the Depths’ floors.', '#ff9fbf'],
+      ['', ''],
+      ['Each Sigil: +' + Math.round(P.SIGIL.stat * 100) + '% to every stat, +' + Math.round(P.SIGIL.gain * 100) + '% experience and gold.', COL.gold],
+      [open ? 'This New Moon pays ' + n + ' Sigils (3, +1 for every five' : 'Finish the story to begin a New Moon.', '#e6d2ff'], [open ? 'floors of the Depths, +1 for every 15 levels).' : '', '#e6d2ff'],
+    ];
+    L.forEach(([t, c], i) => { if (t) txt(ctx, t, x0 + 30, 250 + i * 48, 26, c, { weight: 600 }); });
+    if (J.sure) txt(ctx, 'Press again to begin. This cannot be undone.', x0 + 10, 706, 26, '#ff5f97', { weight: 700 });
+  }
+
+  function drawNotice(ctx) {
+    const n = J.notice; if (!n) return;
+    const age = E.realT - n.t; if (age > 7000) { J.notice = null; return; }
+    const k = Math.min(1, age / 250, (7000 - age) / 500), L = U.menuLayout(), h = 70 + 60 + n.lines.length * 32;
+    const above = L.y - 96 >= h, w = above ? L.w : Math.min(900, leftArea().x1 - leftArea().x0);
+    const x = above ? L.x : leftArea().x0, y = above ? L.y - 16 - h : 194;
+    ctx.save(); ctx.globalAlpha = k; ctx.translate(0, (1 - k) * -20);
+    frame(ctx, x, y, w, h, false);
+    ctx.fillStyle = n.color; ctx.fillRect(x + 22, y + 24, 5, h - 48);
+    txt(ctx, n.title, x + 44, y + 50, 32, COL.text, { weight: 700 });
+    txt(ctx, n.sub, x + 44, y + 88, 22, '#d9cfe2');
+    n.lines.forEach((l, i) => txt(ctx, l, x + 44, y + 126 + i * 32, 24, n.color, { weight: 600 }));
+    ctx.restore();
+  }
+
   J.draw = function (ctx) {
     ctx.save();
     ctx.translate(0, 0);
@@ -239,6 +478,12 @@
     else if (J.view === 'party') { const { x0, x1 } = leftArea(); title(ctx, 'THE PARTY', 'Spend skill points on each hero’s tree'); drawParty(ctx, x0, 210, Math.min(900, x1 - x0)); }
     else if (J.view === 'tree') drawTreeView(ctx);
     else if (J.view === 'shop') drawShop(ctx);
+    else if (J.view === 'gear') drawGear(ctx);
+    else if (J.view === 'kit') drawKit(ctx);
+    else if (J.view === 'slot') drawSlot(ctx);
+    else if (J.view === 'depths') drawDepths(ctx);
+    else if (J.view === 'newmoon') drawNewMoon(ctx);
+    drawNotice(ctx);
     ctx.restore();
   };
 })(window);

@@ -383,6 +383,7 @@
     if (S.stage === 'ruins') return drawRuinsBack(ctx);
     if (S.stage === 'throne') return drawThroneBack(ctx);
     if (S.stage === 'moon') return drawMoonBack(ctx);
+    if (S.stage === 'depths') return drawRuinsBack(ctx);
     if (S.stage === 'archive') return drawArchiveBack(ctx, dt);
     // moon breathing glow
     const mx = 1040, my = 64;
@@ -420,7 +421,7 @@
     for (const m of S.motes) {
       const y = (m.y - E.t / 1000 * 8 * m.s) % H; const x = m.x + Math.sin(E.t / 1500 + m.p) * 14;
       const k = 0.35 + 0.35 * Math.sin(E.t / 600 + m.p * 3);
-      ctx.fillStyle = S.stage === 'ruins' ? `rgba(140,255,230,${k * 0.5})` : S.stage === 'archive' ? `rgba(255,210,140,${k * 0.45})` : S.stage === 'throne' ? `rgba(255,150,180,${k * 0.45})` : S.stage === 'moon' ? `rgba(225,225,250,${k * 0.45})` : `rgba(150,200,255,${k * 0.6})`;
+      ctx.fillStyle = S.stage === 'ruins' ? `rgba(140,255,230,${k * 0.5})` : S.stage === 'archive' ? `rgba(255,210,140,${k * 0.45})` : S.stage === 'throne' ? `rgba(255,150,180,${k * 0.45})` : S.stage === 'moon' ? `rgba(225,225,250,${k * 0.45})` : S.stage === 'depths' ? `rgba(150,255,235,${k * 0.4})` : `rgba(150,200,255,${k * 0.6})`;
       ctx.fillRect(Math.round(x), Math.round(y < 0 ? y + H : y), 3, 3);
     }
     ctx.restore();
@@ -481,7 +482,7 @@
     ctx.save();
     ctx.fillStyle = '#0b0a16'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
     if (S.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
-    const PLATES = { courtyard: 'bg', ruins: 'bg_ruins', archive: 'bg_archive', throne: 'bg_throne', moon: 'bg_moon' }, pk = PLATES[S.stage] || 'bg';
+    const PLATES = { courtyard: 'bg', ruins: 'bg_ruins', archive: 'bg_archive', throne: 'bg_throne', moon: 'bg_moon', depths: 'bg_depths' }, pk = PLATES[S.stage] || 'bg';
     const plate = E.img[pk + '_wide'], plateN = E.img[pk];
     // camera (clamped to the plate)
     // S.baseZoom brings the camera closer on phones (the large interface); S.baseDy lowers it
