@@ -1,4 +1,11 @@
-# Skybreaker — the full game (PROPOSAL, not approved)
+# Skybreaker — the full game (Approved 2026-12-13 (see the note above))
+
+> **Approved by the author, 2026-12-13.** Three answers: the forge sample is the art style for the
+> roster ("Yes, build in this style"); everything in this document is approved ("Approve all");
+> and the old cast is redrawn too ("Redraw everyone": Ronan, Lys, Baird, Selene and every built boss
+> and enemy are redrawn in the forge, one style, with real frame animation).
+> What stays a proposal until the author says otherwise: skill and move names, numbers, and every
+> line of dialogue (dialogue is drafted for approval before it goes in).
 
 Asked for by the author on 2026-12-13: 40+ units, 30 bosses, multistage missions, enemies,
 cutscenes, levelling systems, several regions and maps, with characters drawn from scratch.

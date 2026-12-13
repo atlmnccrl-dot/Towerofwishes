@@ -91,8 +91,36 @@
     U.boss.name = 'Ancient Guardian Ω'; U.boss.wields = null; U.boss.sub = 'The Drowned Ruins';
   }
 
+  // ---- the party, drawn from the forge's sheets (assets/units) -------------------------------
+  // which sheet draws a hero: Ronan carries Skybreaker if he bought it
+  G.unitOf = function (id) {
+    if (id === 'ronan' && G.st && G.st.skybreakerOwner === 'player' && E.units.ronan_sky) return 'ronan_sky';
+    return E.units[id] ? id : null;
+  };
+  // where the heroes stand (logical field: the party on the left, facing right). The courtyard keeps
+  // the first picture's places; every other field uses one formation, two in front and two behind
+  const PARTY_SLOTS = {
+    courtyard: { ronan: [717, 671], baird: [436, 572], lys: [250, 497], free: [[560, 610], [330, 690], [150, 600]] },
+    field: { free: [[650, 706], [492, 614], [334, 706], [180, 616], [40, 700]] },
+  };
+  const PARTY_TRAIL = { ronan: '#c32f63', lys: '#59d4ff', baird: '#ffd27a', selene: '#a98cff' };
+  // adds every hero that has a sheet; returns the ids it could not draw (the old puppets draw those)
+  function addUnitParty(layout, skip) {
+    const L = PARTY_SLOTS[layout] || PARTY_SLOTS.field, free = L.free.slice(), left = [];
+    for (const id of G.st.party) {
+      if (skip && skip.includes(id)) continue;
+      const u = G.unitOf(id); if (!u) { left.push(id); continue; }
+      const home = L[id] || free.shift() || [200, 660];
+      S.addActor(id, { unit: u, home: home.slice(), mir: 1, trailColor: PARTY_TRAIL[id], baseSc: layout === 'courtyard' ? 1 : 0.88 });
+    }
+    return left;
+  }
   // the party seen from behind, as in the second reference (Acts II and III share the layout)
   function addBackParty() {
+    const left = addUnitParty('field', ['varric']);
+    if (!left.length) return;
+    const old = id => left.includes(id);
+    if (!old('ronan') && !old('lys') && !old('baird') && !old('selene')) return;
     S.addActor('ronan', { sheet: 'ronan_b_idle', rig: 'ronan_b', mir: -1, fps: 7, trailColor: '#c32f63' });
     S.addActor('lys', { sheet: 'lys_b_idle', rig: 'lys_b', mir: -1, fps: 6, trailColor: '#59d4ff' });
     S.addActor('baird', { sheet: 'baird_b_idle', rig: 'baird_b', mir: -1, fps: 5, trailColor: '#ffd27a' });
@@ -233,9 +261,11 @@
     S.stage = 'courtyard'; S.mirror = false;
     const owner = G.st.skybreakerOwner;
     S.addActor('varric', { sheet: 'varric_idle', weapon: owner === 'player' ? 'varric_weapon_iron' : 'varric_weapon', fps: 6, trailColor: '#ffc04a' });
-    S.addActor('ronan', { sheet: 'ronan_idle', weapon: owner === 'player' ? 'ronan_weapon_skybreaker' : 'ronan_weapon', fps: 7, trailColor: '#c32f63' });
-    S.addActor('baird', { sheet: 'baird_idle', fps: 5, trailColor: '#ffd27a' });
-    S.addActor('lys', { sheet: 'lys_idle', fps: 6, trailColor: '#59d4ff' });
+    if (addUnitParty('courtyard').length) {
+      S.addActor('ronan', { sheet: 'ronan_idle', weapon: owner === 'player' ? 'ronan_weapon_skybreaker' : 'ronan_weapon', fps: 7, trailColor: '#c32f63' });
+      S.addActor('baird', { sheet: 'baird_idle', fps: 5, trailColor: '#ffd27a' });
+      S.addActor('lys', { sheet: 'lys_idle', fps: 6, trailColor: '#59d4ff' });
+    }
     // Skybreaker lights the courtyard (as in the reference: the gold reflection on the stone)
     S.persistentLights = [() => {
       const v = S.actors.varric; if (!v || !v.weapon || v.weapon === 'varric_weapon_iron' || v.alpha < 0.5) return null;
@@ -249,7 +279,7 @@
       const tip = v.weaponTip(); const p2 = !!(G.st && G.st.phase === 2);
       return { x: tip.x, y: tip.y, r: 170, i: 0.75 + 0.12 * Math.sin(E.t / 260), c: p2 ? [255, 120, 180] : [255, 205, 110], floor: tip.y + 8 };
     }, () => {
-      const r = S.actors.ronan; if (!r || r.weapon !== 'ronan_weapon_skybreaker') return null;
+      const r = S.actors.ronan; if (!r || (r.unit ? r.unitName !== 'ronan_sky' : r.weapon !== 'ronan_weapon_skybreaker')) return null;
       const tip = r.weaponTip(); return { x: tip.x - 40, y: tip.y, r: 240, i: 0.45, c: [255, 196, 90], floor: r.y + 20 };
     }];
     // Lys keeps her targeting sigil raised on the staff (as in the reference)
@@ -257,6 +287,7 @@
     sig.follow = () => {
       const l = S.actors.lys, down = !l || l.hidden || (G.st && G.st.actors.lys.ko) || G.cine;
       sig.alpha += ((down ? 0 : 0.95) - sig.alpha) * Math.min(1, E.dt / 200);
+      if (l.unit) return l.weaponTip();
       return { x: l.x + l.ox + 43 * l.sc, y: l.y + l.oy - l.air - 207 * l.sc };
     };
     sig.alpha = 0;
@@ -836,6 +867,7 @@
     E.bindInput();
     const bar = document.getElementById('loadbar');
     try { await Promise.all(['500 24px "Pixelify Sans"', '500 24px "Chakra Petch"', '600 24px "Chakra Petch"', '900 64px "Playfair Display"', '700 30px Cinzel', 'italic 400 28px "Playfair Display"'].map(f => document.fonts.load(f))); } catch (e) {}
+    E.unitCore = ['ronan', 'ronan_sky', 'lys', 'baird', 'selene'];       // the first party's sheets load with the game
     await E.load(k => { if (bar) bar.style.width = Math.round(k * 100) + '%'; });
     document.getElementById('loading').style.display = 'none';
     S.init();

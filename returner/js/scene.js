@@ -28,16 +28,80 @@
       shadow: opt.shadow || 1, hurt: 0, hx: 0, hy: 0, stx: 0, sq: 0, mir: opt.mir || 1, baseSc: opt.baseSc || 1,
     });
     this.anim = E.anims[this.sheet];
+    // a frame-animated unit (assets/units): its sheet holds every pose, weapon included
+    if (opt.unit) {
+      this.unitName = opt.unit; this.unit = E.units[opt.unit]; this.rig = unitRig(this.unit, opt);
+      this.fps = opt.fps || this.unit.fps || 7; this.wPrev = 0; this.wVel = 0; this.smearT = -1e9; this.clip = null; this.down = 0; this.casting = 0; this.guarding = false;
+      if (opt.trailColor == null && this.unit.glow) this.trailColor = this.unit.glow;
+    }
   }
+  // a rig in the puppets' terms (screen pixels), so the choreography's questions (where is its top,
+  // its centre, how wide is its shadow, where does a hero stop in front of it) have answers
+  function unitRig(u, opt) {
+    const k = u.scale, b = u.body, w = b.w * k, h = b.top * k;
+    return Object.assign({ unit: true, foot: [w / 2 - b.cx * k, h], size: [w, h], home: opt.home || [0, 0], front: opt.front != null ? opt.front : (u.front != null ? u.front : 46), grip: null },
+      u.rigPoints ? unitPoints(u, w / 2 - b.cx * k, h) : null);
+  }
+  // named points of a unit (face, chest, lamps ...) in the puppet rig's coordinates
+  function unitPoints(u, fx, fy) {
+    const o = {}, k = u.scale;
+    for (const n in u.rigPoints) { const p = u.rigPoints[n]; o[n] = Array.isArray(p[0]) ? p.map(q => [fx + q[0] * k, fy + q[1] * k]) : [fx + p[0] * k, fy + p[1] * k]; }
+    return o;
+  }
+  // swap a unit's sheet (a second phase, another weapon) without moving it
+  Actor.prototype.setUnit = function (name) {
+    if (!E.units[name]) return;
+    const home = this.rig.home, front = this.rig.front;
+    this.unitName = name; this.unit = E.units[name]; this.rig = unitRig(this.unit, { home, front });
+  };
+  // play a clip of the unit's own (cast, block ...): hold > 0 keeps its last frame that long
+  Actor.prototype.play = function (name, opt) {
+    if (!this.unit || !this.unit.clips[name]) return;
+    this.clip = Object.assign({ name, t0: E.t, fps: 9, loop: false }, opt);
+  };
+  Actor.prototype.stopClip = function () { this.clip = null; };
+  function nearest(list, v) { let bi = 0, bd = 1e9; for (let i = 0; i < list.length; i++) { const d = Math.abs(list[i] - v); if (d < bd) { bd = d; bi = i; } } return bi; }
+  // which frame of a unit shows now: a clip that was asked for; fallen; hurt; the swing strip, driven
+  // by the weapon turn the choreography sets (wRot), with smear frames while it turns fast; casting;
+  // dashing; guarding; else the idle loop
+  Actor.prototype.unitFrame = function () {
+    const u = this.unit, c = u.clips;
+    if (this.clip) {
+      const cl = this.clip, fr = c[cl.name]; let i = Math.floor((E.t - cl.t0) / 1000 * cl.fps);
+      if (cl.loop) return fr[i % fr.length];
+      if (i < fr.length || cl.hold == null || E.t - cl.t0 < fr.length / cl.fps * 1000 + cl.hold) return fr[Math.min(fr.length - 1, i)];
+      this.clip = null;
+    }
+    if (this.down && c.down) return this.down >= 1 ? c.down[0] : (c.kneel || c.down)[0];
+    if (this.hurt > 0.35 && c.hurt) return c.hurt[0];
+    if (c.hold && u.holdRot) {
+      const w = this.wRot;
+      if (c.swing && E.t - this.smearT < 80) return w < -0.3 ? c.swing[0] : c.swing[c.swing.length - 1];
+      if (Math.abs(w) > 0.1) {
+        const i = nearest(u.holdRot, Math.max(-1.3, Math.min(0.9, w)));
+        // holdRot lists wind, half, guard, back, hit; the guard itself is the idle loop
+        if (u.holdRot[i] !== 0) return c.hold[i > 2 ? i - 1 : i];
+      }
+    }
+    if (this.casting && c.cast) { const i = Math.floor((E.t - this.casting) / 110); return c.cast[Math.min(c.cast.length - 1, i < c.cast.length ? i : c.cast.length - 2 + (Math.floor(i / 2) % 2))]; }
+    if (this.trail && this.stx > 0.05 && c.dash) return c.dash[0];
+    if (this.guarding && c.block) return c.block[0];
+    const idle = c.idle; return idle[Math.floor(E.t / 1000 * this.fps + this.phase) % idle.length];
+  };
   // homePos: a place of its own (several enemies of one kind share a rig but not a spot)
   Actor.prototype.home = function () { const h = this.homePos || this.rig.home; return { x: h[0], y: h[1] }; };
   Actor.prototype.frame = function () {
+    if (this.unit) return this.unitFrame();
     const a = this.anim; const n = a.frames;
     return Math.floor((E.t / 1000 * this.fps + this.phase)) % n;
   };
   Actor.prototype.top = function () { return this.y + this.oy - this.air - this.rig.foot[1] * this.sc; };
   Actor.prototype.center = function () { return { x: this.x + this.ox + (this.rig.size[0] / 2 - this.rig.foot[0]) * this.sc * this.sx * this.mir, y: this.y + this.oy - this.air - this.rig.size[1] * 0.5 * this.sc }; };
   Actor.prototype.weaponTip = function () {
+    if (this.unit) {
+      const fr = this.unit.frames[this.frame()], k = this.unit.scale * this.sc;
+      return { x: this.x + this.ox + fr[6] * k * this.sx * this.mir, y: this.y + this.oy - this.air + fr[7] * k };
+    }
     if (!this.weapon) return this.center();
     const r = this.rig, wr = r.weapon;
     const gx = (r.grip[0] - r.foot[0]) * this.sc * this.sx * this.mir, gy = (r.grip[1] - r.foot[1]) * this.sc;
@@ -48,6 +112,11 @@
 
   // draw the puppet into ctx with the current transform (foot at origin)
   Actor.prototype.drawPuppet = function (ctx, frame) {
+    if (this.unit) {
+      const img = E.img['unit_' + this.unitName], fr = this.unit.frames[frame], k = this.unit.scale; if (!img || !fr) return;
+      ctx.drawImage(img, fr[0], fr[1], fr[2], fr[3], fr[4] * k, fr[5] * k, fr[2] * k, fr[3] * k);
+      return;
+    }
     const a = this.anim, r = this.rig, img = E.img['ch_' + this.sheet];
     if (!img) return;
     const pad = a.pad;
@@ -90,19 +159,26 @@
 
   // tinted copy of the current frame via the offscreen buffer
   function tinted(actor, frame, color, alpha, ctx, reflect) {
-    const o = E.off, oc = E.octx, a = actor.anim;
-    const bw = 520, bh = 520;
-    if (o.width < bw) { o.width = bw; o.height = bh; oc.imageSmoothingEnabled = false; }
-    oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'source-over'; oc.clearRect(0, 0, o.width, o.height);
-    oc.translate(260, 400);
+    const o = E.off, oc = E.octx;
+    let bw = 520, bh = 520, ox = 260, oy = 400, rx = 0, ry = 0, rw = 520, rh = 520;
+    if (actor.unit) {
+      // a unit's frame can reach far (a glaive, a swing's trail): a larger buffer, but only the frame's
+      // own rectangle is cleared and filled
+      const fr = actor.unit.frames[frame], k = actor.unit.scale;
+      bw = 1100; bh = 760; ox = 520; oy = 640;
+      rx = Math.max(0, ox + fr[4] * k - 2); ry = Math.max(0, oy + fr[5] * k - 2); rw = Math.min(bw - rx, fr[2] * k + 4); rh = Math.min(bh - ry, fr[3] * k + 4);
+    }
+    if (o.width < bw || o.height < bh) { o.width = Math.max(o.width, bw); o.height = Math.max(o.height, bh); oc.imageSmoothingEnabled = false; }
+    oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'source-over'; oc.clearRect(rx, ry, rw, rh);
+    oc.translate(ox, oy);
     actor.drawPuppet(oc, frame);
     oc.setTransform(1, 0, 0, 1, 0, 0);
-    oc.globalCompositeOperation = 'source-atop'; oc.fillStyle = color; oc.fillRect(0, 0, o.width, o.height);
+    oc.globalCompositeOperation = 'source-atop'; oc.fillStyle = color; oc.fillRect(rx, ry, rw, rh);
     oc.globalCompositeOperation = 'source-over';
     ctx.save();
     actor.transform(ctx, reflect);
     ctx.globalAlpha = alpha;
-    ctx.drawImage(o, -260, -400);
+    ctx.drawImage(o, rx, ry, rw, rh, rx - ox, ry - oy, rw, rh);
     ctx.restore();
   }
 
@@ -145,6 +221,12 @@
   };
 
   Actor.prototype.update = function () {
+    if (this.unit) {
+      // how fast the weapon turns (radians a second): a quick rising turn is a swing, and shows its trail
+      const dt = Math.max(1, E.dt);
+      this.wVel = (this.wRot - this.wPrev) / dt * 1000; this.wPrev = this.wRot;
+      if (this.wVel > 4) this.smearT = E.t;
+    }
     if (this.depth !== false) this.sc = (this.baseSc || 1) * (1 + (this.y - this.home().y) * 0.0009);
     if (this.trail && E.t - this.lastGhost > 34) {
       this.lastGhost = E.t;

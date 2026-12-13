@@ -280,7 +280,16 @@
     const who = inf.owner;
     if (who) {
       const sheet = E.img['ch_' + who + '_idle'], a = E.anims[who + '_idle'], r = E.rigs[who];
-      if (sheet && a) {
+      const un = E.units[who], ui = E.img['unit_' + who];
+      if (un && ui) {
+        // a unit: its dash frame, small
+        const fr = un.frames[(un.clips.dash || un.clips.idle)[0]], sc = 0.42 * 2;
+        const slide = Math.sin(t / 500) * 6;
+        ctx.save(); ctx.translate(1228 + slide, 712); ctx.scale(sc / 2 * un.scale, sc / 2 * un.scale);
+        ctx.beginPath(); ctx.rect(-60, -160, 180, 170); ctx.clip();
+        ctx.drawImage(ui, fr[0], fr[1], fr[2], fr[3], fr[4], fr[5], fr[2], fr[3]);
+        ctx.restore();
+      } else if (sheet && a) {
         const sc = who === 'varric' ? 0.3 : who === 'selene' ? 0.62 : 0.42;
         const f = Math.floor(t / 140) % a.frames;
         const slide = Math.sin(t / 500) * 6;

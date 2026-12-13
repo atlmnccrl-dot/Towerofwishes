@@ -36,6 +36,31 @@
   }
   async function json(src) { const r = await fetch(src); return r.json(); }
 
+  // ---- units (frame-animated characters baked by tools/forge): one atlas, one manifest and one
+  // portrait strip each. Portraits of everyone load at the start (they are small); a unit's sheet
+  // loads when a fight needs it.
+  E.units = {}; E.unitIndex = [];
+  const unitJobs = {};
+  E.loadUnit = function (name) {
+    if (unitJobs[name]) return unitJobs[name];
+    return unitJobs[name] = (async () => {
+      try {
+        const [man, img] = await Promise.all([json('assets/units/' + name + '.json'), loadImage('assets/units/' + name + '.png')]);
+        E.units[name] = man; E.img['unit_' + name] = img;
+      } catch (e) { console.warn('missing unit', name); delete unitJobs[name]; }
+    })();
+  };
+  E.loadUnits = names => Promise.all(names.filter(Boolean).map(E.loadUnit));
+  // a portrait strip holds the card (110x110), the turn-order face (92x75) and the panel face (81x72)
+  E.loadPortraits = async function (name, as) {
+    try {
+      const img = await loadImage('assets/units/' + name + '_por.png');
+      const cut = (x, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, x, 0, w, h, 0, 0, w, h); return c; };
+      const k = as || name;
+      E.img['por_' + k + '_card'] = cut(0, 110, 110); E.img['por_' + k + '_turn'] = cut(110, 92, 75); E.img['por_' + k + '_panel'] = cut(202, 81, 72);
+    } catch (e) { console.warn('missing portrait', name); }
+  };
+
   E.load = async function (onProgress) {
     const list = [];
     const add = (key, src) => list.push([key, src]);
@@ -94,7 +119,7 @@
     const FRONT4 = { lantern_bearer: 50, moon_moth: 80, hollow_knight: 60, collector_mask: 30 };
     for (const k in FRONT4) if (rigs4[k]) { rigs4[k].front = FRONT4[k]; rigs4[k].home = [1176, 566]; }
     // Varric on the party's side (a guest): his own rig, a home among the heroes (logical, mirrored field)
-    if (rigs.varric) rigs.varric_guest = Object.assign({}, rigs.varric, { home: [W - 1150, 572] });
+    if (rigs.varric) rigs.varric_guest = Object.assign({}, rigs.varric, { home: [820, 596] });   // ahead of the party, nearest the enemy
     // Act V: the Unreturned stands on the pale sea where the Collector sat
     for (const k of ['unreturned', 'unreturned_p3']) if (rigs5[k]) { rigs5[k].home = [1190, 530]; rigs5[k].front = 130; }
     E.fxm = fxm; E.anims = Object.assign(anims, anims2, anims3, anims4, anims5); E.rigs = Object.assign(rigs, rigs2, rigs3, rigs4, rigs5);
@@ -104,6 +129,10 @@
       try { E.img[k] = await loadImage(src); } catch (e) { console.warn('missing asset', src); }
       done++; onProgress && onProgress(done / list.length);
     }));
+    // the units' index (who exists), everyone's portraits, and the party's own sheets
+    try { E.unitIndex = await json('assets/units/index.json'); } catch (e) { E.unitIndex = []; }
+    await Promise.all(E.unitIndex.map(n => E.loadPortraits(n)));
+    await E.loadUnits((E.unitCore || []).filter(n => E.unitIndex.includes(n)));
     await E.audio.load(onProgress);
   };
 

@@ -13,12 +13,25 @@ def ramp(*hs): return [hexc(h) for h in hs]
 class Cv:
     def __init__(s, W, H): s.W, s.H = W, H; s.parts = []; s.glows = []
     def mask(s, polys, circles=()):
-        im = Image.new('L', (s.W * SS, s.H * SS), 0); d = ImageDraw.Draw(im)
+        # rasterised 4x supersampled inside the shapes' own bounding box only (the result is the same
+        # as drawing on the whole canvas, and many times faster)
+        out = np.zeros((s.H, s.W), bool)
+        xs, ys = [], []
         for p in polys:
-            if len(p) >= 3: d.polygon([(x * SS, y * SS) for x, y in p], fill=255)
-        for (x, y, r) in circles: d.ellipse([(x - r) * SS, (y - r) * SS, (x + r) * SS, (y + r) * SS], fill=255)
-        a = np.asarray(im, dtype=np.float32).reshape(s.H, SS, s.W, SS).mean(axis=(1, 3)) / 255
-        return a >= 0.5
+            if len(p) >= 3: xs += [q[0] for q in p]; ys += [q[1] for q in p]
+        for (x, y, r) in circles: xs += [x - r, x + r]; ys += [y - r, y + r]
+        if not xs: return out
+        x0, y0 = max(0, int(math.floor(min(xs))) - 1), max(0, int(math.floor(min(ys))) - 1)
+        x1, y1 = min(s.W, int(math.ceil(max(xs))) + 2), min(s.H, int(math.ceil(max(ys))) + 2)
+        if x1 <= x0 or y1 <= y0: return out
+        w, h = x1 - x0, y1 - y0
+        im = Image.new('L', (w * SS, h * SS), 0); d = ImageDraw.Draw(im)
+        for p in polys:
+            if len(p) >= 3: d.polygon([((x - x0) * SS, (y - y0) * SS) for x, y in p], fill=255)
+        for (x, y, r) in circles: d.ellipse([(x - r - x0) * SS, (y - r - y0) * SS, (x + r - x0) * SS, (y + r - y0) * SS], fill=255)
+        a = np.asarray(im, dtype=np.float32).reshape(h, SS, w, SS).mean(axis=(1, 3)) / 255
+        out[y0:y1, x0:x1] = a >= 0.5
+        return out
     def frame(s, ox, gy, k): s.ox, s.gy, s.k = ox, gy, k
     def T(s, p): return (s.ox + s.k * p[0], s.gy + s.k * p[1])
     def um(s, polys=(), circles=()):
@@ -27,7 +40,7 @@ class Cv:
     def ulimb(s, p0, p1, r0, r1):
         q, c = limb(p0, p1, r0, r1); return s.um(q, c)
     def add(s, mask, rmp, **kw):
-        if mask.any(): s.parts.append(dict(mask=mask, ramp=rmp, **kw))
+        if mask.any(): s.parts.append(dict(mask=mask, ramp=rmp, ps=getattr(s, 'ps', 1.0), **kw))
         return mask
 
 def spline(pts, n=8, closed=True):
@@ -89,26 +102,31 @@ def vnoise(u, v, seed=0):
     fu = fu * fu * (3 - 2 * fu); fv = fv * fv * (3 - 2 * fv)
     return (h(iu, iv) * (1 - fu) + h(iu + 1, iv) * fu) * (1 - fv) + (h(iu, iv + 1) * (1 - fu) + h(iu + 1, iv + 1) * fu) * fv - 0.5
 
-def local(p, W, H):
+def local(p, xx, yy):
     """pixel coordinates in the part's own frame (origin, angle), so textures ride the part"""
-    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     f = p.get('frame')
     if not f: return xx, yy
     (ox, oy), a = f; c, s = math.cos(-a), math.sin(-a)
     return (xx - ox) * c - (yy - oy) * s, (xx - ox) * s + (yy - oy) * c
 
 def shade_part(p, W, H, L):
-    m = p['mask']; rmp = np.array(p['ramp'], np.float32); n = len(rmp)
-    rnd = p.get('round', 5.0)
-    d = ndi.distance_transform_edt(m)
+    """the part's colours, computed inside its bounding box: returns (slice_y, slice_x, colours)"""
+    M = p['mask']; rmp = np.array(p['ramp'], np.float32); n = len(rmp)
+    ys, xs = np.where(M); pad = 4
+    y0, y1, x0, x1 = max(0, ys.min() - pad), min(H, ys.max() + pad + 1), max(0, xs.min() - pad), min(W, xs.max() + pad + 1)
+    sy, sx = slice(y0, y1), slice(x0, x1); m = M[sy, sx]
+    ps = p.get('ps', 1.0)                           # pixel scale: >1 when the same part is drawn larger (portraits)
+    rnd = p.get('round', 5.0) * ps
+    d = ndi.distance_transform_edt(np.pad(m, 1))[1:-1, 1:-1]
     h = np.clip(d / rnd, 0, 1); h = (1 - (1 - h) ** 2) * rnd * p.get('bulge', 1.0)
-    h = ndi.gaussian_filter(h, p.get('soft', 0.8))
+    h = ndi.gaussian_filter(h, p.get('soft', 0.8) * ps)
     gy, gx = np.gradient(h)
     nz = 1.0 / np.sqrt(gx * gx + gy * gy + 1)
     lum = (-gx * L[0] - gy * L[1] + L[2]) * nz
     lum = 0.5 + (lum - L[2]) * p.get('contrast', 1.0) + p.get('bias', -0.08)
-    u, v = local(p, W, H)
-    yy, xx = np.mgrid[0:H, 0:W]
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    u, v = local(p, xx.astype(np.float32), yy.astype(np.float32))
+    u, v = u / ps, v / ps
     for (ang, freq, amp, ph) in p.get('folds', ()):
         lum = lum + amp * np.sin((u * math.cos(ang) + v * math.sin(ang)) * freq + ph + 0.6 * vnoise(u * 0.11, v * 0.11, 5))
     if p.get('grad'):                               # (angle, amount): a slow gradient across the part
@@ -123,10 +141,10 @@ def shade_part(p, W, H, L):
     idx = np.clip(np.floor(lum * n), 0, n - 1).astype(int)
     col = rmp[idx]
     if p.get('line', True):                         # the part's own dark edge
-        edge = m & ~ndi.binary_erosion(m)
+        edge = m & ~ndi.binary_erosion(np.pad(m, 2), iterations=max(1, int(round(ps * 0.8))))[2:-2, 2:-2]
         lc = np.array(p.get('linec', rmp[0] * 0.82), np.float32)
         col[edge] = lc
-    return col
+    return sy, sx, m, col
 
 def shift(m, dx, dy):
     o = np.zeros_like(m); H, W = m.shape
@@ -146,18 +164,20 @@ def render(cv, L=(0.42, -0.72, 0.55), rimdir=(-0.2, -0.98), rimc=(255, 160, 150)
         m = p['mask']
         if p.get('clip') is not None: m = m & p['clip']; p = dict(p, mask=m)
         if not m.any(): continue
-        col = shade_part(p, W, H, L)
+        sy, sx, mm, col = shade_part(p, W, H, L)
         if p.get('cast', p.get('line', True)) and not p.get('emissive'):
             # the part's shadow on what lies under it (the light comes from the upper right)
             cx, cy = p.get('castd', (-1, 2))
+            cx, cy = int(round(cx * p.get('ps', 1.0))), int(round(cy * p.get('ps', 1.0)))
             sh = (shift(m, cx, cy) | shift(m, cx, cy // 2)) & ~m & A & ~emis
             rgb[sh] = rgb[sh] * np.array([0.68, 0.64, 0.78], np.float32)
-        rgb[m] = col[m]; A |= m
+        rgb[sy, sx][mm] = col[mm]; A |= m
         if p.get('emissive'): emis |= m
         else: emis &= ~m
     # the outer line: dark, and warm where it faces the rim light (the top edges)
-    out = ndi.binary_dilation(A) & ~A
-    soft = ndi.gaussian_filter(A.astype(np.float32), 1.3); gy, gx = np.gradient(soft)
+    ps = getattr(cv, 'ps', 1.0); lw = max(1, int(round(ps * 0.8)))
+    out = ndi.binary_dilation(A, iterations=lw) & ~A
+    soft = ndi.gaussian_filter(A.astype(np.float32), 1.3 * ps); gy, gx = np.gradient(soft); gx, gy = gx * ps, gy * ps
     face = -(gx * rimdir[0] + gy * rimdir[1])
     lit = out & (face > rim_thr)
     # break the rim up a little, so it reads as light catching edges and not as a second outline

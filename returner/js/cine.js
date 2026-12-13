@@ -100,6 +100,8 @@
 
   // ---- technique cut-in -------------------------------------------------------------------
   const EYE_CROPS = { ronan: [20, 30, 80, 34], lys: [25, 34, 75, 30], baird: [22, 34, 80, 30], selene: [22, 40, 68, 26], varric: [14, 38, 84, 30] };
+  // a unit's portrait says where its eyes are; the old portraits have theirs listed above
+  const eyeCrop = id => (E.units[id] && E.units[id].eyes) || EYE_CROPS[id] || [15, 30, 80, 30];
   C.cutIn = async function (id, title, sub, color, partner) {
     snd('riser', { vol: 0.8 }); snd('ting', { vol: 0.6 });
     const l = layer((ctx, t) => {
@@ -117,11 +119,11 @@
       ctx.fillStyle = 'rgba(255,255,255,0.18)';
       for (let i = 0; i < 40; i++) { const y = ((i * 97) % 280) - 140, x = ((i * 331 + t * 3.2) % (W * 2)) - W; ctx.fillRect(x, y, 260, 2); }
       // the portrait: eyes, enormous
-      const crop = EYE_CROPS[id], img = E.img['por_' + id + '_card'];
+      const crop = eyeCrop(id), img = E.img['por_' + id + '_card'];
       const slide = (1 - E.EASE.out(Math.min(1, t / 260))) * -500 + t * 0.04;
       if (img) { ctx.imageSmoothingEnabled = false; ctx.drawImage(img, crop[0], crop[1], crop[2], crop[3], -W / 2 + 40 + slide, -bh / 2 + 10, 840, (bh - 20)); }
       if (partner) {
-        const c2 = EYE_CROPS[partner], i2 = E.img['por_' + partner + '_card'];
+        const c2 = eyeCrop(partner), i2 = E.img['por_' + partner + '_card'];
         const s2 = (1 - E.EASE.out(Math.min(1, Math.max(0, t - 120) / 260))) * 500 - t * 0.04;
         if (i2) { ctx.save(); ctx.translate(W / 2 - 40 + s2, 0); ctx.scale(-1, 1); ctx.drawImage(i2, c2[0], c2[1], c2[2], c2[3], 0, -bh / 2 + 10, 620, bh - 20); ctx.restore(); }
       }

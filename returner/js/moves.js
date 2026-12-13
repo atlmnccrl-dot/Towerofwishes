@@ -25,7 +25,13 @@
   function varricFront(dist) { const v = BOSS(); return { x: v.x - (dist || 150) - (v.rig.front || 0) * v.sc, y: v.y + 18 }; }
   M.front = varricFront;
   // where Lys's sigil hangs: above her staff (Act I), or above her head (the back view in Act II)
-  const lysTip = a => a.rig === E.rigs.lys ? { x: a.x + 40, y: a.y - 205 } : { x: a.x + 18, y: a.top() - 26 };
+  const lysTip = a => a.unit ? a.weaponTip() : a.rig === E.rigs.lys ? { x: a.x + 40, y: a.y - 205 } : { x: a.x + 18, y: a.top() - 26 };
+  // a hero falls (and gets back up): a unit has its own fallen frames; a puppet tips over and dims
+  M.fall = function (a) {
+    if (a.unit) { a.down = 0.5; a.rot = 0; wait(260).then(() => { if (a.down) a.down = 1; }); return tw(a, { oy: 0 }, 300); }
+    return tw(a, { rot: -0.25, oy: 8, alpha: 0.55 }, 500);
+  };
+  M.rise = function (a) { a.down = 0; a.alpha = 1; a.rot = 0; a.oy = 0; };
 
   async function goHome(a, ms, hop) {
     const h = a.home();
@@ -114,7 +120,7 @@
     S.pop('INKED', c.x, a.top() - 30, { size: 22, color: '#b49cff' });
     if (HUD.cards[id]) HUD.cards[id].flash = 1;
     snd('impact', { vol: 0.5, rate: 0.7 });
-    if (info.ko) { snd('thud'); tw(a, { rot: -0.25, oy: 8, alpha: 0.55 }, 500); }
+    if (info.ko) { snd('thud'); M.fall(a); }
     await wait(600);
     a.flashColor = '#ffffff';
   };
@@ -156,7 +162,10 @@
     const fn = PLAYER[plan.key] || PLAYER.lunge;
     if (plan.act.target === 'enemy') G.tgt = plan.target;
     if (plan.countered) return counteredBy(plan);
-    await fn(plan);
+    // a unit raises its weapon to cast while a spell or a support action plays
+    const a = A(plan.actor), casts = a && a.unit && (plan.act.kind === 'mag' || plan.act.kind === 'support') && !plan.act.guard;
+    if (casts) a.casting = E.t;
+    try { await fn(plan); } finally { if (a) a.casting = 0; }
   };
 
   async function counteredBy(plan) {
@@ -550,7 +559,7 @@
     t.glowColor = it.sp ? '#8fe6ff' : '#ffd27a'; t.glow = 0.5; tw(t, { glow: 0 }, 900);
     await wait(300);
     S.pop(it.revive ? 'RETURNED' : '+' + (it.heal || it.sp) + (it.sp ? ' SP' : ''), t.center().x, t.center().y - 40, { color: it.sp ? '#8fe6ff' : '#8fffc8' });
-    if (it.revive) { t.alpha = 1; t.rot = 0; t.oy = 0; }
+    if (it.revive) M.rise(t);
     await wait(500);
   };
 
@@ -603,7 +612,8 @@
     const c = t.center();
     if (res.result === 'parry') {
       snd('parry'); snd('clang', { vol: 0.7 });
-      const tp = t.weapon ? t.weaponTip() : { x: c.x + 50, y: c.y - 20 };
+      if (t.unit) t.play('block', { hold: 240 });
+      const tp = (t.weapon || t.unit) ? t.weaponTip() : { x: c.x + 50, y: c.y - 20 };
       S.play('parry_star', tp.x + 20, tp.y, { scale: 1.8, light: { c: 'gold', r: 320, i: 1 } });
       S.play('spark_gold', tp.x + 20, tp.y, { scale: 1 });
       S.pop('PARRY', c.x, t.top() - 10, { size: 34, color: '#ffd27a', font: 'Playfair Display', weight: 900 });
@@ -626,7 +636,7 @@
       snd(opt.sfx || 'impact', { vary: 0.15 });
       E.stop(60); S.shake(0.4);
       tw(t, { ox: -24 }, 80, 'out').then(() => tw(t, { ox: 0 }, 300));
-      if (res.ko) { snd('thud'); tw(t, { rot: -0.25, oy: 8, alpha: 0.55 }, 500); }
+      if (res.ko) { snd('thud'); M.fall(t); }
       if (res.undertow) { S.play('wave_cyan', c.x, t.y - 10, { scale: 0.8, life: 500, layer: 'back' }); S.pop('SLOWED', c.x, t.top() - 40, { size: 24, color: '#8fe6ff' }); }
       if (res.sealed) { S.play('sigil_ink', c.x, c.y, { scale: 1.2, life: 700 }); S.play('pages_burst', c.x, c.y, { scale: 1.0 }); S.pop(G.st.boss === 'unreturned' ? 'FORGOTTEN' : 'UNWRITTEN', c.x, t.top() - 40, { size: 26, color: '#8ff0ff' }); }
       if (res.inked) { S.play('splash_ink', c.x, t.y, { scale: 1.1, ay: 0.85 }); S.pop('INKED', c.x, t.top() - 40, { size: 24, color: '#b49cff' }); }
