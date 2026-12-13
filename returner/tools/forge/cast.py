@@ -38,3 +38,14 @@ SELENE = dict(stance='twin', glow='glowviolet',
     behind=[])
 
 CAST = dict(isolde=ISOLDE, ronan=RONAN, ronan_sky=RONAN_SKY, lys=LYS, baird=BAIRD, selene=SELENE)
+
+# every other file named cast_<something>.py beside this one adds its own CAST (one file per region,
+# so regions can be drawn side by side without touching each other's files)
+import glob, importlib, os, sys
+_here = os.path.dirname(os.path.abspath(__file__))
+if _here not in sys.path: sys.path.insert(0, _here)
+for _f in sorted(glob.glob(os.path.join(_here, 'cast_*.py'))):
+    _m = importlib.import_module(os.path.basename(_f)[:-3])
+    for _k, _v in getattr(_m, 'CAST', {}).items():
+        if _k in CAST: raise SystemExit('two characters are both named %s (%s)' % (_k, _f))
+        CAST[_k] = _v

@@ -8,7 +8,7 @@ def mix(A, B, t, ease=True):
     out = {}
     for k in set(A) | set(B):
         a, b = A.get(k), B.get(k)
-        if k in ('smear', 'glow', 'bendN', 'bendF'): out[k] = a if t < 0.5 else b; continue
+        if k in ('smear', 'glow', 'bendN', 'bendF', 'arrow', 'bust'): out[k] = a if t < 0.5 else b; continue
         if a is None or b is None: out[k] = a if t < 0.5 else b
         elif isinstance(a, tuple): out[k] = tuple(x + (y - x) * t for x, y in zip(a, b))
         else: out[k] = a + (b - a) * t
@@ -99,8 +99,8 @@ TWIN = dict(
 # ---- bow: side on, the bow arm out; "swing" is the draw and the loose ------------------------------
 BOW = dict(
     guard=dict(hip=(0, -41), lean=4, footF=(16, F), footB=(-18, F), head=0, grip=(-6, -40), wang=10, lead=None, off=(20, -46), sway=0.0),
-    wind=dict(hip=(-2, -41), lean=-2, footF=(16, F), footB=(-19, F), head=2, grip=(4, -56), wang=0, lead=None, off=(26, -56), sway=0.3),
-    swing=dict(hip=(-3, -41), lean=-5, footF=(16, F), footB=(-20, F), head=3, grip=(-8, -57), wang=0, lead=None, off=(27, -57), sway=0.5),
+    wind=dict(hip=(-2, -41), lean=-2, footF=(16, F), footB=(-19, F), head=2, grip=(8, -56), wang=0, lead=None, off=(26, -56), sway=0.3, arrow=1),
+    swing=dict(hip=(-3, -41), lean=-5, footF=(16, F), footB=(-20, F), head=3, grip=(-8, -57), wang=0, lead=None, off=(27, -57), sway=0.5, arrow=1),
     hit=dict(hip=(-1, -41), lean=0, footF=(16, F), footB=(-19, F), head=0, grip=(8, -55), wang=6, lead=None, off=(27, -56), sway=-0.6),
     back=dict(hip=(0, -41), lean=2, footF=(16, F), footB=(-18, F), head=0, grip=(2, -46), wang=10, lead=None, off=(24, -50), sway=-0.2),
     cast=dict(hip=(-1, -42), lean=-2, footF=(15, F), footB=(-18, F), head=-12, grip=(6, -62), wang=-80, lead=None, off=(22, -62), sway=0.5),

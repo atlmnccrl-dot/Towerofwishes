@@ -544,6 +544,27 @@ def shield_kite(f, at=None, pal='shield', size=1.0, emblem=True):
                       [sp(-4.4, -1), sp(-3.2, -2), sp(0, 2.6), sp(0, 4.6)], [sp(4.4, -1), sp(3.2, -2), sp(0, 2.6), sp(0, 4.6)]]) & ndi.binary_erosion(m, iterations=2), f.pal('steel'), line=False, bias=0.06, noise=0)
     return m
 
+def bow_far(f, pal='wood', size=1.0, glow=False):
+    """a longbow held upright in the far hand (use as a 'mid' part with the bow stance). When the pose
+    says arrow=1 the string is drawn back to the near hand and an arrow lies on it"""
+    cv = f.cv; c = f.g2; z = size; drawn = f.P.get('arrow', 0) > 0.5
+    top, bot = (c[0] - 3 * z, c[1] - 27 * z), (c[0] - 3 * z, c[1] + 27 * z)
+    arc = cv.um([ribbon([top, (c[0] + 2.4 * z, c[1] - 15 * z), (c[0] + 3.6 * z, c[1]), (c[0] + 2.4 * z, c[1] + 15 * z), bot], [0.7, 1.4, 1.9, 1.4, 0.7])])
+    nock = f.g1 if drawn else (c[0] - 3 * z, c[1])
+    cv.add(cv.um([[top, (top[0] + 0.7, top[1]), (nock[0] + 0.7, nock[1]), nock], [bot, (bot[0] + 0.7, bot[1]), (nock[0] + 0.7, nock[1]), nock]]), [(196, 190, 214)], line=False, cast=False)
+    cv.add(arc, f.pal(pal), round=2, bias=0.1, noise=0.04)
+    cv.add(cv.ulimb((c[0] + 2.2 * z, c[1] - 3.4), (c[0] + 2.2 * z, c[1] + 3.4), 2.0, 2.0), f.pal('leather'), round=2, bias=0.06, noise=0)
+    if drawn:
+        a = math.atan2(c[1] - f.g1[1], c[0] - f.g1[0]); tip = (c[0] + math.cos(a) * 9, c[1] + math.sin(a) * 9)
+        cv.add(cv.ulimb(f.g1, tip, 0.6, 0.6), f.pal('wood'), round=1, bias=0.2, noise=0, cast=False)
+        head = cv.um([[rot((0, -2.2), a, tip), rot((6, 0), a, tip), rot((0, 2.2), a, tip)]])
+        if glow: cv.add(head, f.pal('glow'), line=False, emissive=True)
+        else: cv.add(head, f.pal('steel'), round=2, bias=0.1, noise=0)
+        cv.add(cv.um([[rot((-1, -2.0), a, f.g1), rot((4, 0), a, f.g1), rot((-1, 2.0), a, f.g1)]]), [(220, 214, 232)], line=False, cast=False)
+        f.points['tip'] = rot((6, 0), a, tip)
+    else:
+        f.points['tip'] = (c[0] + 4 * z, c[1] - 4)
+
 WEAPONS = dict(glaive=w_glaive, sword=w_sword, staff=w_staff, mace=w_mace, dagger=w_dagger)
 
 def smear(f, sm, pal='glow'):

@@ -8,7 +8,7 @@ from forge import *
 import kit, stances
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'units')
-CANVAS = dict(W=470, H=290, ox=214, gy=258, k=1.38)
+CANVAS = dict(W=520, H=370, ox=240, gy=318, k=1.38)
 
 def draw(spec, P, ph, cvs):
     cv = Cv(cvs['W'], cvs['H']); cv.frame(cvs['ox'], cvs['gy'], cvs['k'])
@@ -31,6 +31,11 @@ def clips_for(spec):
     out += [('hurt', S['hurt'], 2.0), ('dash', S['dash'], 3.0), ('block', S['block'], 0.4), ('kneel', S['kneel'], 1.0), ('down', S['down'], 0.0)]
     return out
 
+def glowhex(spec):
+    if spec.get('glowhex'): return spec['glowhex']
+    g = spec.get('pal', {}).get('glow', 'cyan'); c = kit.GLOWC.get(g) if isinstance(g, str) else None
+    return '#%02x%02x%02x' % c if c else None
+
 HOLD_ROT = [-1.25, -0.6, 0.0, 0.35, 0.8]         # the weapon turn each hold frame stands for (wind, half, guard, back, hit)
 
 def bake(name, spec, out=OUT, verbose=True):
@@ -39,8 +44,13 @@ def bake(name, spec, out=OUT, verbose=True):
     ims, metas = [], []
     for clip, P, ph in seq:
         im, pts = draw(spec, P, ph, cvs)
+        sink = cvs['gy'] + spec.get('sink', 14)                # nothing reaches far under the floor: a planted blade stops in it
+        if sink < cvs['H']:
+            a = np.array(im); a[sink:] = 0; im = Image.fromarray(a, 'RGBA')
         bb = im.getbbox()
         if bb is None: bb = (0, 0, 1, 1)
+        if bb[0] <= 0 or bb[1] <= 0 or bb[2] >= cvs['W'] or bb[3] >= cvs['H']:
+            print('  WARNING %s: a %s frame touches the canvas edge (%s): give the spec a larger canvas' % (name, clip, bb))
         ims.append(im.crop(bb)); metas.append(dict(clip=clip, dx=bb[0] - cvs['ox'], dy=bb[1] - cvs['gy'], pts=pts))
     # pack in rows (shelf packing), widest sheet 1024
     order = sorted(range(len(ims)), key=lambda i: -ims[i].height)
@@ -61,7 +71,7 @@ def bake(name, spec, out=OUT, verbose=True):
     head = g.get('head', (0, -100)); chest = g.get('chest', (0, -60))
     body = spec.get('body_box') or dict(top=round(-head[1] + 15 * cvs['k']), w=round(46 * cvs['k'] * spec.get('build', {}).get('bulk', 1.0)), cx=round(chest[0]), cy=round(-chest[1]))
     man = dict(name=name, scale=2, frames=frames, clips=clips, holdRot=HOLD_ROT if 'hold' in clips else None, body=body,
-               points={k: [round(v[0]), round(v[1])] for k, v in g.items()}, glow=spec.get('glowhex'), fps=spec.get('fps', 7))
+               points={k: [round(v[0]), round(v[1])] for k, v in g.items()}, glow=glowhex(spec), fps=spec.get('fps', 7))
     man.update(spec.get('extra', {}))
     os.makedirs(out, exist_ok=True)
     sheet.save(os.path.join(out, name + '.png'), optimize=True)
@@ -77,7 +87,7 @@ def bust(spec, k=2.9, W=160, H=160):
     """the character's head and shoulders, drawn larger (the same parts, more pixels, thicker lines)"""
     if spec.get('portrait'): return spec['portrait'](spec, k, W, H)
     sp = dict(spec); sp['weapon'] = None; sp.pop('mid', None)
-    P = dict(hip=(0, -41), lean=5, footF=(14, -4), footB=(-14, -4), head=0, grip=(2, -20), wang=90, lead=None, off=(4, -18), sway=0.25)
+    P = dict(hip=(0, -41), lean=5, footF=(14, -4), footB=(-14, -4), head=0, grip=(2, -20), wang=90, lead=None, off=(4, -18), sway=0.25, bust=1)
     cv = Cv(W, H); cv.ps = k / 1.38
     b = spec.get('build', {}); neck_y = -41 - b.get('torso', 28)
     cv.frame(W * 0.46, H * 0.66 - neck_y * k, k)
