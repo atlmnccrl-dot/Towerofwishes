@@ -45,7 +45,9 @@ import glob, importlib, os, sys
 _here = os.path.dirname(os.path.abspath(__file__))
 if _here not in sys.path: sys.path.insert(0, _here)
 for _f in sorted(glob.glob(os.path.join(_here, 'cast_*.py'))):
-    _m = importlib.import_module(os.path.basename(_f)[:-3])
+    try: _m = importlib.import_module(os.path.basename(_f)[:-3])
+    except Exception as _e:                                    # a region file that is being written must not stop the others
+        print('  (skipped %s: %s)' % (os.path.basename(_f), _e), file=sys.stderr); continue
     for _k, _v in getattr(_m, 'CAST', {}).items():
-        if _k in CAST: raise SystemExit('two characters are both named %s (%s)' % (_k, _f))
+        if _k in CAST: print('  (two characters are both named %s; kept the first, skipped %s)' % (_k, os.path.basename(_f)), file=sys.stderr); continue
         CAST[_k] = _v

@@ -8,7 +8,7 @@ def mix(A, B, t, ease=True):
     out = {}
     for k in set(A) | set(B):
         a, b = A.get(k), B.get(k)
-        if k in ('smear', 'glow', 'bendN', 'bendF', 'arrow', 'bust'): out[k] = a if t < 0.5 else b; continue
+        if k in ('smear', 'glow', 'bendN', 'bendF', 'arrow', 'bust', 'flash'): out[k] = a if t < 0.5 else b; continue
         if a is None or b is None: out[k] = a if t < 0.5 else b
         elif isinstance(a, tuple): out[k] = tuple(x + (y - x) * t for x, y in zip(a, b))
         else: out[k] = a + (b - a) * t
@@ -128,7 +128,37 @@ HEAVY = dict(
     smear_swing=(-170, -64, 0.8), smear_hit=(-105, 30, 1.1),
 )
 
-STANCES = dict(pole=POLE, sword=SWORD, shield=SHIELD, staff=STAFF, twin=TWIN, bow=BOW, heavy=HEAVY)
+# ---- aim: a crossbow or a long gun in two hands; "wind" raises it, "swing" is the aim, "hit" the shot's kick ----
+AIM = dict(
+    guard=dict(hip=(0, -41), lean=6, footF=(18, F), footB=(-20, F), head=0, grip=(0, -38), wang=26, lead=15, sway=0.0),
+    wind=dict(hip=(-2, -41), lean=2, footF=(18, F), footB=(-21, F), head=2, grip=(0, -50), wang=-10, lead=16, sway=0.3),
+    swing=dict(hip=(-2, -41), lean=4, footF=(19, F), footB=(-21, F), head=5, grip=(2, -58), wang=0, lead=17, sway=0.2),
+    hit=dict(hip=(-5, -41), lean=-4, footF=(18, F), footB=(-22, F), head=1, grip=(-3, -59), wang=-13, lead=16, sway=0.9, flash=1),
+    back=dict(hip=(-2, -41), lean=2, footF=(18, F), footB=(-21, F), head=2, grip=(0, -52), wang=8, lead=16, sway=0.4),
+    cast=dict(hip=(-1, -42), lean=-2, footF=(16, F), footB=(-19, F), head=-10, grip=(4, -62), wang=-78, lead=14, sway=0.5),
+    hurt=dict(hip=(-8, -39), lean=-14, footF=(12, F), footB=(-25, F), head=12, grip=(-10, -42), wang=44, lead=14, sway=1.2),
+    dash=dict(hip=(6, -36), lean=26, footF=(24, F), footB=(-28, -7), head=-10, grip=(-4, -36), wang=14, lead=15, sway=-1.3),
+    block=dict(hip=(-2, -39), lean=2, footF=(17, F), footB=(-21, F), head=3, grip=(4, -42), wang=-62, lead=15, sway=0.1),
+    kneel=dict(hip=(-5, -25), lean=18, footF=(14, F), footB=(-20, -3), head=22, grip=(10, -28), wang=-80, lead=12, sway=0.2),
+    down=dict(hip=(-8, -8), lean=-82, footF=(30, -3), footB=(22, -3.5), head=-6, grip=(-2, -4), wang=6, lead=None, off=(-30, -4), sway=0.0),
+    smear_swing=None, smear_hit=None,
+)
+
+STANCES = dict(pole=POLE, sword=SWORD, shield=SHIELD, staff=STAFF, twin=TWIN, bow=BOW, heavy=HEAVY, aim=AIM)
+
+def scaled(S, k, kx=None):
+    """a stance for a smaller or larger body (a child, a giant): positions scaled about the ground point.
+    Pair it with a build of the same proportion (thigh, shin, torso, arms times k)"""
+    kx = k if kx is None else kx; out = {}
+    for name, P in S.items():
+        if not isinstance(P, dict): out[name] = P; continue
+        Q = dict(P)
+        for key in ('hip', 'grip', 'off'):
+            if Q.get(key) is not None: Q[key] = (Q[key][0] * kx, Q[key][1] * k)
+        for key in ('footF', 'footB'): Q[key] = (Q[key][0] * kx, Q[key][1])
+        if Q.get('lead') is not None: Q['lead'] = Q['lead'] * k
+        out[name] = Q
+    return out
 
 # The swing strip: named steps with the weapon turn (the game's wRot, radians) each stands for.
 # The game picks the frame nearest its current wRot; a rising wRot past 'swing' shows the smears.

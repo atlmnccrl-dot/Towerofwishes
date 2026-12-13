@@ -1,4 +1,4 @@
-# Skybreaker — the full game (Approved 2026-12-13 (see the note above))
+# Skybreaker — the full game (approved 2026-12-13)
 
 > **Approved by the author, 2026-12-13.** Three answers: the forge sample is the art style for the
 > roster ("Yes, build in this style"); everything in this document is approved ("Approve all");
@@ -10,8 +10,8 @@
 Asked for by the author on 2026-12-13: 40+ units, 30 bosses, multistage missions, enemies,
 cutscenes, levelling systems, several regions and maps, with characters drawn from scratch.
 
-**Nothing in this file is in the game.** Every name, place, character, rule and number below is a
-proposal. It goes in only after the author approves it.
+**Status.** The plan below is approved and is being built in batches (see section 8). What is in
+the game so far is listed in the README; anything not listed there is not built yet.
 
 ## 1. Art: characters drawn from scratch
 
