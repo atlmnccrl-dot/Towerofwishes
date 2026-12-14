@@ -77,10 +77,16 @@
   // Act II: the drowned ruins, painted the other way round (Scene.mirror); the party seen from behind
   function setupRuins() {
     S.stage = 'ruins'; S.mirror = true;
-    S.addActor('guardian', { sheet: 'guardian_idle', rig: 'guardian', mir: -1, fps: 5, trailColor: '#ff3d6e', shadow: 1.3 });
+    const gu = E.units.guardian;
+    if (gu) {
+      // the forge's redraw: the halo is in its picture, so the old halo prop only carries the light;
+      // the red core sits on its chest and both claws come from its hand
+      const g = addFoe('guardian', 'guardian', BOSS_HOME, 0), q = g.rig;
+      q.core = q.chest; q.claws = [q.grip, q.grip];
+    } else S.addActor('guardian', { sheet: 'guardian_idle', rig: 'guardian', mir: -1, fps: 5, trailColor: '#ff3d6e', shadow: 1.3 });
     addBackParty();
     // the halo above it (cut from the reference): dark until phase two relights it
-    G.halo = S.prop({ img: 'ch_guardian_halo', x: W - 510, y: 165, sx: -1, back: true, alpha: 0.4, glow: 0, light: false, lightC: 'cyan', lightR: 420, lightI: 0.7 });
+    G.halo = S.prop({ img: gu ? null : 'ch_guardian_halo', x: W - 510, y: 165, sx: -1, back: true, alpha: 0.4, glow: 0, light: false, lightC: 'cyan', lightR: 420, lightI: 0.7 });
     G.halo.follow = true;
     S.persistentLights = [() => {
       // the red core breathes

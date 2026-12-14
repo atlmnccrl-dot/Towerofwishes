@@ -362,8 +362,8 @@ GUARDIAN_POSES = dict(
     cast=GP(hip=(-28, -58), lean=-14, head=-10, gather=1, grip=(78, -20), sway=0.4),                                          # rises; light gathers in the cross
     hurt=GP(hip=(-38, -50), lean=-22, head=-18, grip=(62, -34), hn=40, cn=0.9, off=(40, -20), sway=1.2, halo=0.6),
     dash=GP(hip=(2, -40), lean=24, head=6, grip=(140, -34), hn=10, cn=0.2, off=(78, -20), sway=-1.4),                        # lunges, the claw open
-    block=GP(hip=(-28, -54), lean=-10, head=10, grip=(74, -104), hn=-80, cn=1.0, fist=1.0, bendN=1, sway=0.1),             # the near gauntlet up before its face
-    kneel=GP(hip=(-24, -28), lean=30, head=22, grip=(60, -18), off=(36, -18), hn=70, cn=0.6, cf=0.6, sway=0.2, halo=0.5),     # sags to the floor, the halo cracked
+    block=GP(hip=(-28, -54), lean=-10, head=10, grip=(82, -150), hn=-80, cn=1.0, fist=1.0, bendN=-1, sway=0.1),             # the near gauntlet up before its face
+    kneel=GP(hip=(-24, -30), lean=20, head=26, grip=(60, -18), off=(36, -18), hn=70, cn=0.6, cf=0.6, sway=0.2, halo=0.5),     # sags to the floor, the halo cracked
     down=GP(hip=(-34, -20), lean=60, head=20, grip=(84, -2), off=(16, -2), hn=110, hf=120, cn=-0.2, cf=-0.2, dim=1, halo=0.0),
     smear_swing=(-130, -30, 0.8), smear_hit=(-70, 40, 1.1))
 
