@@ -8,6 +8,10 @@
 (function (root) {
   'use strict';
 
+  // the roster beyond the first four and the ten regions' own creatures (pure data files)
+  const need = (g, f) => root[g] || (typeof globalThis !== 'undefined' && globalThis[g]) || (typeof require !== 'undefined' ? require(f) : null);
+  const Roster = need('Roster', './roster.js'), Bestiary = need('Bestiary', './bestiary.js');
+
   // ---- seeded RNG ---------------------------------------------------------
   function rng(seed) {
     let a = seed >>> 0;
@@ -30,6 +34,12 @@
     // at the party's level; his attacks cut through wards (he is a returner too)
     varric:{ name: 'Varric', lv: 12, hp: 540, sp: 60, maxSp: 100, atk: 56, mag: 24, def: 26, spd: 10.0, pips: 1, pipName: 'Crown', role: 'The Returner — guest', guest: true },
   };
+
+  // how a hero earns the diamonds a technique costs, besides the basic attack: a parry (Ronan), being
+  // hit (Baird), a heavy blow on anyone (Lys). Selene's come from her cuts alone, as before
+  Object.assign(PARTY.ronan, Roster.FIRST.ronan); Object.assign(PARTY.lys, Roster.FIRST.lys);
+  Object.assign(PARTY.baird, Roster.FIRST.baird); Object.assign(PARTY.selene, Roster.FIRST.selene, { pipOn: null });
+  Object.assign(PARTY, Roster.UNITS);
 
   // ---- actions --------------------------------------------------------------
   // kind: phys | mag | support. target: enemy | ally | party | self
@@ -104,6 +114,12 @@
     defend:       { name: 'Defend', menu: 'defend', kind: 'support', target: 'self', guard: true,
                     desc: ['Brace until your next turn.', 'Halves damage, wider {parry}', 'window, +12 SP.'] },
   };
+
+  Object.assign(ACTIONS, Roster.ACTIONS);
+  for (const k in ACTIONS) ACTIONS[k].id = k;
+  // each hero's own actions, in menu order (attack, skills, technique)
+  const OWN = {};
+  for (const [k, a] of Object.entries(ACTIONS)) if (a.owner && a.owner !== 'any' && !a.combo) (OWN[a.owner] = OWN[a.owner] || []).push(k);
 
   const ITEMS = {
     tonic:   { name: 'Crimson Tonic', count: 3, heal: 180, desc: ['Restores {180} HP.'] },
@@ -273,12 +289,31 @@
     collector_mask:     { name: 'Collector’s Mask', lv: 38, hp: 2800, atk: 220, def: 20, spd: 11.2, brkMax: 40, moves: [['mourning_gaze', 3], ['weep', 2]] },
   };
 
+  // the level each kind was tuned at (missions grow or shrink it from there)
+  for (const k of ['page_wraith', 'ink_hound', 'chained_reader', 'bookbound_sentinel']) FOES[k].native = 17;
+  for (const k of ['lantern_bearer', 'moon_moth', 'hollow_knight', 'collector_mask']) FOES[k].native = 22;
+  Object.assign(MOVES, Bestiary.MOVES); Object.assign(FOES, Bestiary.FOES);
+  for (const k in FOES) if (FOES[k].lv == null) FOES[k].lv = FOES[k].native + 14;
+
   const VARRIC = { name: 'Varric', title: 'The Returner', title2: 'The Unreturned King', lv: 30, hp: 6400, atk: 64, mag: 60, def: 28, spd: 9.6, brkMax: 100 };
   const GUARDIAN = { name: 'Ancient Guardian Ω', title: 'Ancient Guardian Ω', title2: 'Ancient Guardian Ω', lv: 32, hp: 13000, atk: 96, mag: 50, def: 36, spd: 8.4, brkMax: 140 };
   const ARCHIVIST = { name: 'The Archivist', title: 'The Archivist', title2: 'The Archivist', lv: 36, hp: 18500, atk: 144, mag: 70, def: 40, spd: 9.4, brkMax: 150 };
   const COLLECTOR = { name: 'The Collector', title: 'The Collector', title2: 'The Collector', lv: 42, hp: 31000, atk: 330, mag: 80, def: 44, spd: 10.2, brkMax: 160 };
   const UNRETURNED = { name: 'The Unreturned', title: 'The Unreturned', title2: 'The Drowned Crown', title3: 'The Unreturned', lv: 48, hp: 32000, atk: 195, mag: 90, def: 48, spd: 10.4, brkMax: 180, phases: 3 };
   const BOSSES = { varric: VARRIC, guardian: GUARDIAN, archivist: ARCHIVIST, collector: COLLECTOR, unreturned: UNRETURNED };
+  VARRIC.native = 12; GUARDIAN.native = 15; ARCHIVIST.native = 19; COLLECTOR.native = 23; UNRETURNED.native = 25;
+  Object.assign(BOSSES, Bestiary.BOSSES);
+  for (const k in BOSSES) if (BOSSES[k].lv == null) BOSSES[k].lv = BOSSES[k].native + 17;
+  /* An enemy met above or below the level it was tuned at: health and blows grow with the party's
+   * own growth per level (levels, gear and the tree together; fitted by test/tune.js). */
+  const GROW = { hp: 0.075, atk: 0.058 };
+  const curve = (k, lv) => 1 + k * (lv - 12);
+  // ease: a region's own weight on its stages (one number per region, fitted by the same simulation)
+  function grown(D, lv, ease) {
+    if (lv == null) return { hp: 1, atk: 1, lv: D.lv };
+    const e = ease || 1;
+    return { hp: e * curve(GROW.hp, lv) / curve(GROW.hp, D.native), atk: e * curve(GROW.atk, lv) / curve(GROW.atk, D.native), lv: D.lv + lv - D.native };
+  }
   // where each phase ends (fraction of max HP); a boss falls only in its last phase
   const PHASE_CUTS = { 2: [0.5], 3: [0.66, 0.33] };
   const bossOf = s => s.actors[s.boss];
@@ -308,21 +343,28 @@
       const p = Object.assign({}, PARTY[id], opts.party && opts.party[id]);
       s.actors[id] = { id, side: 'party', name: p.name, lv: p.lv, hp: p.hp, maxHp: p.hp, sp: Math.min(p.sp, p.maxSp), maxSp: p.maxSp,
         atk: p.atk, mag: p.mag, def: p.def, spd: p.spd, pips: p.pips, maxPips: 3, ct: 0, guard: false, barrier: 0,
-        intercept: false, bulwark: false, moonstep: false, sealed: 0, inked: 0, ko: false, brkMul: p.brkMul || 1, guest: !!PARTY[id].guest };
+        intercept: false, bulwark: false, moonstep: false, sealed: 0, inked: 0, ko: false, brkMul: p.brkMul || 1, guest: !!PARTY[id].guest,
+        pipOn: PARTY[id].pipOn || null, buff: null,
+        // how far this hero has grown past the reference values: heals and barriers grow with it
+        aid: Math.max(1, Math.max(p.mag / PARTY[id].mag, p.atk / PARTY[id].atk)) };
+      // a mission's later stages: the party arrives as the last stage left it (opts.carry)
+      const c = opts.carry && opts.carry[id];
+      if (c) { const a = s.actors[id]; a.hp = Math.max(0, Math.min(a.maxHp, c.hp)); a.sp = Math.min(a.maxSp, c.sp); a.pips = Math.min(3, c.pips || 0); if (a.hp <= 0) { a.ko = true; a.pips = 0; } }
     }
     if (opts.items) for (const k in s.items) if (opts.items[k] != null) s.items[k] = opts.items[k];
     const LET = 'ABCD';
     enemies.forEach((id, i) => {
       const kind = foes ? foes[i] : boss, D = foes ? FOES[kind] : BOSSES[boss];
       const many = foes && foes.filter(k => k === kind).length > 1;
-      // opts.foeScale (the Moonwell Depths): a group grown or shrunk to its floor
-      const fs = foes && opts.foeScale, hp0 = fs ? Math.round(D.hp * fs.hp) : D.hp;
+      // opts.foeScale (the Moonwell Depths): a group grown or shrunk to its floor. opts.level (a
+      // mission): every enemy grown from the level it was tuned at to the mission's
+      const fs = (foes && opts.foeScale) || (opts.level != null && D.native != null ? grown(D, opts.level, foes ? opts.ease : opts.bossEase) : null), hp0 = fs ? Math.round(D.hp * fs.hp) : D.hp;
       s.actors[id] = { id, kind, side: 'enemy', name: D.name + (many ? ' ' + LET[+id.split('_').pop() - 1] : ''), lv: fs ? fs.lv : D.lv, hp: hp0, maxHp: hp0, atk: fs ? Math.round(D.atk * fs.atk) : D.atk,
         mag: D.mag || 0, def: D.def, spd: D.spd, brk: 0, brkMax: D.brkMax, ct: 0, broken: 0, stance: null,
         charge: null, weaken: 0, mark: 0, blades: 0, halo: false, book: false, guardedBy: null, ko: false, lastMoves: [],
-        ward: kind === 'collector', returned: false };
+        ward: kind === 'collector', returned: false, burn: null, grow: fs ? fs.atk : 1 };
     });
-    if (owner === 'player') s.actors.ronan.atk += 8;  // Skybreaker in Ronan's hands
+    if (owner === 'player' && s.actors.ronan) s.actors.ronan.atk += 8;  // Skybreaker in Ronan's hands
     // opening order: the party in its order, then the enemies (as in the reference timelines)
     party.forEach((id, i) => { s.actors[id].ct = i * 2; });
     enemies.forEach((id, i) => { s.actors[id].ct = party.length * 2 + i * 1.5; });
@@ -330,6 +372,19 @@
   }
 
   const alive = (s, side) => Object.values(s.actors).filter(a => a.side === side && !a.ko);
+
+  /* Between a mission's stages: what each hero carries into the next one. The living catch their
+   * breath (a little health and SP back); the fallen get up, barely. Guests and the gone do not carry. */
+  const REST = { hp: 0.15, sp: 0.10, risen: 0.25 };
+  function carryOut(s) {
+    const out = {};
+    for (const id of s.party) {
+      const a = s.actors[id]; if (!a || a.gone) continue;
+      out[id] = a.ko ? { hp: Math.round(a.maxHp * REST.risen), sp: a.sp, pips: 0 }
+        : { hp: Math.min(a.maxHp, a.hp + Math.round(a.maxHp * REST.hp)), sp: Math.min(a.maxSp, a.sp + Math.round(a.maxSp * REST.sp)), pips: a.pips };
+    }
+    return out;
+  }
 
   // who acts next (lowest ct; ties by order)
   function nextActor(s) {
@@ -383,6 +438,18 @@
     if (a.side === 'enemy') {
       if (a.broken > 0) { a.broken = 0; a.brk = 0; }
       releaseGuard(s, a.id);      // a Sentinel's guard lasts until it moves again
+      if (a.burn) {               // Burning, Bleeding, Poisoned: it eats at the foe when its turn comes
+        const b = a.burn; b.turns--; if (b.turns <= 0) a.burn = null;
+        let d = b.dmg;
+        if (a.id === s.boss) {    // it cannot end a boss's phase or its life: the blow that does is the party's
+          const np = BOSSES[s.boss].phases || 2, cut = s.phase < np ? Math.round(a.maxHp * PHASE_CUTS[np][s.phase - 1]) : 0;
+          d = Math.max(0, Math.min(d, a.hp - cut - 1));
+          a.hp -= d; info.burn = { dmg: d, name: b.name };
+        } else {
+          const r = applyPlayerHit(s, { hits: [{ dmg: d, brk: 0, target: a.id }], act: { pierces: true }, target: a.id, actor: null }, 0);
+          info.burn = { dmg: d, name: b.name, ko: r.ko, returned: r.returned, last: r.last };
+        }
+      }
     }
     return info;
   }
@@ -398,6 +465,9 @@
     if (v.broken) d *= 1.5;
     if (act.id === 'hundred_seams' && v.broken) d *= 1.35;
     if (act.id === 'eclipse') d *= v.broken ? 1.9 : 1 + 0.8 * v.brk / v.brkMax;
+    if (act.vsBroken && v.broken) d *= act.vsBroken;
+    if (act.brkScale) d *= 1 + act.brkScale * (v.broken ? 1.1 : v.brk / v.brkMax);
+    if (a.buff) d *= 1 + a.buff.atk;
     if (guarded(s, v) && !act.pierces) d *= 0.5;
     if (v.ward && !act.pierces && a.id !== 'varric') d *= WARD;
     if (s.skyform) d *= SKYFORM;
@@ -406,8 +476,10 @@
   const WARD = 0.55;     // the Collector's lanterns: what reaches him through them
   const SKYFORM = 1.3;   // the Skybreaker form: every blow lands harder
 
+  const MIRROR = 2.3;    // a mirrored blow: the hero's own strength, turned around
   function enemyDamage(s, move, hit, target, v) {
     let d = hit.pow * v.atk * 3.0 * roll(s, 0.92, 1.08) - target.def * 0.9;
+    if (move.mirror) d = hit.pow * Math.max(target.atk, target.mag) * MIRROR * roll(s, 0.92, 1.08) - target.def * 0.9;
     if (v.weaken > 0) d *= 0.8;
     if (s.phase >= 2 && v.id === s.boss) d *= 1.12;
     if (s.boss === 'varric' && s.skybreakerOwner === 'player') d *= 0.92;
@@ -428,6 +500,7 @@
     return list;
   }
 
+  const fallen = s => s.party.map(id => s.actors[id]).filter(p => p && p.ko && !p.gone);
   function canUse(s, id, key) {
     const a = s.actors[id], act = ACTIONS[key];
     if (!act) return 'unknown';
@@ -444,6 +517,7 @@
     if (act.pipCost && a.pips < act.pipCost) return 'Needs ' + act.pipCost + ' ' + PARTY[id].pipName;
     if (act.skyform && !s.skyform) return 'Not yet';
     if (key === 'echo_burial' && s.echoBest.dmg <= 0) return 'Nothing buried yet';
+    if (act.revive && !fallen(s).length) return 'Nobody has fallen';
     return true;
   }
 
@@ -487,6 +561,7 @@
     brk *= (s.actors[plan.actor] && s.actors[plan.actor].brkMul) || 1;   // skill-tree Break power
     v.hp = Math.max(0, v.hp - h.dmg);
     const wasBroken = v.broken > 0;
+    if (wasBroken || v.mark > 0) plan.open = true;
     if (!wasBroken) v.brk = Math.min(v.brkMax, v.brk + brk);
     const res = { dmg: h.dmg, broke: false, phaseShift: false, ko: false, target: v.id };
     if (!wasBroken && v.brk >= v.brkMax) { breakBoss(s, v); res.broke = true; }
@@ -526,22 +601,40 @@
     if (act.pipCost) a.pips -= act.pipCost;
     if (act.pip) a.pips = Math.min(a.maxPips, a.pips + act.pip);
     if (act.hpCost) a.hp = Math.max(1, Math.round(a.hp * (1 - act.hpCost)));
-    if (v && !v.ko) {
+    if (a.buff && --a.buff.turns <= 0) a.buff = null;      // the hero has acted: a boost counts down (before a new one is given)
+    // what the blow leaves behind: on its target, or on the whole line when it swept a group
+    for (const f of (plan.sweep ? alive(s, 'enemy') : v && !v.ko ? [v] : [])) {
       if (act.severs) {
-        if (v.charge) { v.charge = null; notes.push('severed-charge'); }
-        if (v.stance) { v.stance = null; notes.push('severed-stance'); }
-        if (v.blades) { v.blades = 0; notes.push('severed-blades'); }
-        if (v.guardedBy) { v.guardedBy = null; notes.push('severed-guard'); }   // cuts the Sentinel's guard off its ward
+        if (f.charge) { f.charge = null; notes.push('severed-charge'); }
+        if (f.stance) { f.stance = null; notes.push('severed-stance'); }
+        if (f.blades) { f.blades = 0; notes.push('severed-blades'); }
+        if (f.guardedBy) { f.guardedBy = null; notes.push('severed-guard'); }   // cuts the Sentinel's guard off its ward
       }
-      if (act.ranged && v.stance === 'reversal') { v.stance = null; notes.push('stance-broken'); }
-      if (act.shatters && v.blades > 0) { v.blades = Math.max(0, v.blades - act.shatters); notes.push('blade-shattered'); }
-      if (act.delay) { v.ct += act.delay; notes.push('delayed'); }
-      if (act.weaken) v.weaken = act.weaken;
-      if (act.mark) { v.mark = act.mark; notes.push('marked'); }
+      if (act.ranged && f.stance === 'reversal') { f.stance = null; notes.push('stance-broken'); }
+      if (act.shatters && f.blades > 0) { f.blades = Math.max(0, f.blades - act.shatters); notes.push('blade-shattered'); }
+      if (act.delay) { f.ct += act.delay; if (!notes.includes('delayed')) notes.push('delayed'); }
+      if (act.weaken) f.weaken = act.weaken;
+      if (act.mark) { f.mark = act.mark; if (!notes.includes('marked')) notes.push('marked'); }
+      if (act.burn) { f.burn = { turns: act.burn[0], dmg: Math.max(1, Math.round(act.burn[1] * (act.kind === 'mag' ? a.mag : a.atk) * 3.2)), name: act.burnName || 'Burning' }; if (!notes.includes('burning')) notes.push('burning'); }
     }
     if (act.moonstep) a.moonstep = true;
-    if (act.barrier) for (const p of alive(s, 'party')) p.barrier = act.barrier;
-    if (act.heal && plan.target) { const t = s.actors[plan.target]; if (!t.ko) { t.hp = Math.min(t.maxHp, t.hp + act.heal); if (t.inked) { t.inked = 0; notes.push('cleansed'); } } }
+    // help for the party: what a heal or a barrier is worth grows with the one who gives it
+    const k = a.aid || 1, give = act.target === 'party' ? null : act.target === 'ally' ? s.actors[plan.target] : a;
+    if (act.reviveAll) for (const p of fallen(s)) { p.ko = false; p.hp = Math.round(p.maxHp * act.reviveAll); notes.push('revived'); }
+    if (act.revive) { const t = give && give.ko && !give.gone ? give : fallen(s)[0]; if (t) { t.ko = false; t.hp = Math.round(t.maxHp * act.revive); plan.revived = t.id; notes.push('revived'); } }
+    const whom = give ? (give.ko ? [] : [give]) : alive(s, 'party');
+    if (act.barrier) for (const p of alive(s, 'party')) p.barrier = Math.max(p.barrier, Math.round(act.barrier * k));
+    if (act.barrierSelf) a.barrier = Math.max(a.barrier, Math.round(act.barrierSelf * k));
+    if (act.heal && give && !give.ko) { give.hp = Math.min(give.maxHp, give.hp + Math.round(act.heal * k)); if (give.inked) { give.inked = 0; notes.push('cleansed'); } }
+    if (act.healParty) for (const p of alive(s, 'party')) p.hp = Math.min(p.maxHp, p.hp + Math.round(act.healParty * k));
+    if (act.healSelf) a.hp = Math.min(a.maxHp, a.hp + Math.round(a.maxHp * act.healSelf));
+    if (act.cleanse) for (const p of whom) { if (p.inked || p.sealed) notes.push('cleansed'); p.inked = 0; p.sealed = 0; p.sealedNow = false; }
+    if (act.spGift) for (const p of alive(s, 'party')) p.sp = Math.min(p.maxSp, p.sp + act.spGift);
+    if (act.spSelf) a.sp = Math.min(a.maxSp, a.sp + act.spSelf);
+    if (act.buff) for (const p of whom) p.buff = { atk: act.buff.atk, turns: act.buff.turns };
+    if (act.haste) for (const p of whom) p.ct -= act.haste;
+    if (a.pipOn === 'aid' && act.menu === 'skills' && (act.target === 'ally' || act.target === 'party')) a.pips = Math.min(a.maxPips, a.pips + 1);
+    if (a.pipOn === 'open' && plan.open && !act.pipCost) a.pips = Math.min(a.maxPips, a.pips + 1);
     if (act.intercept) a.intercept = true;
     if (act.bulwark) a.bulwark = true;
     if (act.guard) { a.guard = true; a.sp = Math.min(a.maxSp, a.sp + 12); }
@@ -570,7 +663,7 @@
     v.mark = Math.max(0, v.mark - 1);
     if (v.stance === 'reversal') v.stance = null;   // the stance lasts one round
     if (v.charge) key = v.charge;                    // a charge always releases (unless broken or severed first)
-    else key = v.id === s.boss ? CHOOSE[s.boss][s.phase - 1](s) : chooseFoe(s, v);
+    else key = v.id !== s.boss ? chooseFoe(s, v) : CHOOSE[s.boss] ? CHOOSE[s.boss][s.phase - 1](s) : chooseByTable(s);
     v.charge = null;
     const move = Object.assign({ id: key }, MOVES[key]);
     const targets = alive(s, 'party');
@@ -595,8 +688,8 @@
       const group = move.aoe ? targets : [move.spread ? pick() : focus];
       for (const t of group) {
         let tgt = t;
-        const guardian = s.actors.baird;
-        if (!guardian.ko && guardian.intercept && t.id !== 'baird') tgt = guardian;
+        const guardian = targets.find(p => p.intercept);          // whoever stepped in front (Baird, or another Vanguard)
+        if (guardian && t !== guardian) tgt = guardian;
         plan.hits.push({ index: i, target: tgt.id, intended: t.id, pow: h.pow, parry: h.parry, dodge: h.dodge, narrow: !!h.narrow,
           late: !!h.late, fast: !!h.fast, blade: !!h.blade, dmg: enemyDamage(s, move, h, tgt, v) * (tgt !== t ? 0.7 : 1) | 0 });
       }
@@ -656,13 +749,29 @@
     if (!v.lastMoves.slice(0, 3).some(k => k === 'ink_well' || k === 'ink_tide') && s.rand() < 0.3) return 'ink_well';
     return weighted(s, [['quill_strike', 3], ['chain_lash', 2.4], ['page_storm', 2.8]].filter(([k]) => k !== last));
   }
-  // the Archive's own: a weighted pick from its two moves, not the same twice running when it can help it
+  // a move that would do nothing now: a guard with nobody to stand over, a mend with nobody hurt, a
+  // counter-stance when nobody has been striking, a seal when everyone is sealed
+  function idle(s, v, k) {
+    const m = MOVES[k], es = alive(s, 'enemy');
+    if (m.guards) return es.length < 2 || es.some(e => e.guardedBy === v.id);
+    if (m.heals && !m.hits.length) return !es.some(e => e.hp < e.maxHp * 0.8);
+    if (m.stance) return !s.lastPlayerPhys;
+    if (m.seal) return !alive(s, 'party').some(p => !p.sealed);
+    return false;
+  }
+  // a regular enemy: a weighted pick from its moves, not the same twice running when it can help it
   function chooseFoe(s, v) {
-    let t = FOES[v.kind].moves;
-    if (v.kind === 'bookbound_sentinel' && (alive(s, 'enemy').length < 2 || alive(s, 'enemy').some(e => e.guardedBy === v.id))) t = t.filter(([k]) => k !== 'stand_guard');
-    if (v.kind === 'collector_mask' && !alive(s, 'enemy').some(e => e.hp < e.maxHp * 0.8)) t = t.filter(([k]) => k !== 'weep');
+    const t = FOES[v.kind].moves.filter(([k]) => !idle(s, v, k));
     const fresh = t.filter(([k]) => k !== v.lastMoves[0]);
-    return weighted(s, fresh.length ? fresh : t);
+    return weighted(s, fresh.length ? fresh : t.length ? t : FOES[v.kind].moves);
+  }
+  /* A boss played from its table (BOSSES[id].ai, one entry per phase): weighted moves, never the same
+   * twice running, and a charged attack that comes back once it has had time to be forgotten. */
+  function chooseByTable(s) {
+    const v = bossOf(s), D = BOSSES[s.boss], ai = D.ai[Math.min(s.phase, D.ai.length) - 1], c = ai.charge;
+    if (c && s.turn >= (s.flags.shiftAt || 0) + c.after && notRecent(v, [c.key, MOVES[c.key].releases], c.gap) && s.rand() < c.chance) return c.key;
+    const t = ai.moves.filter(([k]) => k !== v.lastMoves[0] && !idle(s, v, k));
+    return weighted(s, t.length ? t : ai.moves);
   }
   // the Collector: lanterns, many hands, the price; the charged Collection; on the throne, the tithe
   function collectorPhase1(s) {
@@ -677,7 +786,7 @@
   }
   // the Unreturned: Varric's sweep, Ronan's seams, the forgotten name, the Last Return; in phase two the
   // echoes of the bosses before it; in phase three the sky falls
-  const notRecent = (v, ks, n) => !v.lastMoves.slice(0, n).some(k => ks.includes(k));
+  function notRecent(v, ks, n) { return !v.lastMoves.slice(0, n).some(k => ks.includes(k)); }
   function unreturnedPhase1(s) {
     const v = bossOf(s), last = v.lastMoves[0];
     if (s.turn >= 6 && notRecent(v, ['last_return', 'returned_all'], 4) && s.rand() < 0.35) return 'last_return';
@@ -703,12 +812,16 @@
     const res = { target: t.id, dmg: 0, result: 'hit', absorbed: 0, ko: false, counter: false };
     if (t.ko) { res.result = 'miss'; return res; }
     // Moonstep: Selene slips the first dodgeable hit and answers it
-    if (t.moonstep && h.dodge) { t.moonstep = false; res.result = 'dodge'; res.moonstep = true; res.counter = true; return res; }
+    const pip = on => { if (t.pipOn === on) t.pips = Math.min(t.maxPips, t.pips + 1); };
+    if (t.moonstep && h.dodge) { t.moonstep = false; res.result = 'dodge'; res.moonstep = true; res.counter = true; pip('dodge'); return res; }
     if (defence === 'parry' && h.parry) { res.result = 'parry'; v.brk = Math.min(v.brkMax, v.brk + (v.blades ? 5 : 10)); t.sp = Math.min(t.maxSp, t.sp + 4);
-      if (t.id === 'ronan') t.pips = Math.min(t.maxPips, t.pips + 1);
+      pip('parry');
       if (v.brk >= v.brkMax && !v.broken) { breakBoss(s, v); res.broke = true; }
       return res; }
-    if (defence === 'dodge' && h.dodge) { res.result = 'dodge'; return res; }
+    if (defence === 'dodge' && h.dodge) { res.result = 'dodge'; pip('dodge'); return res; }
+    if (plan.move.slow) { t.ct += plan.move.slow; res.slowed = plan.move.slowName || 'SLOWED'; }
+    if (plan.move.seal && plan.move.sealName) res.sealName = plan.move.sealName;
+    if (plan.move.ink && plan.move.inkName) res.inkName = plan.move.inkName;
     if (plan.move.undertow) { t.ct += plan.move.undertow; res.undertow = true; }
     if (plan.move.seal) { t.sealed = plan.move.seal; res.sealed = true; }
     if (plan.move.ink) { t.inked = plan.move.ink; res.inked = true; }
@@ -726,8 +839,9 @@
     if (t.hp === 0) { t.ko = true; res.ko = true; t.pips = 0; t.barrier = 0; t.sealed = 0; t.inked = 0; }
     // what Lys can bury
     if (d + res.absorbed > s.echoBest.dmg) s.echoBest = { dmg: d + res.absorbed, move: plan.key };
-    if (d + res.absorbed >= 50) { const lys = s.actors.lys; if (!lys.ko) lys.pips = Math.min(3, lys.pips + 1); }
-    if (t.id === 'baird' && !t.ko) t.pips = Math.min(3, t.pips + 1);
+    // a heavy blow on anyone feeds a Seer's gauge (50 at the reference level; an eighth of the victim's health later)
+    if (d + res.absorbed >= Math.max(50, t.maxHp * 0.125)) for (const p of alive(s, 'party')) if (p.pipOn === 'allyHurt') p.pips = Math.min(3, p.pips + 1);
+    if (!t.ko) pip('hurt');
     return res;
   }
 
@@ -751,16 +865,16 @@
     const v = bossOf(s);
     s.phase = 2; s.flags.phase2Started = true;
     v.brk = 0; v.broken = 0; v.stance = null; v.charge = null;
-    if (s.boss === 'guardian') { v.halo = true; v.spd = 9.6; v.atk += 7; }   // the halo relights
-    else if (s.boss === 'archivist') { v.book = true; v.spd = 10.4; v.atk += 6; }   // the book in its chest opens
+    if (s.boss === 'guardian') { v.halo = true; v.spd = 9.6; v.atk += Math.round(7 * (v.grow || 1)); }   // the halo relights
+    else if (s.boss === 'archivist') { v.book = true; v.spd = 10.4; v.atk += Math.round(6 * (v.grow || 1)); }   // the book in its chest opens
     else if (s.boss === 'unreturned') {
       s.phase = s.flags.drowned ? 3 : 2;           // the first shift drowns the crown, the second breaks it
       s.flags.shiftAt = s.turn;                    // no Last Return in the first turns of a phase
-      if (s.phase === 2) { s.flags.drowned = true; v.spd = 10.8; v.atk += 10; }
+      if (s.phase === 2) { s.flags.drowned = true; v.spd = 10.8; v.atk += Math.round(10 * (v.grow || 1)); }
       else {
         // the last phase: the party takes the Skybreaker form (approved outline). The fallen rise,
         // every hero is whole enough to finish it, the pips fill
-        s.phase = 3; s.skyform = true; v.spd = 11.0; v.atk += 10;
+        s.phase = 3; s.skyform = true; v.spd = 11.0; v.atk += Math.round(10 * (v.grow || 1));
         for (const id of s.party) {
           const p = s.actors[id]; if (p.gone) continue;
           if (p.ko) { p.ko = false; p.hp = Math.round(p.maxHp * 0.5); }
@@ -773,13 +887,17 @@
     else if (s.boss === 'collector') {
       // the throne rises; Varric gives his life to break the lanterns' ward (approved outline). He
       // leaves the party for good; the blow breaks the Collector, who loses his first turn
-      v.ward = false; v.throne = true; v.spd = 10.6; v.atk += 8;
+      v.ward = false; v.throne = true; v.spd = 10.6; v.atk += Math.round(8 * (v.grow || 1));
       const vr = s.actors.varric;
       if (vr) { vr.ko = true; vr.gone = true; vr.hp = 0; vr.pips = 0; s.party = s.party.filter(id => id !== 'varric'); s.order = s.order.filter(id => id !== 'varric'); }
       v.hp = Math.max(1, v.hp - Math.round(v.maxHp * 0.06)); v.broken = 1; s.flags.sacrifice = true;
       v.ct = 40; checkLoss(s); return;      // if he was the last one standing, the fight is lost
     }
-    else { v.blades = 3; v.spd = 11.2; v.atk += 6; }
+    else if (BOSSES[s.boss].p2) {                  // a boss from the bestiary: faster and harder, and its phase-two moves open
+      const P2 = BOSSES[s.boss].p2;
+      v.spd = P2.spd; v.atk += Math.round(P2.atk * (v.grow || 1)); s.flags.shiftAt = s.turn;
+    }
+    else { v.blades = 3; v.spd = 11.2; v.atk += Math.round(6 * (v.grow || 1)); }
     v.ct = -1;  // he moves first
   }
 
@@ -835,6 +953,7 @@
       if (can('v_cleave') && s.rand() < 0.35) return { key: 'v_cleave' };
       return { key: 'v_severance' };
     }
+    if (id !== 'selene' && OWN[id]) return autoUnit(s, id, a, v, hurt);
     // from Act IV, a hero sometimes calls a partner for a combination
     if (s.act >= 4 && s.rand() < 0.22) {
       const combos = Object.keys(ACTIONS).filter(k => ACTIONS[k].combo && ACTIONS[k].fromAct && ACTIONS[k].owner === id && can(k));
@@ -849,7 +968,45 @@
     return { key: 'defend' };
   }
 
-  const api = { rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, GUARDIAN, ARCHIVIST, COLLECTOR, UNRETURNED, BOSSES, WARD, SKYFORM, FOES, bossOf, foeOf, guarded, create, nextActor, preview, beginTurn, endTurn, available, canUse,
+  /* A roster unit's choices when the game plays it (full auto, tests, tuning): the technique when it
+   * is ready, then whatever the moment asks for (raise, heal, cleanse, sever, brace), then a skill
+   * it can afford, then the basic attack. */
+  function autoUnit(s, id, a, v, hurt) {
+    const can = k => canUse(s, id, k) === true, r = () => s.rand();
+    const keys = OWN[id], atk = keys[0], tech = keys[keys.length - 1], skills = keys.slice(1, -1).filter(can).map(k => ACTIONS[k]);
+    const T = ACTIONS[tech], down = fallen(s), es = alive(s, 'enemy');
+    const worst = hurt.slice().sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
+    if (can(tech)) {
+      if (T.target !== 'enemy') { if (down.length || hurt.length >= 2 || (!T.reviveAll && r() < 0.4)) return { key: tech }; }
+      else if (v.broken || (T.sweep && es.length >= 2) || v.charge || r() < 0.5) return { key: tech };
+    }
+    const find = f => skills.find(f);
+    let k;
+    if (down.length && (k = find(x => x.revive))) return { key: k.id, target: down[0].id };
+    if (worst && (k = find(x => x.heal))) return { key: k.id, target: worst.id };
+    if (hurt.length >= 2 && (k = find(x => x.healParty))) return { key: k.id };
+    const afflicted = alive(s, 'party').find(p => p.sealed || p.inked);
+    if (afflicted && r() < 0.6 && (k = find(x => x.cleanse))) return { key: k.id, target: afflicted.id };
+    if ((v.charge || v.stance || v.blades || v.guardedBy) && (k = find(x => x.severs))) return { key: k.id };
+    if (v.charge && (k = find(x => x.barrier || x.intercept || x.bulwark || x.barrierSelf || x.moonstep))) return { key: k.id };
+    if (v.stance === 'reversal') {            // do not walk into a waiting blade: shoot, cast, or wait
+      k = find(x => x.target === 'enemy' && (x.ranged || x.kind === 'mag'));
+      if (k) return { key: k.id };
+      const A = ACTIONS[atk]; if (A.kind === 'mag' || A.ranged) return { key: atk };
+      k = find(x => x.target !== 'enemy'); return k ? { key: k.id, target: id } : { key: 'defend' };
+    }
+    if (hurt.length && r() < 0.35 && (k = find(x => x.intercept))) return { key: k.id };
+    if (r() < 0.6 && skills.length) {
+      // a skill worth its SP now: a sweep at a crowd, a mark or a wound not yet on the foe, a boost not yet up
+      const good = skills.filter(x => x.target === 'enemy' ? (!x.mark || !v.mark) && (!x.burn || !v.burn) && (!x.weaken || !v.weaken) && (!x.sweep || es.length >= 2 || x.pow >= 1.1) && (!x.delay || !v.broken)
+        : (x.buff && !a.buff) || (x.barrier && !a.barrier && r() < 0.4) || (x.spGift && alive(s, 'party').some(p => p.sp < p.maxSp * 0.4)) || (x.haste && !x.buff && r() < 0.4)
+          || (x.bulwark && r() < 0.3) || (x.moonstep && !a.moonstep && r() < 0.4) || (x.barrierSelf && !a.barrier && r() < 0.3));
+      if (good.length) { k = good[Math.floor(r() * good.length)]; return { key: k.id, target: k.target === 'ally' ? (worst || a).id : undefined }; }
+    }
+    return { key: atk };
+  }
+
+  const api = { carryOut, REST, OWN, GROW, grown, fallen, rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, GUARDIAN, ARCHIVIST, COLLECTOR, UNRETURNED, BOSSES, WARD, SKYFORM, FOES, bossOf, foeOf, guarded, create, nextActor, preview, beginTurn, endTurn, available, canUse,
     planPlayer, applyPlayerHit, finishPlayerAction, useItem, planEnemy, applyEnemyHit, finishEnemyAction, counterHit,
     enterPhase2, autoChoice, alive };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Battle = api;

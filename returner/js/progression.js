@@ -3,9 +3,11 @@
  * The saved record (G.save.prog) is plain JSON; everything else is derived from it. */
 (function (root) {
   'use strict';
-  const B = root.Battle || (typeof require !== 'undefined' ? require('./battle.js') : null);
-  const BASE_LV = 12;
-  const HEROES = ['ronan', 'lys', 'baird', 'selene'];
+  const need = (g, f) => root[g] || (typeof globalThis !== 'undefined' && globalThis[g]) || (typeof require !== 'undefined' ? require(f) : null);
+  const B = need('Battle', './battle.js'), W = need('World', './world.js'), Roster = need('Roster', './roster.js');
+  const BASE_LV = 12, TEAM_MAX = 4;
+  // the first four, then the roster in the order its regions are met
+  const HEROES = ['ronan', 'lys', 'baird', 'selene'].concat(Object.keys(Roster.UNITS));
   const STARTERS = ['ronan', 'lys', 'baird'];
   // the fights of the approved outline: who you face, who fights, who joins first
   const FIGHTS = {
@@ -47,13 +49,25 @@
     ],
   };
 
+  // the roster's trees, by role: the same two short branches as the first four's (labels and numbers are proposals)
+  const ROLE_TREE = {
+    blade:    [['Edge', [['Attack +6%', { atk: 0.06 }], ['Attack +6%', { atk: 0.06 }], ['Break power +15%', { brk: 0.15 }]]], ['Footwork', [['Speed +0.6', { spd: 0.6 }], ['Health +8%', { hp: 0.08 }], ['Max SP +15', { sp: 15 }]]]],
+    vanguard: [['Bulwark', [['Defence +10%', { def: 0.10 }], ['Health +10%', { hp: 0.10 }], ['Health +10%', { hp: 0.10 }]]], ['Breaker', [['Attack +6%', { atk: 0.06 }], ['Break power +20%', { brk: 0.20 }], ['Defence +8%', { def: 0.08 }]]]],
+    seer:     [['Sight', [['Magic +6%', { mag: 0.06 }], ['Magic +6%', { mag: 0.06 }], ['Break power +15%', { brk: 0.15 }]]], ['Grace', [['Max SP +20', { sp: 20 }], ['Health +8%', { hp: 0.08 }], ['Speed +0.5', { spd: 0.5 }]]]],
+    warden:   [['Care', [['Magic +6%', { mag: 0.06 }], ['Max SP +20', { sp: 20 }], ['Magic +6%', { mag: 0.06 }]]], ['Resolve', [['Health +8%', { hp: 0.08 }], ['Defence +8%', { def: 0.08 }], ['Speed +0.5', { spd: 0.5 }]]]],
+    shade:    [['Knife', [['Attack +6%', { atk: 0.06 }], ['Attack +6%', { atk: 0.06 }], ['Break power +15%', { brk: 0.15 }]]], ['Step', [['Speed +0.6', { spd: 0.6 }], ['Health +8%', { hp: 0.08 }], ['Max SP +15', { sp: 15 }]]]],
+    ranger:   [['Aim', [['Attack +6%', { atk: 0.06 }], ['Attack +6%', { atk: 0.06 }], ['Break power +15%', { brk: 0.15 }]]], ['Fieldcraft', [['Speed +0.6', { spd: 0.6 }], ['Max SP +15', { sp: 15 }], ['Health +8%', { hp: 0.08 }]]]],
+  };
+  for (const id of Object.keys(Roster.UNITS))
+    TREES[id] = ROLE_TREE[Roster.UNITS[id].unitRole].map(([branch, nodes], bi) => ({ branch, nodes: nodes.map(([label, f], i) => Object.assign({ id: id + '_' + 'ab'[bi] + (i + 1), label }, f)) }));
+
   // the Merchant's prices (items from the fight's own list)
   const SHOP = { tonic: 60, ether: 90, phoenix: 220 };
 
   function fresh() {
     const heroes = {};
     for (const id of HEROES) heroes[id] = { lv: BASE_LV, xp: 0, points: 0, nodes: [], gear: { weapon: null, armour: null, charm1: null, charm2: null } };
-    return { heroes, joined: STARTERS.slice(), gold: 0, items: { tonic: 3, ether: 2, phoenix: 1 }, cleared: {},
+    return { heroes, joined: STARTERS.slice(), team: STARTERS.slice(), stars: {}, gold: 0, items: { tonic: 3, ether: 2, phoenix: 1 }, cleared: {},
       bag: [], uid: 1, echoes: 0, echo: {}, depth: { floor: 1, best: 0 }, sigils: 0, moons: 0, train: { on: true, at: 0 } };
   }
   // fill in anything missing from an older save
@@ -71,7 +85,23 @@
     p.echoes = p.echoes | 0; p.echo = Object.assign({}, p.echo);
     p.depth = Object.assign({ floor: 1, best: 0 }, p.depth); p.sigils = p.sigils | 0; p.moons = p.moons | 0;
     p.train = Object.assign({ on: true, at: 0 }, p.train);
+    // a save from before the regions: each ruler already beaten counts as its region's last mission
+    for (const [boss, mid] of Object.entries(LEGACY)) if (p.cleared[boss] && !p.cleared[mid]) p.cleared[mid] = p.cleared[boss];
+    p.stars = Object.assign({}, p.stars);
+    p.team = (Array.isArray(p.team) ? p.team : []).filter((id, i, a) => p.joined.includes(id) && a.indexOf(id) === i).slice(0, TEAM_MAX);
+    if (!p.team.length) p.team = members(p).slice(0, TEAM_MAX);
+    sync(p);
     return p;
+  }
+  const LEGACY = { varric: 'courtyard_6', guardian: 'ruins_6', archivist: 'archive_6', collector: 'throne_6', unreturned: 'moon_6' };
+  // everyone the story has brought this far: who arrives with an opened region, who joined after a cleared mission
+  function sync(p) {
+    const out = [];
+    for (const R of W.REGIONS) {
+      if (W.regionOpen(p, R.id)) for (const id of R.arrives || []) if (join(p, id)) out.push(id);
+      for (const mid of R.missions) { const M = W.MISSIONS[mid]; if (M.joins && p.cleared[mid] && join(p, M.joins)) out.push(M.joins); }
+    }
+    return out;
   }
 
   function findNode(id, nodeId) {
@@ -117,20 +147,33 @@
   }
   // a guest (Varric in Act IV) fights at the party's level, with no tree and no experience of his own
   function guestStats(p, id) {
-    const cur = members(p), lv = Math.round(cur.reduce((n, k) => n + p.heroes[k].lv, 0) / cur.length);
+    const lv = Math.round(partyLv(p));
     const base = B.PARTY[id], n = lv - BASE_LV;
     return { lv, hp: Math.round(base.hp * (1 + 0.055 * n)), maxSp: base.maxSp + 3 * n, sp: Math.min(base.maxSp + 3 * n, base.sp + 2 * n),
       atk: Math.round(base.atk * (1 + 0.04 * n)), mag: Math.round(base.mag * (1 + 0.04 * n)), def: Math.round(base.def * (1 + 0.04 * n)),
       spd: +(base.spd + 0.08 * n).toFixed(2), brkMul: 1 };
   }
   function partyStats(p) { const o = {}; for (const id of HEROES) o[id] = heroStats(p, id); o.varric = guestStats(p, 'varric'); return o; }
+  // everyone who has joined (the roster), and the four chosen to fight (the team)
   const members = p => HEROES.filter(id => p.joined.includes(id));
-  // a hero who joins mid-journey arrives at the party's level, with that level's skill points to spend
+  function team(p) {
+    const t = (p.team || []).filter(id => p.joined.includes(id)).slice(0, TEAM_MAX);
+    return t.length ? t : members(p).slice(0, TEAM_MAX);
+  }
+  function setTeam(p, ids) {
+    const t = ids.filter((id, i) => p.joined.includes(id) && ids.indexOf(id) === i).slice(0, TEAM_MAX);
+    if (!t.length) return false;
+    p.team = t; return true;
+  }
+  // a hero who joins mid-journey arrives at the team's level, with that level's skill points to spend,
+  // and takes a place in the team if one is free
   function join(p, id) {
-    if (p.joined.includes(id)) return false;
-    const cur = members(p), lv = Math.round(cur.reduce((n, k) => n + p.heroes[k].lv, 0) / cur.length);
+    if (p.joined.includes(id) || !B.PARTY[id]) return false;
+    const lv = Math.round(partyLv(p));
     p.heroes[id] = { lv, xp: 0, points: lv - BASE_LV, nodes: [], gear: (p.heroes[id] && p.heroes[id].gear) || { weapon: null, armour: null, charm1: null, charm2: null } };
-    p.joined.push(id); return true;
+    p.joined.push(id);
+    p.team = team(p); if (p.team.length < TEAM_MAX) p.team.push(id);
+    return true;
   }
 
   // ===================================================================================
@@ -228,7 +271,7 @@
     for (const it of p.bag.slice()) if (RARITIES.indexOf(it.rarity) <= top && !owner(p, it.uid)) { g += salvage(p, it.uid); n++; }
     return { gold: g, count: n };
   }
-  const partyLv = p => { const cur = members(p); return cur.reduce((n, k) => n + p.heroes[k].lv, 0) / cur.length; };
+  function partyLv(p) { const cur = team(p); return cur.reduce((n, k) => n + p.heroes[k].lv, 0) / cur.length; }
 
   // ===================================================================================
   // The Moonwell Depths (approved outline: an endless dungeon that pays Echoes for permanent
@@ -245,7 +288,7 @@
     const pool = DEPTH_KINDS.slice(0, p.cleared.collector ? 8 : 4);
     const n = floor % 5 === 0 ? 3 : floor < 3 ? 2 : 2 + (r() < 0.5 ? 1 : 0);
     const foes = []; for (let i = 0; i < n; i++) foes.push(pool[Math.floor(r() * pool.length)]);
-    const party = members(p);
+    const party = team(p);
     return { foes, party, joins: [], act: p.cleared.collector ? 4 : 3, depth: floor, stage: 'depths',
       foeScale: { hp: +(DEPTH.hp0 * Math.pow(DEPTH.hpG, floor - 1)).toFixed(3), atk: +(DEPTH.atk0 * Math.pow(DEPTH.atkG, floor - 1)).toFixed(3), lv: 18 + floor } };
   }
@@ -265,14 +308,14 @@
   const newMoonOpen = p => !!p.cleared.unreturned;
   function sigilsFor(p) {
     if (!newMoonOpen(p)) return 0;
-    const lv = members(p).reduce((n, id) => n + p.heroes[id].lv - BASE_LV, 0);
+    const lv = team(p).reduce((n, id) => n + p.heroes[id].lv - BASE_LV, 0);
     return 3 + Math.floor(p.depth.best / 5) + Math.floor(lv / 15);
   }
   function newMoon(p) {
     const n = sigilsFor(p); if (!n) return 0;
     const f = fresh();
     for (const id of HEROES) p.heroes[id] = Object.assign(f.heroes[id], { gear: p.heroes[id].gear });
-    p.joined = STARTERS.slice(); p.gold = 0; p.items = f.items; p.cleared = {};
+    p.joined = STARTERS.slice(); p.team = STARTERS.slice(); p.stars = {}; p.gold = 0; p.items = f.items; p.cleared = {};
     p.depth = { floor: 1, best: 0 };
     p.sigils += n; p.moons++;
     return n;
@@ -322,14 +365,69 @@
       out.echoes = Math.round(r0.echoes * k); p.echoes += out.echoes; out.floor = f;
       if (!farm) { p.depth.best = Math.max(p.depth.best, f); p.depth.floor = f + 1; }
     }
-    for (const id of (ids || members(p)).filter(id => p.heroes[id])) {   // guests take no experience
-      const h = p.heroes[id];
-      h.xp += (koIds || []).includes(id) ? Math.round(r.xp / 2) : r.xp;
+    share(p, r.xp, koIds, ids || team(p), out);
+    if (!isDepth) p.cleared[fightId] = (p.cleared[fightId] || 0) + 1;
+    return out;
+  }
+  // experience for a won fight: those who fought take it all (half if they fell); everyone else who
+  // has joined takes half, so the roster keeps up. Guests take none.
+  function share(p, xp, koIds, ids, out) {
+    const fought = ids.filter(id => p.heroes[id] && p.joined.includes(id));
+    for (const id of members(p)) {
+      const h = p.heroes[id], in_ = fought.includes(id);
+      // (the first four are the story's own party: they are always there, so they always learn in full)
+      h.xp += (in_ || W.STORY.includes(id)) && !(koIds || []).includes(id) ? xp : Math.round(xp / 2);
       const lv0 = h.lv;
       while (h.xp >= xpToNext(h.lv)) { h.xp -= xpToNext(h.lv); h.lv++; h.points++; }
-      if (h.lv > lv0) out.levels[id] = [lv0, h.lv];
+      if (h.lv > lv0 && in_) out.levels[id] = [lv0, h.lv];
+      else if (h.lv > lv0) (out.bench = out.bench || {})[id] = [lv0, h.lv];
     }
-    if (!isDepth) p.cleared[fightId] = (p.cleared[fightId] || 0) + 1;
+  }
+
+  // ===================================================================================
+  // Missions (approved 2026-12-13: stages back to back, three goals, replays). What a mission pays,
+  // what a replay pays and what the goals pay are proposals.
+  // ===================================================================================
+  const MISSION = { pairShare: 0.55, gold: 0.65, replayXp: 0.3, replayGold: 0.5, starGold: 0.25 };
+  function missionReward(id) {
+    const M = W.MISSIONS[id], R = W.REGION[M.region];
+    let tot = 0; for (let l = R.lv[0]; l < R.next; l++) tot += xpToNext(l);
+    const xp = Math.round(tot * (R.pair ? MISSION.pairShare : 1) * M.share / 10) * 10;
+    return { xp, gold: Math.round(xp * MISSION.gold / 10) * 10 };
+  }
+  // who fights a mission: the team, or the story's own party for a ruler built before the expansion; plus the region's guest
+  function missionParty(p, id) {
+    const M = W.MISSIONS[id];
+    const ids = M.party ? M.party.filter(h => p.joined.includes(h)) : team(p);
+    return M.guest ? ids.concat(M.guest) : ids.slice();
+  }
+  // one stage of a mission, as the fight it is (carry: what the last stage left of the party)
+  function missionFight(p, id, i, carry) {
+    const M = W.MISSIONS[id], st = M.stages[i];
+    return Object.assign({ mission: id, stageIndex: i, stages: M.stages.length, party: missionParty(p, id), joins: [], act: M.act, level: M.lv, ease: M.ease, bossEase: M.bossEase, plate: M.plate, carry: carry || null },
+      st.boss ? { boss: st.boss } : { foes: st.foes.slice() });
+  }
+  // the three goals, from how the run went: { ko: ids that fell at any point, turns: all stages together }
+  const goals = (id, run) => [true, !(run.ko || []).length, run.turns <= W.MISSIONS[id].turns];
+  function grantMission(p, id, run, rand) {
+    const M = W.MISSIONS[id], r0 = missionReward(id), first = !p.cleared[id];
+    const k = 1 + SIGIL.gain * (p.sigils || 0);
+    const out = { mission: id, first, xp: Math.round(r0.xp * k * (first ? 1 : MISSION.replayXp)), gold: Math.round(r0.gold * k * (first ? 1 : MISSION.replayGold)),
+      levels: {}, drops: [], echoes: 0, stars: goals(id, run), newStars: 0, joined: [] };
+    // each goal met for the first time pays a little more; the third, a piece of gear
+    const had = p.stars[id] || [false, false, false];
+    out.stars.forEach((s, i) => { if (s && !had[i]) out.newStars++; });
+    p.stars[id] = out.stars.map((s, i) => s || had[i]);
+    out.bonus = Math.round(r0.gold * MISSION.starGold * out.newStars * k); p.gold += out.gold + out.bonus;
+    if (rand) {
+      const ri = W.REGIONS.indexOf(W.REGION[M.region]), luck = ri * 0.05 + (M.boss ? 0.25 : 0);
+      const n = (first ? 1 + (M.boss ? 1 : 0) : rand() < 0.5 ? 1 : 0) + (p.stars[id].every(Boolean) && !had.every(Boolean) ? 1 : 0);
+      for (let i = 0; i < n; i++) out.drops.push(rollItem(p, rand, M.lv + 1, luck));
+    }
+    share(p, out.xp, run.lastKo || [], missionParty(p, id), out);
+    p.cleared[id] = (p.cleared[id] || 0) + 1;
+    for (const [boss, mid] of Object.entries(LEGACY)) if (mid === id) p.cleared[boss] = (p.cleared[boss] || 0) + 1;   // what the older rules read
+    out.joined = sync(p);
     return out;
   }
 
@@ -339,7 +437,8 @@
     p.gold -= cost; p.items[item] = (p.items[item] || 0) + n; return true;
   }
 
-  const api = { BASE_LV, HEROES, STARTERS, FIGHTS, members, join, TREES, SHOP, REWARDS, xpToNext, fresh, normalize, canLearn, learn, heroStats, guestStats, partyStats, grant, buy, findNode,
+  const api = { TEAM_MAX, team, setTeam, sync, MISSION, missionReward, missionParty, missionFight, goals, grantMission, ROLE_TREE,
+    BASE_LV, HEROES, STARTERS, FIGHTS, members, join, TREES, SHOP, REWARDS, xpToNext, fresh, normalize, canLearn, learn, heroStats, guestStats, partyStats, grant, buy, findNode,
     SLOTS, SLOT_NAME, RARITY, RARITIES, GEAR, SETS, MAX_UP, BAG_MAX, fits, itemStats, itemName, byUid, owner, gearStats, rollItem, power, equip, upgradeCost, upgrade, salvageValue, salvage, salvageAll,
     DEPTH_KINDS, DEPTH, depthOpen, depthFight, depthReward, ECHO_STATS, echoCost, buyEcho, SIGIL, newMoonOpen, sigilsFor, newMoon, TRAIN, trainAway, partyLv };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Prog = api;
