@@ -92,3 +92,29 @@ Not in the plan, to be shown to the author before they go in:
 - when the two starters not chosen can be met and recruited;
 - the order of missions and fights inside the chapter;
 - each new enemy's moves and each unit's starting rank beyond the plan's list.
+
+### Chapter 1 flow (proposal, awaiting the author)
+
+The Frontier: a new short region of three missions before the Courtyard (levels 10–12, the starter
+alone at first).
+1. **The Gathering.** Arrival at the town during the festival (a silent scene). A contract on the
+   road: Highway Bandits.
+2. **Small contracts.** Feral Wolves troubling the outskirts.
+3. **The expedition forms.** The veteran gathers the group at the notice board; the two starters you
+   did not choose are among the inexperienced adventurers and join here. Bandits and wolves on the
+   road to the fortress.
+
+The Forgotten Courtyard (the fortress), six missions, levels 12–14:
+1. **Into the fortress.** Fallen Adventurers in the outer walls. Fenn joins.
+2. **The battlefield.** The fighting that looks minutes old; the wounded knight: "Did we win?" The
+   royal soldiers arrive. Odile joins.
+3. **The order.** The leader refuses; Royal Soldiers and a Royal Inquisitor attack. Boss: the
+   Gatekeeper.
+4. **Escape.** Royal Soldiers with the fortress's Ashen Squires and Banner Shades. Varric appears
+   and fights beside the party as a guest. Isolde, seeing the order is wrong, joins.
+5. **The way out.** Boss: the Crimson Stag.
+6. **The heart of the fortress.** Boss: the Ancient Guardian. Afterwards Varric recognizes the
+   knight's armour and sends the party to Quill at the Hollow Archive (no words: a title card and
+   the road on the map).
+
+Spoken lines in the whole chapter: only "Did we win?" (the author's own line).
