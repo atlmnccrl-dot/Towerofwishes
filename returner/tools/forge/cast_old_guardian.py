@@ -108,24 +108,24 @@ def moss(cv, c, w, h, seed, drips=3, drop=8):
     rs = np.random.RandomState(seed)
     o = spline([(c[0] - w, c[1] + h * 0.3), (c[0] - w * 0.6, c[1] - h * 0.7), (c[0], c[1] - h), (c[0] + w * 0.7, c[1] - h * 0.6), (c[0] + w, c[1] + h * 0.2),
                 (c[0] + w * 0.3, c[1] + h * 0.6), (c[0] - w * 0.4, c[1] + h * 0.6)], 4)
-    m = cv.um([jag(o, 1.6, seed)])
+    m = cv.um([jag(o, 2.2, seed)])
     for j in range(drips):
         x = c[0] - w * 0.7 + rs.rand() * w * 1.4; ln = drop * (0.5 + rs.rand())
-        m |= cv.um([ribbon([(x, c[1]), (x + 0.6, c[1] + ln * 0.6), (x + 0.2, c[1] + ln)], [1.2, 0.9, 0.3])])
-    cv.add(m, G_MOSS, round=3, bias=0.0, noise=0.24, nscale=1.8, seed=seed, dither=0.1)
+        m |= cv.um([ribbon([(x, c[1]), (x + 0.6, c[1] + ln * 0.6), (x + 0.2, c[1] + ln)], [0.9, 0.6, 0.2])])
+    cv.add(m, G_MOSS, round=3, bias=0.04, noise=0.3, nscale=1.6, seed=seed, dither=0.12, linec=(14, 22, 10))
 
-def claw(cv, wrist, ang, curl, spread, C, CI, planted, fist=0.0, dim=False):
+def claw(cv, wrist, ang, curl, spread, C, CI, planted, fist=0.0, dim=False, sz=1.3):
     """a stone hand: a knuckled palm and four long segmented fingers (and a thumb on the far side).
     ang: where the palm points (degrees, 90 = straight down); curl: how far each joint bends; planted: tips on the floor"""
     a = math.radians(ang); pts = {}
-    def h(x, y): return rot((x, y), a, wrist)
+    def h(x, y): return rot((x * sz, y * sz), a, wrist)
     ln = 12 * (1 - 0.25 * fist)
     palm = cv.um([spline([h(-2, -8), h(ln * 0.6, -9.5), h(ln + 1, -7), h(ln + 2, 6), h(ln * 0.5, 8.5), h(-2, 7)], 4)])
     fingers = []
     offs = [-7.2, -2.6, 2.0, 6.4]
     for i, oy in enumerate(offs):
         b = h(ln, oy); fa = a + math.radians(spread * (i - 1.5) * 0.25)
-        L1, L2 = (9.5, 9.0) if fist < 0.5 else (6.5, 5.5)
+        L1, L2 = ((9.5, 9.0) if fist < 0.5 else (6.5, 5.5)); L1 *= sz; L2 *= sz
         c1 = curl * (1 + 0.15 * i) + (1.4 if fist > 0.5 else 0)
         j = (b[0] + math.cos(fa) * L1, b[1] + math.sin(fa) * L1)
         fa2 = fa + c1 * 0.5
@@ -135,14 +135,14 @@ def claw(cv, wrist, ang, curl, spread, C, CI, planted, fist=0.0, dim=False):
         fingers.append((b, j, t))
     # the far fingers first (they sit behind)
     for i, (b, j, t) in enumerate(fingers):
-        r = 2.9 - 0.15 * i
+        r = (2.9 - 0.15 * i) * sz
         m1 = cv.ulimb(b, j, r, r * 0.92); m2 = cv.ulimb(j, t, r * 0.86, r * 0.42)
         cv.add(m1, C, round=2, contrast=1.15, bias=0.0, noise=0.05, frame=cv.fr(b, _ang(b, j)))
         cv.add(m2, C, round=2, contrast=1.15, bias=0.06, noise=0.05, frame=cv.fr(j, _ang(j, t)))
-        cv.add(cv.um(circles=[(j[0], j[1], r * 0.55)]), CI, line=False, cast=False)
+        cv.add(cv.um(circles=[(j[0], j[1], r * 0.5)]) & (m1 | m2), [C[1]], line=False, cast=False)
     cv.add(palm, C, round=4, contrast=1.1, bias=-0.04, noise=0.08, frame=cv.fr(wrist, a), tex=_bricks)
     for i in range(4):                                                                    # the knuckle studs
-        k_ = h(ln - 1.5, offs[i]); cv.add(cv.um(circles=[(k_[0], k_[1], 2.0)]), C, round=2, bias=0.1, noise=0)
+        k_ = h(ln - 1.5, offs[i]); cv.add(cv.um(circles=[(k_[0], k_[1], 2.0 * sz)]), C, round=2, bias=0.1, noise=0)
     pts['tip'] = fingers[1][2]; pts['mid'] = h(ln * 0.6, 0)
     return pts
 
@@ -197,14 +197,14 @@ def guardian_fig(cv, spec, Pz, ph=0.0):
     eye_hot = 0.5 + 0.5 * max(0.0, min(1.0, (Pz.get('glow', 115) - 90) / 80.0))
     # where the head sits: low and forward, between the shoulders
     ha = la + math.radians(Pz.get('head', 0))
-    hc = t(62, -60)
-    def hd(x, y): return (hc[0] + rot((x, y), ha)[0], hc[1] + rot((x, y), ha)[1])
+    hc = t(68, -72); HS = 1.22
+    def hd(x, y): return (hc[0] + rot((x * HS, y * HS), ha)[0], hc[1] + rot((x * HS, y * HS), ha)[1])
     shN, shF = t(46, -56), t(26, -62)
     UA, FA = 50, 66
 
     # ---- the halo (behind it all)
     if not bust or True:
-        halo(cv, hd(-8, 2), 52, ph, 0.0 if dim else Pz.get('halo', 1.0), lit, g)
+        halo(cv, hd(-8, 4), 56, ph, 0.0 if dim else Pz.get('halo', 1.0), lit, g)
 
     # ---- arms: solve both
     def arm(sh, target, bend):
@@ -224,8 +224,9 @@ def guardian_fig(cv, spec, Pz, ph=0.0):
     cv.add(cv.ulimb(knF, ftF, 10, 8), G_IRON_FAR, round=4, noise=0.06)
     cv.add(cv.um([spline([(ftF[0] - 9, -1), (ftF[0] - 7, -9), (ftF[0] + 9, -10), (ftF[0] + 13, -1)], 4)]), G_STONE_FAR, round=3, noise=0.08, tex=_bricks)
     cv.add(cv.ulimb(shF, elF, 10, 9), G_IRON_FAR, round=4, noise=0.05)
+    forearm(cv, _l(shF, elF, 0.25), _l(shF, elF, 1.05), 9, 10, G_STONE_FAR, G_IRON_FAR, False, ph, 16)
     forearm(cv, elF, hF, 13, 15, G_STONE_FAR, G_IRON_FAR, False, ph, 4)
-    claw(cv, hF, Pz.get('hf', 82), Pz.get('cf', 0.5), 30, G_STONE_FAR, [G_IRON_FAR[0]], hF[1] > -8, dim=dim)
+    claw(cv, hF, Pz.get('hf', 82), Pz.get('cf', 0.5), 30, G_STONE_FAR, [G_IRON_FAR[0]], hF[1] > -30, dim=dim)
     pauldron(cv, shF, la - 0.35, 18, G_STONE_FAR, lit, 6, far=True)
 
     # ---- the near leg (short, crouched, mostly hidden)
@@ -292,15 +293,16 @@ def guardian_fig(cv, spec, Pz, ph=0.0):
 
     # ---- the near arm
     cv.add(cv.ulimb(shN, elN, 11, 10), G_IRON, round=4, bias=-0.02, noise=0.05)
+    forearm(cv, _l(shN, elN, 0.25), _l(shN, elN, 1.05), 10, 11, G_STONE, G_IRON, False, ph, 15)
     for i, (x, dr) in enumerate([(0.35, 26), (0.7, 18)]):
         cable(cv, _l(shN, elN, x), dr, -3 - w * 4, ph, 10 + i, 1.4, G_ROOT)
     fm = forearm(cv, elN, hN, 14, 17, G_STONE, G_IRON, lit, ph, 9)
     fist = Pz.get('fist', 0.0)
-    cp = claw(cv, hN, Pz.get('hn', 82), Pz.get('cn', 0.5), 30, G_STONE, [G_IRON[0]], hN[1] > -8, fist=fist, dim=dim)
+    cp = claw(cv, hN, Pz.get('hn', 82), Pz.get('cn', 0.5), 30, G_STONE, [G_IRON[0]], hN[1] > -30, fist=fist, dim=dim)
     moss(cv, _l(elN, hN, 0.25), 7, 4, 11, drips=3, drop=9)
     for i, (x, dr) in enumerate([(0.15, 34), (0.5, 22)]):                                   # roots trailing off the gauntlet
         cable(cv, _l(elN, hN, x), dr * (0.6 if hN[1] < -40 else 1.0), -4 - w * 4, ph, 20 + i, 1.5, G_ROOT)
-    pd = pauldron(cv, shN, la - 0.25, 24, G_STONE, lit, 7)
+    pd = pauldron(cv, shN, la - 0.25, 22, G_STONE, lit, 7)
     moss(cv, (shN[0] - 4, shN[1] - 14), 13, 3.5, 13, drips=4, drop=14)
     for i, (x, y, dr) in enumerate([(14, -40, 30), (24, -22, 22), (6, -6, 16)]):          # roots off the chest and belly
         cable(cv, t(x, y), dr, -2 - w * 5, ph, 30 + i, 1.7, G_ROOT)
@@ -342,26 +344,26 @@ def guardian_fig(cv, spec, Pz, ph=0.0):
 def guardian_portrait(spec, k, W, H):
     kk = 1.75; cv = Cv(W, H); cv.ps = kk / 1.38
     Pz = dict(GUARDIAN_POSES['guard'], glow=140, bust=1)
-    hc = (Pz['hip'][0] + 62, Pz['hip'][1] - 60)
+    hc = (Pz['hip'][0] + 68, Pz['hip'][1] - 72)
     cv.frame(W * 0.42 - hc[0] * kk, H * 0.5 - hc[1] * kk, kk)
     f = guardian_fig(cv, spec, Pz, 0.9)
     return render(cv, scale=1, **spec.get('render', {})), cv.T(f.points['eye'])
 
 def GP(**kw):
-    d = dict(hip=(-22, -48), lean=0, head=0, grip=(72, -2), off=(48, -2), hn=84, hf=80, cn=0.5, cf=0.5, fist=0.0, sway=0.0)
+    d = dict(hip=(-22, -48), lean=0, head=0, grip=(90, -20), off=(62, -20), hn=55, hf=55, cn=1.0, cf=1.0, fist=0.0, sway=0.0)
     d.update(kw); return d
 
 GUARDIAN_POSES = dict(
     guard=GP(),
     wind=GP(hip=(-34, -58), lean=-24, head=-12, grip=(-12, -160), hn=-60, cn=1.0, fist=1.0, sway=0.8),                     # rears back, the near fist raised over its head
     swing=GP(hip=(-20, -54), lean=2, head=-2, grip=(88, -138), hn=-10, cn=1.0, fist=1.0, sway=-0.4),
-    hit=GP(hip=(-6, -42), lean=22, head=8, grip=(122, -4), hn=60, cn=1.0, fist=1.0, off=(64, -2), sway=-1.1),             # the fist hammers the floor
+    hit=GP(hip=(-6, -42), lean=22, head=8, grip=(118, -12), hn=60, cn=1.0, fist=1.0, off=(62, -20), sway=-1.1),             # the fist hammers the floor
     back=GP(hip=(-12, -46), lean=12, head=4, grip=(110, -26), hn=40, cn=1.0, fist=1.0, sway=-0.3),
-    cast=GP(hip=(-28, -58), lean=-14, head=-10, gather=1, grip=(80, -2), sway=0.4),                                          # rises; light gathers in the cross
-    hurt=GP(hip=(-38, -50), lean=-22, head=-18, grip=(62, -34), hn=40, cn=0.9, off=(40, -2), sway=1.2, halo=0.6),
-    dash=GP(hip=(2, -40), lean=24, head=6, grip=(140, -34), hn=10, cn=0.2, off=(80, -2), sway=-1.4),                        # lunges, the claw open
+    cast=GP(hip=(-28, -58), lean=-14, head=-10, gather=1, grip=(78, -20), sway=0.4),                                          # rises; light gathers in the cross
+    hurt=GP(hip=(-38, -50), lean=-22, head=-18, grip=(62, -34), hn=40, cn=0.9, off=(40, -20), sway=1.2, halo=0.6),
+    dash=GP(hip=(2, -40), lean=24, head=6, grip=(140, -34), hn=10, cn=0.2, off=(78, -20), sway=-1.4),                        # lunges, the claw open
     block=GP(hip=(-28, -54), lean=-10, head=10, grip=(74, -104), hn=-80, cn=1.0, fist=1.0, bendN=1, sway=0.1),             # the near gauntlet up before its face
-    kneel=GP(hip=(-24, -28), lean=30, head=22, grip=(60, -2), off=(36, -2), hn=96, cn=0.2, cf=0.2, sway=0.2, halo=0.5),     # sags to the floor, the halo cracked
+    kneel=GP(hip=(-24, -28), lean=30, head=22, grip=(60, -18), off=(36, -18), hn=70, cn=0.6, cf=0.6, sway=0.2, halo=0.5),     # sags to the floor, the halo cracked
     down=GP(hip=(-34, -20), lean=60, head=20, grip=(84, -2), off=(16, -2), hn=110, hf=120, cn=-0.2, cf=-0.2, dim=1, halo=0.0),
     smear_swing=(-130, -30, 0.8), smear_hit=(-70, 40, 1.1))
 
