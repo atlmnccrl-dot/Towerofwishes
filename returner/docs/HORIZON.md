@@ -1,9 +1,20 @@
 # The Last Horizon — the author's new story plan, mapped onto the game
 
 The author sent this plan on 2026-12-14 (written with another assistant). The full text is kept as the
-author gave it in [source/last_horizon.md](source/last_horizon.md). The author says nothing is locked
-yet, so this file only maps the plan onto what is built and lists what must be decided before any of
-it is built.
+author gave it in [source/last_horizon.md](source/last_horizon.md).
+
+## The author's decisions (2026-12-14)
+
+- **The Last Horizon replaces the old story** (docs/STORY.md: Skybreaker's returns, Varric's
+  sacrifice, Selene as his daughter, the Merchant as the Collector, the Selene ending). Old scenes
+  are reworked to fit. Skybreaker stays only as Varric's sword.
+- **Dialogue: only the author's own lines.** Characters speak only lines written in the plan (for
+  example the wounded knight's "Did we win?"). Everything else is shown without words, with title
+  cards for places and time.
+- **Heroes rank up.** Each hero starts at a rank (the three starters at ★) and climbs toward ★★★★★
+  through the story and boss Memories.
+- **First build: Chapter 1 playable**, with fantasy-styled menus. New designs and anything the plan
+  does not spell out are shown to the author before they go in.
 
 ## What already exists for each chapter
 
@@ -57,3 +68,27 @@ Extra content in the plan: 15 new heroes, 22 new enemy kinds, 8 new major bosses
 3. Saga II (Chapters 4–6), then Saga III, then Saga IV.
 4. The new heroes, enemies and bosses arrive with their chapters; the optional regions and world
    events after the main story.
+
+## Chapter 1 build (in progress)
+
+Taken from the plan as written:
+- A new game opens in the frontier town at the Adventurer's Gathering (place, festival, merchants,
+  rival adventurers). The player picks Ronan, Lys or Baird, at ★.
+- The contract: an expedition with inexperienced adventurers and a veteran leader goes to the
+  abandoned fortress (the Courtyard) for an old royal banner.
+- The battlefield that looks minutes old; the wounded knight in the armour of a lost civilization:
+  "Did we win?"
+- Royal soldiers demand the knight's death and the destruction of the find; the leader refuses; the
+  soldiers turn on the group. Escape the fortress, find the surviving expedition members.
+- Varric appears in the escape, helps, recognizes the knight's armour, and sends the party to Quill
+  at the Hollow Archive.
+- Bosses: Gatekeeper, Crimson Stag, Ancient Guardian. Joining: Isolde (a former knight who sees the
+  royal orders are wrong), Fenn and Odile (adventurers on the expedition).
+- Enemies from the plan: Highway Bandit and Feral Wolf (frontier), Fallen Adventurer (Courtyard),
+  Royal Inquisitor.
+
+Not in the plan, to be shown to the author before they go in:
+- what the town, the veteran leader, the wounded knight and the royal soldiers look like;
+- when the two starters not chosen can be met and recruited;
+- the order of missions and fights inside the chapter;
+- each new enemy's moves and each unit's starting rank beyond the plan's list.
