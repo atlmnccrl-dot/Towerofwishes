@@ -38,7 +38,7 @@
     { id: 'vesper', name: 'Port Vesper', lv: [24, 27], next: 28, pair: true, act: 3, plate: 'vesper',
       foes: ['drowned_corsair', 'wreck_crab', 'lantern_jelly'], bosses: ['figurehead', 'krakens_hand', 'maren'],
       joins: { 1: 'jory', 2: 'marisol', 3: 'tam', 4: 'pearl', 5: 'kit' }, needs: ['archive'] },
-    { id: 'steppe', name: 'The Starless Steppe', lv: [28, 32], next: 32, act: 3, plate: 'steppe', ease: 0.85, bossEase: [0.92, 0.92, 0.95],
+    { id: 'steppe', name: 'The Starless Steppe', lv: [28, 32], next: 32, act: 3, plate: 'steppe', ease: 0.6, bossEase: [0.92, 0.92, 0.95],
       foes: ['dust_rider', 'banner_ghoul', 'war_drum'], bosses: ['the_standard', 'iron_horse', 'roderic'],
       joins: { 1: 'asha', 2: 'temur', 3: 'bao', 4: 'ilsabet', 5: 'goran' }, needs: ['archive'] },
     { id: 'throne', name: 'The Moon-Throne', lv: [32, 36], next: 36, act: 4, plate: 'throne', guest: 'varric',
@@ -56,7 +56,7 @@
   // the share of a region's experience each mission pays (the ruler most)
   const SHARE = [0.10, 0.13, 0.18, 0.15, 0.20, 0.24];
   // turns a stage should take, for the "within N turns" goal (every actor's turn counts)
-  const PACE = { foe: 9, 3: 46, 5: 54, 6: 70 };
+  const PACE = { foe: 8, 3: 25, 5: 30, 6: 46 };
 
   const MISSIONS = {}, ORDER = [];
   for (const R of REGIONS) {
@@ -68,13 +68,15 @@
       for (const size of SHAPE[m - 1]) {
         const foes = [];
         // the first stage of a region shows its first kind alone; after that the kinds mix
-        for (let j = 0; j < size; j++) foes.push(n === 0 ? K[0] : K[(n + j * (1 + n % 2)) % K.length]);
+        // (every third stage doubles one kind up; the rest walk through the kinds in turn)
+        for (let j = 0; j < size; j++) foes.push(n === 0 ? K[0] : K[(n + (n % 3 === 2 && j === 2 ? 0 : j)) % K.length]);
         stages.push({ foes }); n++;
       }
       const bossId = BOSS_AT[m] != null ? R.bosses[BOSS_AT[m]] : null;
       if (bossId) stages.push({ boss: bossId });
       const ruler = m === 6, old = ruler && !!R.story;      // a ruler built before the expansion: its scenes are staged for the story's party
-      const turns = stages.reduce((t, st) => t + (st.boss ? PACE[B.BOSSES[st.boss].cls || 6] : PACE.foe * st.foes.length), 0);
+      // (a guest is a fifth to take turns: the Moon-Throne's goals allow for him)
+      const turns = Math.round(stages.reduce((t, st) => t + (st.boss ? PACE[B.BOSSES[st.boss].cls || 6] : PACE.foe * st.foes.length), 0) * (R.guest ? 1.3 : 1));
       MISSIONS[id] = { id, region: R.id, n: m, lv, stages, boss: bossId, ruler, party: old ? R.story.slice() : null, guest: R.guest || null, ease: R.ease || 1, bossEase: (R.bossEase || [])[BOSS_AT[m]] || 1,
         joins: R.joins[m] || null, share: SHARE[m - 1], turns, act: R.act, plate: R.plate };
       R.missions.push(id); ORDER.push(id);

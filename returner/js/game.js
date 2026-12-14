@@ -16,7 +16,7 @@
     ctxTimer: 0,
   };
   M.bind(G);
-  const P = root.Prog, J = root.Journey;
+  const P = root.Prog, J = root.Journey, WD = root.World;
   G.save.prog = P.normalize(G.save.prog);
   G.store = () => store(SAVE_KEY, G.save);
 
@@ -146,7 +146,7 @@
     collector_mask: { fps: 6, baseSc: 0.92, trailColor: '#ff3d6e', shadow: 0.8 },
   });
   const STAGE_NAME = { archive: 'The Hollow Archive', throne: 'The Moon-Throne', moon: 'Inside the Moon' };
-  G.stageName = () => S.stage === 'depths' ? 'The Moonwell Depths · Floor ' + G.depthFloor : STAGE_NAME[S.stage] || '';
+  G.stageName = () => G.fight && G.fight.mission ? WD.REGION[WD.MISSIONS[G.fight.mission].region].name : S.stage === 'depths' ? 'The Moonwell Depths · Floor ' + G.depthFloor : STAGE_NAME[S.stage] || '';
   // Varric fights beside the party in Act IV: his own sprite (it faces the enemy on this side of the
   // mirrored field), with the blade he carries by then
   function addVarricGuest() {
@@ -248,6 +248,35 @@
     U.boss.name = 'The Archivist'; U.boss.wields = null; U.boss.sub = 'The Hollow Archive';
   }
 
+  // ---- a mission's stage: the region's plate, the forge's creatures on the right, the team on the left
+  const BOSS_HOME = [1170, 672];
+  function addFoe(id, kind, home, i) {
+    if (E.units[kind]) {
+      const a = S.addActor(id, { unit: kind, home: home.slice(), mir: -1, baseSc: 0.88 });
+      a.homePos = home; a.x = home[0]; a.y = home[1]; a.phase = i * 3.1;
+      return a;
+    }
+    const a = S.addActor(id, Object.assign({ sheet: kind + '_idle', rig: kind, mir: 1 }, FOE_LOOK[kind]));
+    a.homePos = home; a.x = home[0]; a.y = home[1]; a.phase = i * 3.1;
+    return a;
+  }
+  function setupMissionField() {
+    const st = G.st, R = WD.REGION[WD.MISSIONS[G.fight.mission].region];
+    S.stage = R.plate; S.mirror = true;
+    if (st.boss) addFoe(st.boss, st.boss, BOSS_HOME, 0);
+    else { const slots = GROUP_SLOTS[st.enemies.length] || GROUP_SLOTS[3]; st.enemies.forEach((id, i) => addFoe(id, st.actors[id].kind, slots[i % slots.length], i)); }
+    addBackParty();
+    addVarricGuest();
+    // every creature carries a little of its own light, so it reads against a dark floor
+    S.persistentLights = st.enemies.map(id => () => {
+      const a = S.actors[id]; if (!a || !a.unit || a.alpha < 0.3 || a.hidden || st.actors[id].ko) return null;
+      const c = a.center(), F = M.fam(a);
+      return { x: c.x, y: c.y, r: st.boss ? 260 : 150, i: 0.3 + 0.06 * Math.sin(E.t / 500 + c.x), c: S.LIGHTCOL[F.c] || F.c, floor: a.y + 10 };
+    });
+    U.boss.wields = null; U.boss.sub = R.name;
+    if (st.boss) U.boss.name = B.BOSSES[st.boss].name;
+  }
+
   function setupActors() {
     S.actors = {}; S.fx = []; S.props = []; S.rubble = []; S.pops = [];
     G.blades = []; G.pendingPhase = false; G.phaseAura = null; G.sigilStance = null; G.chargeFx = null; G.markFx = null; G.halo = null; G.book = null; G.throne = null; G.skyAuras = null; G.skyform = false; S.scr.gold = 0;
@@ -256,6 +285,7 @@
     if (G.st.boss === 'archivist') return setupArchive();
     if (G.st.boss === 'collector') return setupThrone();
     if (G.st.boss === 'unreturned') return setupMoon();
+    if (G.fight && G.fight.mission && !(G.st.boss === 'varric')) return setupMissionField();
     if (G.st.group && G.depthFloor) return setupArchiveGroup('depths');
     if (G.st.group) return G.st.act >= 4 ? setupThroneGroup() : setupArchiveGroup();
     S.stage = 'courtyard'; S.mirror = false;
@@ -323,21 +353,33 @@
     G.fightId = actId || 'varric';
     // the Moonwell Depths: the next floor down, or the deepest cleared floor again (farming)
     const depth = /^depths/.test(G.fightId);
-    const F = depth ? P.depthFight(G.save.prog, G.fightId === 'depths_farm' ? Math.max(1, G.save.prog.depth.best) : undefined) : P.FIGHTS[G.fightId] || P.FIGHTS.varric;
+    // a mission: its stages are fought back to back; the party arrives at each as the last one left it
+    const MS = WD.MISSIONS[G.fightId] || null;
+    if (!MS) G.mission = null;
+    else if (!G.mission || G.mission.id !== G.fightId) G.mission = { id: G.fightId, i: 0, carry: null, items: null, run: { ko: [], turns: 0 } };
+    const F = MS ? P.missionFight(G.save.prog, G.fightId, G.mission.i, G.mission.carry)
+      : depth ? P.depthFight(G.save.prog, G.fightId === 'depths_farm' ? Math.max(1, G.save.prog.depth.best) : undefined) : P.FIGHTS[G.fightId] || P.FIGHTS.varric;
+    G.fight = F;
     G.depthFloor = depth ? F.depth : 0;
-    const owner = G.save.skybreakerOwner || await merchant();
-    G.save.skybreakerOwner = owner;
+    // the Merchant's choice comes with Varric; before him the blade is still on the stall
+    const asks = !MS || F.boss === 'varric';
+    const owner = G.save.skybreakerOwner || (asks ? await merchant() : 'varric');
+    if (asks) G.save.skybreakerOwner = owner;
     // the party fights with its levels, skill trees and the items it carries; Selene joins in Act II
     const prog = G.save.prog;
     for (const id of F.joins || []) P.join(prog, id);
     store(SAVE_KEY, G.save);
-    G.st = B.create({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner, boss: F.boss, foes: F.foes, partyIds: F.party, party: P.partyStats(prog), items: prog.items, act: F.act, foeScale: F.foeScale });
+    await E.loadUnits((F.party || []).concat(F.foes || [], F.boss ? [F.boss] : []).filter(n => E.unitIndex.includes(n)));
+    G.st = B.create({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner, boss: F.boss, foes: F.foes, partyIds: F.party, party: P.partyStats(prog), items: (MS && G.mission.items) || prog.items, act: F.act, foeScale: F.foeScale,
+      level: F.level, ease: F.ease, bossEase: F.bossEase, carry: F.carry });
     G.tgt = null; G.lastTarget = null;
     setupActors();
     G.screen = 'battle';
     U.show.menu = 0; U.show.info = 0; U.show.defense = 0; U.setContext(null);
     const seen = G.save.seen = G.save.seen || { varric: !!G.save.seenIntro };
+    const unitBoss = F.boss && B.BOSSES[F.boss].unit;
     if (F.foes) { G.cine = true; await C.groupIntro(G); G.cine = false; }
+    else if (unitBoss) { G.cine = true; await C.unitBossIntro(G, !!(G.settings.skipIntro && seen[F.boss])); G.cine = false; seen[F.boss] = true; store(SAVE_KEY, G.save); }
     else if (!(G.settings.skipIntro && seen[F.boss])) {
       G.cine = true;
       if (F.boss === 'guardian') await C.guardianIntro(G);
@@ -353,11 +395,13 @@
     U.turnSlots = [];
     G.refresh();
     E.tween(U.show, { top: 1, turn: 1, cards: 1 }, 500, 'out');
-    if (depth) G.setContext({ icon: 'attack', title: 'Floor ' + F.depth, sub: G.fightId === 'depths_farm' ? 'Farming the deepest floor' : 'The Moonwell Depths', lines: ['Each floor pays Echoes and a piece of gear.', 'Losing costs nothing.'] }, 6000);
-    else if (G.fightId === 'archive_1') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Pick a target for each blow', lines: ['A Hound’s bite leaves ink in the wound:', 'Mend washes it out.'] }, 7000);
-    else if (G.fightId === 'archive_2') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Pick a target for each blow', lines: ['A guarded foe takes half: break the', 'Sentinel, or Thread Cut its guard.'] }, 7000);
-    else if (G.fightId === 'throne_1') G.setContext({ icon: 'attack', title: 'Varric fights with you', sub: 'Two heroes, one blow', lines: ['A Bearer’s lantern takes your pips;', 'Moth dust slows the one it falls on.'] }, 7000);
-    else if (G.fightId === 'throne_2') G.setContext({ icon: 'attack', title: 'The Moon-Throne', sub: 'The hollow come back', lines: ['A Hollow Knight rises once more;', 'a Mask mends the others: cut it first.'] }, 7000);
+    if (MS && (F.foes || unitBoss)) G.setContext({ icon: 'attack', title: G.stageName(), sub: 'Mission ' + MS.n + '  ·  Stage ' + (F.stageIndex + 1) + ' of ' + F.stages,
+      lines: F.stageIndex ? ['The party carries on as it stands.'] : F.stages > 1 ? [F.stages + ' stages, fought back to back.', 'Losing costs nothing.'] : ['Losing costs nothing.'], lineColor: '#d9cfe2' }, 5200);
+    else if (depth) G.setContext({ icon: 'attack', title: 'Floor ' + F.depth, sub: G.fightId === 'depths_farm' ? 'Farming the deepest floor' : 'The Moonwell Depths', lines: ['Each floor pays Echoes and a piece of gear.', 'Losing costs nothing.'] }, 6000);
+    else if (!MS && G.fightId === 'archive_1') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Pick a target for each blow', lines: ['A Hound’s bite leaves ink in the wound:', 'Mend washes it out.'] }, 7000);
+    else if (!MS && G.fightId === 'archive_2') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Pick a target for each blow', lines: ['A guarded foe takes half: break the', 'Sentinel, or Thread Cut its guard.'] }, 7000);
+    else if (!MS && G.fightId === 'throne_1') G.setContext({ icon: 'attack', title: 'Varric fights with you', sub: 'Two heroes, one blow', lines: ['A Bearer’s lantern takes your pips;', 'Moth dust slows the one it falls on.'] }, 7000);
+    else if (!MS && G.fightId === 'throne_2') G.setContext({ icon: 'attack', title: 'The Moon-Throne', sub: 'The hollow come back', lines: ['A Hollow Knight rises once more;', 'a Mask mends the others: cut it first.'] }, 7000);
     else if (F.boss === 'unreturned') G.setContext({ icon: 'skybreaker', title: 'The Unreturned', sub: 'Inside the Moon', lines: ['It fights with everything you lost.', 'Three phases: hold on to the last.'] }, 6500);
     else if (F.boss === 'collector') G.setContext({ icon: 'attack', title: 'The Collector', sub: 'Warded by his lanterns', lines: ['Only Varric and the combos', 'cut through his ward.'] }, 6500);
     else if (F.boss === 'guardian') G.setContext({ icon: 'attack', title: 'Selene joins', sub: 'Four in the party', lines: ['Watch the red eye:', 'break or sever it.'] }, 6000);
@@ -375,6 +419,7 @@
       const a = B.nextActor(st);
       const info = B.beginTurn(st, a);
       if (info.ink) await M.inkTick(a.id, info);
+      if (info.burn) await M.burnTick(a.id, info.burn);
       G.refresh();
       if (a.ko || st.over) { await E.wait(200); continue; }
       if (a.side === 'party') {
@@ -407,6 +452,7 @@
         if (st.boss && !B.bossOf(st).stance && G.sigilStance && plan.key !== 'silent_reversal') { S.kill(G.sigilStance); G.sigilStance = null; }
       }
       G.refresh();
+      if (G.mission) for (const id of st.party) if (st.actors[id].ko && !st.actors[id].guest && !G.mission.run.ko.includes(id)) G.mission.run.ko.push(id);
       if (G.pendingPhase && !st.over) {
         G.pendingPhase = false;
         G.cine = true;
@@ -416,6 +462,7 @@
         else if (st.boss === 'archivist') await C.archivistPhaseTwo(G);
         else if (st.boss === 'collector') await C.collectorPhaseTwo(G);
         else if (st.boss === 'unreturned') await (st.phase === 1 ? C.unreturnedPhaseTwo(G) : C.unreturnedPhaseThree(G));
+        else if (B.BOSSES[st.boss].unit) await C.unitPhaseTwo(G);
         else await C.phaseTwo(G);
         B.enterPhase2(st);
         G.cine = false;
@@ -423,6 +470,13 @@
         G.music();
       }
       await E.wait(160);
+    }
+    const ms = G.mission;
+    if (st.over === 'win' && ms && ms.i < G.fight.stages - 1) {
+      // the stage is won: on to the next, as the party stands
+      ms.run.turns += st.turn; ms.carry = B.carryOut(st); ms.items = Object.assign({}, st.items); ms.i++;
+      G.cine = true; await C.stageClear(G, ms.i, G.fight.stages); G.cine = false;
+      return G.startBattle(ms.id);
     }
     if (st.over === 'win') {
       let card = await C.victory(G);
@@ -438,11 +492,16 @@
       G.save.wins++;
       // rewards: experience, levels, gold; the items used are spent
       const prog = G.save.prog;
-      const r = P.grant(prog, G.fightId || 'varric', st.party.filter(id => st.actors[id].ko), st.party, Math.random);
+      if (ms) ms.run.turns += st.turn;
+      const r = ms ? P.grantMission(prog, ms.id, { ko: ms.run.ko, turns: ms.run.turns, lastKo: st.party.filter(id => st.actors[id].ko) }, Math.random)
+        : P.grant(prog, G.fightId || 'varric', st.party.filter(id => st.actors[id].ko), st.party, Math.random);
       prog.items = Object.assign({}, st.items);
+      G.mission = null;
       store(SAVE_KEY, G.save);
       // the drops first (the best piece on top), then the levels
-      const lines = r.drops.slice().sort((a, b) => P.power(b) - P.power(a)).map(it => 'Found: ' + P.RARITY[it.rarity].name + ' ' + P.itemName(it))
+      const lines = (r.joined || []).map(id => B.PARTY[id].name + ' joins you.')
+        .concat(r.stars ? ['Goals: ' + r.stars.map(s => s ? '\u25c6' : '\u25c7').join(' ') + (r.bonus ? '  \u00b7  +' + r.bonus + ' gold' : '')] : [])
+        .concat(r.drops.slice().sort((a, b) => P.power(b) - P.power(a)).map(it => 'Found: ' + P.RARITY[it.rarity].name + ' ' + P.itemName(it)))
         .concat(Object.entries(r.levels).map(([id, [a, b]]) => B.PARTY[id].name + ' reached Lv ' + b + '!'));
       if (!lines.length) lines.push('Experience shared by the party.');
       endMenu(card, true);
@@ -470,7 +529,10 @@
     techniques: { name: 'Techniques', desc: ['Signature powers and', '{combinations} with allies.', 'Need full {diamonds}.'] },
     items: { name: 'Items', desc: ['Tonics, ethers and', 'the {Ember of Return}.'] },
   };
-  const COLOR = { ronan: [195, 47, 99], lys: [53, 154, 226], baird: [255, 196, 90], selene: [150, 110, 240] };
+  const COLOR0 = { ronan: [195, 47, 99], lys: [53, 154, 226], baird: [255, 196, 90], selene: [150, 110, 240] };
+  // a hero's colour: the first four have theirs; a unit's is its own light
+  const COLOR = new Proxy(COLOR0, { get(t, id) { if (t[id]) return t[id]; const u = E.units[id], h = u && u.glow;
+    return h ? [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)] : undefined; } });
   const ACT_FX = { lunge: 'slash_silver', severing_arc: 'cross_crimson', thread_cut: 'cross_slash', hundred_seams: 'cross_crimson', sigil_bolt: 'sigil_cyan',
     ward: 'barrier_cyan', hex_stillness: 'lightning_cyan', mend: 'motes_cyan', echo_burial: 'spark_cyan', shield_bash: 'impact_ring', intercept: 'impact_ring_gold',
     earthbreaker: 'shockwave_violet', debt_of_flesh: 'flame_aura', rising_verdict: 'slash_silver', prism_lock: 'barrier_cyan', defend: 'impact_ring',
@@ -571,7 +633,7 @@
         }
         const act = B.ACTIONS[it.key];
         if (act.target === 'ally') {
-          const t = await pickAlly(x => !G.st.actors[x].ko);
+          const t = await pickAlly(x => act.revive ? G.st.actors[x].ko : !G.st.actors[x].ko);
           if (!t) return;
           return done({ key: it.key, target: t });
         }

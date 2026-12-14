@@ -99,7 +99,8 @@
     if (st.phase >= 2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + 0.15 * Math.sin(E.t / 300); ctx.fillStyle = st.phase >= 3 ? '#ffc04a' : '#ff3d8a'; ctx.fillRect(30, 20, 81, 72); ctx.restore(); }
     txt(ctx, U.boss.name, 129, 43, U.boss.name.length > 24 ? 23 : 26, COL.text);
     ctx.font = `500 22px ${FONT}`;
-    const v = st.actors[U.boss.id || st.boss || 'varric'];
+    const v = st.actors[U.boss.id] || st.actors[st.boss || 'varric'] || st.actors[st.enemies[0]];
+    if (!v) { ctx.restore(); return; }
     if (U._hpFor !== v.id) { U._hpFor = v.id; U._hpShow = null; }   // the strip follows whichever enemy is in focus
     const lab = U.boss.wields ? 'Wields:' : 'Lv ' + v.lv;
     txt(ctx, lab, 129, 75, 22, COL.dim);

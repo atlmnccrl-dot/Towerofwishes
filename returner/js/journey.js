@@ -3,7 +3,7 @@
  * acts, a hero's tree, or the goods. All rules live in progression.js. */
 (function (root) {
   'use strict';
-  const E = root.E, U = root.HUD, C = root.Cine, P = root.Prog, B = root.Battle;
+  const E = root.E, U = root.HUD, C = root.Cine, P = root.Prog, B = root.Battle, WD = root.World, RO = root.Roster;
   const W = E.W, H = E.H;
   const J = root.Journey = { G: null, view: 'map', hero: null, sel: {} };
   const COL = U.COL;
@@ -36,7 +36,8 @@
   };
 
   J.open = function (G, view, hero) {
-    J.G = G; J.view = view || 'map'; J.hero = hero || null;
+    J.G = G; J.view = view || 'map'; J.hero = hero || null; G.mission = null;
+    if (J.view === 'map' && J.region && G.fightId && WD.MISSIONS[G.fightId]) J.view = 'region';   // back from a mission: its region
     if (G.endCard) { C.drop(G.endCard); G.endCard = null; }
     G.screen = 'journey'; G.st = null; U.info = null; U.setContext(null);
     U.show.top = 0; U.show.turn = 0; U.show.cards = 0;
@@ -56,15 +57,27 @@
     let items;
     if (J.view === 'map') {
       const pts = P.members(p).reduce((n, id) => n + p.heroes[id].points, 0);
-      items = ACTS.map(a => ({ label: 'Act ' + a.num + ' · ' + a.short, act: a.id, ok: isOpen(a) && a.ready,
-        cost: !isOpen(a) ? 'Sealed' : !a.ready ? 'Soon' : p.cleared[a.id] ? 'Cleared' : a.steps ? 'Fight ' + stepNo(a) + '/' + a.steps.length : 'Fight', costCol: p.cleared[a.id] ? '#8fe6ff' : isOpen(a) && a.ready ? '#ff5f97' : '#6f6680' }));
+      items = WD.REGIONS.map(R => { const open = WD.regionOpen(p, R.id), n = WD.regionProgress(p, R.id);
+        return { label: R.name, region: R.id, ok: open, cost: !open ? 'Sealed' : n >= 6 ? 'Cleared' : n + ' / 6', costCol: !open ? '#6f6680' : n >= 6 ? '#8fe6ff' : '#ff5f97' }; });
       const dOpen = P.depthOpen(p);
       items.push({ label: 'Moonwell Depths', go: 'depths', ok: dOpen, cost: dOpen ? 'Floor ' + p.depth.floor : 'Sealed', costCol: dOpen ? '#8fffe8' : '#6f6680' });
+      items.push({ label: 'Team', go: 'team', cost: P.team(p).length + ' / ' + P.TEAM_MAX, costCol: '#d9cfe2' });
       items.push({ label: 'Party', go: 'party', cost: pts ? pts + ' point' + (pts > 1 ? 's' : '') : '', costCol: '#ffd27a' });
       items.push({ label: 'Gear', go: 'gear', cost: p.bag.length + ' / ' + P.BAG_MAX, costCol: '#d9cfe2' });
       items.push({ label: 'The Merchant', go: 'shop', cost: p.gold + ' g', costCol: '#ffd27a' });
       if (P.newMoonOpen(p) || p.moons) items.push({ label: 'New Moon', go: 'newmoon', cost: P.sigilsFor(p) ? '+' + P.sigilsFor(p) + ' Sigils' : '', costCol: '#e6d2ff' });
       items.push({ label: 'Title', go: 'title' });
+    } else if (J.view === 'region') {
+      items = WD.REGION[J.region].missions.map(id => { const M = WD.MISSIONS[id], open = WD.missionOpen(p, id), st = p.stars[id] || [];
+        return { label: 'Mission ' + M.n + (M.ruler ? '  ·  ' + B.BOSSES[M.boss].name.replace(/ —.*/, '') : ''), mission: id, ok: open,
+          cost: !open ? 'Sealed' : p.cleared[id] ? [0, 1, 2].map(i => st[i] ? '\u25c6' : '\u25c7').join('') : 'Lv ' + M.lv, costCol: !open ? '#6f6680' : p.cleared[id] ? '#ffd27a' : '#ff5f97' }; });
+      items.push({ label: 'Back', back: true });
+    } else if (J.view === 'team') {
+      const t = P.team(p);
+      items = J.pending ? [{ label: 'Begin the mission', begin: true, cost: 'Lv ' + WD.MISSIONS[J.pending].lv, costCol: '#ff5f97' }] : [];
+      for (const id of P.members(p)) { const k = t.indexOf(id);
+        items.push({ label: B.PARTY[id].name + '  ·  Lv ' + p.heroes[id].lv, pick: id, cost: k >= 0 ? 'In team · ' + (k + 1) : roleName(id), costCol: k >= 0 ? '#8fe6ff' : '#a99fb8' }); }
+      items.push({ label: 'Back', back: true });
     } else if (J.view === 'party') {
       items = P.members(p).map(id => ({ label: B.PARTY[id].name + '  ·  Lv ' + p.heroes[id].lv, hero: id, cost: p.heroes[id].points ? p.heroes[id].points + ' pt' : '', costCol: '#ffd27a' }));
       items.push({ label: 'Train while away', train: true, cost: p.train.on ? 'On' : 'Off', costCol: p.train.on ? '#8fe6ff' : '#6f6680' });
@@ -122,11 +135,15 @@
     U.setMenu(items, 'list', Math.min(sel, items.length - 1));
   }
   J.build = build;
+  const ROLE0 = { ronan: 'Blade', lys: 'Seer', baird: 'Vanguard', selene: 'Shade' };
+  const roleName = id => B.PARTY[id].roleName || ROLE0[id] || '';
 
   function back() {
     E.audio.play('ui_back', { vol: 0.5 });
     J.sure = false;
     if (J.view === 'tree') { J.view = 'party'; J.hero = null; }
+    else if (J.view === 'team' && J.pending) { J.pending = null; J.view = 'region'; }
+    else if (J.view === 'region' || J.view === 'team') { J.view = 'map'; }
     else if (J.view === 'slot') { J.view = 'kit'; J.slot = null; }
     else if (J.view === 'kit') { J.view = 'gear'; J.hero = null; }
     else if (J.view === 'party' || J.view === 'shop' || J.view === 'depths' || J.view === 'gear' || J.view === 'newmoon') J.view = 'map';
@@ -139,17 +156,32 @@
     J.sel[J.view + (J.hero || '')] = U.menu.sel;
     if (it.back) return back();
     if (J.view === 'map') {
-      if (it.act) {
+      if (it.region) {
         if (it.ok === false) { E.audio.play('ui_back', { vol: 0.5 }); return; }
         E.audio.play('ui_ok', { vol: 0.6 });
-        E.tween(U.show, { menu: 0 }, 200);
-        J.G.screen = 'battle-wait'; J.G.startBattle(nextFight(ACTS.find(a => a.id === it.act)));
-        return;
+        J.region = it.region; J.view = 'region';
+        const nx = WD.REGION[it.region].missions.findIndex(id => WD.missionOpen(p, id) && !p.cleared[id]);
+        J.sel.region = nx < 0 ? 0 : nx; build(); return;
       }
       if (it.ok === false) { E.audio.play('ui_back', { vol: 0.5 }); return; }
       E.audio.play('ui_ok', { vol: 0.6 });
       if (it.go === 'title') { E.tween(U.show, { menu: 0 }, 200); return J.G.toTitle(); }
       J.view = it.go; build(); return;
+    }
+    if (J.view === 'region') {
+      if (it.ok === false) { E.audio.play('ui_back', { vol: 0.5 }); return; }
+      E.audio.play('ui_ok', { vol: 0.6 });
+      // a ruler built before the expansion is fought by the story's own party; every other mission by the team
+      if (WD.MISSIONS[it.mission].party) return begin(it.mission);
+      J.pending = it.mission; J.view = 'team'; J.sel.team = 0; build(); return;
+    }
+    if (J.view === 'team') {
+      if (it.begin) { E.audio.play('ui_ok', { vol: 0.6 }); const id = J.pending; J.pending = null; return begin(id); }
+      const t = P.team(p).slice(), k = t.indexOf(it.pick);
+      if (k >= 0) { if (t.length < 2) { E.audio.play('ui_back', { vol: 0.5 }); return; } t.splice(k, 1); }
+      else if (t.length >= P.TEAM_MAX) { E.audio.play('ui_back', { vol: 0.5 }); notice({ title: 'The team is full', sub: 'Four fight at a time', lines: ['Take someone out first.'], color: '#ff9fbf' }); return; }
+      else t.push(it.pick);
+      P.setTeam(p, t); save(); E.audio.play('ui_ok', { vol: 0.6 }); build(); return;
     }
     if (J.view === 'party') {
       if (it.train) { p.train.on = !p.train.on; p.train.at = Date.now(); save(); E.audio.play('ui_ok', { vol: 0.6 }); build(); return; }
@@ -202,6 +234,11 @@
     }
   }
 
+  function begin(id) {
+    E.tween(U.show, { menu: 0 }, 200);
+    J.G.mission = null; J.G.screen = 'battle-wait'; J.G.startBattle(id);
+  }
+
   J.input = function (type, p) {
     const n = U.menu.items.length;
     if (type === 'key') {
@@ -242,28 +279,110 @@
     ctx.restore();
   }
 
+  // ---- the world: ten regions on one road, the five lands between the Archive and the Throne ----
+  const NODE = { courtyard: [0.07, 0.86], ruins: [0.19, 0.6], archive: [0.31, 0.32], emberfall: [0.47, 0.14], marsh: [0.47, 0.68],
+    abbey: [0.63, 0.14], vesper: [0.63, 0.68], steppe: [0.77, 0.41], throne: [0.91, 0.68], moon: [0.91, 0.14] };
+  const ROADS = [['courtyard', 'ruins'], ['ruins', 'archive'], ['archive', 'emberfall'], ['archive', 'marsh'], ['emberfall', 'abbey'], ['marsh', 'vesper'],
+    ['abbey', 'steppe'], ['vesper', 'steppe'], ['steppe', 'throne'], ['throne', 'moon']];
   function drawMap(ctx) {
-    const p = prog(), { x0, x1 } = leftArea(), w = Math.min(900, x1 - x0);
-    title(ctx, 'THE JOURNEY', 'Gold ' + p.gold + '   ·   Skybreaker: ' + (J.G.save.skybreakerOwner === 'player' ? 'yours' : J.G.save.skybreakerOwner === 'varric' ? 'Varric’s' : 'at the Merchant'));
-    const selAct = U.menu.items[U.menu.sel] && U.menu.items[U.menu.sel].act;
-    // five acts in a column of compact cards, the party below
-    const step = 104, ch = 94;
-    ACTS.forEach((a, i) => {
-      const y = 194 + i * step, open = isOpen(a), on = selAct === a.id;
-      ctx.save(); ctx.globalAlpha = open ? 1 : 0.55;
-      frame(ctx, x0, y, w, ch, on);
-      diamond(ctx, x0 + 56, y + ch / 2, 22, p.cleared[a.id] ? '#8fe6ff' : open && a.ready ? '#c32f63' : '#2a2140', '#f4e6ff');
-      txt(ctx, a.num, x0 + 56, y + ch / 2 + 2, a.num.length > 2 ? 20 : 24, '#fff', { align: 'center', weight: 700, font: 'Cinzel' });
-      txt(ctx, a.name, x0 + 104, y + 34, 32, COL.text, { weight: 600 });
-      txt(ctx, open ? actSub(a) : 'Sealed until Act ' + ACTS[i - 1].num + ' is cleared', x0 + 104, y + 66, 22, open ? '#d9cfe2' : COL.dim);
-      const status = p.cleared[a.id] ? 'CLEARED' : !open ? 'SEALED' : !a.ready ? 'IN PROGRESS' : '';
-      if (status) txt(ctx, status, x0 + w - 30, y + 34, 20, p.cleared[a.id] ? COL.cyan : COL.dim, { align: 'right', weight: 700 });
+    const p = prog(), { x0, x1 } = leftArea(), w = Math.min(980, x1 - x0);
+    const done = WD.ORDER.filter(id => p.cleared[id]).length, stars = Object.values(p.stars || {}).reduce((n, st) => n + st.filter(Boolean).length, 0);
+    title(ctx, 'THE JOURNEY', 'Gold ' + p.gold + '   ·   Missions ' + done + ' / ' + WD.ORDER.length + '   ·   Goals ' + stars + ' / ' + WD.ORDER.length * 3);
+    const my = 186, mh = 520, sel = U.menu.items[U.menu.sel] && U.menu.items[U.menu.sel].region, next = WD.nextMission(p);
+    frame(ctx, x0, my, w, mh);
+    const at = id => [x0 + 50 + NODE[id][0] * (w - 100), my + 44 + NODE[id][1] * (mh - 130)];
+    ctx.save(); ctx.lineWidth = 4; ctx.setLineDash([10, 9]);
+    for (const [a, b] of ROADS) {
+      const [ax, ay] = at(a), [bx, by] = at(b), lit = WD.regionOpen(p, b) && WD.regionOpen(p, a);
+      ctx.strokeStyle = lit ? 'rgba(255,214,228,0.6)' : 'rgba(120,105,150,0.3)';
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    }
+    ctx.restore();
+    for (const R of WD.REGIONS) {
+      const [x, y] = at(R.id), open = WD.regionOpen(p, R.id), n = WD.regionProgress(p, R.id), on = sel === R.id, here = next && WD.MISSIONS[next].region === R.id;
+      ctx.save(); ctx.globalAlpha = open ? 1 : 0.5;
+      if (here) { const k = 0.5 + 0.5 * Math.sin(E.realT / 300); diamond(ctx, x, y, 30 + k * 6, null, `rgba(255,95,151,${0.7 - k * 0.4})`); }
+      diamond(ctx, x, y, on ? 26 : 21, n >= 6 ? '#8fe6ff' : open ? '#c32f63' : '#2a2140', on ? '#ffffff' : '#f4e6ff');
+      txt(ctx, open ? (n >= 6 ? '✓' : String(n)) : '', x, y + 2, 22, n >= 6 ? '#10202a' : '#fff', { align: 'center', weight: 700 });
+      const nm = R.name.replace(/^The /, '');
+      txt(ctx, nm, x, y + 54, on ? 24 : 21, on ? '#fff' : open ? COL.text : COL.dim, { align: 'center', weight: on ? 700 : 600 });
+      txt(ctx, 'Lv ' + R.lv[0] + '–' + R.lv[1], x, y + 80, 17, open ? '#d9cfe2' : COL.dim, { align: 'center' });
       ctx.restore();
-    });
-    drawParty(ctx, x0, 726, w);
+    }
+    drawParty(ctx, x0, 726, w, P.team(p));
   }
-  function drawParty(ctx, x0, y, w) {
-    const p = prog(), ids = P.members(p), n = ids.length, cw = Math.min(290, (w - 10 * (n - 1)) / n);
+
+  // ---- a region: its six missions; the one picked shows its stages, its pay and its goals ----
+  const face = (ctx, kind, x, y, h) => { const im = E.img['por_' + kind + '_turn']; if (im) ctx.drawImage(im, x, y, im.width * h / im.height, h); return im ? im.width * h / im.height : 0; };
+  function drawRegion(ctx) {
+    const p = prog(), R = WD.REGION[J.region], { x0, x1 } = leftArea(), w = Math.min(980, x1 - x0);
+    title(ctx, R.name.toUpperCase(), 'Levels ' + R.lv[0] + '–' + R.lv[1] + '   ·   ' + WD.regionProgress(p, R.id) + ' / 6 cleared   ·   your team: Lv ' + Math.round(P.partyLv(p)));
+    const it = U.menu.items[U.menu.sel], id = it && it.mission;
+    if (!id) return;
+    const M = WD.MISSIONS[id], open = WD.missionOpen(p, id), rw = P.missionReward(id), first = !p.cleared[id], st = p.stars[id] || [];
+    frame(ctx, x0, 186, w, 392, open);
+    txt(ctx, 'MISSION ' + M.n + (M.ruler ? '  ·  THE RULER' : M.boss ? '  ·  A BOSS WAITS' : ''), x0 + 30, 228, 28, COL.text, { weight: 700, font: 'Cinzel' });
+    txt(ctx, 'Lv ' + M.lv, x0 + w - 30, 228, 28, M.lv > P.partyLv(p) + 2 ? '#ff7fa6' : '#ffd6e4', { align: 'right', weight: 700 });
+    if (!open) txt(ctx, 'Sealed until the mission before it is cleared.', x0 + 30, 270, 22, COL.dim);
+    M.stages.forEach((sg, i) => {
+      const y = 262 + i * 76;
+      txt(ctx, 'STAGE ' + (i + 1), x0 + 30, y + 40, 20, COL.dim, { weight: 700 });
+      let x = x0 + 150;
+      if (sg.boss) { x += face(ctx, sg.boss, x, y, 64) + 14; txt(ctx, B.BOSSES[sg.boss].name, x, y + 42, 28, '#ffd27a', { weight: 700 }); }
+      else { const names = []; for (const k of sg.foes) { x += face(ctx, k, x, y, 64) + 6; if (!names.includes(B.FOES[k].name)) names.push(B.FOES[k].name); }
+        txt(ctx, names.join('  ·  '), x + 10, y + 42, 22, '#d9cfe2'); }
+    });
+    // the pay and the goals
+    frame(ctx, x0, 590, w, 124);
+    txt(ctx, (first ? 'First clear: ' : 'Again: ') + '+' + Math.round(rw.xp * (first ? 1 : P.MISSION.replayXp)) + ' XP  ·  +' + Math.round(rw.gold * (first ? 1 : P.MISSION.replayGold)) + ' gold  ·  gear', x0 + 30, 630, 24, COL.gold, { weight: 600 });
+    const who = M.joins && !p.joined.includes(M.joins) ? B.PARTY[M.joins].name + ' joins when it is cleared.' : M.party ? 'Fought by the story’s own party.' : '';
+    if (who) txt(ctx, who, x0 + w - 30, 630, 22, '#8fffe8', { align: 'right', weight: 600 });
+    const GOALS = ['Clear it', 'Nobody falls', 'Within ' + M.turns + ' turns'];
+    GOALS.forEach((g, i) => { const x = x0 + 44 + i * (w - 60) / 3;
+      diamond(ctx, x, 676, 10, st[i] ? '#ffd27a' : '#1c1730', '#f4e6ff'); txt(ctx, g, x + 26, 684, 22, st[i] ? COL.gold : '#d9cfe2', { weight: 600 }); });
+    drawParty(ctx, x0, 726, w, P.missionParty(p, id).filter(h => p.heroes[h]));
+  }
+
+  // ---- the team: four of everyone who has joined; the one under the cursor shows who they are ----
+  function heroPage(ctx, id, x0, y, w) {
+    const p = prog(), D = B.PARTY[id], st = P.heroStats(p, id);
+    frame(ctx, x0, y, w, 330);
+    const por = E.img['por_' + id + '_card']; if (por) ctx.drawImage(por, x0 + 20, y + 18, 110, 110);
+    txt(ctx, D.name, x0 + 150, y + 50, 36, COL.text, { weight: 700 });
+    txt(ctx, roleName(id) + '   ·   Lv ' + p.heroes[id].lv, x0 + 150, y + 88, 24, '#ffd6e4', { weight: 600 });
+    const rule = D.pipOn && RO.PIP_RULE[D.pipOn];
+    if (D.pipName) txt(ctx, D.pipName + ' ◆◆◆: from the basic attack' + (rule ? ' and ' + rule : ''), x0 + 150, y + 120, 20, '#d9cfe2');
+    const stats = [['HP', st.hp], ['SP', st.maxSp], ['ATK', st.atk], ['MAG', st.mag], ['DEF', st.def], ['SPD', st.spd]];
+    stats.forEach(([k, v], i) => { const x = x0 + w - 330 + (i % 3) * 108, yy = y + 44 + Math.floor(i / 3) * 46; txt(ctx, k, x, yy, 18, COL.dim, { weight: 600 }); txt(ctx, String(v), x + 46, yy, 24, COL.text, { weight: 600 }); });
+    // what they can do
+    (B.OWN[id] || []).slice(0, 5).forEach((k, i) => {
+      const a = B.ACTIONS[k], yy = y + 166 + i * 32;
+      txt(ctx, a.name, x0 + 30, yy, 23, a.pipCost ? COL.gold : COL.text, { weight: 600 });
+      txt(ctx, a.pipCost ? '◆◆◆' : a.sp ? a.sp + ' SP' : '', x0 + 300, yy, 20, a.pipCost ? COL.gold : '#8fe6ff');
+      U.rich(ctx, (a.desc || [])[0] || '', x0 + 380, yy, 20, '#d9cfe2', COL.pink);
+    });
+  }
+  function drawTeam(ctx) {
+    const p = prog(), { x0, x1 } = leftArea(), w = Math.min(980, x1 - x0), t = P.team(p);
+    title(ctx, 'THE TEAM', J.pending ? WD.REGION[WD.MISSIONS[J.pending].region].name + '   ·   Mission ' + WD.MISSIONS[J.pending].n + '   ·   Lv ' + WD.MISSIONS[J.pending].lv : P.members(p).length + ' have joined   ·   four fight at a time');
+    drawParty(ctx, x0, 190, w, t);
+    const it = U.menu.items[U.menu.sel], id = it && it.pick || t[0];
+    if (id) heroPage(ctx, id, x0, 360, w);
+    txt(ctx, 'Those who stay behind earn half the experience.', x0 + 6, 724, 22, COL.dim);
+  }
+  // everyone who has joined, as a wall of faces (the party and gear screens)
+  function drawFaces(ctx, x0, y, w, selId) {
+    const p = prog(), ids = P.members(p), per = Math.max(6, Math.floor(w / 96)), s = Math.min(88, (w - (per - 1) * 8) / per);
+    ids.forEach((id, i) => {
+      const x = x0 + (i % per) * (s + 8), yy = y + Math.floor(i / per) * (s + 8), por = E.img['por_' + id + '_card'], h = p.heroes[id];
+      if (por) ctx.drawImage(por, x, yy, s, s);
+      if (id === selId) { ctx.save(); ctx.strokeStyle = '#ff5f97'; ctx.lineWidth = 3; ctx.shadowColor = '#ff5f97'; ctx.shadowBlur = 12; ctx.strokeRect(x - 1, yy - 1, s + 2, s + 2); ctx.restore(); }
+      if (h.points) { ctx.save(); ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(x + 10, yy + 10, 9, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+    });
+    return y + Math.ceil(ids.length / per) * (s + 8);
+  }
+  function drawParty(ctx, x0, y, w, list) {
+    const p = prog(), ids = (list || P.team(p)).slice(0, 5), n = Math.max(3, ids.length), cw = Math.min(290, (w - 10 * (n - 1)) / n);
     const ps = cw < 260 ? 84 : 110, tx = ps + 28;   // four heroes: smaller portraits
     ids.forEach((id, i) => {
       const x = x0 + i * (cw + 10), h = p.heroes[id];
@@ -373,7 +492,8 @@
   function drawGear(ctx) {
     const p = prog(), { x0, x1 } = leftArea(), w = Math.min(900, x1 - x0);
     title(ctx, 'GEAR', p.bag.length + ' / ' + P.BAG_MAX + ' pieces   ·   Gold ' + p.gold);
-    const ids = P.members(p);
+    const all = P.members(p), si = Math.max(0, all.indexOf(U.menu.items[U.menu.sel] && U.menu.items[U.menu.sel].hero));
+    const from = Math.max(0, Math.min(all.length - 4, si - 1)), ids = all.slice(from, from + 4);
     ids.forEach((id, i) => {
       const y = 196 + i * 150;
       frame(ctx, x0, y, w, 138, U.menu.items[U.menu.sel] && U.menu.items[U.menu.sel].hero === id);
@@ -475,7 +595,11 @@
     g.addColorStop(0, 'rgba(6,5,14,0.9)'); g.addColorStop(0.6, 'rgba(6,5,14,0.72)'); g.addColorStop(1, 'rgba(6,5,14,0.55)');
     ctx.fillStyle = g; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
     if (J.view === 'map') drawMap(ctx);
-    else if (J.view === 'party') { const { x0, x1 } = leftArea(); title(ctx, 'THE PARTY', 'Spend skill points on each hero’s tree'); drawParty(ctx, x0, 210, Math.min(900, x1 - x0)); }
+    else if (J.view === 'region') drawRegion(ctx);
+    else if (J.view === 'team') drawTeam(ctx);
+    else if (J.view === 'party') { const { x0, x1 } = leftArea(), w = Math.min(980, x1 - x0), it = U.menu.items[U.menu.sel], id = it && it.hero;
+      title(ctx, 'THE PARTY', P.members(prog()).length + ' have joined   ·   spend skill points on each hero’s tree');
+      const y = drawFaces(ctx, x0, 196, w, id); if (id && y + 340 < H - 10) heroPage(ctx, id, x0, y + 12, w); }
     else if (J.view === 'tree') drawTreeView(ctx);
     else if (J.view === 'shop') drawShop(ctx);
     else if (J.view === 'gear') drawGear(ctx);

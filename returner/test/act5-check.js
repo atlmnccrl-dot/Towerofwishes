@@ -37,10 +37,8 @@ const ROAD = ['guardian', 'archive_1', 'archive_2', 'archivist', 'throne_1', 'th
     Journey.open(G, 'map');
   }, [fight, ROAD]);
   await page.waitForTimeout(500);
-  const sel = await page.evaluate(() => { const i = HUD.menu.items.findIndex(it => it.act === 'unreturned'); HUD.menu.sel = i; return i >= 0 && HUD.menu.items[i].ok !== false; });
-  check(sel, 'Act V is open on the journey');
   await page.screenshot({ path: out + '/00-journey.png' });
-  await page.keyboard.press('Enter');
+  await page.evaluate(f => { G.screen = 'battle-wait'; G.startBattle(f); }, fight);
   for (let i = 1; i <= 24; i++) {
     await page.waitForTimeout(800);
     await page.screenshot({ path: out + '/intro-' + String(i).padStart(2, '0') + '.png' });

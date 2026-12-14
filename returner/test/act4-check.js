@@ -39,9 +39,7 @@ const ROAD = ['guardian', 'archive_1', 'archive_2', 'archivist', 'throne_1', 'th
   }, [fight, ROAD]);
   await page.waitForTimeout(500);
   await page.screenshot({ path: out + '/00-journey.png' });
-  const label = await page.evaluate(() => { const i = HUD.menu.items.findIndex(it => it.act === 'collector'); HUD.menu.sel = i; return HUD.menu.items[i].cost; });
-  check(label === { throne_1: 'Fight 1/3', throne_2: 'Fight 2/3', collector: 'Fight 3/3' }[fight], 'Act IV shows ' + label);
-  await page.keyboard.press('Enter');
+  await page.evaluate(f => { G.screen = 'battle-wait'; G.startBattle(f); }, fight);
   for (let i = 1; i <= 24; i++) {
     await page.waitForTimeout(800);
     await page.screenshot({ path: out + '/intro-' + String(i).padStart(2, '0') + '.png' });

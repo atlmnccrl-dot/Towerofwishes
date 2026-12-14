@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const out = process.argv[2] || '/tmp/returner-group';
 const [vw, vh] = (process.argv[3] || '1280x720').split('x').map(Number);
-const fight = process.argv[4] || 'archive_1';
+const fight = process.argv[4] || 'archive_3';
 fs.mkdirSync(out, { recursive: true });
 const rootDir = path.join(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json', '.ttf': 'font/ttf', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg' };
@@ -36,10 +36,8 @@ const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (
   }, fight);
   await page.waitForTimeout(500);
   await page.screenshot({ path: out + '/00-journey.png' });
-  // the journey's Act III entry starts the next Archive fight
-  const label = await page.evaluate(() => { const i = HUD.menu.items.findIndex(it => it.act === 'archivist'); HUD.menu.sel = i; return HUD.menu.items[i].cost; });
-  check(label === (fight === 'archive_1' ? 'Fight 1/3' : 'Fight 2/3'), 'Act III shows ' + label);
-  await page.keyboard.press('Enter');
+  // the mission's first stage: three of the Archive's own
+  await page.evaluate(f => { G.screen = 'battle-wait'; G.startBattle(f); }, fight);
   for (let i = 1; i <= 10; i++) {
     await page.waitForTimeout(700);
     await page.screenshot({ path: out + '/intro-' + String(i).padStart(2, '0') + '.png' });

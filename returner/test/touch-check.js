@@ -44,7 +44,7 @@ const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (
   await page.waitForFunction(() => G.screen === 'journey', null, { timeout: 5000 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: out + '/00-journey.png' });
-  await choose(0);                                  // journey: Act I
+  await page.evaluate(() => { G.startBattle('varric'); });   // the old first fight, started directly
   await page.waitForFunction(() => G.screen === 'merchant', null, { timeout: 5000 });
   await page.waitForTimeout(500);
   await choose(0);                                  // merchant: Leave it

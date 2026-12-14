@@ -27,7 +27,7 @@ const srv = http.createServer((q, r) => {
   await page.waitForFunction(() => G.screen === 'journey', null, { timeout: 5000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: out + '/01b-journey.png' });
-  await page.keyboard.press('Enter');   // Act I
+  await page.evaluate(() => { G.startBattle('varric'); });   // the old first fight, started directly
   await page.waitForFunction(() => G.screen === 'merchant', null, { timeout: 5000 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: out + '/02-merchant.png' });

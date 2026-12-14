@@ -95,6 +95,7 @@
     const a = A(id); if (!a || a._falling) return;
     a._falling = true;
     const c = a.center(), kind = G.st.actors[id].kind;
+    if (a.unit && M.unitFalls) return M.unitFalls(a, kind);
     const FALL4 = { lantern_bearer: ['spark_crimson', 'smoke'], moon_moth: ['motes_cyan', 'motes_gold'], hollow_knight: ['smoke', 'motes_cyan'], collector_mask: ['cracks_gold', 'spark_crimson'] }[kind];
     if (FALL4) {
       snd(kind === 'collector_mask' ? 'shatter' : 'thud'); snd('wind', { vol: 0.4, rate: 1.3 });
@@ -159,7 +160,7 @@
   // Party actions
   // ===================================================================================
   M.player = async function (plan) {
-    const fn = PLAYER[plan.key] || PLAYER.lunge;
+    const fn = PLAYER[plan.key] || M.genericPlayer || PLAYER.lunge;
     if (plan.act.target === 'enemy') G.tgt = plan.target;
     if (plan.countered) return counteredBy(plan);
     // a unit raises its weapon to cast while a spell or a support action plays
@@ -638,8 +639,9 @@
       tw(t, { ox: -24 }, 80, 'out').then(() => tw(t, { ox: 0 }, 300));
       if (res.ko) { snd('thud'); M.fall(t); }
       if (res.undertow) { S.play('wave_cyan', c.x, t.y - 10, { scale: 0.8, life: 500, layer: 'back' }); S.pop('SLOWED', c.x, t.top() - 40, { size: 24, color: '#8fe6ff' }); }
-      if (res.sealed) { S.play('sigil_ink', c.x, c.y, { scale: 1.2, life: 700 }); S.play('pages_burst', c.x, c.y, { scale: 1.0 }); S.pop(G.st.boss === 'unreturned' ? 'FORGOTTEN' : 'UNWRITTEN', c.x, t.top() - 40, { size: 26, color: '#8ff0ff' }); }
-      if (res.inked) { S.play('splash_ink', c.x, t.y, { scale: 1.1, ay: 0.85 }); S.pop('INKED', c.x, t.top() - 40, { size: 24, color: '#b49cff' }); }
+      if (res.sealed) { S.play('sigil_ink', c.x, c.y, { scale: 1.2, life: 700 }); S.play('pages_burst', c.x, c.y, { scale: 1.0 }); S.pop(res.sealName ? res.sealName.toUpperCase() : G.st.boss === 'unreturned' ? 'FORGOTTEN' : 'UNWRITTEN', c.x, t.top() - 40, { size: 26, color: '#8ff0ff' }); }
+      if (res.inked) { S.play('splash_ink', c.x, t.y, { scale: 1.1, ay: 0.85 }); S.pop((res.inkName || 'INKED').toUpperCase(), c.x, t.top() - 40, { size: 24, color: '#b49cff' }); }
+      if (res.slowed) { S.pop(String(res.slowed).toUpperCase(), c.x, t.top() - 40, { size: 24, color: '#8fe6ff' }); }
       if (res.bound) { S.pop('BOUND', c.x, t.top() - 40, { size: 24, color: '#c9c3d6' }); }
       if (res.dusted) { S.play('motes_cyan', c.x, c.y - 20, { scale: 1.3 }); S.pop('SLOWED', c.x, t.top() - 40, { size: 24, color: '#e6d2ff' }); }
       if (res.taken && (res.taken.pips || res.taken.sp)) {
@@ -648,7 +650,7 @@
         const lp = S.play('motes_gold', c.x, c.y, { scale: 1.1, loop: true, glow: 0.8 }), src = A(plan.actor);
         if (src) { const to = src.center(); tw(lp, { x: to.x, y: to.y }, 700, 'in').then(() => S.kill(lp)); } else S.kill(lp);
       }
-      if (res.counter && !B.foeOf(G.st, plan.actor).ko) G.queueCounter = 'baird';
+      if (res.counter && !B.foeOf(G.st, plan.actor).ko) G.queueCounter = h.target;
     }
     G.refresh();
     return res;
@@ -658,7 +660,7 @@
   // Varric
   // ===================================================================================
   M.enemy = async function (plan) {
-    const fn = ENEMY[plan.key];
+    const fn = ENEMY[plan.key] || M.genericEnemy;
     G.tgt = plan.actor || G.st.boss;
     const D = G.st.boss ? B.BOSSES[G.st.boss] : null;
     const sub = D ? (G.st.phase >= 3 && D.title3 ? D.title3 : G.st.phase >= 2 ? D.title2 : D.name) : G.st.actors[plan.actor].name;
@@ -685,7 +687,8 @@
     await wait(200);
     const res = B.counterHit(G.st, id, G.tgt);
     if (res.wasted) return;
-    if (id === 'lys') {
+    const far = id === 'lys' || ['seer', 'warden', 'ranger'].includes(B.PARTY[id].unitRole);
+    if (far) {
       S.play('lightning_cyan', v.x, v.y - 280, { scale: 1.4, light: { c: 'cyan', r: 380, i: 1 } });
     } else {
       const f = varricFront(150);
@@ -701,7 +704,7 @@
     if (res.ko && G.st.group) M.foeFalls(v.id);
     G.refresh();
     await wait(200);
-    if (id !== 'lys') await goHome(a, 360, true);
+    if (!far) await goHome(a, 360, true);
   };
 
   const ENEMY = {};
@@ -2446,6 +2449,7 @@
   };
 
   // ---- the Skybreaker form (Act V, phase three): any hero can call Skybreaker's light ---------
+  M.x = { PLAYER, ENEMY, land, dashTo, goHome, hitPoint, foeGo, foeHome, before, scr, front: varricFront };
   const SKY_COL = { ronan: '#ffc04a', lys: '#ffd27a', baird: '#ffc04a', selene: '#ffe2a0' };
   PLAYER.skybreaker = async function (plan) {
     const a = A(plan.actor), v = BOSS();
