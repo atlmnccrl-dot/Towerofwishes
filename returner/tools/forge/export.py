@@ -129,5 +129,8 @@ if __name__ == '__main__':
     names = sys.argv[1:] or list(cast.CAST)
     for n in names: bake(n, cast.CAST[n])
     # the index: everyone who has a sheet
-    have = sorted(f[:-5] for f in os.listdir(OUT) if f.endswith('.json') and f != 'index.json')
+    have = sorted(f[:-5] for f in os.listdir(OUT) if f.endswith('.json') and f not in ('index.json', 'all.json'))
     json.dump(have, open(os.path.join(OUT, 'index.json'), 'w'))
+    # every manifest in one file, so a page loads (and a host stores) one file instead of a hundred
+    allm = {n: json.load(open(os.path.join(OUT, n + '.json'))) for n in have}
+    json.dump({'index': have, 'units': allm}, open(os.path.join(OUT, 'all.json'), 'w'), separators=(',', ':'))

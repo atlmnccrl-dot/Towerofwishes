@@ -45,7 +45,8 @@
     if (unitJobs[name]) return unitJobs[name];
     return unitJobs[name] = (async () => {
       try {
-        const [man, img] = await Promise.all([json('assets/units/' + name + '.json'), loadImage('assets/units/' + name + '.png')]);
+        const bundled = E.unitBundle && E.unitBundle[name];
+        const [man, img] = await Promise.all([bundled ? Promise.resolve(JSON.parse(JSON.stringify(bundled))) : json('assets/units/' + name + '.json'), loadImage('assets/units/' + name + '.png')]);
         // the forge's named points, under the names the older fights use (face, chest, grip, crown, lamp)
         if (!man.rigPoints && man.points) { const q = man.points; man.rigPoints = { face: q.eye || q.head, chest: q.chest, grip: q.hand, crown: q.head, lamp: q.tip, tip: q.tip }; }
         E.units[name] = man; E.img['unit_' + name] = img;
@@ -133,7 +134,8 @@
       done++; onProgress && onProgress(done / list.length);
     }));
     // the units' index (who exists), everyone's portraits, and the party's own sheets
-    try { E.unitIndex = await json('assets/units/index.json'); } catch (e) { E.unitIndex = []; }
+    try { const all = await json('assets/units/all.json'); E.unitIndex = all.index; E.unitBundle = all.units; }
+    catch (e) { try { E.unitIndex = await json('assets/units/index.json'); } catch (e2) { E.unitIndex = []; } }
     await Promise.all(E.unitIndex.map(n => E.loadPortraits(n)));
     await E.loadUnits((E.unitCore || []).filter(n => E.unitIndex.includes(n)));
     await E.audio.load(onProgress);
