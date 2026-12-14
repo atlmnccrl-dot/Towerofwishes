@@ -56,10 +56,13 @@ SKY_L = 86
 def skybreaker_img(sc=1.0, p2=False):
     sp = OV.VARRIC_P2 if p2 else OV.VARRIC
     W, H = int(round(212 * sc)), int(round(178 * sc))
+    def pale(f):                                                      # lifted a step: the prop is seen alone, the blade reads pale
+        for p in f.cv.parts:
+            if p.get('frame') is f.WF and p['ramp'] is f.pal('blade'): p['bias'] = 0.2
     return lone_weapon(lambda f: OV.skybreaker(f, L=SKY_L, p2=p2), W, H, (V_GRIP[0] * sc, V_GRIP[1] * sc), (V_TIP[0] * sc, V_TIP[1] * sc),
-                       SKY_L + 7.5, sp['pal'], at=6.0, glow='glowred' if p2 else 'glowgold', rkw=dict(rimc=(255, 196, 110) if not p2 else (255, 150, 180)))
+                       SKY_L + 7.5, sp['pal'], at=0.0, after=pale, ps=1.6 * sc, glow='glowred' if p2 else 'glowgold', rkw=dict(rimc=(255, 196, 110) if not p2 else (255, 150, 180)))
 
-IRON = ramp('#0a0b14', '#141725', '#1f2436', '#2c3348', '#3d465c', '#56607a', '#7a849c')
+IRON = ramp('#0c0d16', '#171a28', '#232838', '#30384c', '#434d64', '#5e6982', '#8590a8')
 
 def grave_iron_notched(f, L=84):
     """the plain iron greatsword: dark, no light, its edges bitten by old fights"""
@@ -72,7 +75,8 @@ def grave_iron_notched(f, L=84):
         bites.append([wp(x - wd, s * (e + 2)), wp(x + wd, s * (e + 2)), wp(x + wd * 0.4, s * (e - dpt)), wp(x - wd * 0.3, s * (e - dpt * 0.8))])
     cut = cv.um(bites)
     for p in cv.parts[n0:]:
-        if p['ramp'] is f.pal('steel') or p.get('frame') == f.WF: p['mask'] = p['mask'] & ~cut
+        if p['ramp'] is f.pal('steel') or p.get('frame') == f.WF:
+            p['mask'] = p['mask'] & ~cut; p['bias'] = p.get('bias', -0.08) + 0.08
     # a few scratches down the flat
     sc = np.zeros((cv.H, cv.W), bool)
     for (x0, y0, x1, y1) in [(22, -2.2, 30, -0.6), (40, 1.8, 47, 0.4), (58, -1.6, 66, -2.6)]: sc |= cv.ulimb(wp(x0, y0), wp(x1, y1), 0.35, 0.3)
@@ -80,8 +84,8 @@ def grave_iron_notched(f, L=84):
     cv.add(sc & ndi.binary_erosion(blade, iterations=1), [IRON[1]], line=False, cast=False)
 
 def iron_img():
-    pal = dict(OV.VARRIC_IRON['pal'], steel=IRON, trim=ramp('#1a1418', '#2a2026', '#3c3036', '#524448', '#6c5c5e'))
-    return lone_weapon(grave_iron_notched, 212, 178, V_GRIP, V_TIP, 84 + 5.5, pal, at=4.0, glow=(200, 200, 220), rkw=dict(rimc=(170, 168, 196)))
+    pal = dict(OV.VARRIC_IRON['pal'], steel=IRON, trim=ramp('#1c161c', '#30262c', '#463840', '#5e4e54', '#7a686c'), leather=ramp('#120c12', '#20161e', '#30222c', '#42303a', '#56404a'))
+    return lone_weapon(grave_iron_notched, 212, 178, V_GRIP, V_TIP, 84 + 5.5, pal, at=0.0, glow=(200, 200, 220), rkw=dict(rimc=(170, 168, 196)))
 
 def mask_of(im):
     a = np.asarray(im)[..., 3] == 255
@@ -89,7 +93,7 @@ def mask_of(im):
     return Image.fromarray(out, 'RGBA')
 
 def ronan_img():
-    pal = OV.VARRIC['pal'] if False else dict(kit_ronan_pal())
+    pal = kit_ronan_pal()
     return lone_weapon(lambda f: w_sword(f, L=60, wide=2.7), 153, 90, (17, 22), (152, 91), 60 + 5, pal, at=0.0, glow='glowred', rkw=dict(rimc=(255, 160, 150)))
 
 def kit_ronan_pal():
@@ -98,7 +102,7 @@ def kit_ronan_pal():
 
 def unreturned_img():
     sp = OT.UNRETURNED
-    return lone_weapon(lambda f: OT.w_unsword(f, L=80), 212, 178, V_GRIP, V_TIP, 80 + 6, sp['pal'], at=6.0, glow='glowgold', rkw=dict(rimc=(255, 200, 110)))
+    return lone_weapon(lambda f: OT.w_unsword(f, L=80), 212, 178, V_GRIP, V_TIP, 80 + 6, sp['pal'], at=0.0, glow='glowgold', rkw=dict(rimc=(255, 200, 110)))
 
 def archivist_img():
     sp = OA.ARCHIVIST
@@ -160,7 +164,7 @@ def collector_halo():
     the lit blocks glowing; a thin ring of red light and gold studs inside"""
     W = H = 190; cv = Cv(W, H); cv.frame(95, 95, 1.0); cv.ps = 1.5
     cv.glowc = GLOWC['glowred']; cv.glowa = 140
-    R1 = 90.0; R0 = 75.0; off = (11.0, -9.0)                         # the inner circle pushed toward the upper right
+    R1 = 90.0; R0 = 76.0; off = (19.0, -16.0)                         # the inner circle pushed toward the upper right
     outer = cv.um(circles=[(0, 0, R1)]); inner = cv.um(circles=[(off[0], off[1], R0)])
     band_ = outer & ~inner
     n = 28; A = []; B = []
@@ -254,7 +258,7 @@ def collector_throne():
 # the Archivist's book
 # =====================================================================================
 COVER = ramp('#120e2c', '#1e1846', '#2e2666', '#423a88', '#5a52a6')
-PAGE = ramp('#5a7c96', '#8cb4c4', '#bce0e2', '#def6f2', '#f4fffc')
+PAGE = ramp('#22384e', '#2e4c64', '#3c627a', '#4e7a90', '#6896a8', '#8ab2c0')
 
 def archivist_book():
     W, H = 64, 40; cv = Cv(W, H); cv.frame(0, 0, 1.0); cv.ps = 0.9
@@ -283,25 +287,36 @@ def archivist_book():
 STONE = ramp('#0d0c20', '#171633', '#22214a', '#302f64', '#40457e', '#535f9a', '#6c7eb6', '#93a6d4')
 
 def rubble(i, size, box):
+    """a broken chunk of stone: a few flat facets round a peak, the ones facing the upper left lit, a crack or two"""
     W = H = size; cv = Cv(W, H); cv.frame(0, 0, 1.0); cv.ps = 1.0
     x0, y0, x1, y1 = box; cx, cy = (x0 + x1) / 2, (y0 + y1) / 2; rx, ry = (x1 - x0) / 2, (y1 - y0) / 2
     rs = np.random.RandomState(20 + i * 7)
-    n = rs.randint(6, 9); angs = np.sort(rs.uniform(0, 2 * math.pi, n) + np.arange(n) * 0.0)
-    angs = np.linspace(0, 2 * math.pi, n, endpoint=False) + rs.uniform(-0.3, 0.3, n) + rs.uniform(0, 6.28)
-    pts = [(cx + math.cos(a) * rx * rs.uniform(0.78, 1.0), cy + math.sin(a) * ry * rs.uniform(0.78, 1.0)) for a in angs]
+    n = rs.randint(6, 9)
+    angs = np.linspace(0, 2 * math.pi, n, endpoint=False) + rs.uniform(-0.25, 0.25, n) + rs.uniform(0, 6.28)
+    pts = [(cx + math.cos(a) * rx * rs.uniform(0.8, 1.0), cy + math.sin(a) * ry * rs.uniform(0.8, 1.0)) for a in angs]
+    peak = (cx - rx * rs.uniform(0.05, 0.3), cy - ry * rs.uniform(0.05, 0.3))           # the chunk's high point, toward the light
     body = cv.um([pts])
-    cv.add(body, STONE[:7], round=4, contrast=1.3, bias=-0.06, noise=0.08, nscale=2.5, seed=i)
-    # a lit top face: the chunk cut by a plane through two edge points
-    a = rs.uniform(0.15, 0.45)
-    top = cv.um([[(cx - rx * 1.2, cy - ry * 1.2), (cx + rx * 1.2, cy - ry * 1.2), (cx + rx * 1.2, cy - ry * (0.15 + a)), (cx - rx * 1.2, cy + ry * (0.05 + a * 0.5) - rx * 0.4)]]) & body
-    cv.add(top, STONE[3:], round=3, contrast=1.0, bias=0.0, noise=0.08, nscale=2.5, seed=i + 3, line=False, cast=False)
-    # a crack or two
+    cv.add(body, STONE[:4], round=2, bias=0.0, noise=0.06, seed=i)                       # (under the facets: only its outline shows)
+    lx, ly = -0.62, -0.78
+    for j in range(n):
+        a, b = pts[j], pts[(j + 1) % n]
+        mx, my = (a[0] + b[0]) / 2 - peak[0], (a[1] + b[1]) / 2 - peak[1]; d = math.hypot(mx, my) + 1e-6
+        lit = (mx * lx + my * ly) / d                                                     # -1 (in shade) .. 1 (facing the light)
+        tone = 0.5 + 0.42 * lit
+        lo = int(np.clip(round(tone * 5), 0, 4)); rmp = STONE[lo:lo + 3]
+        cv.add(cv.um([[peak, a, b]]) & body, rmp, round=2.5, contrast=0.6, bias=0.02, noise=0.14, nscale=2.0, seed=i * 9 + j, line=False, cast=False)
+    # the ridges between facets catch a little light on the lit side
+    rid = np.zeros((H, W), bool)
+    for j in range(n):
+        a = pts[j]
+        if (a[0] - peak[0]) * lx + (a[1] - peak[1]) * ly > 0: rid |= OA_path(cv, [peak, a], 0.4)
+    cv.add(rid & ndi.binary_erosion(body, iterations=1), [STONE[7]], line=False, cast=False)
     cr = np.zeros((H, W), bool)
     for j in range(rs.randint(1, 3)):
-        p = (cx + rs.uniform(-0.4, 0.4) * rx, cy + rs.uniform(-0.2, 0.5) * ry); q = [p]
+        p = (cx + rs.uniform(-0.2, 0.5) * rx, cy + rs.uniform(0.0, 0.5) * ry); q = [p]
         ang = rs.uniform(0, 6.28)
         for _ in range(3):
-            ang += rs.uniform(-0.8, 0.8); p = (p[0] + math.cos(ang) * rx * 0.35, p[1] + math.sin(ang) * ry * 0.35); q.append(p)
+            ang += rs.uniform(-0.8, 0.8); p = (p[0] + math.cos(ang) * rx * 0.3, p[1] + math.sin(ang) * ry * 0.3); q.append(p)
         cr |= OA_path(cv, q, 0.45)
     cv.add(cr & ndi.binary_erosion(body, iterations=2), [STONE[0]], line=False, cast=False)
     return render(cv, scale=1, rimc=(170, 190, 240), **LIGHT_TL)

@@ -311,7 +311,7 @@
   }
 
   // ---- ambience -----------------------------------------------------------------
-  const FALLS = [[653, 53, 740, 175], [800, 265, 855, 360], [1160, 265, 1235, 350], [40, 200, 150, 335], [1395, 270, 1440, 350]];
+  const FALLS = [[174, 198, 192, 426], [384, 186, 393, 408], [1566, 120, 1581, 426]];   // the courtyard's three falls (tools/make_plate8a.py)
   function initAmbience() {
     for (let i = 0; i < 20; i++) S.leaves.push(newLeaf(true));
     S.pages = [];
@@ -325,12 +325,12 @@
   }
   // the drowned ruins (plate coordinates): the fall inside the great arch, the red banners' glow,
   // mist drifting over the water
-  const RUIN_FALLS = [[1088, 236, 1140, 352]];
-  const RUIN_GLOWS = [[625, 40, 120], [1300, 230, 110], [1640, 150, 90], [62, 120, 90], [1328, 330, 50]];
+  const RUIN_FALLS = [[1089, 190, 1134, 546]];
+  const RUIN_GLOWS = [[990, 246, 90], [1230, 246, 90], [294, 414, 70], [1536, 396, 70], [150, 220, 80]];   // the crimson banners (tools/make_plate8b.py)
   function drawRuinsBack(ctx) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     // the cold light through the arches breathes
-    const ag = ctx.createRadialGradient(1140, 120, 40, 1140, 120, 520);
+    const ag = ctx.createRadialGradient(1140, 162, 40, 1140, 162, 520);
     ag.addColorStop(0, `rgba(120,240,230,${0.07 + 0.03 * Math.sin(E.t / 2100) + S.scr.moon * 0.3})`); ag.addColorStop(1, 'rgba(120,240,230,0)');
     ctx.fillStyle = ag; ctx.fillRect(560, -100, 1200, 760);
     for (const [x, y, r] of RUIN_GLOWS) {
@@ -362,9 +362,19 @@
     }
     ctx.restore();
   }
+  // the Moonwell Depths: the shaft of moonlight breathes where it meets the floor
+  function drawDepthsBack(ctx) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const k = 0.10 + 0.05 * Math.sin(E.t / 1700) + S.scr.moon * 0.3;
+    const g = ctx.createRadialGradient(820, 570, 10, 820, 570, 300);
+    g.addColorStop(0, `rgba(180,218,214,${k})`); g.addColorStop(1, 'rgba(180,218,214,0)');
+    ctx.fillStyle = g; ctx.save(); ctx.translate(820, 570); ctx.scale(1, 0.4); ctx.translate(-820, -570); ctx.fillRect(520, 270, 600, 600); ctx.restore();
+    ctx.restore();
+  }
   // the Hollow Archive: candles flicker along the shelves, the glowing books breathe, pages drift
   // down out of the dark, a violet haze lies on the floor
-  const ARCH_GLOWS = [[1300, 230, 110], [1640, 150, 90], [62, 120, 90], [1328, 330, 50], [625, 40, 90]];
+  const ARCH_GLOWS = [[1010, 250, 70], [1190, 250, 70]];   // the crimson curtains at the cyan door
+  const ARCH_LAMPS = [[150, 192], [378, 336], [654, 222], [876, 360], [1344, 270], [1548, 180]];
   function drawArchiveBack(ctx, dt) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const ag = ctx.createRadialGradient(1100, 300, 40, 1100, 300, 560);
@@ -377,8 +387,8 @@
       ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
     // candlelight: a few warm pools that flicker on their own
-    for (let i = 0; i < 9; i++) {
-      const x = 330 + (i * 157) % 1260, y = 60 + (i * 97) % 380;
+    for (let i = 0; i < ARCH_LAMPS.length; i++) {
+      const [x, y] = ARCH_LAMPS[i];
       const k = 0.05 + 0.04 * Math.abs(Math.sin(E.t / (170 + i * 23) + i)) + (Math.random() < 0.02 ? 0.04 : 0);
       const g = ctx.createRadialGradient(x, y, 2, x, y, 70);
       g.addColorStop(0, `rgba(255,190,90,${k})`); g.addColorStop(1, 'rgba(255,190,90,0)');
@@ -466,7 +476,7 @@
     if (S.stage === 'ruins') return drawRuinsBack(ctx);
     if (S.stage === 'throne') return drawThroneBack(ctx);
     if (S.stage === 'moon') return drawMoonBack(ctx);
-    if (S.stage === 'depths') return drawRuinsBack(ctx);
+    if (S.stage === 'depths') return drawDepthsBack(ctx);
     if (S.stage === 'archive') return drawArchiveBack(ctx, dt);
     if (MOTE[S.stage]) return;   // the five new lands: the picture carries its own light
     // moon breathing glow

@@ -483,7 +483,7 @@ def archive():
     cof &= np.roll(gab, -6, 0) & np.roll(gab, 6, 1) & np.roll(gab, -6, 1)
     art[cof] *= 0.7
     # hanging lanterns and the warm pools they make on the shelves
-    LAMPS = ((58, 92), (150, 64), (226, 112), (318, 74), (392, 120), (548, 90), (616, 60), (676, 118), (735, 78))
+    LAMPS = ((58, 92), (150, 64), (226, 112), (318, 74), (392, 120), (548, 90), (616, 60), (688, 112), (756, 70))
     Lm = np.zeros((AH, AW), F32)
     for (x, y) in LAMPS:
         Lm += np.exp(-((XX - x) / 34.0) ** 2 - ((YY - y) / 40.0) ** 2)
@@ -558,7 +558,329 @@ def archive():
     motes(art, rng, 60, DX - 50, DX + 50, DY - 40, HZ, [CY[6], CY[5]])
     finish('archive', art, G, tex_k=0.18, bottom=0.5)
 
-PLATES = {'ruins': ruins, 'archive': archive}
+# ------------------------------------------------------------------------------------------------
+# Inside the Moon: a pale sea of the forgotten under a drowned city hanging upside down
+# ------------------------------------------------------------------------------------------------
+def flipped_city(rng, n, x0, x1, hfun, wmin, wmax, base, kinds=(0, 1, 1, 1, 2, 3, 4)):
+    """Towers built standing on a ground line, then turned over: they hang from the sky.
+    hfun(x) gives the height range at x. Windows are plain slits."""
+    m = M(); h = M(); shd = M(); wins = []
+    gy = AH - 1 - base                                       # their ground before turning over
+    rect(m, x0 - 20, gy, x1 + 20, AH - 1)
+    x = x0
+    while x < x1:
+        lo, hi = hfun(x)
+        w = int(rng.integers(wmin, wmax + 1)); top = gy - int(rng.uniform(lo, hi))
+        tower(m, h, x, w, top, gy, rng, int(rng.choice(kinds)), win=False)
+        rect(shd, x + max(1, w // 3), top - w * 3, x + w + 3, gy)
+        for wy in range(int(top) + 6, gy - 4, int(rng.integers(7, 11))):
+            for wx in range(x - w + 2, x + w - 1, 4):
+                if rng.random() < 0.55: rect(h, wx, wy, wx, wy + 2); wins.append((wx, wy + 1))
+        if rng.random() < 0.6:                               # a low house beside it
+            hw = int(rng.integers(5, 12)); hh = int(rng.integers(6, 18))
+            rect(m, x + w, gy - hh, x + w + hw * 2, gy); poly(m, [(x + w - 1, gy - hh), (x + w + hw * 2 + 1, gy - hh), (x + w + hw, gy - hh - hw)])
+        x += int(rng.integers(n[0], n[1]))
+    land = M()
+    prof = noise1(int(rng.integers(1000)), 14, 10)          # the land's broken underside
+    land[(YY >= gy - prof[None, :].astype(int))] = 1
+    for _ in range(40):                                      # roots and rock hanging from it
+        rx = int(rng.integers(0, AW)); rl = int(rng.uniform(4, 16))
+        poly(land, [(rx - 3, gy), (rx + 3, gy), (rx, gy - rl)])
+    m[land > 0] = 1
+    shd[land > 0] = 0
+    wins = [(xx, AH - 1 - yy) for xx, yy in wins]
+    f = lambda a: np.flipud(a).copy()
+    return f(m), f(h), wins, f(shd).astype(bool), f(land).astype(bool)
+
+def moon():
+    rng = np.random.default_rng(84)
+    PL = hexs('#1e1a30', '#2e2846', '#433a62', '#5c5282', '#786ea0', '#958cbc', '#b2aad2', '#cec8e4', '#e6e2f2', '#f6f4fb', '#ffffff')
+    SIL = hexs('#9aa4c8', '#c0c8e0', '#e4ecf8')
+    ROSE = hx('#e8c8dc')
+    art = np.zeros((AH, AW, 3), F32); G = np.zeros_like(art)
+    GX, GY = A(760), AY(420)
+    t = np.clip(YY / HZ, 0, 1)
+    hot = np.exp(-((XX - GX) / 210.0) ** 2 - ((YY - GY) / 70.0) ** 2)
+    n = noise(1, 120, 30) * 0.6 + noise(2, 40, 10) * 0.4
+    art[:] = pick(PL, 0.34 + 0.32 * t ** 1.6 + 0.24 * hot + (n - 0.5) * 0.1)
+    # soft veils of light
+    nv = noise(3, 160, 14)
+    v = (nv > 0.58) & (YY < HZ - 30)
+    art[v] = pick(PL, 0.42 + 0.32 * t ** 1.6 + 0.24 * hot + 0.06)[v]
+    glow(G, GX, GY, 120, 30, hx('#fffaf0'), 0.22)
+    glow(G, GX, GY + 14, 300, 22, hx('#f0e6ff'), 0.12)
+
+    # the far drowned city, hanging, faint in the light
+    m, h, wf, sh1, ld1 = flipped_city(rng, (9, 22), -10, AW + 10, lambda x: (26, 44 + 40 * min(1, abs(x - GX) / 300.0)), 3, 6, 8)
+    mb = m.astype(bool)
+    solid(art, mb, PL, 5, 3, brick=(4, 2), var=0.35, haze=PL[7], hk=0.45, lit=0)
+    art[mb & sh1] = art[mb & sh1] * 0.9 + PL[3] * 0.1
+    art[mb & ~np.roll(mb, -1, 0)] = PL[9]
+    art[h.astype(bool) & mb == False] = art[h.astype(bool) & mb == False]
+    # the near city, larger and greyer, longest at the sides
+    m2, h2, wins, sh2, ld2 = flipped_city(rng, (16, 34), -20, AW + 20, lambda x: (24 + 90 * min(1, abs(x - GX) / 330.0) ** 1.3, 40 + 110 * min(1, abs(x - GX) / 330.0) ** 1.3), 6, 12, 14)
+    m2b = m2.astype(bool)
+    solid(art, m2b, PL, 4, 5, brick=(4, 2), var=0.35, haze=PL[6], hk=0.2)
+    art[m2b & sh2] = art[m2b & sh2] * 0.84 + PL[2] * 0.16
+    rk = m2b & ld2
+    art[rk] = pick(PL, 0.2 + 0.18 * noise(77, 10, 5) + 0.1 * (YY / 30.0))[rk]
+    art[m2b & ~np.roll(m2b, -1, 0)] = PL[9]                     # light on their downturned tips
+    art[m2b & ~np.roll(m2b, -2, 0) & np.roll(m2b, -1, 0)] = PL[7]
+    art[m2b & ~np.roll(m2b, 1, 1)] = PL[6]
+    hb2 = h2.astype(bool) & ~m2b & (YY < HZ - 20)
+    art[hb2] = PL[3]
+    hb1 = h.astype(bool) & ~mb & ~m2b & (YY < HZ - 20); art[hb1] = PL[5]
+    for x, y in wins:
+        if 0 <= x < AW and 2 < y < AH - 4 and rng.random() < 0.12:
+            art[y - 1:y + 2, x] = SIL[2]; glow(G, x, y, 4, 4, SIL[2], 0.12)
+    # strands of water falling from the hanging city, thinning out
+    st = M()
+    tips = m2b & ~np.roll(m2b, -1, 0)
+    ys, xs = np.nonzero(tips)
+    for i in rng.choice(len(xs), min(70, len(xs)), replace=False):
+        x, y = xs[i], ys[i]; ln = int(rng.uniform(6, 40))
+        for k in range(1, ln):
+            if (k < 4 or hash2(x, k, 2) > 0.3 + k / ln * 0.5) and y + k < HZ: st[y + k, x] = 1
+    put(art, st, PL[9], 0.7)
+
+    # far horizon: the light lies along the sea
+    mist(art, HZ - 8, 20, PL[9], 0.45, 5, sx=120)
+    # what was forgotten: shapes half sunk along the horizon
+    fm = M()
+    def frame(x, w, hgt, lean=0.0):
+        pts = [(x - w, HZ), (x - w + lean * hgt, HZ - hgt), (x + w + lean * hgt, HZ - hgt), (x + w, HZ)]
+        poly(fm, pts); inner = M(); poly(inner, [(x - w + 2, HZ), (x - w + 2 + lean * (hgt - 2), HZ - hgt + 2), (x + w - 2 + lean * (hgt - 2), HZ - hgt + 2), (x + w - 2, HZ)]); fm[inner > 0] = 0
+    frame(62, 7, 26, 0.0); frame(690, 9, 34, 0.0)
+    cv2.ellipse(fm, (600, HZ - 12), (15, 14), 0, 180, 360, 1, 4); rect(fm, 584, HZ - 12, 587, HZ); rect(fm, 613, HZ - 12, 616, HZ)
+    cv2.circle(fm, (232, HZ - 4), 9, 1, 1); line(fm, 223, HZ - 4, 241, HZ - 4); line(fm, 232, HZ - 13, 232, HZ)  # a wheel
+    poly(fm, [(470, HZ), (474, HZ - 5), (500, HZ - 7), (514, HZ - 3), (516, HZ)])                         # a hull
+    line(fm, 492, HZ - 7, 488, HZ - 24); poly(fm, [(489, HZ - 23), (499, HZ - 12), (490, HZ - 12)])
+    poly(fm, [(346, HZ), (348, HZ - 7), (360, HZ - 9), (363, HZ)])                                        # a sunk chest
+    rect(fm, 726, HZ - 40, 727, HZ); rect(fm, 722, HZ - 41, 731, HZ - 40); rect(fm, 729, HZ - 40, 730, HZ - 36)                     # a lamp post
+    poly(fm, [(118, HZ), (121, HZ - 8), (125, HZ - 11), (129, HZ - 8), (132, HZ)]); rect(fm, 124, HZ - 13, 126, HZ - 11)            # a bell
+    for x in (400, 412): rect(fm, x, HZ - 6, x + 1, HZ)
+    rect(fm, 398, HZ - 7, 416, HZ - 6)                                                                   # a table
+    fmb = fm.astype(bool)
+    art[fmb] = PL[4] * 0.8 + PL[8] * 0.2
+    art[fmb & ~np.roll(fmb, 1, 1)] = PL[8]
+    mist(art, HZ - 2, 6, PL[9], 0.5, 6, sx=80)
+
+    # drifting pale shapes in the air: leaves of paper, feathers, small stones
+    dm = M(); dl = M()
+    for _ in range(70):
+        x = rng.uniform(0, AW); y = rng.uniform(20, HZ - 6)
+        if 200 < x < 583 and y > HZ - 30: continue
+        sz = rng.uniform(1.5, 4.5) * (1.2 if y > 100 else 0.8); a = rng.uniform(0, math.pi)
+        kind = rng.random()
+        if kind < 0.5:                                           # a leaf of paper, tilted
+            ca, sa = math.cos(a) * sz, math.sin(a) * sz
+            pts = [(x - ca - sa * 0.7, y - sa + ca * 0.7), (x + ca - sa * 0.7, y + sa + ca * 0.7), (x + ca + sa * 0.7, y + sa - ca * 0.7), (x - ca + sa * 0.7, y - sa - ca * 0.7)]
+            poly(dm, pts); line(dl, pts[0][0], pts[0][1], pts[1][0], pts[1][1])
+        elif kind < 0.8:                                         # a feather
+            line(dm, x, y, x + math.cos(a) * sz * 2, y + math.sin(a) * sz * 0.8, 1)
+        else:                                                    # a stone
+            disc(dm, x, y, max(1, sz * 0.6)); dl[int(y) + 1, int(x)] = 1
+    dmb = dm.astype(bool)
+    art[dmb] = SIL[2]; art[dl.astype(bool)] = PL[6]
+    # two larger drifting things: a lantern and an overturned boat
+    big = M()
+    poly(big, [(150, 68), (186, 68), (180, 76), (156, 76)]); line(big, 168, 76, 168, 92); poly(big, [(168, 90), (178, 84), (168, 84)])
+    poly(big, [(624, 40), (632, 40), (634, 44), (634, 52), (630, 55), (626, 55), (622, 52), (622, 44)]); rect(big, 627, 34, 629, 40)
+    bb = big.astype(bool)
+    solid(art, bb, PL, 6, 61, brick=(4, 2), haze=PL[8], hk=0.3)
+    art[50:53, 626:631] = hx('#fff6dc'); glow(G, 628, 48, 9, 9, hx('#fff0d0'), 0.35)
+
+    # the sea: pale and still, holding the whole sky
+    s = np.clip((YY - HZ) / float(AH - HZ), 0, 1)
+    base = pick(PL, 0.7 - s * 0.38 + (noise(9, 70, 6) - 0.5) * 0.08)
+    art = mirror(art, base, lambda dd: 0.84 - 0.6 * min(1, dd / 100.0), dark=0.86, stretch=0.72, ripple=0.4, seed=8)
+    dashes(art, 170, PL[9], 71, HZ + 2, AH - 20, k=0.35, lmin=3, lmax=30)
+    dashes(art, 60, PL[4], 72, HZ + 4, AH - 20, k=0.3, lmin=4, lmax=24)
+    art[HZ] = art[HZ] * 0.3 + PL[10] * 0.7
+    mist(art, HZ + 4, 9, PL[9], 0.4, 73, sx=100)
+    mist(art, AY(640), 18, ROSE, 0.14, 74, sx=150)
+    glow(G, GX, HZ + 6, 240, 10, hx('#ffffff'), 0.12)
+    # near the lens: pale things floating on the sea at the edges
+    nm = M()
+    for (x, y, w) in ((116, HZ + 40, 26), (44, HZ + 82, 40), (648, HZ + 36, 22), (716, HZ + 80, 42), (600, HZ + 94, 18)):
+        poly(nm, [(x - w, y), (x - w * 0.6, y - w * 0.22), (x + w * 0.4, y - w * 0.28), (x + w, y - 2), (x + w * 0.8, y + 2), (x - w * 0.8, y + 2)])
+    nmb = nm.astype(bool)
+    solid(art, nmb, PL, 4, 75, brick=(8, 3), var=0.6)
+    art[nmb & ~np.roll(nmb, 1, 0)] = PL[9]
+    rl = np.roll(nmb, 2, 0) & ~nmb; art[rl] = art[rl] * 0.6 + PL[3] * 0.4
+    # specks of silver rising
+    motes(art, rng, 160, 0, AW, 10, AH - 30, [PL[10], SIL[2], PL[9]], 0.2)
+    finish('moon', art, G, tex_k=0.12, bottom=0.72, side=0.8)
+
+# ------------------------------------------------------------------------------------------------
+# The Moonwell Depths: flooded halls far under water, one shaft of moonlight from above
+# ------------------------------------------------------------------------------------------------
+def depths():
+    rng = np.random.default_rng(85)
+    AB = hexs('#010508', '#030d14', '#05161e', '#081f28', '#0c2a32', '#11363c', '#184448', '#215558', '#2e6a6a', '#428482', '#62a29c', '#90c8bc')
+    MOON = hexs('#5a8a90', '#86b4b6', '#b4dad6', '#dcf2ec', '#f6fffc')
+    BK = hexs('#102428', '#18302c', '#24343a', '#2a2432', '#1c2c38', '#302c24', '#203a30')
+    WEED = hexs('#06140f', '#0b2018', '#123024', '#1c4232')
+    HAZE = hx('#1c4a4c')
+    art = np.zeros((AH, AW, 3), F32); G = np.zeros_like(art)
+    SX = A(820)                                            # where the shaft lands, near the middle
+    t = np.clip(YY / HZ, 0, 1)
+    band = np.exp(-((YY - (HZ - 40)) / 70.0) ** 2)
+    n = noise(1, 90, 40) * 0.6 + noise(2, 26, 12) * 0.4
+    art[:] = pick(AB, 0.1 + 0.34 * band + 0.1 * np.exp(-((XX - SX) / 160.0) ** 2) + (n - 0.5) * 0.1)
+
+    # the far hall: rows of round arches, almost gone in the water
+    fm = M(); fh = M()
+    rect(fm, -10, HZ - 120, AW + 10, HZ)
+    for xc in range(-6, AW + 20, 34):
+        arch(fh, xc, HZ, 12, 60, 12, power=2.4)
+        arch(fh, xc, HZ - 92, 5, 14, 5, power=2.4)
+    fm[fh > 0] = 0
+    jag_top(fm, -10, AW + 10, HZ - 120, 30, 5)
+    fb = fm.astype(bool)
+    solid(art, fb, AB, 4, 3, brick=(6, 3), haze=HAZE, hk=0.5, lit=0)
+    # through the far arches, a second hall further still
+    inner = fh.astype(bool) & (YY > HZ - 50) & ((XX // 4) % 3 == 0)
+    art[inner] = art[inner] * 0.7 + AB[5] * 0.3
+    mist(art, HZ - 30, 40, HAZE, 0.42, 4, sx=110)
+    # the middle hall: a colonnade carrying round arches, broken, some columns fallen against others
+    mm = M(); mh = M()
+    xs_ = list(range(214, 590, 46))
+    rect(mm, 200, HZ - 138, 600, HZ - 112)
+    for i, x in enumerate(xs_):
+        column(mm, x, 5, HZ - 112, HZ, 3, 4)
+        if i < len(xs_) - 1:
+            cv2.ellipse(mh, (x + 23, HZ - 112), (17, 18), 0, 180, 360, 1, -1)
+    rect(mh, 200, HZ - 112, 600, HZ - 112)
+    mm[(mh > 0) & (YY < HZ - 111)] = 0
+    for g0, g1, dep in ((250, 300, 40), (380, 430, 46), (470, 520, 30)):    # where the vault has gone
+        prof = np.sin(np.clip((XX - g0) / float(g1 - g0), 0, 1) * math.pi)
+        mm[(XX > g0) & (XX < g1) & (YY < HZ - 138 + prof * dep) & (YY < HZ - 6)] = 0
+    for x in (xs_[3], xs_[5]):                                         # two columns snapped off
+        mm[(np.abs(XX - x) < 9) & (YY < HZ - 50 - (hash2(XX, 0, x) * 10))] = 0
+    jag_top(mm, 196, 604, HZ - 138, 10, 15)
+    tl = M(); poly(tl, [(xs_[3] - 4, HZ - 50), (xs_[3] + 4, HZ - 52), (xs_[4] - 4, HZ - 106), (xs_[4] - 12, HZ - 104)])   # one leans on its neighbour
+    mm[tl > 0] = 1
+    mmb = mm.astype(bool)
+    solid(art, mmb, AB, 4, 17, brick=(7, 3), var=0.6, haze=HAZE, hk=0.3)
+    art[mmb & ~np.roll(mmb, 1, 0)] = AB[7]
+    art[mmb & ~np.roll(mmb, -1, 1)] = AB[2]
+    mist(art, HZ - 14, 24, HAZE, 0.34, 5, sx=100)
+
+    # the near halls: sunken shelves, broken columns and a fallen arch, at both sides
+    nm = M(); nh = M(); sh = []
+    # the left: a wall of shelves, leaning, its top broken
+    sm = M(); poly(sm, [(96, HZ), (98, HZ - 150), (204, HZ - 132), (206, HZ)])
+    jag_top(sm, 96, 206, HZ - 152, 30, 9, 0.12)
+    nm[sm > 0] = 1
+    for (x0, x1) in ((104, 148), (154, 198)):
+        y = HZ - 6
+        while y > HZ - 128:
+            hgt = int(rng.integers(10, 14))
+            sh.append((x0, y - hgt + 1, x1, y)); y -= hgt + 2
+    # the right: a broken arch with its column, and a toppled column lying on the floor's edge
+    rect(nm, 590, HZ - 140, 606, HZ); rect(nm, 678, HZ - 112, 694, HZ)
+    ab_ = M(); cv2.ellipse(ab_, (642, HZ - 112), (52, 46), 0, 180, 360, 1, -1)
+    ai = M(); cv2.ellipse(ai, (642, HZ - 112), (36, 32), 0, 180, 360, 1, -1); ab_[ai > 0] = 0
+    ab_[(XX > 650) & (XX < 668)] = 0                         # the arch has broken here
+    nm[ab_ > 0] = 1
+    rect(nm, 586, HZ - 144, 610, HZ - 138); rect(nm, 674, HZ - 116, 698, HZ - 110)
+    rect(nm, 588, HZ - 6, 608, HZ); rect(nm, 676, HZ - 6, 696, HZ)
+    poly(nm, [(530, HZ), (540, HZ - 12), (590, HZ - 9), (588, HZ)])           # a fallen drum
+    # shelves inside the arch
+    for y in range(HZ - 10, HZ - 100, -14): sh.append((610, y - 11, 676, y))
+    # far left, at the plate's edge, a tall broken tower of shelves
+    poly(nm, [(-10, HZ), (-10, HZ - 182), (70, HZ - 170), (72, HZ)])
+    for y in range(HZ - 6, HZ - 160, -14): sh.append((4, y - 11, 64, y))
+    rect(nm, 720, HZ - 170, AW + 10, HZ)
+    for y in range(HZ - 6, HZ - 150, -14): sh.append((728, y - 11, AW, y))
+    nb = nm.astype(bool)
+    solid(art, nb, AB, 3, 7, brick=(8, 3), var=0.6, haze=HAZE, hk=0.12)
+    for (x0, y0, x1, y1) in sh:
+        art[int(y0) - 1:int(y1) + 2, int(x0):int(x1)] = AB[1]
+        books(art, x0, y0, x1, y1, rng, BK, 1.0, 0.25)
+        art[int(y1) + 1, int(x0):int(x1)] = AB[5]
+    # some books have slid out and lie slanted
+    for _ in range(14):
+        x0, y0, x1, y1 = sh[int(rng.integers(len(sh)))]
+        bx = int(rng.uniform(x0, x1 - 6)); line(art_m := M(), bx, y1, bx + 5, y1 - 6, 2); put(art, art_m, BK[int(rng.integers(len(BK)))] * 1.2)
+    # the light from above catches the tops and the near edges
+    topl = nb & ~np.roll(nb, 1, 0); art[topl] = AB[8]
+    # weed growing up from the rubble, swaying
+    wd = M()
+    for x in list(rng.uniform(0, 220, 22)) + list(rng.uniform(560, AW, 22)):
+        hgt = rng.uniform(10, 60); ph = rng.uniform(0, 6)
+        for k in range(int(hgt)):
+            xx_ = int(x + math.sin(k * 0.18 + ph) * (k / 18.0))
+            if 0 <= xx_ < AW and k % 7 != 6: wd[HZ - k, xx_] = 1
+            if k % 6 == 3 and 0 <= xx_ + 1 < AW: wd[HZ - k, xx_ + 1] = 1
+    wdb = wd.astype(bool); art[wdb] = pick(WEED, 0.3 + 0.7 * noise(21, 4, 6))[wdb]
+    # chains hanging from the dark
+    ch = M()
+    for (x, ln) in ((240, 120), (512, 90), (556, 140)):
+        for y in range(0, ln):
+            if y % 4 != 3: ch[y, x + (1 if (y // 4) % 2 else 0)] = 1
+    put(art, ch, AB[3])
+    mist(art, HZ - 8, 18, HAZE, 0.36, 6, sx=90)
+
+    # the shaft of moonlight: from far above to the floor near the middle
+    TX = SX + 34
+    beam(art, TX, -10, SX, HZ + 10, 34, 64, MOON[2], 0.3, 0.42)
+    beam(art, TX - 2, -10, SX - 1, HZ + 10, 16, 32, MOON[3], 0.26, 0.36)
+    beam(art, TX - 3, -10, SX - 2, HZ + 10, 5, 10, MOON[4], 0.3, 0.4)
+    for k, off in enumerate((-26, 22, -42, 40)):                # thin strays around it
+        beam(art, TX + off * 0.4, -10, SX + off, HZ + 10, 2, 5, MOON[2], 0.18, 0.06)
+    glow(G, TX, 4, 40, 18, MOON[3], 0.3)
+    glow(G, SX, HZ - 30, 40, 70, MOON[2], 0.12)
+
+    # the floor: wet flagstones, shining
+    s = np.clip((YY - HZ) / float(AH - HZ), 0, 1)
+    zl, xl, tile = grid_lines(52, 50, seed=13)
+    base = pick(AB, 0.4 - s * 0.24 + (tile - 0.5) * 0.12 * (YY > HZ + 4) + (noise(24, 40, 5) - 0.5) * 0.08)
+    base[zl | xl] *= 0.72
+    hl = np.roll(zl, 1, 0) & ~zl & (YY > HZ + 8); base[hl] = base[hl] * 0.82 + AB[8] * 0.18
+    art = mirror(art, base, lambda dd: 0.6 - 0.32 * min(1, dd / 100.0), dark=0.75, stretch=0.9, ripple=0.4, seed=14)
+    # the pool of light where the shaft lands, with caustics
+    d, Z, X = persp()
+    cx_ = (SX - CX) * 12000.0 / (14 * 300.0)                  # its place on the floor
+    pool = np.exp(-(((X - cx_) / 55.0) ** 2 + ((Z - 12000.0 / 14) / 260.0) ** 2)) * (YY >= HZ)
+    caus = (np.abs(np.sin(X * 0.11 + noise(25, 8, 3) * 6) + np.sin(Z * 0.05 + X * 0.03 + noise(26, 10, 3) * 5)) < 0.35)
+    q = np.floor(np.clip(pool * 1.1, 0, 1) * 4 + DITH) / 4.0
+    art += (MOON[1] * 0.45)[None, None, :] * q[..., None]
+    cm_ = caus & (pool > 0.2); art[cm_] = art[cm_] * 0.4 + MOON[3] * 0.6
+    lamp(G, SX, HZ + 12, 40, MOON[2], 0.22, refl=0.0)
+    glow(G, SX, HZ + 12, 70, 10, MOON[3], 0.2)
+    dashes(art, 140, AB[9], 31, HZ + 3, AH - 20, k=0.35, lmin=2, lmax=18)
+    art[HZ] = art[HZ] * 0.6 + AB[7] * 0.4
+    mist(art, HZ + 4, 10, HAZE, 0.4, 32, sx=90)
+    # near the lens: rubble and a fallen shelf, at the sides
+    rm = M()
+    for (x, y, w, hh) in ((96, HZ + 36, 30, 12), (30, HZ + 72, 44, 20), (150, HZ + 92, 26, 10), (650, HZ + 30, 26, 10), (720, HZ + 70, 44, 22), (600, HZ + 100, 22, 8)):
+        poly(rm, [(x - w, y), (x - w + 5, y - hh), (x - w * 0.2, y - hh - 4), (x + w * 0.5, y - hh + 1), (x + w, y)])
+    rb = rm.astype(bool)
+    solid(art, rb, AB, 2, 41, brick=(7, 3), var=0.6)
+    art[rb & ~np.roll(rb, 1, 0)] = AB[7]
+    wd = M()
+    for (x, y) in ((96, HZ + 26), (40, HZ + 56), (700, HZ + 52), (650, HZ + 22)):
+        for j in range(5):
+            xx0 = x + rng.uniform(-14, 14); hgt = rng.uniform(16, 44); ph = rng.uniform(0, 6)
+            for k in range(int(hgt)):
+                xx_ = int(xx0 + math.sin(k * 0.16 + ph) * (k / 14.0))
+                if 0 <= xx_ < AW and 0 <= y - k < AH: wd[int(y - k), xx_] = 1; wd[int(y - k), min(AW - 1, xx_ + 1)] = k % 5 < 3
+    wdb = wd.astype(bool); art[wdb] = pick(WEED, 0.2 + 0.6 * noise(27, 4, 6))[wdb]
+    # sinking motes: pale flecks, brighter in the shaft
+    for _ in range(420):
+        x = rng.uniform(0, AW); y = rng.uniform(0, AH - 10)
+        inb = abs(x - (TX + (SX - TX) * y / (HZ + 10))) < 30
+        if not inb and rng.random() < 0.4: continue
+        c = MOON[3] if inb else (AB[10] if rng.random() < 0.5 else AB[9])
+        k = 0.9 if inb else rng.uniform(0.35, 0.8)
+        xi, yi = int(x), int(y)
+        art[yi, xi] = art[yi, xi] * (1 - k) + c * k
+        if rng.random() < 0.35 and yi > 0: art[yi - 1, xi] = art[yi - 1, xi] * (1 - k * 0.5) + c * k * 0.5
+    finish('depths', art, G, tex_k=0.14, bottom=0.45)
+
+PLATES = {'ruins': ruins, 'archive': archive, 'moon': moon, 'depths': depths}
 if __name__ == '__main__':
     for name in (sys.argv[1:] or PLATES):
         PLATES[name]()

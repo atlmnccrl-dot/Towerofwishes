@@ -23,8 +23,9 @@ def paving_texture(hz, cellx=46.0, cellz=30.0, seed=5):
     fl = YY >= hz
     t = 1.0 + 0.16 * (noise(91, 60, 6) - 0.5) + 0.10 * (noise(92, 9, 3) - 0.5)
     t = t + 0.08 * (tile - 0.5) * fl
-    t = np.where(zl | xl, t * 0.82, t)
-    t = np.where(np.roll(zl, 1, 0) & ~zl & fl, t * 1.08, t)
+    js = np.clip((YY - hz - 20) / 90.0, 0, 1)
+    t = np.where(zl | xl, t * (1 - 0.18 * js), t)
+    t = np.where(np.roll(zl, 1, 0) & ~zl & fl, t * (1 + 0.08 * js), t)
     big = np.kron(t, np.ones((PX, PX), F32))[:H, :WW]
     return np.clip(big, 0.6, 1.5).astype(F32)
 
@@ -32,7 +33,7 @@ def edge(m, dy=0, dx=0):
     m = m.astype(bool)
     return m & ~np.roll(np.roll(m, dy, 0), dx, 1)
 
-def moon(art, G, mx, my, r, R, seed, light=(-0.55, -0.45), halo=None):
+def moon(art, G, mx, my, r, R, seed, light=(-0.55, -0.45), halo=None, tk=0.0):
     """A full moon: limb shading, maria in hard steps, a few craters with a lit rim, a bright edge."""
     dx, dy = (XX - mx) / r, (YY - my) / r
     d = np.hypot(dx, dy)
@@ -43,14 +44,14 @@ def moon(art, G, mx, my, r, R, seed, light=(-0.55, -0.45), halo=None):
     t = 0.18 + lam * 0.78 - (mare > 0.56) * 0.16 - (mare > 0.68) * 0.1
     rng = np.random.default_rng(seed)
     cr = np.zeros((AH, AW), F32)
-    for _ in range(int(r * 0.5)):
+    for _ in range(int(r * 0.3)):
         a = rng.uniform(0, 2 * math.pi); rr = r * math.sqrt(rng.uniform(0, 0.85))
         cx_, cy_ = mx + rr * math.cos(a), my + rr * math.sin(a); cr_ = rng.uniform(1.5, max(2.0, r * 0.075))
         dd = np.hypot(XX - cx_, YY - cy_)
         bowl = dd < cr_
         cr[bowl & ((XX - cx_) * light[0] + (YY - cy_) * light[1] < 0)] -= 0.12      # the shade inside the bowl
         cr[(dd >= cr_) & (dd < cr_ + 1.2) & ((XX - cx_) * light[0] + (YY - cy_) * light[1] > 0)] += 0.1
-    t = t + cr
+    t = t + cr + tk
     col = pick(R, t)
     art[inside] = col[inside]
     rim = inside & (d > 1 - 1.6 / r)
@@ -79,7 +80,8 @@ def waterfall(art, G, x, y0, y1, w, seed, R, glowc=None, gk=0.25, foam=True):
     u = (XX - x) / max(1.0, w - 1.0)
     core = 1 - np.abs(u - 0.4) * 1.4
     t = 0.1 + n * 0.55 + core * 0.25 + (1 - np.clip((YY - y0) / 4.0, 0, 1)) * 0.2
-    art[mb] = pick(R, t)[mb]
+    art[mb] = (pick(R, t) * 0.8 + art * 0.2)[mb]
+    art[mb & ((XX == x) | (XX == x + w - 1))] *= 0.75
     streak = mb & (hash2(XX, (YY + XX * 7) // 4, seed) > 0.9)
     art[streak] = R[-1]
     if foam:
@@ -138,7 +140,7 @@ def courtyard():
     CR = hexs('#1a0410', '#32081c', '#520c28', '#7a1434', '#a82040', '#d23a52', '#ee6476', '#ff9aa2')
     MO = hexs('#5a1430', '#7e1c3a', '#a42a46', '#c43c50', '#de5a62', '#f07e7a', '#fca698', '#ffd0c0')
     WA = hexs('#262a5a', '#3c4282', '#5a62a6', '#8890c8', '#b8bce4', '#e6e6fa')
-    LEAF = hexs('#2a0618', '#4a0a22', '#70102c', '#9a1a36', '#c42a44', '#e84a5a', '#ff7c80')
+    LEAF = hexs('#1c0414', '#34081e', '#520c28', '#741430', '#9a1e3a', '#c43048', '#e8566a', '#ff8a90')
     PINK = hx('#e0607a'); HAZE = hx('#3a2450'); MIST = hx('#5a3a6e')
     art = np.zeros((AH, AW, 3), F32); G = np.zeros_like(art)
     mx, my, mr = ax(1040), ay(64), 74
@@ -153,7 +155,7 @@ def courtyard():
     # high cloud bars, their undersides lit pink by the Moon
     lit = (PINK * (0.35 + 0.65 * near))[..., None].transpose(2, 0, 1) if False else None
     litc = np.asarray(PINK, F32)[None, None, :] * (0.35 + 0.75 * near)[..., None] + hx('#2a1a4a') * (1 - near)[..., None] * 0.6
-    clouds(art, 4, hz - 50, hexs('#0c0a24', '#141032', '#1e143e', '#2a184a'), litc, 3, k=0.6, sx=110, sy=7, litk=litc)
+    clouds(art, 4, hz - 50, hexs('#100c2a', '#181236', '#221642', '#2e1a4e', '#3c2058'), litc, 3, k=0.6, sx=110, sy=7, litk=litc, edge_dith=0.95)
     # the Moon
     moon(art, G, mx, my, mr, MO, 7, light=(-0.4, -0.35), halo=hx('#ff5a7a'))
     # thin clouds drawn across the Moon's face
@@ -164,7 +166,7 @@ def courtyard():
 
     # the bridge-castle, far away: a long bridge on tall arches, a cluster of towers on it
     far = M()
-    deck = 108
+    deck = 100
     rect(far, 214, deck, AW + 10, deck + 4)
     for px_ in range(222, AW + 20, 30):
         rect(far, px_ - 3, deck, px_ + 3, hz)
@@ -173,16 +175,16 @@ def courtyard():
     far[(op > 0) & (YY > deck + 4)] = 0
     rect(far, 214, deck - 3, AW + 10, deck)                                   # the parapet
     for x in range(214, AW, 4): far[deck - 5:deck - 3, x:x + 2] = 1
-    towers = ((456, 74, 5), (480, 60, 6), (502, 46, 8), (526, 62, 6), (552, 76, 5), (580, 56, 7), (608, 80, 5), (262, 86, 4), (238, 92, 3))
-    rect(far, 474, 90, 590, deck)                                             # the hall on the bridge
-    poly(far, [(472, 90), (592, 90), (532, 82)])
+    towers = ((456, 66, 5), (480, 52, 6), (502, 38, 8), (526, 54, 6), (552, 68, 5), (580, 48, 7), (608, 72, 5), (262, 78, 4), (238, 84, 3))
+    rect(far, 474, 82, 590, deck)                                             # the hall on the bridge
+    poly(far, [(472, 82), (592, 82), (532, 74)])
     for (tx, tt, tw) in towers:
         rect(far, tx - tw // 2, tt, tx + tw // 2, deck)
         poly(far, [(tx - tw // 2 - 1, tt), (tx + tw // 2 + 1, tt), (tx, tt - tw * 2 - 3)])
         rect(far, tx - tw // 2 - 1, tt + 3, tx + tw // 2 + 1, tt + 3)
-    rect(far, 502, 22, 502, 34); rect(far, 580, 36, 580, 44)                  # needle spires
+    rect(far, 502, 14, 502, 26); rect(far, 580, 28, 580, 36)                  # needle spires
     fb = far.astype(bool)
-    FC = hexs('#24163e', '#2c1a46', '#361e4e', '#422456')
+    FC = hexs('#1a1030', '#201438', '#281842', '#321c4a')
     art[fb] = pick(FC, 0.35 + (YY - 40) / 160.0)[fb]
     art[fb & (XX > 360) & (np.hypot(XX - mx, YY - my) < mr + 2)] = hexs('#3a1a40')[0]   # against the Moon's face
     art[edge(fb, 0, -1) & (XX < mx + 40)] = hx('#7a3462')                     # the Moon's light on their edges
@@ -192,10 +194,10 @@ def courtyard():
         for wy in range(tt + 6, deck - 4, 7):
             if rng.random() < 0.45: art[wy:wy + 2, tx] = hx('#ff8a7a') * rng.uniform(0.55, 0.9)
     for wx in range(480, 588, 6):
-        if rng.random() < 0.4: art[94:96, wx] = hx('#ff8a7a') * 0.65
-    mist(art, 100, 14, hx('#4a2a5e'), 0.35, 3, sx=60)
+        if rng.random() < 0.4: art[86:88, wx] = hx('#ff8a7a') * 0.65
+    mist(art, 92, 10, hx('#4a2a5e'), 0.2, 3, sx=60)
     # the chasm under the bridge fills with mist
-    mist(art, hz - 6, 18, MIST, 0.7, 4)
+    mist(art, hz - 4, 12, MIST, 0.45, 4)
     mist(art, deck + 6, 10, hx('#6a3a70'), 0.35, 5, sx=50)
     # a long fall from the bridge into the mist
     waterfall(art, G, 300, deck + 4, hz - 4, 2, 21, hexs('#3a3a6a', '#585a8c', '#8080b0', '#a8a8d0'), hx('#a0a0e0'), 0.12, foam=False)
@@ -228,30 +230,43 @@ def courtyard():
     for (xs, h_) in ((388, 30), (452, 18), (542, 26)):                       # stumps of columns
         rect(bw, xs - 4, hz - h_, xs + 4, hz)
         bw[(YY < hz - h_ + hash2(XX, 0, xs) * 6) & (XX >= xs - 4) & (XX <= xs + 4)] = 0
+    braz = [(370, hz - 22), (556, hz - 22)]
+    for (bx_, by_) in braz:
+        rect(bw, bx_ - 3, by_ + 4, bx_ + 3, hz - 12); rect(bw, bx_ - 4, by_ + 2, bx_ + 4, by_ + 4)
     bb = bw.astype(bool)
     solid(art, bb, ST, 3, 12, brick=(7, 4), var=0.7, haze=HAZE, hk=0.22)
     art[bb & ((YY - hz) % 4 == 0) & (DITH > 0.4)] *= 0.86
     art[edge(bb, 1, 0)] = ST[6] * 0.6 + CR[5] * 0.4                          # moonlit tops
     art[edge(bb, 0, 1) & (XX > mx)] = ST[6] * 0.5 + CR[5] * 0.5
     art[edge(bb, 0, -1) & (XX < mx)] = ST[5] * 0.6 + CR[4] * 0.4
+    FL = hexs('#7a1430', '#c42a44', '#ff6a6a', '#ffb08a', '#fff0d0')
+    for (bx_, by_) in braz:
+        art[by_ + 1, bx_ - 5:bx_ + 6] = ST[1]; art[by_, bx_ - 5:bx_ + 6] = ST[5]
+        for j in range(9):
+            hw_ = max(0, int(3.5 - j * 0.4 + (hash2(j, bx_, 2) - 0.5) * 1.5))
+            art[by_ - j, bx_ - hw_:bx_ + hw_ + 1] = FL[min(4, max(0, 3 - j // 3 + (1 if j < 3 else 0)))]
+            if hw_ > 0: art[by_ - j, bx_ - hw_] = FL[1]; art[by_ - j, bx_ + hw_] = FL[1]
+        for _ in range(8):
+            sx_, sy_ = bx_ + int(rng.normal(0, 3)), by_ - 10 - int(abs(rng.normal(0, 8)))
+            art[sy_, sx_] = FL[int(rng.integers(2, 5))]
+        lamp(G, bx_, by_ - 4, 12, hx('#ff5a6a'), 0.42, refl=0.7, hz=hz)
     inner = bb & (np.roll(o1 > 0, 2, 1) | np.roll(o2 > 0, 2, 1)); art[inner] = ST[1]
     art[bb & (YY == hz - 30)] = ST[5]
 
     # the near walls: the left a tall gothic face (the tree stands on it), the right a broken tower
     lw = M()
-    top = 6 + (XX[0] / 168.0) * 14 + noise1(41, 8, 10) + noise1(42, 3, 3)
+    top = 34 + (XX[0] / 168.0) * 18 + noise1(41, 8, 10) + noise1(42, 3, 3)
     lw[(XX < 168) & (YY >= top[None, :]) & (YY <= hz + 8)] = 1
-    rect(lw, 160, 50, 172, hz + 8); poly(lw, [(160, 50), (172, 50), (166, 38)])           # a buttress with a pinnacle
+    rect(lw, 160, 62, 172, hz + 8); poly(lw, [(160, 62), (172, 62), (166, 48)])           # a buttress with a pinnacle
     rect(lw, 158, hz - 14, 176, hz + 8)
     lo = M()
     for xc in (34, 96, 136):
-        arch(lo, xc, hz - 6, 11, 50, 26, power=1.6)
+        arch(lo, xc, hz - 6, 11, 38, 20, power=1.6)
     lw[lo > 0] = 0
     tr = M()
     for xc in (34, 96, 136):                                                   # tracery left in the windows
-        line(tr, xc, hz - 6, xc, hz - 70)
-        cv2.circle(tr, (xc, hz - 66), 6, 1, 1)
-        line(tr, xc - 11, hz - 32, xc + 11, hz - 32)
+        line(tr, xc, hz - 6, xc, hz - 58)
+        line(tr, xc - 11, hz - 26, xc + 11, hz - 26)
     tr[(hash2(XX // 4, YY // 4, 9) > 0.7) & (XX > 80)] = 0
     lw[(tr > 0) & (lo > 0)] = 1
     rw = M()
@@ -277,7 +292,7 @@ def courtyard():
 
     # the waterfalls: from a broken spout on the left wall, from the arcade, from the right tower
     WR = hexs('#1c1e46', '#2c3266', '#444c8a', '#626cac', '#8e96cc', '#c4c8ec')
-    falls = [(160, 46, hz + 6, 4), (229, 62, hz, 2), (624, 40, hz + 6, 3)]
+    falls = [(158, 66, hz + 6, 6), (228, 62, hz, 3), (622, 40, hz + 6, 5)]
     for i, (x, y0, y1, w) in enumerate(falls):
         rect(sp := M(), x - 2, y0 - 2, x + w + 1, y0); art[sp.astype(bool)] = ST[1]; art[y0 - 2, x - 2:x + w + 2] = ST[6]
         waterfall(art, G, x, y0, y1, w, 60 + i, WR, hx('#8a90ff'), 0.1)
@@ -302,33 +317,35 @@ def courtyard():
         else:
             clumps.append((x, y))
     clumps = []
-    poly(tm, [(118, 22), (146, 22), (138, 16), (126, 16)])
-    limb(132, 20, math.pi / 2 - 0.35, 34, 5, 3)
-    limb(128, 20, math.pi / 2 + 0.5, 26, 3, 3)
-    limb(134, 18, 0.25, 40, 3, 3)
-    for (x, y) in clumps + [(150, 2), (180, 8), (110, 4), (205, 14), (90, 10), (230, 20)]:
+    poly(tm, [(110, 58), (152, 58), (140, 50), (122, 50)])
+    limb(131, 54, math.pi / 2 - 0.12, 30, 7, 3)
+    limb(128, 50, math.pi / 2 + 0.6, 26, 4, 3)
+    limb(136, 46, 0.4, 46, 4, 3)
+    for (x, y) in clumps + [(150, 4), (182, 10), (110, 6), (210, 18), (86, 12), (236, 24), (160, 22)]:
         for _ in range(4):
-            cx_, cy_ = x + rng.normal(0, 7), y + rng.normal(0, 4); r = rng.uniform(6, 13)
+            cx_, cy_ = x + rng.normal(0, 7), y + rng.normal(0, 4); r = rng.uniform(5, 11)
             dd = np.hypot((XX - cx_) / 1.25, YY - cy_) / r
             lv = np.maximum(lv, np.clip(1 - dd, 0, 1) * (0.7 + 0.3 * hash2(XX // 2, YY // 2, int(cx_))))
     leafy = noise(47, 3, 3)
-    canopy = (lv + (leafy - 0.5) * 0.45 > 0.18)
-    canopy &= ~((XX > 250) | (YY > 72))
+    canopy = (lv + (leafy - 0.5) * 0.45 + (noise(48, 2, 2) - 0.5) * 0.3 > 0.2)
+    canopy &= ~((XX > 256) | (YY > 50))
     # trailing leaves that hang from the canopy's underside
     for x in range(70, 250):
         col = np.where(canopy[:, x])[0]
         if len(col) and hash2(x, 0, 3) > 0.5:
             yb = col.max(); ln = int(hash2(x, 1, 4) * 9)
             canopy[yb:min(AH, yb + ln), x] = (np.arange(yb, min(AH, yb + ln)) % 3 != 2)
-    shade = 0.15 + lv * 0.55 + (XX - 130) / 220.0 + (leafy - 0.5) * 0.4 - (YY - 0) / 140.0 * 0.2
+    lvb = cv2.GaussianBlur(lv, (0, 0), 1.2)
+    litv = lvb - np.roll(np.roll(lvb, 3, 0), -3, 1)
+    shade = 0.12 + lvb * 0.3 + litv * 1.5 + (leafy - 0.5) * 0.35 + (noise(49, 3, 3) - 0.5) * 0.2 - np.clip((YY - 30) / 50.0, 0, 1) * 0.15
     tb = tm.astype(bool)
     art[tb] = ST[1]; art[edge(tb, 0, -1)] = CR[2]
     art[canopy] = pick(LEAF, shade)[canopy]
-    art[canopy & ~np.roll(canopy, 1, 0) & (DITH > 0.3)] = LEAF[6]
+    art[canopy & ~np.roll(canopy, 1, 0) & (DITH > 0.3) & (litv > 0.0) & (YY > 0)] = LEAF[7]
     art[canopy & ~np.roll(canopy, -1, 0)] = LEAF[1]
     holes = canopy & (hash2(XX // 2, YY // 2, 13) > 0.93) & (lv < 0.5); art[holes] = SKY[2]
     art[tb & (lv > 0.25) & (hash2(XX // 2, YY // 3, 5) > 0.55)] = ST[0]      # branches seen through the leaves
-    glow(G, 170, 30, 70, 30, hx('#c0304a'), 0.07)
+    glow(G, 170, 20, 80, 30, hx('#c0304a'), 0.06)
     # leaves drifting across the courtyard
     leaves = []
     for _ in range(70):
@@ -348,18 +365,22 @@ def courtyard():
     d, Z, X = persp(hz)
     s = np.clip((YY - hz) / float(AH - hz), 0, 1)
     zl, xl, tile = grid_lines(64, 44, hz=hz, seed=8)
-    base = pick(ST, 0.4 - s * 0.24 + (tile - 0.5) * 0.16 + (noise(12, 40, 6) - 0.5) * 0.1)
-    jt = zl | xl
-    base[jt] *= 0.55
+    base = pick(ST, 0.46 - s * 0.26 + (tile - 0.5) * 0.3 + (noise(12, 40, 6) - 0.5) * 0.12)
+    jt = (zl | xl) & (YY > hz + 20)
+    js = np.clip((YY - hz - 20) / 90.0, 0, 1)
+    base = np.where(jt[..., None], base * (1 - 0.55 * js)[..., None], base)
     hl = np.roll(zl, 1, 0) & ~zl & (YY > hz + 10) & (DITH > 0.3); base[hl] = base[hl] * 0.7 + ST[5] * 0.3
     base += (CR[3] * 0.3)[None, None, :] * np.exp(-((XX - mx) / 120.0) ** 2 - ((YY - hz) / 60.0) ** 2)[..., None] * (YY >= hz)[..., None]
     refl = mirror(art, base, 1.0, dark=0.72, stretch=1.0, ripple=0.6, seed=9, hz=hz)
-    pud = noise(13, 90, 16) + (DITH - 0.5) * 0.12
-    wet = 0.62 + 0.2 * (pud > 0.52) - 0.34 * np.clip((YY - hz) / 170.0, 0, 1) + 0.08 * (noise(14, 20, 5) - 0.5)
-    wet = np.where(jt, wet * 0.7, wet)
+    refl *= (1 - 0.35 * np.clip((YY - hz) / 170.0, 0, 1))[..., None]
+    pud = noise(13, 60, 12) * 0.75 + noise(17, 18, 5) * 0.25 + (DITH - 0.5) * 0.1
+    pm_ = pud > 0.58
+    wet = 0.34 + 0.46 * pm_ - 0.16 * np.clip((YY - hz) / 170.0, 0, 1) + 0.12 * (tile - 0.5) + 0.3 * np.exp(-(YY - hz) / 18.0)
+    wet = np.where(jt & ~pm_, wet * (1 - 0.6 * js), wet)
     wet = np.clip(wet, 0, 0.88)[..., None]
     fl = YY >= hz
     art[fl] = (base * (1 - wet) + refl * wet)[fl]
+    prim = fl & pm_ & ~np.roll(pm_, 1, 0) & (YY > hz + 8) & (DITH > 0.5); art[prim] = art[prim] * 0.7 + ST[6] * 0.3
     dashes(art, 140, ST[7], 91, hz + 3, AH - 30, k=0.3, lmin=2, lmax=16)
     dashes(art, 60, CR[5], 92, hz + 3, hz + 90, k=0.28, lmin=2, lmax=10)
     art[hz] = art[hz] * 0.6 + ST[6] * 0.4
@@ -423,9 +444,9 @@ def throne():
             glow(G, x, y, 3, 3, c, 0.25)
     # long wisps lit crimson
     litc = np.asarray(CR[4], F32)[None, None, :] * (0.25 + 0.8 * nearm)[..., None] + hx('#20143a') * 0.6
-    clouds(art, 20, hz - 40, hexs('#0a0618', '#120a22', '#1a0e2c', '#24123a'), litc, 5, k=0.66, sx=120, sy=6, litk=litc, edge_dith=0.5)
+    clouds(art, 20, hz - 40, hexs('#0e0820', '#160c2a', '#201034', '#2c1440', '#3a1a4a'), litc, 5, k=0.63, sx=120, sy=6, litk=litc, edge_dith=0.95)
     # the Moon, huge and near, rising behind the court's far edge
-    moon(art, G, mx, my, mr, MO, 9, light=(0.35, -0.5), halo=hx('#ff4a6a'))
+    moon(art, G, mx, my, mr, MO, 9, light=(0.35, -0.5), halo=hx('#ff4a6a'), tk=-0.12)
     glow(G, mx, my, mr * 1.6, mr * 1.6, hx('#c02848'), 0.12)
     n = noise(15, 90, 4)
     cb_ = (n > 0.64) & (YY > my - 20) & (YY < my + 60) & (np.hypot(XX - mx, YY - my) < mr + 40)
@@ -433,10 +454,18 @@ def throne():
     art[cb_ & ~np.roll(cb_, -1, 0)] = MO[7] * 0.85
     # far, low spires of the court on the Moon's limb (against its face)
     sp = M()
-    for x in range(int(mx - mr - 60), int(mx + mr + 80), 9):
-        h_ = int(6 + hash2(x, 0, 2) * 18 + 22 * math.exp(-((x - mx) / 70.0) ** 2))
-        w = 2 + int(hash2(x, 1, 2) * 3)
-        rect(sp, x, hz - 14 - h_, x + w, hz); poly(sp, [(x - 1, hz - 14 - h_), (x + w + 1, hz - 14 - h_), (x + w // 2, hz - 22 - h_ - w)])
+    x = int(mx - mr - 70)
+    while x < mx + mr + 90:
+        w = int(rng.integers(2, 7)); near_ = math.exp(-((x - mx) / 80.0) ** 2)
+        h_ = int(rng.uniform(3, 16) + rng.uniform(0, 26) * near_ + (rng.uniform(8, 22) if rng.random() < 0.25 else 0))
+        top_ = hz - 14 - h_
+        rect(sp, x, top_, x + w, hz)
+        kind = rng.random()
+        if kind < 0.45: poly(sp, [(x - 1, top_), (x + w + 1, top_), (x + w / 2, top_ - w * rng.uniform(1.2, 2.6) - 2)])
+        elif kind < 0.7: rect(sp, x - 1, top_ - 1, x + w + 1, top_)
+        else: sp[(YY < top_ + 3 + hash2(XX, 0, x) * 3) & (XX >= x) & (XX <= x + w)] = 0      # broken
+        if rng.random() < 0.3: rect(sp, x + w, hz - 14 - int(h_ * 0.4), x + w + int(rng.integers(4, 12)), hz)   # a low hall beside it
+        x += w + int(rng.integers(3, 12))
     rect(sp, int(mx - mr - 80), hz - 16, int(mx + mr + 100), hz)
     spb = sp.astype(bool)
     art[spb] = hexs('#2a1028')[0] * 0.9 + art[spb] * 0.1
@@ -462,7 +491,22 @@ def throne():
     glow(G, tx, seat - 40, 40, 30, hx('#ff6a7a'), 0.1)
 
     # the colonnades: two rows of broken columns receding left and right of the court
+    CU = np.full((AH, AW), np.nan, F32); CWd = np.zeros((AH, AW), F32); CX0 = np.zeros((AH, AW), F32)
     def column(m, x, base_y, h_, w, broken=True, seed=0):
+        before = m.copy()
+        m2 = M()
+        rect(m2, x - w, base_y - h_, x + w, base_y)
+        rect(m2, x - w - 2, base_y - 4, x + w + 2, base_y)
+        rect(m2, x - w - 1, base_y - 6, x + w + 1, base_y - 4)
+        if broken:
+            m2[(YY < base_y - h_ + 3 + hash2(XX, 0, seed) * w * 1.4) & (XX >= x - w - 2) & (XX <= x + w + 2) & (YY >= base_y - h_ - 2)] = 0
+        else:
+            rect(m2, x - w - 3, base_y - h_ - 4, x + w + 3, base_y - h_)
+            rect(m2, x - w - 1, base_y - h_ - 1, x + w + 1, base_y - h_ + 1)
+        b2 = m2.astype(bool)
+        CU[b2] = ((XX - x) / (w + 2.5))[b2]; CWd[b2] = w; CX0[b2] = x
+        m[b2] = 1
+        return
         rect(m, x - w, base_y - h_, x + w, base_y)
         rect(m, x - w - 2, base_y - 4, x + w + 2, base_y)
         rect(m, x - w - 1, base_y - 6, x + w + 1, base_y - 4)
@@ -475,13 +519,13 @@ def throne():
     cols = M()
     # left row (far to near)
     for i, (x, h_, w, br) in enumerate(((190, 120, 6, False), (160, 136, 7, True), (126, 164, 8, False), (84, 150, 9, True), (40, 190, 10, False), (0, 200, 11, False))):
-        column(cols, x, hz + 2 + i * 2, h_, w, br, 100 + i)
+        column(cols, x, hz + (1 if x > 200 else 2 + i * 2), h_, w, br, 100 + i)
     # an architrave over the unbroken ones (left), a fallen span
     poly(cols, [(-10, hz - 200), (70, hz - 172), (130, hz - 170), (132, hz - 162), (70, hz - 164), (-10, hz - 190)])
     rect(cols, 180, hz - 128, 202, hz - 123)
     # right row
     for i, (x, h_, w, br) in enumerate(((452, 96, 5, True), (488, 116, 6, False), (528, 136, 7, True), (574, 150, 8, False), (624, 178, 9, False), (690, 200, 11, False), (750, 210, 12, False))):
-        column(cols, x, hz + 2 + i * 2, h_, w, br, 200 + i)
+        column(cols, x, hz + (1 if x < 583 else 2 + i * 2), h_, w, br, 200 + i)
     poly(cols, [(566, hz - 158), (640, hz - 190), (770, hz - 214), (770, hz - 204), (640, hz - 180), (566, hz - 150)])
     cb = cols.astype(bool)
     solid(art, cb, SV, 3, 21, brick=(30, 6), var=0.5, edges=False)
@@ -494,6 +538,21 @@ def throne():
     art[edge(cb, 1, 0)] = SV[7]
     away = cb & ((XX < mx) & ~np.roll(cb, 3, 1) | (XX > mx) & ~np.roll(cb, -3, 1))
     art[away] *= 0.6
+    # the shafts are round: shade each across its width, crimson on the side that faces the Moon
+    has = ~np.isnan(CU) & cb
+    u = np.nan_to_num(CU); sgn = np.where(CX0 < mx, 1.0, -1.0)
+    nrm = np.sqrt(np.clip(1 - u * u, 0, 1))
+    lam = np.clip(u * sgn * 0.75 + nrm * 0.35, 0, 1)
+    drum = (((YY + (hash2(CX0, 0, 3) * 13).astype(int)) % 13) == 0)
+    flt = (np.floor((u + 1) * 3.5) % 2 == 1)
+    tcol = 0.12 + lam * 0.62 - flt * 0.07 - drum * 0.12 + (noise(23, 8, 8) - 0.5) * 0.08
+    colc = pick(SV, tcol)
+    rim = np.clip((u * sgn - 0.6) / 0.3, 0, 1)[..., None]
+    colc = colc * (1 - rim * 0.7) + CR[5] * rim * 0.7
+    hz_k = np.clip((13 - CWd) / 9.0, 0, 1)[..., None] * 0.3
+    colc = colc * (1 - hz_k) + hx('#6a2a4a') * hz_k
+    art[has] = colc[has]
+    art[has & edge(cb, 1, 0)] = SV[8] * 0.5 + CR[5] * 0.5
     # chains hanging between the column heads, swaying low, and lanterns on posts along the edge
     ch = M()
     def chain(xa, ya, xb, yb, sag):
@@ -536,13 +595,15 @@ def throne():
     s = np.clip((YY - hz) / float(AH - hz), 0, 1)
     zl, xl, tile = grid_lines(52, 40, hz=hz, seed=11)
     base = pick(SV, 0.4 - s * 0.24 + (tile - 0.5) * 0.16 + (noise(31, 50, 6) - 0.5) * 0.08)
-    base[zl | xl] = SV[0]
-    hl = np.roll(zl, 1, 0) & ~zl & (YY > hz + 8); base[hl] = base[hl] * 0.55 + SV[6] * 0.45
+    jt = (zl | xl) & (YY > hz + 16)
+    js = np.clip((YY - hz - 16) / 90.0, 0, 1)
+    base = np.where(jt[..., None], base * (1 - 0.6 * js)[..., None], base)
+    hl = np.roll(zl, 1, 0) & ~zl & (YY > hz + 30) & (DITH > 0.3); base[hl] = base[hl] * 0.6 + SV[6] * 0.4
     cr, _ = crack_mask(90, 6, 1.0, hz=hz, part=0.45)
     base[cr] = SV[0]
     refl = mirror(art, base, 1.0, dark=0.8, stretch=0.9, ripple=0.5, seed=12, hz=hz)
     wet = 0.55 + 0.3 * (noise(33, 80, 12) > 0.45) - 0.22 * np.clip((YY - hz) / 120.0, 0, 1)
-    wet = np.where(zl | xl | cr, wet * 0.45, wet)
+    wet = np.where(jt | cr, wet * (1 - 0.6 * js), wet)
     wet = np.clip(wet, 0, 0.9)[..., None]
     fl = YY >= hz
     art[fl] = (base * (1 - wet) + refl * wet)[fl]
