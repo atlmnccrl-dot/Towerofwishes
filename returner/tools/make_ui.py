@@ -217,7 +217,7 @@ def corner(c, x, y, fx, fy, size=11, gem=GOLD):
     c.paint(dilate(m) & ~m, INK)
     c.paint(m, GOLD_MID)
     c.pxs([(sx, sy - 1), (sx - 1, sy)], GOLD)
-    c.px(sx, sy - 2 if False else sy, GOLD_HI)
+    c.px(sx, sy, GOLD_HI)
 
 
 def corners(c, x0, y0, x1, y1, size=11):
@@ -266,7 +266,7 @@ def make_menu_panel():
     c = Canvas(265, 232)
     x0, y0, x1, y1 = 4, 3, 258, 229
     frame(c, x0, y0, x1, y1)
-    corners(c, x0 + 2, y0 + 2, x1 - 2, y1 - 2, size=8)
+    corners(c, x0, y0, x1, y1, size=11)
     return c.image()
 
 
@@ -279,7 +279,7 @@ def make_boss_panel():
     rule(c, 112, 396, 49, CRIM)
     rule(c, 112, 330, 50, CRIM_LO)
     small_diamond(c, 106, 49, 2, CRIM_HI, PINK_HI)
-    corners(c, x0 + 2, y0 + 2, x1 - 2, y1 - 2)
+    corners(c, x0, y0, x1, y1, size=13)
     return c.image()
 
 
@@ -298,7 +298,7 @@ def make_card_panel():
     # right edge ornament: a column of three small studs
     for y in (40, 59, 78):
         small_diamond(c, 247, y, 2, GOLD_MID, GOLD_HI)
-    corners(c, 2, 2, 259, 116, size=8)
+    corners(c, 0, 0, 261, 118, size=11)
     return c.image()
 
 
@@ -310,7 +310,7 @@ def make_context_panel():
     small_diamond(c, 63, 132, 3, CRIM, PINK)
     rule(c, 20, 54, 132, CRIM_LO)
     rule(c, 72, 106, 132, CRIM_LO)
-    corners(c, 2, 2, 363, 145)
+    corners(c, 0, 0, 365, 147, size=13)
     return c.image()
 
 
@@ -318,7 +318,7 @@ def make_info_panel():
     W_, H_ = 468, 174
     c = Canvas(W_, H_)
     frame(c, 4, 5, 340, 165)
-    corner(c, 6, 7, 1, 1); corner(c, 6, 163, 1, -1)
+    corner(c, 4, 5, 1, 1, 13); corner(c, 4, 165, 1, -1, 13)
     # the diamond window on the right (art is clipped to radius 64 around (377, 87))
     cx, cy = 377, 87
     for r, col in [(84, INK), (83, BEV_HI), (81, BEV_LO), (79, GAP), (73, GOLD_LO), (72, GOLD_MID), (70, GOLD_LO), (69, INK), (68, INNER)]:
@@ -331,7 +331,7 @@ def make_info_panel():
     # inside the window: deep violet, darker at the rim
     inner = poly(W_, H_, diamond_pts(cx, cy, 67))
     d = (np.abs(xx - cx) + np.abs(yy - cy)) / 67.0
-    for i, col in enumerate([hx('#211a3c'), hx('#1a1530'), hx('#130f24'), hx('#0c0a17')]):
+    for i, col in enumerate([hx('#1c1634'), hx('#18132e'), hx('#141026'), hx('#100d1f')]):
         lo, hi_ = i / 4, (i + 1) / 4
         band = inner & (d >= lo - 0.06 * BAYER[yy % 4, xx % 4]) & (d < hi_)
         c.paint(band, col)
@@ -588,7 +588,7 @@ def make_icon_skybreaker():
     gem = disc(W_, H_, *at(22.5, 0), 2.2)
     allm = blade | guard | grip | pom
     # the gold glow (soft), then a hard outline
-    c.add(glow(allm, 5.0) * 0.9, (255, 180, 70))
+    c.add(np.minimum(1, glow(dilate(allm, True), 4.0) * 1.6), (255, 170, 60))
     c.add(glow(blade, 2.0) * 0.5, (255, 220, 140))
     outline(c, allm, INK, diag=True)
     shade(c, blade, SIL, SIL_HI, SIL_LO)
@@ -688,8 +688,8 @@ def make_lunge_art():
     yy, xx = np.mgrid[0:H_, 0:W_]
     cx, cy = 58, 60
     # backdrop: violet bands around a pale moon-glow, dithered
-    d = np.hypot(xx - 72, yy - 46) / 70.0
-    cols = [hx('#3a2c5e'), hx('#2b2148'), hx('#211a3a'), hx('#18132c'), hx('#110e20')]
+    d = np.hypot((xx - 64) * 0.8, yy - 52) / 66.0
+    cols = [hx('#4e3c80'), hx('#3c2e66'), hx('#2c224e'), hx('#1e1736'), hx('#130f24')]
     for i, col in enumerate(cols):
         band = d >= i / len(cols) - 0.07 * BAYER[yy % 4, xx % 4]
         c.paint(band if i else np.ones_like(band), col)
@@ -719,8 +719,9 @@ def make_lunge_art():
     c.paint(a2 & shift(a2, 0, 2) & shift(a2, 0, -2), hx('#ffffff'))
     # the figure: a cloaked swordsman lunging right
     fig = c.mask()
-    fig |= line(W_, H_, [(17, 91), (30, 82), (46, 70)], width=5)            # back leg, straight
-    fig |= line(W_, H_, [(47, 69), (64, 74), (70, 90)], width=6)            # front leg, bent
+    fig |= line(W_, H_, [(17, 91), (30, 82), (46, 70)], width=6)            # back leg, straight
+    fig |= line(W_, H_, [(47, 69), (64, 74), (70, 90)], width=7)
+    fig |= disc(W_, H_, 63, 74, 3.5)            # front leg, bent
     fig |= poly(W_, H_, [(64, 89), (76, 89), (76, 92), (63, 92)])           # front foot
     fig |= poly(W_, H_, [(13, 89), (22, 89), (20, 92), (12, 92)])           # back foot
     fig |= poly(W_, H_, [(41, 70), (52, 73), (66, 52), (57, 46)])           # torso leaning in
@@ -730,13 +731,12 @@ def make_lunge_art():
     fig |= line(W_, H_, [(58, 52), (50, 58), (44, 56)], width=3)            # back arm
     cape = poly(W_, H_, [(58, 45), (64, 50), (48, 66), (34, 70), (14, 58), (22, 54), (8, 48), (30, 50)])
     fig |= cape
-    c.paint(dilate(fig), hx('#07050d'))
-    c.paint(fig, hx('#0a0812'))
-    # rim light from the slash (top and right edges)
-    rim = fig & (~shift(fig, 0, 1) | ~shift(fig, -1, 0))
+    c.paint(fig, hx('#06050b'))
+    # rim light from the slash above: the upper edges only
+    rim = fig & ~shift(fig, 0, 1)
     c.paint(rim, CRIM)
-    c.paint(rim & (yy < 56) & (xx > 50), PINK)
-    c.paint(cape & ~shift(cape, 0, 1), hx('#7a2050'))
+    c.paint(rim & (yy < 58) & (xx > 52), PINK)
+    c.paint(fig & ~shift(fig, -1, 0) & (yy < 60) & (xx > 56), CRIM_LO)
     c.px(68, 41, PINK_HI)                                                   # the eye
     # the blade, thrust forward
     bl = line(W_, H_, [(84, 52), (108, 46)], width=2)

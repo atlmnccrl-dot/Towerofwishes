@@ -332,7 +332,233 @@ def ruins():
     lamp(G, LX, LY + 14, 26, hx('#c6fff6'), 0.4, refl=0.3)
     finish('ruins', art, G, tex_k=0.25, bottom=0.55)
 
-PLATES = {'ruins': ruins}
+# ------------------------------------------------------------------------------------------------
+# The Hollow Archive: halls of shelves rising into the dark, at night
+# ------------------------------------------------------------------------------------------------
+def column(m, x, w, top, yb, cap=4, base=5):
+    rect(m, x - w, top, x + w, yb)
+    rect(m, x - w - 2, top, x + w + 2, top + cap); rect(m, x - w - 1, top + cap, x + w + 1, top + cap + 1)
+    rect(m, x - w - 2, yb - base, x + w + 2, yb); rect(m, x - w - 1, yb - base - 2, x + w + 1, yb - base)
+
+def archive():
+    rng = np.random.default_rng(82)
+    VI = hexs('#050309', '#0a0612', '#110b1d', '#19112a', '#221838', '#2e2148', '#3c2c5a', '#4e3a70', '#664e8a', '#8670a6')
+    WARM = hexs('#2a120c', '#5a2810', '#9a4a16', '#d07a24', '#f6a83e', '#ffd47e', '#fff2c8')
+    CY = hexs('#07161f', '#0b2a36', '#124656', '#1b6a7a', '#2c96a4', '#5ccad0', '#a6f0ee', '#e6ffff')
+    CRM = hexs('#2a0612', '#4e0c20', '#7a1430', '#a82444')
+    BK = hexs('#3a2a5e', '#2a2248', '#4a3a72', '#5e1830', '#7a2036', '#1e3e4a', '#2a5058', '#5e4424', '#3e2c22', '#263a2c', '#6e6084', '#46304e')
+    HAZE = hx('#3a2a5c')
+    art = np.zeros((AH, AW, 3), F32); G = np.zeros_like(art)
+    DX, DY = A(1100), AY(300)                                    # the cyan light deep in
+    art[:] = pick(VI, 0.05 + 0.25 * np.clip(YY / HZ, 0, 1) ** 1.5)
+
+    # the deeper hall, seen through the great doorway: shelves receding into cyan light
+    door = M(); arch(door, DX, HZ, 34, 92, 44, power=1.7)
+    db = door.astype(bool)
+    r = np.hypot((XX - DX) / 60.0, (YY - DY) / 70.0)
+    deep = pick(CY, 0.95 - r * 0.75, 0.9)
+    art[db] = deep[db]
+    for k in range(6, 0, -1):                                    # stacks of shelves, far to near
+        f = k / 6.0                                              # 1 = far
+        hw = 34 * (1 - f) + 5
+        top = DY - 40 * (1 - f) - 28
+        yb = HZ - 14 * f
+        for side in (-1, 1):
+            xa = DX + side * (hw + 2); xb = DX + side * (hw + 6 + 10 * (1 - f))
+            sm = M(); rect(sm, min(xa, xb), top, max(xa, xb), yb)
+            smb = sm.astype(bool) & db
+            c = CY[int(round(5 - (1 - f) * 4.5))]
+            art[smb] = c * 0.9
+            for yy_ in range(int(top) + 3, int(yb), max(3, int(6 - 3 * f))):
+                row = smb & (YY == yy_); art[row] = c * 0.55
+        # an arch rib across the far hall
+        rb = M(); cv2.ellipse(rb, (int(DX), int(top + 2)), (int(hw + 8), int(hw * 0.9 + 6)), 0, 180, 360, 1, 1)
+        art[rb.astype(bool) & db] = CY[int(round(5 - (1 - f) * 4.5))] * 0.6
+    # its floor and the light source itself
+    fl = db & (YY > HZ - 14)
+    art[fl] = pick(CY, 0.7 - (YY - (HZ - 14)) / 30.0)[fl]
+    art[db & (np.abs(XX - DX) < 4) & (np.abs(YY - DY) < 6)] = CY[7]
+    glow(G, DX, DY, 40, 50, CY[6], 0.45)
+    glow(G, DX, DY, 12, 14, CY[7], 0.4)
+    deep_ = art.copy()
+
+    # the back wall: bays of shelves between columns, two galleries, ribs of arches above
+    wall = (YY < HZ) & ~db
+    COLS = [DX - 48 - 84 * i for i in range(6)][::-1] + [DX + 48 + 84 * i for i in range(4)]
+    shelf = np.zeros((AH, AW), bool)
+    rail = M(); boards = M()
+    for i in range(len(COLS) - 1):
+        x0, x1 = COLS[i] + 9, COLS[i + 1] - 9
+        if x1 <= 0 or x0 >= AW: continue
+        for (g0, g1) in ((HZ - 62, HZ), (HZ - 126, HZ - 66), (0, HZ - 130)):
+            y = g1 - 3
+            while y > g0 + 6:
+                hgt = int(rng.integers(11, 15))
+                books(art, x0, y - hgt + 1, x1, y, rng, BK, 0.75, 0.05)
+                rect(boards, x0, y, x1, y + 1)
+                y -= hgt + 2
+        # the galleries: a walkway and a rail of balusters
+        for gy in (HZ - 64, HZ - 128):
+            rect(boards, x0 - 9, gy - 1, x1 + 9, gy + 2)
+            rect(rail, x0 - 9, gy - 11, x1 + 9, gy - 10)
+            for bx in range(int(x0) - 7, int(x1) + 9, 4): rect(rail, bx, gy - 10, bx, gy - 1)
+        shelf[max(0, HZ - 200):HZ, max(0, int(x0)):min(AW, int(x1) + 1)] = True
+        # a ladder leaning on the lower shelves, now and then
+        if rng.random() < 0.7:
+            lx = x0 + rng.uniform(10, x1 - x0 - 20); lm = M()
+            line(lm, lx, HZ, lx + 8, HZ - 62); line(lm, lx + 7, HZ, lx + 15, HZ - 62)
+            for k in range(2, 60, 5): line(lm, lx + k * 8 / 62, HZ - k, lx + 7 + k * 8 / 62, HZ - k)
+            put(art, lm & ~db, WARM[1] * 0.6)
+    shelf &= ~db
+    art[db] = deep_[db]                                            # the books stop at the doorway
+    bo = boards.astype(bool) & ~db
+    art[bo] = VI[5]; art[bo & ~np.roll(bo, 1, 0)] = VI[7]; art[bo & ~np.roll(bo, -1, 0)] = VI[1]
+    # the bays' backs where no book stands
+    gapm = shelf & ~bo & (art.sum(-1) < 30)
+    art[gapm] = VI[1]
+    # columns and the arches they carry
+    cm = M(); am = M()
+    for x in COLS:
+        column(cm, x, 8, 0, HZ, 5, 6)
+        for gy in (HZ - 64, HZ - 128): rect(cm, x - 10, gy - 2, x + 10, gy + 2)
+    for i in range(len(COLS) - 1):
+        xc = (COLS[i] + COLS[i + 1]) / 2.0; hw = (COLS[i + 1] - COLS[i]) / 2.0
+        if abs(xc - DX) < 10: continue
+        a1 = M(); arch(a1, xc, HZ - 132, hw + 2, 0, 46, power=1.6)
+        a2 = M(); arch(a2, xc, HZ - 132, hw - 5, 0, 40, power=1.6)
+        am[(a1 > 0) & ~(a2 > 0)] = 1
+        am[(YY < HZ - 132 - 40) & (np.abs(XX - xc) <= hw)] = 1          # the wall over the arch
+    # the doorway's own frame: a deep moulded arch with crimson hangings
+    fr = M(); arch(fr, DX, HZ, 44, 92, 52, power=1.7); fr[db] = 0
+    fr2 = M(); arch(fr2, DX, HZ, 39, 92, 48, power=1.7); fr2[db] = 0
+    cmb = cm.astype(bool); amb = am.astype(bool) & ~db
+    solid(art, amb, VI, 3, 7, brick=(8, 3), var=0.6)
+    art[amb & ~np.roll(amb, -1, 0)] = VI[5]
+    frb = fr.astype(bool) & ~cmb
+    solid(art, frb, VI, 4, 8, brick=(5, 3), var=0.5)
+    art[(fr2.astype(bool) & ~db) & ~(np.roll(fr2, 1, 1).astype(bool))] = VI[6]
+    inner = frb & np.roll(db, 2, 1) | frb & np.roll(db, -2, 1)
+    art[inner] = CY[3] * 0.7                                      # the cyan on the doorway's reveals
+    solid(art, cmb, VI, 5, 9, brick=(17, 4), var=0.4)
+    art[cmb & (((XX + 1) % 4) == 0) & (YY > 6)] *= 0.78             # fluting
+    art[cmb & ~np.roll(cmb, -1, 1)] = VI[2]
+    art[cmb & ~np.roll(cmb, 1, 1)] = VI[8]
+    rl = rail.astype(bool) & ~db & ~cmb
+    art[rl] = VI[6]; art[rl & ~np.roll(rl, 1, 0)] = VI[8]
+    # crimson curtains drawn to the sides of the doorway
+    cu = M(); cf = M()
+    for side in (-1, 1):
+        x0 = DX + side * 38
+        for j in range(84):
+            y = HZ - 150 + j
+            wdt = 4 + int(6 * math.exp(-((j - 20) / 18.0) ** 2)) if j < 60 else 4 + (j - 60) // 6
+            xs_ = x0 if side < 0 else x0 - wdt
+            rect(cu, xs_, y, xs_ + wdt, y)
+            for k in range(wdt):
+                if (k + j // 9) % 3 == 0: cf[y, int(xs_ + k)] = 1
+    cub = cu.astype(bool)
+    art[cub] = CRM[1]; art[cf.astype(bool) & cub] = CRM[2]; art[cub & ~np.roll(cub, 1, 1)] = CRM[3]
+    art[HZ - 152:HZ - 150, int(DX) - 46:int(DX) + 47] = WARM[2] * 0.6
+
+    # the dark: the walls rise into it
+    up = np.floor(np.clip((YY - 4) / 150.0, 0, 1) ** 0.8 * 6 + DITH) / 6.0
+    wb = wall
+    art[wb] = art[wb] * (0.12 + 0.88 * up[wb])[:, None]
+
+    # the far wall sits back in the violet air
+    art[wb] = art[wb] * 0.8 + HAZE * 0.2
+    # a great near arch frames the hall: its dark spandrels fill the upper corners
+    ga = M(); rect(ga, -10, -10, AW + 10, HZ - 100)
+    gi = M(); arch(gi, CX, HZ - 96, 272, 0, 178, power=1.45)
+    ga[gi > 0] = 0
+    gi2 = M(); arch(gi2, CX, HZ - 96, 262, 0, 170, power=1.45)
+    mould = (gi > 0) & ~(gi2 > 0)
+    gab = ga.astype(bool)
+    solid(art, gab, VI, 2, 21, brick=(10, 4), var=0.5)
+    art[mould & (YY < HZ - 96)] = VI[4]
+    art[np.roll(mould, 1, 0) & ~mould & (gi2 > 0) & (YY < HZ - 96)] = VI[1]
+    ed = gab & ~np.roll(gab, -1, 0); art[ed] = VI[6]
+    # coffers in the spandrels
+    cof = gab & ((XX // 12 + YY // 10) % 2 == 0) & ((XX % 12) > 2) & ((YY % 10) > 2) & ~np.roll(gab & ~np.roll(gab, -1, 0), 0, 0)
+    cof &= np.roll(gab, -6, 0) & np.roll(gab, 6, 1) & np.roll(gab, -6, 1)
+    art[cof] *= 0.7
+    # hanging lanterns and the warm pools they make on the shelves
+    LAMPS = ((58, 92), (150, 64), (226, 112), (318, 74), (392, 120), (548, 90), (616, 60), (676, 118), (735, 78))
+    Lm = np.zeros((AH, AW), F32)
+    for (x, y) in LAMPS:
+        Lm += np.exp(-((XX - x) / 34.0) ** 2 - ((YY - y) / 40.0) ** 2)
+    Lq = np.floor(np.clip(Lm, 0, 1) * 4 + DITH * 0.9) / 4.0
+    art[wb] = art[wb] * (1 + 0.9 * Lq[wb])[:, None] + (WARM[3] * 0.18)[None, :] * Lq[wb][:, None]
+    cn = M(); lm = M()
+    for (x, y) in LAMPS:
+        for yy_ in range(0, y - 6):
+            if yy_ % 3: cn[yy_, x] = 1
+        poly(lm, [(x - 3, y - 6), (x + 3, y - 6), (x + 4, y - 3), (x + 4, y + 4), (x + 2, y + 6), (x - 2, y + 6), (x - 4, y + 4), (x - 4, y - 3)])
+        rect(lm, x - 1, y - 8, x + 1, y - 6); rect(lm, x - 1, y + 6, x + 1, y + 8)
+    put(art, cn, VI[4])
+    lmb = lm.astype(bool); art[lmb] = VI[2]
+    for (x, y) in LAMPS:
+        art[y - 3:y + 4, x - 2:x + 3] = WARM[4]; art[y - 2:y + 3, x - 1:x + 2] = WARM[5]; art[y - 1:y + 1, x] = WARM[6]
+        art[y - 3:y + 4, x] = art[y - 3:y + 4, x] * 0.7                # the frame's middle bar
+        art[y + 8:y + 11, x] = CRM[3]                                   # a crimson tassel
+        lamp(G, x, y, 13, WARM[4], 0.5, refl=0.55)
+        glow(G, x, y, 4, 4, WARM[6], 0.35)
+    # candles along the lower gallery's rail
+    for x in range(10, AW, 23):
+        if db[HZ - 76, min(AW - 1, x)] or rng.random() < 0.45: continue
+        y = HZ - 75
+        art[y - 3:y, x] = hx('#d8cbb8'); art[y - 5, x] = WARM[5]; art[y - 4, x] = WARM[6]
+        glow(G, x, y - 5, 5, 5, WARM[4], 0.28)
+    # the mist of the hall, violet, and a little cyan spilling from the door
+    mist(art, HZ - 8, 26, HAZE, 0.45, 12, sx=90)
+    mist(art, 40, 50, VI[1], 0.4, 13, sx=120)
+    glow(G, DX, HZ - 10, 70, 18, CY[4], 0.22)
+
+    # the near edges: two great columns and stacks of fallen books
+    nm = M()
+    for (x, w) in ((32, 16), (108, 12), (650, 12), (726, 16)):
+        column(nm, x, w, -8, AH + 8, 0, 10)
+    nb = nm.astype(bool)
+    solid(art, nb, VI, 2, 14, brick=(30, 5), var=0.4)
+    art[nb & (((XX + 2) % 5) == 0)] *= 0.72
+    for (x, w) in ((32, 16), (108, 12), (650, 12), (726, 16)):
+        side = 1 if x < CX else -1                                       # the edge turned to the hall's light
+        e = nb & (np.abs(XX - (x + side * (w - 1))) <= 1)
+        art[e] = art[e] * 0.5 + WARM[2] * 0.4
+
+    # the floor: polished dark stone, a mirror
+    s = np.clip((YY - HZ) / float(AH - HZ), 0, 1)
+    zl, xl, tile = grid_lines(36, 30, seed=11, stagger=False)
+    d, Z, X = persp()
+    chk = ((np.floor(X / 36.0) + np.floor(Z / 30.0)) % 2 == 0)
+    base = pick(VI, 0.34 - s * 0.16 + chk * 0.06 + (noise(15, 50, 5) - 0.5) * 0.06)
+    base[zl | xl] = VI[1]
+    art = mirror(art, base, lambda dd: 0.5 - 0.25 * min(1, dd / 90.0), dark=0.72, stretch=1.0, ripple=0.0, seed=12)
+    art[HZ] = art[HZ] * 0.5 + VI[6] * 0.5
+    mist(art, HZ + 6, 12, HAZE * 1.2, 0.42, 16, sx=100)
+    mist(art, AY(640), 20, HAZE, 0.2, 17, sx=140)
+    # books and loose leaves on the floor near the columns
+    bm = M()
+    for (x, y) in ((70, HZ + 30), (150, HZ + 18), (128, HZ + 64), (600, HZ + 22), (680, HZ + 50), (14, HZ + 70), (744, HZ + 76)):
+        sc = 1 + (y - HZ) / 50.0
+        for k in range(int(rng.integers(2, 6))):
+            bw = int(rng.uniform(8, 13) * sc); bh = max(2, int(2 * sc)); ox = int(rng.uniform(-3, 3) * sc)
+            yy_ = int(y - k * bh)
+            c = BK[int(rng.integers(len(BK)))]
+            art[yy_ - bh:yy_, x + ox:x + ox + bw] = c * 0.9
+            art[yy_ - bh, x + ox:x + ox + bw] = c * 1.3
+            if x + ox + bw - 1 < AW: art[yy_ - bh + 1:yy_, x + ox + bw - 1] = hx('#c8bca8') * 0.6     # the page edges
+    for _ in range(40):
+        x = rng.uniform(0, AW); y = rng.uniform(HZ + 8, AH - 10)
+        if abs(x - CX) < 200 and y < HZ + 90 and rng.random() < 0.8: continue
+        w = int(2 + (y - HZ) / 25); art[int(y), int(x):int(x) + w] = hx('#a898a8') * 0.7
+    # dust in the lamplight
+    for (x, y) in LAMPS:
+        motes(art, rng, 10, x - 26, x + 26, y - 20, y + 40, [WARM[5], WARM[4]])
+    motes(art, rng, 60, DX - 50, DX + 50, DY - 40, HZ, [CY[6], CY[5]])
+    finish('archive', art, G, tex_k=0.18, bottom=0.5)
+
+PLATES = {'ruins': ruins, 'archive': archive}
 if __name__ == '__main__':
     for name in (sys.argv[1:] or PLATES):
         PLATES[name]()

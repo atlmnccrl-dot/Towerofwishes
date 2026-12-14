@@ -78,9 +78,9 @@ def waterfall(art, G, x, y0, y1, w, seed, R, glowc=None, gk=0.25, foam=True):
     n = noise(seed, 1, 9) * 0.6 + noise(seed + 1, 2, 4) * 0.4
     u = (XX - x) / max(1.0, w - 1.0)
     core = 1 - np.abs(u - 0.4) * 1.4
-    t = 0.25 + n * 0.5 + core * 0.3 - np.clip((YY - y0) / 6.0, 0, 1) * 0 + (1 - np.clip((YY - y0) / 4.0, 0, 1)) * 0.2
+    t = 0.1 + n * 0.55 + core * 0.25 + (1 - np.clip((YY - y0) / 4.0, 0, 1)) * 0.2
     art[mb] = pick(R, t)[mb]
-    streak = mb & (hash2(XX, (YY + XX * 7) // 5, seed) > 0.82)
+    streak = mb & (hash2(XX, (YY + XX * 7) // 4, seed) > 0.9)
     art[streak] = R[-1]
     if foam:
         rng = np.random.default_rng(seed)
@@ -164,7 +164,7 @@ def courtyard():
 
     # the bridge-castle, far away: a long bridge on tall arches, a cluster of towers on it
     far = M()
-    deck = 102
+    deck = 108
     rect(far, 214, deck, AW + 10, deck + 4)
     for px_ in range(222, AW + 20, 30):
         rect(far, px_ - 3, deck, px_ + 3, hz)
@@ -173,26 +173,27 @@ def courtyard():
     far[(op > 0) & (YY > deck + 4)] = 0
     rect(far, 214, deck - 3, AW + 10, deck)                                   # the parapet
     for x in range(214, AW, 4): far[deck - 5:deck - 3, x:x + 2] = 1
-    towers = ((404, 58, 7), (436, 40, 9), (470, 22, 12), (506, 36, 8), (534, 50, 9), (566, 30, 11), (602, 62, 7), (256, 70, 6))
-    rect(far, 420, 72, 590, deck)                                             # the hall on the bridge
-    poly(far, [(418, 72), (592, 72), (505, 60)])
+    towers = ((456, 74, 5), (480, 60, 6), (502, 46, 8), (526, 62, 6), (552, 76, 5), (580, 56, 7), (608, 80, 5), (262, 86, 4), (238, 92, 3))
+    rect(far, 474, 90, 590, deck)                                             # the hall on the bridge
+    poly(far, [(472, 90), (592, 90), (532, 82)])
     for (tx, tt, tw) in towers:
         rect(far, tx - tw // 2, tt, tx + tw // 2, deck)
-        poly(far, [(tx - tw // 2 - 2, tt), (tx + tw // 2 + 2, tt), (tx, tt - tw * 2 - 4)])
-        rect(far, tx - tw // 2 - 1, tt + 3, tx + tw // 2 + 1, tt + 4)
-    for (tx, tt) in ((470, 0), (566, 0)):
-        rect(far, tx, tt + 2, tx, 12)                                          # needle spires
-    rect(far, 470, -1, 470, 20)
+        poly(far, [(tx - tw // 2 - 1, tt), (tx + tw // 2 + 1, tt), (tx, tt - tw * 2 - 3)])
+        rect(far, tx - tw // 2 - 1, tt + 3, tx + tw // 2 + 1, tt + 3)
+    rect(far, 502, 22, 502, 34); rect(far, 580, 36, 580, 44)                  # needle spires
     fb = far.astype(bool)
-    art[fb] = pick(hexs('#1c1232', '#24163a', '#2e1a44', '#3a1e4c'), 0.3 + (DITH > 0.5) * 0.2 + (YY - 40) / 200.0)[fb]
-    art[edge(fb, 0, -1) & (XX < mx)] = hx('#6a2a5a')                         # the Moon's light on their edges
-    art[edge(fb, 0, 1) & (XX > mx)] = hx('#6a2a5a')
-    art[edge(fb, 1, 0)] = hx('#5a2856')
+    FC = hexs('#24163e', '#2c1a46', '#361e4e', '#422456')
+    art[fb] = pick(FC, 0.35 + (YY - 40) / 160.0)[fb]
+    art[fb & (XX > 360) & (np.hypot(XX - mx, YY - my) < mr + 2)] = hexs('#3a1a40')[0]   # against the Moon's face
+    art[edge(fb, 0, -1) & (XX < mx + 40)] = hx('#7a3462')                     # the Moon's light on their edges
+    art[edge(fb, 0, 1) & (XX > mx + 40)] = hx('#6a2e5c')
+    art[edge(fb, 1, 0)] = hx('#6a2e5c')
     for (tx, tt, tw) in towers:
-        for wy in range(tt + 8, deck - 6, 9):
-            if rng.random() < 0.5: art[wy:wy + 2, tx] = hx('#ff8a7a') * rng.uniform(0.6, 0.95)
-    for wx in range(426, 588, 8):
-        if rng.random() < 0.4: art[84:87, wx] = hx('#ff8a7a') * 0.7
+        for wy in range(tt + 6, deck - 4, 7):
+            if rng.random() < 0.45: art[wy:wy + 2, tx] = hx('#ff8a7a') * rng.uniform(0.55, 0.9)
+    for wx in range(480, 588, 6):
+        if rng.random() < 0.4: art[94:96, wx] = hx('#ff8a7a') * 0.65
+    mist(art, 100, 14, hx('#4a2a5e'), 0.35, 3, sx=60)
     # the chasm under the bridge fills with mist
     mist(art, hz - 6, 18, MIST, 0.7, 4)
     mist(art, deck + 6, 10, hx('#6a3a70'), 0.35, 5, sx=50)
@@ -275,11 +276,11 @@ def courtyard():
     art[mo] = art[mo] * 0.6 + hx('#1a2238') * 0.4
 
     # the waterfalls: from a broken spout on the left wall, from the arcade, from the right tower
-    WR = hexs('#2a2c5c', '#40478a', '#6068aa', '#8c94cc', '#bcc0e8', '#ecebff')
+    WR = hexs('#1c1e46', '#2c3266', '#444c8a', '#626cac', '#8e96cc', '#c4c8ec')
     falls = [(160, 46, hz + 6, 4), (229, 62, hz, 2), (624, 40, hz + 6, 3)]
     for i, (x, y0, y1, w) in enumerate(falls):
         rect(sp := M(), x - 2, y0 - 2, x + w + 1, y0); art[sp.astype(bool)] = ST[1]; art[y0 - 2, x - 2:x + w + 2] = ST[6]
-        waterfall(art, G, x, y0, y1, w, 60 + i, WR, hx('#b0b0ff'), 0.2)
+        waterfall(art, G, x, y0, y1, w, 60 + i, WR, hx('#8a90ff'), 0.1)
 
     # banners: plain crimson cloth hanging from the arcade and the right tower
     ROD = hexs('#1a1424', '#8a6a5a')
@@ -341,31 +342,29 @@ def courtyard():
         x = rng.choice((rng.uniform(150, 260), rng.uniform(560, 640))); w = rng.uniform(2, 6)
         poly(rb, [(x - w, hz + 2), (x + w, hz + 2), (x + w * 0.6, hz - w * 0.8), (x - w * 0.3, hz - w)])
     solid(art, rb, ST, 2, 55, brick=(3, 2), var=0.9, lit=2)
-    mist(art, hz - 2, 7, MIST, 0.5, 8)
+    mist(art, hz - 2, 6, MIST, 0.38, 8)
 
     # the floor: wet paving that holds the whole picture
     d, Z, X = persp(hz)
     s = np.clip((YY - hz) / float(AH - hz), 0, 1)
-    zl, xl, tile = grid_lines(58, 34, hz=hz, seed=8)
-    base = pick(ST, 0.42 - s * 0.22 + (tile - 0.5) * 0.18 + (noise(12, 40, 6) - 0.5) * 0.1)
-    base[zl | xl] = ST[0]
-    hl = np.roll(zl, 1, 0) & ~zl & (YY > hz + 10); base[hl] = base[hl] * 0.6 + ST[5] * 0.4
-    base += (CR[3] * 0.35)[None, None, :] * np.exp(-((XX - mx) / 120.0) ** 2 - ((YY - hz) / 60.0) ** 2)[..., None] * (YY >= hz)[..., None]
-    refl = mirror(art, base, 1.0, dark=0.78, stretch=1.0, ripple=0.5, seed=9, hz=hz)
-    wet = 0.45 + 0.4 * (noise(13, 70, 14) > 0.5) * 1.0 + 0.12 * (noise(14, 20, 5) - 0.5)
-    wet = wet - 0.18 * np.clip((YY - hz) / 150.0, 0, 1)
-    wet = np.where(zl | xl, wet * 0.4, wet)
-    wet = np.clip(wet, 0, 0.92)[..., None]
+    zl, xl, tile = grid_lines(64, 44, hz=hz, seed=8)
+    base = pick(ST, 0.4 - s * 0.24 + (tile - 0.5) * 0.16 + (noise(12, 40, 6) - 0.5) * 0.1)
+    jt = zl | xl
+    base[jt] *= 0.55
+    hl = np.roll(zl, 1, 0) & ~zl & (YY > hz + 10) & (DITH > 0.3); base[hl] = base[hl] * 0.7 + ST[5] * 0.3
+    base += (CR[3] * 0.3)[None, None, :] * np.exp(-((XX - mx) / 120.0) ** 2 - ((YY - hz) / 60.0) ** 2)[..., None] * (YY >= hz)[..., None]
+    refl = mirror(art, base, 1.0, dark=0.72, stretch=1.0, ripple=0.6, seed=9, hz=hz)
+    pud = noise(13, 90, 16) + (DITH - 0.5) * 0.12
+    wet = 0.62 + 0.2 * (pud > 0.52) - 0.34 * np.clip((YY - hz) / 170.0, 0, 1) + 0.08 * (noise(14, 20, 5) - 0.5)
+    wet = np.where(jt, wet * 0.7, wet)
+    wet = np.clip(wet, 0, 0.88)[..., None]
     fl = YY >= hz
     art[fl] = (base * (1 - wet) + refl * wet)[fl]
-    # puddle rims and drops
-    pud = noise(13, 70, 14) > 0.5
-    rim = fl & pud & ~np.roll(pud, -1, 0) & (YY > hz + 6); art[rim] = art[rim] * 0.6 + ST[6] * 0.4
-    dashes(art, 120, ST[7], 91, hz + 3, AH - 30, k=0.35, lmin=2, lmax=16)
-    dashes(art, 60, CR[5], 92, hz + 3, hz + 90, k=0.3, lmin=2, lmax=10)
+    dashes(art, 140, ST[7], 91, hz + 3, AH - 30, k=0.3, lmin=2, lmax=16)
+    dashes(art, 60, CR[5], 92, hz + 3, hz + 90, k=0.28, lmin=2, lmax=10)
     art[hz] = art[hz] * 0.6 + ST[6] * 0.4
-    mist(art, hz + 6, 8, MIST, 0.45, 15)
-    mist(art, hz + 80, 22, hx('#3a2450'), 0.22, 16, sx=130)
+    mist(art, hz + 4, 7, MIST, 0.4, 15)
+    mist(art, hz + 80, 22, hx('#3a2450'), 0.18, 16, sx=130)
     # waterfalls' runoff on the floor: bright streaks below each fall
     for (x, y0, y1, w) in falls:
         for k in range(1, 26):
