@@ -48,23 +48,27 @@
 
   // draw one character's frame as a flat silhouette (or outline) at screen coords
   function charImage(id, p2) {
-    const sheet = id === 'varric' ? (p2 ? 'varric_p2_idle' : 'varric_idle') : id + '_idle';
-    return { img: E.img['ch_' + sheet], a: E.anims[sheet], r: E.rigs[id] };
+    const name = id === 'varric' ? (p2 ? 'varric_p2' : (G.varricUnit ? G.varricUnit() : 'varric')) : id;
+    return { u: E.units[name], img: E.img['unit_' + name] };
   }
+  // a unit's idle frame as a flat silhouette (or outlined), its feet at (x, y); sc is the size on screen
+  // relative to how the unit stands in a fight
   function silhouette(ctx, id, x, y, sc, color, p2, outline) {
-    const { img, a, r } = charImage(id, p2); if (!img) return;
-    const o = document.createElement('canvas'); o.width = a.w; o.height = a.h;
+    const { u, img } = charImage(id, p2); if (!u || !img) return;
+    const idle = u.clips.idle || [0], fr = u.frames[idle[Math.floor(E.t / 160) % idle.length]];
+    const o = document.createElement('canvas'); o.width = fr[2]; o.height = fr[3];
     const oc = o.getContext('2d'); oc.imageSmoothingEnabled = false;
-    const f = Math.floor(E.t / 160) % a.frames;
-    oc.drawImage(img, f * a.w, 0, a.w, a.h, 0, 0, a.w, a.h);
-    oc.globalCompositeOperation = 'source-atop'; oc.fillStyle = color; oc.fillRect(0, 0, a.w, a.h);
-    ctx.imageSmoothingEnabled = false;
-    const dx = x - (r.foot[0] + a.pad) * sc, dy = y - (r.foot[1] + a.pad) * sc;
+    oc.drawImage(img, fr[0], fr[1], fr[2], fr[3], 0, 0, fr[2], fr[3]);
+    oc.globalCompositeOperation = 'source-atop'; oc.fillStyle = color; oc.fillRect(0, 0, fr[2], fr[3]);
+    // the forge draws everyone facing right; a boss faces the party, to the left
+    const k = sc * u.scale, dx = fr[4] * k, dy = fr[5] * k;
+    ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.imageSmoothingEnabled = false;
     if (outline) {
-      for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(o, dx + ox * sc, dy + oy * sc, a.w * sc, a.h * sc);
-      oc.globalCompositeOperation = 'source-atop'; oc.fillStyle = outline; oc.fillRect(0, 0, a.w, a.h);
-      ctx.drawImage(o, dx, dy, a.w * sc, a.h * sc);
-    } else ctx.drawImage(o, dx, dy, a.w * sc, a.h * sc);
+      for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(o, dx + ox * sc * 2, dy + oy * sc * 2, fr[2] * k, fr[3] * k);
+      oc.globalCompositeOperation = 'source-atop'; oc.fillStyle = outline; oc.fillRect(0, 0, fr[2], fr[3]);
+      ctx.drawImage(o, dx, dy, fr[2] * k, fr[3] * k);
+    } else ctx.drawImage(o, dx, dy, fr[2] * k, fr[3] * k);
+    ctx.restore();
   }
   // weapon line-art: white outline, black fill
   function lineArt(ctx, imgKey, x, y, sc, rot) {
@@ -85,7 +89,7 @@
     ctx.drawImage(img, crop[0], crop[1], crop[2], crop[3], x, y, w, h);
     if (tint) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = tint; ctx.fillStyle = '#ff2050'; ctx.fillRect(x, y, w, h); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
   }
-  const VARRIC_EYES = [22, 22, 40, 18];   // in the 81x72 panel portrait
+  const VARRIC_EYES = [42, 38, 36, 22];   // the face in the shadow of the hood, in the forge's 81x72 panel portrait
 
   // red horizontal lens streak
   function streak(ctx, y, k, color) {
@@ -348,9 +352,7 @@
     drop(kl);
     // armour fractures: the reveal
     S.flash('#ffffff', 1, 500); S.impactFrame(110, 0); snd('shatter'); snd('boom');
-    if (v.unit) v.setUnit('varric_p2');
-    else { v.sheet = 'varric_p2_idle'; v.anim = E.anims[v.sheet]; }
-    v.weapon = 'varric_weapon_p2';
+    if (v.unit && v.unitName !== 'varric_iron') { v.setUnit('varric_p2'); v.weapon = 'varric_weapon_p2'; }
     await E.tween(v, { oy: 0, rot: 0, wRot: 0 }, 300);
     const title = layer((ctx, t) => {
       const k = Math.min(1, t / 400), out = Math.max(0, (t - 1900) / 400);

@@ -180,15 +180,18 @@ def specks(img, pts, cols, rng, tall=0.0):
 
 _tex = None
 def floor_texture():
-    """The ruins plate's own floor as light and dark (its tiles and wet sheen), without its colour or mist."""
+    """The floor's grain as light and dark: worn paving in perspective and a slow wet sheen, painted
+    here (no picture is read), at the plates' art-pixel size."""
     global _tex
     if _tex is None:
-        src = np.array(Image.open(os.path.join(BG, 'ruins_wide.png')).convert('RGB')).astype(F32)
-        lum = 0.3 * src[..., 0] + 0.55 * src[..., 1] + 0.15 * src[..., 2]
-        hp = lum / (cv2.GaussianBlur(lum, (0, 0), 26) + 8.0)
-        hp = cv2.resize(cv2.resize(hp, (WW // PX, H // PX), interpolation=cv2.INTER_AREA), (WW // PX * PX, H // PX * PX), interpolation=cv2.INTER_NEAREST)
-        t = np.ones((H, WW), F32); t[:hp.shape[0], :hp.shape[1]] = hp
-        _tex = np.clip(t, 0.6, 1.5)
+        d, Z, X = persp()
+        zl, xl, tile = grid_lines(46.0, 30.0, seed=5)
+        t = 1.0 + 0.16 * (noise(91, 60, 6) - 0.5) + 0.10 * (noise(92, 9, 3) - 0.5)
+        t = t + 0.08 * (tile - 0.5) * (YY >= HZ)
+        t = np.where(zl | xl, t * 0.82, t)
+        t = np.where(np.roll(zl, 1, 0) & ~zl & (YY >= HZ), t * 1.08, t)
+        big = np.kron(t, np.ones((PX, PX), F32))[:H, :WW]
+        _tex = np.clip(big, 0.6, 1.5).astype(F32)
     return _tex
 
 def finish(name, art, G, tex_k=0.45, bottom=0.8, side=0.62, hz=HZ):

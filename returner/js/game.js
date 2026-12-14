@@ -83,10 +83,10 @@
       // the red core sits on its chest and both claws come from its hand
       const g = addFoe('guardian', 'guardian', BOSS_HOME, 0), q = g.rig;
       q.core = q.chest; q.claws = [q.grip, q.grip];
-    } else S.addActor('guardian', { sheet: 'guardian_idle', rig: 'guardian', mir: -1, fps: 5, trailColor: '#ff3d6e', shadow: 1.3 });
+    }
     addBackParty();
-    // the halo above it (cut from the reference): dark until phase two relights it
-    G.halo = S.prop({ img: gu ? null : 'ch_guardian_halo', x: W - 510, y: 165, sx: -1, back: true, alpha: 0.4, glow: 0, light: false, lightC: 'cyan', lightR: 420, lightI: 0.7 });
+    // the halo's light above it (the halo itself is in the forge's picture): dark until phase two relights it
+    G.halo = S.prop({ img: null, x: W - 510, y: 165, sx: -1, back: true, alpha: 0.4, glow: 0, light: false, lightC: 'cyan', lightR: 420, lightI: 0.7 });
     G.halo.follow = true;
     S.persistentLights = [() => {
       // the red core breathes
@@ -123,14 +123,7 @@
   }
   // the party seen from behind, as in the second reference (Acts II and III share the layout)
   function addBackParty() {
-    const left = addUnitParty('field', ['varric']);
-    if (!left.length) return;
-    const old = id => left.includes(id);
-    if (!old('ronan') && !old('lys') && !old('baird') && !old('selene')) return;
-    S.addActor('ronan', { sheet: 'ronan_b_idle', rig: 'ronan_b', mir: -1, fps: 7, trailColor: '#c32f63' });
-    S.addActor('lys', { sheet: 'lys_b_idle', rig: 'lys_b', mir: -1, fps: 6, trailColor: '#59d4ff' });
-    S.addActor('baird', { sheet: 'baird_b_idle', rig: 'baird_b', mir: -1, fps: 5, trailColor: '#ffd27a' });
-    S.addActor('selene', { sheet: 'selene_idle', rig: 'selene', mir: -1, fps: 7, trailColor: '#a98cff' });
+    addUnitParty('field', ['varric']);
   }
   // Act III: the Hollow Archive (built on the ruins, so the same mirrored field); the Archivist
   // stands where the Guardian rose, facing the party, the quill in its hand
@@ -155,11 +148,12 @@
   G.stageName = () => G.fight && G.fight.mission ? WD.REGION[WD.MISSIONS[G.fight.mission].region].name : S.stage === 'depths' ? 'The Moonwell Depths · Floor ' + G.depthFloor : STAGE_NAME[S.stage] || '';
   // Varric fights beside the party in Act IV: his own sprite (it faces the enemy on this side of the
   // mirrored field), with the blade he carries by then
+  G.varricUnit = () => (G.st && G.st.skybreakerOwner === 'player') || (G.save && G.save.skybreakerOwner === 'player') ? 'varric_iron' : 'varric';
   function addVarricGuest() {
     if (!G.st.actors.varric) return;
-    if (E.units.varric && G.st.skybreakerOwner !== 'player') { const v = S.addActor('varric', { unit: 'varric', home: [820, 596], mir: 1, baseSc: 0.8, trailColor: '#ffc04a' }); v.weapon = 'varric_weapon'; return; }
-    S.addActor('varric', { sheet: 'varric_idle', rig: 'varric_guest', weapon: G.st.skybreakerOwner === 'player' ? 'varric_weapon_iron' : 'varric_weapon',
-      mir: -1, fps: 6, trailColor: '#ffc04a', baseSc: 0.56, shadow: 0.8 });
+    const vu = G.varricUnit(); if (!E.units[vu]) return;
+    const v = S.addActor('varric', { unit: vu, home: [820, 596], mir: 1, baseSc: 0.8, trailColor: '#ffc04a' });
+    v.weapon = vu === 'varric_iron' ? 'varric_weapon_iron' : 'varric_weapon';
   }
   // a lantern's light, from a rig point (lamp kinds name the colours)
   function lampLight(id, pt, c, r, i) {
@@ -183,7 +177,7 @@
       q.halo = c; q.lampKinds = E.rigs.collector.lampKinds;
       q.lamps = [[-62, 20], [62, 20], [-50, 96], [50, 96]].map(([dx, dy]) => [c[0] + dx, c[1] + dy]);
       G.halo.img = null; G.halo.alpha = 0; G.haloOff = true; r = q;
-    } else S.addActor('collector', { sheet: 'collector_idle', rig: 'collector', mir: 1, fps: 5, trailColor: '#ff3d6e', shadow: 1.1, baseSc: 1.0 });
+    }
     addBackParty();
     addVarricGuest();
     S.persistentLights = r.lamps.map((pt, i) => lampLight('collector', pt, r.lampKinds[i], 170, 0.5));
@@ -193,9 +187,7 @@
   function setupMoon() {
     S.stage = 'moon'; S.mirror = true;
     const p3 = G.st.phase >= 3;
-    if (E.units.unreturned) { const a = addFoe('unreturned', 'unreturned', BOSS_HOME, 0); if (p3) a.setUnit('unreturned_p3'); }
-    else S.addActor('unreturned', { sheet: p3 ? 'unreturned_p3_idle' : 'unreturned_idle', rig: p3 ? 'unreturned_p3' : 'unreturned', weapon: 'unreturned_weapon',
-      mir: 1, fps: 5, trailColor: '#e6e2ff', shadow: 1.1, baseSc: 1.12 });
+    const un = addFoe('unreturned', 'unreturned', BOSS_HOME, 0); if (p3) un.setUnit('unreturned_p3');
     addBackParty();
     G.skyAuras = [];
     S.persistentLights = [() => {
@@ -247,8 +239,7 @@
   }
   function setupArchive() {
     S.stage = 'archive'; S.mirror = true;
-    if (E.units.archivist) addFoe('archivist', 'archivist', BOSS_HOME, 0);   // the forge's redraw
-    else S.addActor('archivist', { sheet: 'archivist_idle', rig: 'archivist', weapon: 'archivist_weapon', mir: 1, fps: 5, trailColor: '#e8dcc0', shadow: 1.1, baseSc: 1.18 });
+    addFoe('archivist', 'archivist', BOSS_HOME, 0);
     addBackParty();
     // the book in its chest: closed (hidden) until phase two
     G.book = S.prop({ img: 'ch_archivist_book', x: 0, y: 0, alpha: 0, glow: 0, light: false, lightC: 'cyan', lightR: 300, lightI: 0.7 });
@@ -303,14 +294,9 @@
     if (G.st.group) return G.st.act >= 4 ? setupThroneGroup() : setupArchiveGroup();
     S.stage = 'courtyard'; S.mirror = false;
     const owner = G.st.skybreakerOwner;
-    // the forge's redraw holds Skybreaker; if the player bought the sword he fights with the old iron one
-    if (E.units.varric && owner !== 'player') { const v = S.addActor('varric', { unit: 'varric', home: [1190, 485], mir: -1, baseSc: 1, trailColor: '#ffc04a' }); v.weapon = 'varric_weapon'; }
-    else S.addActor('varric', { sheet: 'varric_idle', weapon: owner === 'player' ? 'varric_weapon_iron' : 'varric_weapon', fps: 6, trailColor: '#ffc04a' });
-    if (addUnitParty('courtyard').length) {
-      S.addActor('ronan', { sheet: 'ronan_idle', weapon: owner === 'player' ? 'ronan_weapon_skybreaker' : 'ronan_weapon', fps: 7, trailColor: '#c32f63' });
-      S.addActor('baird', { sheet: 'baird_idle', fps: 5, trailColor: '#ffd27a' });
-      S.addActor('lys', { sheet: 'lys_idle', fps: 6, trailColor: '#59d4ff' });
-    }
+    // the forge's Varric: with Skybreaker, or (if the player bought the sword) with plain grave-iron
+    { const vu = G.varricUnit(); if (E.units[vu]) { const v = S.addActor('varric', { unit: vu, home: [1190, 485], mir: -1, baseSc: 1, trailColor: '#ffc04a' }); v.weapon = vu === 'varric_iron' ? 'varric_weapon_iron' : 'varric_weapon'; } }
+    addUnitParty('courtyard');
     // Skybreaker lights the courtyard (as in the reference: the gold reflection on the stone)
     S.persistentLights = [() => {
       const v = S.actors.varric; if (!v || !v.weapon || v.weapon === 'varric_weapon_iron' || v.alpha < 0.5) return null;
@@ -384,7 +370,9 @@
     const prog = G.save.prog;
     for (const id of F.joins || []) P.join(prog, id);
     store(SAVE_KEY, G.save);
-    await E.loadUnits((F.party || []).concat(F.foes || [], F.boss ? [F.boss, F.boss + '_p2', F.boss + '_p3'] : []).filter(n => E.unitIndex.includes(n)));
+    // Varric appears as the first boss and, in Act IV, beside the party: Skybreaker's form, or the iron one
+    const varricSheets = (F.boss === 'varric' || (F.act || 0) >= 4) ? [owner === 'player' ? 'varric_iron' : 'varric'] : [];
+    await E.loadUnits((F.party || []).concat(F.foes || [], varricSheets, F.boss ? [F.boss, F.boss + '_p2', F.boss + '_p3'] : []).filter(n => E.unitIndex.includes(n)));
     G.st = B.create(Object.assign({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner, boss: F.boss, foes: F.foes, partyIds: F.party, party: P.partyStats(prog), items: (MS && G.mission.items) || prog.items, act: F.act, foeScale: F.foeScale,
       level: F.level, ease: F.ease, bossEase: F.bossEase, carry: F.carry }, P.fightOpts(prog, F.party || [])));
     G.tgt = null; G.lastTarget = null;
@@ -948,7 +936,7 @@
     E.bindInput();
     const bar = document.getElementById('loadbar');
     try { await Promise.all(['500 24px "Pixelify Sans"', '500 24px "Chakra Petch"', '600 24px "Chakra Petch"', '900 64px "Playfair Display"', '700 30px Cinzel', 'italic 400 28px "Playfair Display"'].map(f => document.fonts.load(f))); } catch (e) {}
-    E.unitCore = ['ronan', 'ronan_sky', 'lys', 'baird', 'selene'];       // the first party's sheets load with the game
+    E.unitCore = ['ronan', 'ronan_sky', 'lys', 'baird', 'selene', 'varric', 'varric_iron'];       // the first party's sheets and the first boss load with the game
     await E.load(k => { if (bar) bar.style.width = Math.round(k * 100) + '%'; });
     document.getElementById('loading').style.display = 'none';
     S.init();

@@ -67,42 +67,17 @@
   E.load = async function (onProgress) {
     const list = [];
     const add = (key, src) => list.push([key, src]);
+    // the places: every plate is painted in code (tools/make_plate7.py, make_plate8a.py, make_plate8b.py)
+    for (const n of ['ruins', 'archive', 'throne', 'moon', 'depths', 'emberfall', 'marsh', 'abbey', 'vesper', 'steppe']) { add('bg_' + n, 'assets/bg/' + n + '.png'); add('bg_' + n + '_wide', 'assets/bg/' + n + '_wide.png'); }
     add('bg', 'assets/bg/courtyard.png'); add('bg_wide', 'assets/bg/courtyard_wide.png');
-    add('bg_ruins', 'assets/bg/ruins.png'); add('bg_ruins_wide', 'assets/bg/ruins_wide.png'); add('ch_guardian_halo', 'assets/chars/guardian_halo.png');
-    for (const n of ['selene', 'guardian']) add('por_' + n + '_turn', 'assets/portraits/' + n + '_turn.png');
-    add('por_selene_card', 'assets/portraits/selene_card.png'); add('por_guardian_panel', 'assets/portraits/guardian_panel.png');
-    // Act III: the Hollow Archive and the Archivist
-    add('bg_archive', 'assets/bg/archive.png'); add('bg_archive_wide', 'assets/bg/archive_wide.png');
-    add('por_archivist_turn', 'assets/portraits/archivist_turn.png'); add('por_archivist_panel', 'assets/portraits/archivist_panel.png');
-    for (const n of ['archivist_idle', 'archivist_body', 'archivist_weapon', 'archivist_book']) add('ch_' + n, 'assets/chars/act3/' + n + '.png');
-    // the Archive's own (group fights)
-    for (const k of ['page_wraith', 'ink_hound', 'chained_reader', 'bookbound_sentinel']) {
-      add('ch_' + k + '_idle', 'assets/chars/act3/' + k + '_idle.png');
-      add('por_' + k + '_turn', 'assets/portraits/' + k + '_turn.png'); add('por_' + k + '_panel', 'assets/portraits/' + k + '_panel.png');
-    }
-    // Act IV: the Moon-Throne, the Collector and his court; Varric fights beside the party
-    add('bg_throne', 'assets/bg/throne.png'); add('bg_throne_wide', 'assets/bg/throne_wide.png');
-    for (const n of ['collector_idle', 'collector_body', 'collector_halo', 'collector_throne']) add('ch_' + n, 'assets/chars/act4/' + n + '.png');
-    add('por_collector_turn', 'assets/portraits/collector_turn.png'); add('por_collector_panel', 'assets/portraits/collector_panel.png');
-    for (const k of ['lantern_bearer', 'moon_moth', 'hollow_knight', 'collector_mask']) {
-      add('ch_' + k + '_idle', 'assets/chars/act4/' + k + '_idle.png');
-      add('por_' + k + '_turn', 'assets/portraits/' + k + '_turn.png'); add('por_' + k + '_panel', 'assets/portraits/' + k + '_panel.png');
-    }
-    add('por_varric_card', 'assets/portraits/varric_card.png');
-    // Act V: inside the Moon, the Unreturned
-    add('bg_moon', 'assets/bg/moon.png'); add('bg_moon_wide', 'assets/bg/moon_wide.png');
-    add('bg_depths', 'assets/bg/depths.png'); add('bg_depths_wide', 'assets/bg/depths_wide.png');
-    for (const n of ['emberfall', 'marsh', 'abbey', 'vesper', 'steppe']) { add('bg_' + n, 'assets/bg/' + n + '.png'); add('bg_' + n + '_wide', 'assets/bg/' + n + '_wide.png'); }
-    for (const n of ['unreturned_idle', 'unreturned_body', 'unreturned_p3_idle', 'unreturned_p3_body', 'unreturned_weapon']) add('ch_' + n, 'assets/chars/act5/' + n + '.png');
-    add('por_unreturned_turn', 'assets/portraits/unreturned_turn.png'); add('por_unreturned_panel', 'assets/portraits/unreturned_panel.png');
-    for (const n of ['guardian', 'ronan_b', 'lys_b', 'baird_b', 'selene']) { add('ch_' + n + '_idle', 'assets/chars/act2/' + n + '_idle.png'); add('ch_' + n + '_body', 'assets/chars/act2/' + n + '_body.png'); }
+    // loose props (tools/forge/props.py): swords set down or thrown, halos, the throne, the book, rubble.
+    // The characters themselves are the forge's units (assets/units), loaded below
+    for (const n of ['varric_weapon', 'varric_weapon_p2', 'varric_weapon_iron', 'varric_weapon_mask', 'ronan_weapon', 'ronan_weapon_skybreaker', 'guardian_halo']) add('ch_' + n, 'assets/chars/' + n + '.png');
+    for (const n of ['collector_halo', 'collector_throne']) add('ch_' + n, 'assets/chars/act4/' + n + '.png');
+    add('ch_archivist_book', 'assets/chars/act3/archivist_book.png');
     for (const f of ['boss_panel', 'menu_panel', 'menu_highlight', 'menu_arrow', 'info_panel', 'card_panel', 'bar_hp_full', 'bar_sp_full',
       'bar_track', 'pip_dim', 'pip_full', 'pip_empty', 'timeline', 'context_panel', 'icon_attack', 'icon_skills', 'icon_techniques',
       'icon_items', 'icon_defend', 'icon_skybreaker', 'lunge_art']) add('ui_' + f, 'assets/ui/' + f + '.png');
-    for (const n of ['ronan', 'lys', 'baird']) { add('por_' + n + '_card', 'assets/portraits/' + n + '_card.png'); add('por_' + n + '_turn', 'assets/portraits/' + n + '_turn.png'); }
-    add('por_varric_turn', 'assets/portraits/varric_turn.png'); add('por_varric_panel', 'assets/portraits/varric_panel.png');
-    for (const n of ['varric_idle', 'varric_p2_idle', 'ronan_idle', 'lys_idle', 'baird_idle', 'varric_weapon', 'varric_weapon_p2', 'varric_weapon_iron',
-      'ronan_weapon', 'ronan_weapon_skybreaker', 'varric_weapon_mask', 'varric_body', 'ronan_body', 'lys_body', 'baird_body']) add('ch_' + n, 'assets/chars/' + n + '.png');
     for (let i = 0; i < 6; i++) add('rubble_' + i, 'assets/chars/rubble_' + i + '.png');
     for (const f of ['leaf', 'water', 'page']) add('amb_' + f, 'assets/fx/amb_' + f + '.png');
     const [fxm, anims, rigs, anims2, rigs2, anims3, rigs3, anims4, rigs4, anims5, rigs5] = await Promise.all([json('assets/fx/fx.json'), json('assets/chars/anims.json'), json('assets/chars/rigs.json'),

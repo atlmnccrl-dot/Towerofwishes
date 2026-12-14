@@ -223,4 +223,11 @@ VARRIC_P2 = dict(VARRIC, glow='glowred',
     weapon=(skybreaker, P(p2=True)), mid=[breaking_light], front=[fur_shoulder, arm_light],
     bg=((96, 22, 60), (30, 10, 30)), edge=(255, 120, 160))
 
-CAST = dict(varric=VARRIC, varric_p2=VARRIC_P2)
+def grave_iron(f, L=84):
+    """the plain iron greatsword he carries when Skybreaker is in someone else's hands: dark, notched, no light"""
+    w_sword(f, L=L, wide=4.6, guard=9.0, blade='steel')
+
+VARRIC_IRON = dict(VARRIC, glow='glowred', weapon=(grave_iron, {}),
+    pal=dict(VARRIC['pal'], glow='glowred'), bg=((54, 26, 60), (20, 10, 30)), edge=(210, 200, 230))
+
+CAST = dict(varric=VARRIC, varric_p2=VARRIC_P2, varric_iron=VARRIC_IRON)

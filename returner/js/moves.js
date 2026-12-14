@@ -366,10 +366,10 @@
     scr({ mono: 1, letterbox: 1 }, 300);
     M.cam(700, 480, 1.0, 300);
     // a cyan echo of Varric rises beside Lys and performs his own strike back at him
+    // the echo is the foe's own figure (the forge's sheet it stands in now), in cyan light
     const gu = G.st.boss === 'guardian';
-    const echo = gu ? new S.Actor('echo', { sheet: 'guardian_idle', rig: 'guardian', mir: -1, trailColor: '#59d4ff' })
-      : new S.Actor('echo', { sheet: G.st.phase === 2 ? 'varric_p2_idle' : 'varric_idle', rig: 'varric', weapon: G.varricWeapon(), trailColor: '#59d4ff' });
-    const esc = gu ? 0.42 : 0.85;
+    const echo = new S.Actor('echo', { unit: v.unitName || G.varricUnit(), home: [v.x, v.y], mir: 1, trailColor: '#59d4ff' });
+    const esc = gu ? 0.6 : 0.85;
     echo.x = lys.x + (gu ? 300 : 260); echo.y = lys.y + 10; echo.sx = -1; echo.sil = '#7fe8ff'; echo.alpha = 0; echo.baseSc = esc; echo.depth = false; echo.sc = esc;
     S.actors.echo = echo;
     snd('riser');
