@@ -33,7 +33,10 @@ const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (
     const r = E.cv.getBoundingClientRect();
     return { x: r.left + (gx + E.OX) / E.VW * r.width, y: r.top + gy / E.H * r.height };
   }, [gx, gy]);
-  const rowCentre = (i) => page.evaluate((i) => { const L = HUD.menuLayout(); return [L.x + L.w / 2, L.rows[i] + L.rh / 2]; }, i);
+  const rowCentre = (i) => page.evaluate((i) => {
+    // in a fight the commands are the action ring: its buttons at the root, its cards in a category
+    if (HUD.ringOn && HUD.ringOn()) { const q = HUD.ring.mode === 'root' ? HUD.ringLayoutForTest().btns[i] : HUD.cardPointForTest(i); return [q.x, q.y]; }
+    const L = HUD.menuLayout(); return [L.x + L.w / 2, L.rows[i] + L.rh / 2]; }, i);
   // pick a row like a player: one tap if it is already highlighted, two otherwise
   const choose = async (i) => { if (await page.evaluate(() => HUD.menu.sel) !== i) await tapRow(i); await tapRow(i); };
   const tapRow = async (i) => { const [gx, gy] = await rowCentre(i); const p = await toPage(gx, gy); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(250); };
