@@ -151,6 +151,7 @@
   // mirrored field), with the blade he carries by then
   function addVarricGuest() {
     if (!G.st.actors.varric) return;
+    if (E.units.varric && G.st.skybreakerOwner !== 'player') { const v = S.addActor('varric', { unit: 'varric', home: [820, 596], mir: 1, baseSc: 0.8, trailColor: '#ffc04a' }); v.weapon = 'varric_weapon'; return; }
     S.addActor('varric', { sheet: 'varric_idle', rig: 'varric_guest', weapon: G.st.skybreakerOwner === 'player' ? 'varric_weapon_iron' : 'varric_weapon',
       mir: -1, fps: 6, trailColor: '#ffc04a', baseSc: 0.56, shadow: 0.8 });
   }
@@ -168,10 +169,17 @@
     // the throne stands behind him, sunk below the floor until phase two raises it
     G.throne = S.prop({ img: 'ch_collector_throne', x: 0, y: 0, sx: -1, back: true, alpha: 0, ax: 0.5, ay: 1, rise: 0, glow: 0, light: false, lightC: 'crimson', lightR: 380, lightI: 0.5 });
     G.halo = S.prop({ img: 'ch_collector_halo', x: 0, y: 0, sx: -1, back: true, alpha: 0.9, glow: 0.2, light: true, lightC: 'crimson', lightR: 360, lightI: 0.45 });
-    S.addActor('collector', { sheet: 'collector_idle', rig: 'collector', mir: 1, fps: 5, trailColor: '#ff3d6e', shadow: 1.1, baseSc: 1.0 });
+    let r = E.rigs.collector; G.haloOff = false;
+    if (E.units.collector) {
+      // the forge's redraw carries its halo and lanterns in the picture: the old halo prop stays hidden,
+      // and four lantern points hang around the head (where the lights and the lantern moves start)
+      const a = addFoe('collector', 'collector', BOSS_HOME, 0), q = a.rig, c = q.crown || q.face;
+      q.halo = c; q.lampKinds = E.rigs.collector.lampKinds;
+      q.lamps = [[-62, 20], [62, 20], [-50, 96], [50, 96]].map(([dx, dy]) => [c[0] + dx, c[1] + dy]);
+      G.halo.img = null; G.halo.alpha = 0; G.haloOff = true; r = q;
+    } else S.addActor('collector', { sheet: 'collector_idle', rig: 'collector', mir: 1, fps: 5, trailColor: '#ff3d6e', shadow: 1.1, baseSc: 1.0 });
     addBackParty();
     addVarricGuest();
-    const r = E.rigs.collector;
     S.persistentLights = r.lamps.map((pt, i) => lampLight('collector', pt, r.lampKinds[i], 170, 0.5));
     U.boss.name = 'The Collector'; U.boss.wields = null; U.boss.sub = 'The Moon-Throne';
   }
@@ -179,7 +187,8 @@
   function setupMoon() {
     S.stage = 'moon'; S.mirror = true;
     const p3 = G.st.phase >= 3;
-    S.addActor('unreturned', { sheet: p3 ? 'unreturned_p3_idle' : 'unreturned_idle', rig: p3 ? 'unreturned_p3' : 'unreturned', weapon: 'unreturned_weapon',
+    if (E.units.unreturned) { const a = addFoe('unreturned', 'unreturned', BOSS_HOME, 0); if (p3) a.setUnit('unreturned_p3'); }
+    else S.addActor('unreturned', { sheet: p3 ? 'unreturned_p3_idle' : 'unreturned_idle', rig: p3 ? 'unreturned_p3' : 'unreturned', weapon: 'unreturned_weapon',
       mir: 1, fps: 5, trailColor: '#e6e2ff', shadow: 1.1, baseSc: 1.12 });
     addBackParty();
     G.skyAuras = [];
@@ -211,15 +220,12 @@
     S.stage = stage || 'archive'; S.mirror = true;
     const ids = G.st.enemies, slots = GROUP_SLOTS[ids.length] || GROUP_SLOTS[3];
     ids.forEach((id, i) => {
-      const kind = G.st.actors[id].kind, L = FOE_LOOK[kind];
-      const a = S.addActor(id, Object.assign({ sheet: kind + '_idle', rig: kind, mir: 1 }, L));
-      a.homePos = slots[i % slots.length]; a.x = a.homePos[0]; a.y = a.homePos[1];
-      a.phase = i * 3.1;                  // not all in step
+      addFoe(id, G.st.actors[id].kind, slots[i % slots.length], i);   // the forge's redraw when its sheet is loaded
     });
     addBackParty();
     addVarricGuest();
     // the Bearers' crooks carry a crimson lantern
-    const bearers = ids.filter(id => G.st.actors[id].kind === 'lantern_bearer').map(id => lampLight(id, E.rigs.lantern_bearer.lamp, 'crimson', 150, 0.55));
+    const bearers = ids.filter(id => G.st.actors[id].kind === 'lantern_bearer').map(id => lampLight(id, S.actors[id].rig.lamp || E.rigs.lantern_bearer.lamp, 'crimson', 150, 0.55));
     // the Readers' open books light their faces; the Wraiths' eyes are cold points
     S.persistentLights = ids.filter(id => G.st.actors[id].kind === 'chained_reader').map(id => () => {
       const a = S.actors[id]; if (!a || a.alpha < 0.3 || G.st.actors[id].ko) return null;
@@ -235,7 +241,8 @@
   }
   function setupArchive() {
     S.stage = 'archive'; S.mirror = true;
-    S.addActor('archivist', { sheet: 'archivist_idle', rig: 'archivist', weapon: 'archivist_weapon', mir: 1, fps: 5, trailColor: '#e8dcc0', shadow: 1.1, baseSc: 1.18 });
+    if (E.units.archivist) addFoe('archivist', 'archivist', BOSS_HOME, 0);   // the forge's redraw
+    else S.addActor('archivist', { sheet: 'archivist_idle', rig: 'archivist', weapon: 'archivist_weapon', mir: 1, fps: 5, trailColor: '#e8dcc0', shadow: 1.1, baseSc: 1.18 });
     addBackParty();
     // the book in its chest: closed (hidden) until phase two
     G.book = S.prop({ img: 'ch_archivist_book', x: 0, y: 0, alpha: 0, glow: 0, light: false, lightC: 'cyan', lightR: 300, lightI: 0.7 });
@@ -290,7 +297,9 @@
     if (G.st.group) return G.st.act >= 4 ? setupThroneGroup() : setupArchiveGroup();
     S.stage = 'courtyard'; S.mirror = false;
     const owner = G.st.skybreakerOwner;
-    S.addActor('varric', { sheet: 'varric_idle', weapon: owner === 'player' ? 'varric_weapon_iron' : 'varric_weapon', fps: 6, trailColor: '#ffc04a' });
+    // the forge's redraw holds Skybreaker; if the player bought the sword he fights with the old iron one
+    if (E.units.varric && owner !== 'player') { const v = S.addActor('varric', { unit: 'varric', home: [1190, 485], mir: -1, baseSc: 1, trailColor: '#ffc04a' }); v.weapon = 'varric_weapon'; }
+    else S.addActor('varric', { sheet: 'varric_idle', weapon: owner === 'player' ? 'varric_weapon_iron' : 'varric_weapon', fps: 6, trailColor: '#ffc04a' });
     if (addUnitParty('courtyard').length) {
       S.addActor('ronan', { sheet: 'ronan_idle', weapon: owner === 'player' ? 'ronan_weapon_skybreaker' : 'ronan_weapon', fps: 7, trailColor: '#c32f63' });
       S.addActor('baird', { sheet: 'baird_idle', fps: 5, trailColor: '#ffd27a' });
@@ -369,7 +378,7 @@
     const prog = G.save.prog;
     for (const id of F.joins || []) P.join(prog, id);
     store(SAVE_KEY, G.save);
-    await E.loadUnits((F.party || []).concat(F.foes || [], F.boss ? [F.boss] : []).filter(n => E.unitIndex.includes(n)));
+    await E.loadUnits((F.party || []).concat(F.foes || [], F.boss ? [F.boss, F.boss + '_p2', F.boss + '_p3'] : []).filter(n => E.unitIndex.includes(n)));
     G.st = B.create(Object.assign({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner, boss: F.boss, foes: F.foes, partyIds: F.party, party: P.partyStats(prog), items: (MS && G.mission.items) || prog.items, act: F.act, foeScale: F.foeScale,
       level: F.level, ease: F.ease, bossEase: F.bossEase, carry: F.carry }, P.fightOpts(prog, F.party || [])));
     G.tgt = null; G.lastTarget = null;
@@ -820,7 +829,7 @@
     const co = S.actors.collector;
     if (co && G.halo && G.st && G.st.boss === 'collector') {
       const r = co.rig, hx = co.x + co.ox + (r.halo[0] - r.foot[0]) * co.sc * co.mir, hy = co.y + co.oy - co.air + (r.halo[1] - r.foot[1]) * co.sc;
-      G.halo.x = hx; G.halo.y = hy + Math.sin(E.t / 900) * 3; G.halo.sc = co.sc * 1.05; G.halo.alpha = co.alpha * (co.hidden ? 0 : 0.92);
+      G.halo.x = hx; G.halo.y = hy + Math.sin(E.t / 900) * 3; G.halo.sc = co.sc * 1.05; G.halo.alpha = G.haloOff ? 0 : co.alpha * (co.hidden ? 0 : 0.92);
       G.halo.rot = E.t / 9000;
       G.halo.glow += ((G.st.phase === 2 ? 0.5 + 0.2 * Math.sin(E.t / 380) : 0.15) - G.halo.glow) * Math.min(1, dt / 300);
       if (G.throne) { const t = G.throne; t.x = co.x + co.ox * 0.3; t.y = co.y - 40 + (1 - t.rise) * 380; t.sc = co.sc * 1.05; }

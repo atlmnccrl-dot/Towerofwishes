@@ -46,6 +46,8 @@
     return unitJobs[name] = (async () => {
       try {
         const [man, img] = await Promise.all([json('assets/units/' + name + '.json'), loadImage('assets/units/' + name + '.png')]);
+        // the forge's named points, under the names the older fights use (face, chest, grip, crown, lamp)
+        if (!man.rigPoints && man.points) { const q = man.points; man.rigPoints = { face: q.eye || q.head, chest: q.chest, grip: q.hand, crown: q.head, lamp: q.tip, tip: q.tip }; }
         E.units[name] = man; E.img['unit_' + name] = img;
       } catch (e) { console.warn('missing unit', name); delete unitJobs[name]; }
     })();

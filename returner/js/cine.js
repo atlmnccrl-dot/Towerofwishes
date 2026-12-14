@@ -348,7 +348,8 @@
     drop(kl);
     // armour fractures: the reveal
     S.flash('#ffffff', 1, 500); S.impactFrame(110, 0); snd('shatter'); snd('boom');
-    v.sheet = 'varric_p2_idle'; v.anim = E.anims[v.sheet];
+    if (v.unit) v.setUnit('varric_p2');
+    else { v.sheet = 'varric_p2_idle'; v.anim = E.anims[v.sheet]; }
     v.weapon = 'varric_weapon_p2';
     await E.tween(v, { oy: 0, rot: 0, wRot: 0 }, 300);
     const title = layer((ctx, t) => {
@@ -1175,7 +1176,8 @@
     }
     // the light gets out: the cracked body
     S.flash('#fff3c8', 0.9, 300); S.impactFrame(100, 1);
-    un.sheet = 'unreturned_p3_idle'; un.anim = E.anims.unreturned_p3_idle; un.rig = E.rigs.unreturned_p3;
+    if (un.unit) un.setUnit('unreturned_p3');
+    else { un.sheet = 'unreturned_p3_idle'; un.anim = E.anims.unreturned_p3_idle; un.rig = E.rigs.unreturned_p3; }
     un.glowColor = '#ffc04a'; un.glow = 0.6; E.tween(un, { glow: 0.12 }, 1400);
     E.tween(S.scr, { gold: 1, moon: 0.5 }, 1400);
     await wait(600);

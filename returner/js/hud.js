@@ -117,7 +117,8 @@
     ctx.fillStyle = v.broken ? (Math.floor(E.t / 120) % 2 ? '#fff4c0' : '#ffb03a') : '#e8b45a'; ctx.fillRect(28, 111, 394 * bk, 3);
     // status tags under the panel
     let x = 24;
-    for (const tag of U.boss.tags) {
+    const extra = v.burn ? [{ t: (v.burn.name || 'Burning').toUpperCase() + ' ' + v.burn.turns, c: '#ff8a5a' }] : [];
+    for (const tag of U.boss.tags.concat(extra)) {
       ctx.font = `600 17px ${FONT}`;
       const w = ctx.measureText(tag.t).width + 26;
       ctx.fillStyle = 'rgba(22,20,42,0.88)'; ctx.fillRect(x, 122, w, 26);
@@ -378,6 +379,8 @@
       if (a.barrier > 0) tags.push(['WARD ' + a.barrier, COL.cyan]);
       if (a.sealed > 0) tags.push(['UNWRITTEN ' + a.sealed, '#8ff0ff']);
       if (a.inked > 0) tags.push(['INKED ' + a.inked, '#b49cff']);
+      if (a.buff) tags.push(['BOOST ' + a.buff.turns, COL.gold]);
+      if (a.burn) tags.push([(a.burn.name || 'Burning').toUpperCase() + ' ' + a.burn.turns, '#ff8a5a']);
       let tx = 160 + dx;
       for (const [t, col] of tags) { txt(ctx, t, tx, 768, 14, col, { weight: 700 }); ctx.font = `700 14px ${FONT}`; tx += ctx.measureText(t).width + 12; }
       ctx.restore();
@@ -501,6 +504,13 @@
         ctx.fillStyle = '#c9c3d6'; ctx.beginPath(); const sx = x + bw + 12, sy = y - 4;
         ctx.moveTo(sx - 7, sy); ctx.lineTo(sx + 7, sy); ctx.lineTo(sx + 7, sy + 8); ctx.lineTo(sx, sy + 14); ctx.lineTo(sx - 7, sy + 8); ctx.closePath(); ctx.fill();
       }
+      // what lies on it: a wound, a mark, a weakness (one short line under the bar)
+      const ft = [];
+      if (v.burn) ft.push([(v.burn.name || 'Burning').toUpperCase() + ' ' + v.burn.turns, '#ff8a5a']);
+      if (v.mark > 0) ft.push(['MARKED', '#8fe6ff']);
+      if (v.weaken > 0) ft.push(['WEAK', '#c9a8ff']);
+      if (v.broken) ft.push(['BREAK', '#ffb03a']);
+      if (ft.length) { let fx = x; for (const [t, col] of ft) { txt(ctx, t, fx, y + 22, 13, col, { weight: 700 }); ctx.font = `700 13px ${FONT}`; fx += ctx.measureText(t).width + 8; } }
       if (tp && tp.sel === id) {
         const bob = Math.sin(E.realT / 160) * 5;
         ctx.fillStyle = '#fff4f8'; ctx.shadowColor = 'rgba(255,90,150,0.9)'; ctx.shadowBlur = 12;
