@@ -756,3 +756,29 @@ Gauge: **Oath**. HP 500, SP 100, ATK 45, MAG 12, DEF 34, SPD 8.8 at level 12.
 ## Art notes for the author
 - Every unit, enemy and boss is drawn by the forge (tools/forge) as real PNG sheets in assets/units. No image generator was used.
 - The Echo of the King’s face, the Banner Shade’s mark, the Ashen Squire’s shield and other small motifs are the artists’ own designs: proposals.
+
+## Star ranks (proposal, 2026-12-14, awaiting the author)
+
+Every unit gets a rank: ★ to ★★★★ by strength, ★★★★★ for the overpowered. For heroes it is a rank they
+start at; for foes it is how dangerous they are. Nothing here is built yet.
+
+**Heroes.** Ronan ★★★★ (★★★★★ in the Skybreaker form) · Selene ★★★★ · Lys ★★★ · Baird ★★★ ·
+Varric, as a guest ★★★★★.
+Courtyard: Isolde ★★★, Fenn ★★, Odile ★★. Drowned Ruins: Corin ★★★, Wren ★★, Sable ★★.
+Hollow Archive: Quill ★★★, Thessaly ★★★, Bram ★★. Emberfall: Hale ★★★, Cindra ★★★, Ottoline ★★★,
+Garrick ★★, Pip ★★. Mirror Marsh: Dagny ★★★★, Nettle ★★★, Liesel ★★★, Moss ★★★, Brannoch ★★.
+Winter Abbey: Edda ★★★★, Lumi ★★★★, Anwen ★★★, Tolliver ★★★, Osk ★★★. Port Vesper: Marisol ★★★★,
+Pearl ★★★★, Jory ★★★, Old Tam ★★★, Kit ★★★. Starless Steppe: Asha ★★★★, Temur ★★★★, Ilsabet ★★★★,
+Goran ★★★★, Bao ★★★. Moon-Throne: Lume ★★★★, Ser Aubrey ★★★★.
+
+**Bosses.** The Unreturned, The First Returner, Echo of the King ★★★★★ · The Archivist, The Collector,
+Aldren, Hespera, Abbot Severin, Captain Maren, Marshal Roderic, The Iron Horse, The Tithe-Taker,
+The Moth Queen ★★★★ · Varric, Ancient Guardian, Tide Mother, Erased Knight, Anvil Saint, Huff and Rook,
+Ferryman, Old Mother Toad, The Choir, White Hart, Figurehead, Kraken's Hand, The Standard ★★★ ·
+Gatekeeper, Crimson Stag, Bell Diver, The Index ★★.
+
+**Enemies.** Pale Echo ★★★★ · Bookbound Sentinel, Slag Golem, Bog Shambler, Frost Novice, Wreck Crab,
+Dust Rider, Banner Ghoul, War Drum, Lantern Bearer, Moon Moth, Hollow Knight ★★★ · Page Wraith,
+Ink Hound, Chained Reader, Cinder Smith, Bellows Imp, Wisp, Mirror Heron, Bell Wraith, Snow Wolf,
+Drowned Corsair, Lantern Jelly, Collector's Mask ★★ · Ashen Squire, Banner Shade, Drowned Sentry,
+Tide Leech ★.

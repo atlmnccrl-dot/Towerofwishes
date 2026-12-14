@@ -322,7 +322,9 @@
     }
     ctx.globalAlpha = Math.min(1, k * 1.3);
     // the cards: in a category its list; at the root the one action the selected button would take
-    const items = inRoot ? (U.info && U.info.name ? [{ label: U.info.name, cost: R.rootCost || '', info: true }] : []) : U.menu.items;
+    // (at the root, an action aimed at a foe needs no card: the preview over the foe names it)
+    const aimed = inRoot && U.aim(root.G && root.G.st);
+    const items = inRoot ? (U.info && U.info.name && !aimed ? [{ label: U.info.name, cost: R.rootCost || '', info: true }] : []) : U.menu.items;
     if (items.length) {
       const desc = selDesc(ctx, L), descH = (desc.length * 20 + (U.info && U.info.meta ? 24 : 4)) * f;
       const csel = inRoot ? 0 : U.menu.sel, rows = cardRows(L, items, csel, descH);
@@ -365,23 +367,39 @@
     const k = Math.min(1, U.show.menu * 1.3), f = ringF();
     const targets = A.est.sweep ? st.enemies.filter(id => !st.actors[id].ko) : [A.target];
     ctx.save(); ctx.globalAlpha = k;
-    ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 2 * f; ctx.setLineDash([8 * f, 6 * f]); ctx.lineDashOffset = -E.realT / 40;
+    // a pulsing ring of light on the ground under each foe it would strike, and a glow rising from it
+    const pulse = 0.5 + 0.5 * Math.sin(E.realT / 170);
     let main = null;
     for (const id of targets) {
       const a = S.actors[id]; if (!a || a.hidden) continue;
-      const b = foeBox(a), w = Math.max(90, b.w * 0.8), h = b.bottom - b.top;
-      ctx.strokeRect(b.x - w / 2, b.top - 6, w, h + 12);
+      const b = foeBox(a), rx = Math.max(60, Math.min(220, b.w * 0.55)), ry = rx * 0.28, fy = b.bottom - 4;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(b.x, fy, 0, b.x, fy, rx * 1.2);
+      g.addColorStop(0, `rgba(255,196,90,${0.34 + 0.2 * pulse})`); g.addColorStop(1, 'rgba(255,150,60,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(b.x, fy, rx * 1.2, ry * 1.5, 0, 0, Math.PI * 2); ctx.fill();
+      // a soft column of light up the foe's body
+      const h = b.bottom - b.top, cy = fy - h * 0.3;
+      ctx.translate(b.x, cy); ctx.scale(1, (h * 0.55) / (rx * 0.8));
+      const cg = ctx.createRadialGradient(0, 0, 0, 0, 0, rx * 0.8);
+      cg.addColorStop(0, `rgba(255,200,110,${0.13 + 0.09 * pulse})`); cg.addColorStop(1, 'rgba(255,200,110,0)');
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, rx * 0.8, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = `rgba(255,214,130,${0.65 + 0.35 * pulse})`; ctx.lineWidth = 3 * f;
+      ctx.beginPath(); ctx.ellipse(b.x, fy, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+      const rr = rx * (1.05 + 0.25 * ((E.realT / 900) % 1));   // a ripple spreading outward
+      ctx.strokeStyle = `rgba(255,214,130,${0.5 * (1 - ((E.realT / 900) % 1))})`; ctx.lineWidth = 2 * f;
+      ctx.beginPath(); ctx.ellipse(b.x, fy, rr, rr * 0.28, 0, 0, Math.PI * 2); ctx.stroke();
       if (id === A.target) main = b;
     }
-    ctx.setLineDash([]);
     if (main) {
       const e = A.est, big = Math.round(24 * f), sm = Math.round(15 * f);
       const line1 = e.countered ? 'It will catch this blow' : '≈ ' + e.dmg + ' damage' + (A.est.sweep ? ' each' : '');
       const line2 = e.countered ? 'Reversal stance: use magic or a ranged art' : (E.large ? 'Tap the foe to strike' : 'Tap the foe or press Enter to strike');
+      const nm = U.info && U.info.name, line2b = nm ? nm + '  ·  ' + line2 : line2;
       ctx.font = `600 ${big}px ${FONT}`; const w1 = ctx.measureText(line1).width;
       const brkTxt = !e.countered && e.brk > 0 ? '  +' + e.brk + ' Break' : e.broken && !e.countered ? '  Broken ×1.5' : '';
       const wb = brkTxt ? ctx.measureText(brkTxt).width : 0;
-      ctx.font = `500 ${sm}px ${FONT}`; const w2 = ctx.measureText(line2).width;
+      ctx.font = `500 ${sm}px ${FONT}`; const w2 = ctx.measureText(line2b).width;
       const bw = Math.max(w1 + wb, w2) + 32 * f, bh = 64 * f;
       let bx = Math.round(main.x - bw / 2), by = Math.round(main.top - bh - 18 * f);
       bx = Math.max(-E.OX + 12, Math.min(W + E.OX - bw - 12, bx)); by = Math.max(120, by);
@@ -389,7 +407,7 @@
       ctx.fillStyle = e.countered ? '#ff5f97' : '#ffd27a'; ctx.fillRect(bx, by, 4 * f, bh);
       txt(ctx, line1, bx + 18 * f, by + 22 * f, big, e.countered ? '#ff8aa8' : '#fff4dc', { weight: 600 });
       if (brkTxt) txt(ctx, brkTxt, bx + 18 * f + w1, by + 22 * f, big, '#ffd27a', { weight: 600 });
-      txt(ctx, line2, bx + 18 * f, by + 48 * f, sm, COL.dim);
+      txt(ctx, line2b, bx + 18 * f, by + 48 * f, sm, COL.dim);
     }
     ctx.restore();
   }
