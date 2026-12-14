@@ -61,8 +61,11 @@ EYE = ramp('#ff1e34', '#ff6a72', '#ffd8d8')                                     
 EYE_DIM = [(70, 22, 30)]
 CYAN = ramp('#40e0d0', '#9af6ea', '#eafffb')                                                                 # rune light, the halo's seams, the smear
 GLC = (94, 232, 220)
+GS = 1.2                       # the giant's scale (drawn larger, every part with it)
 
-def _bricks(u, v): return -0.2 * (((u % 11) < 1.1) | ((v % 8.5) < 1.1))
+def _bricks(u, v):
+    row = np.floor(v / 11.0)
+    return -0.2 * ((((u + row * 8.0) % 17) < 1.1) | ((v % 11.0) < 1.1))
 def _bands(u, v): return -0.24 * ((u % 8.6) < 1.5) + 0.06 * ((u % 8.6) > 7.2)
 
 # =====================================================================================
@@ -186,21 +189,22 @@ def guardian_fig(cv, spec, Pz, ph=0.0):
     grip / off (the near and far hand), hn / hf (their palm angles, 90 = down), cn / cf (finger curl), fist (the near hand closed),
     halo (0..1), gather, dim, smear, sway"""
     o = _Pts(); dim = _dimmed(Pz); g = _gather(Pz); lit = not dim; w = Pz.get('sway', 0.0); bust = Pz.get('bust')
-    cv.ps = getattr(cv, 'ps', 1.0) * (1.0 if bust else 1.2)
+    cv.ps = getattr(cv, 'ps', 1.0) * (1.0 if bust else 1.2 * GS)
+    if not bust: cv.frame(cv.ox, cv.gy, cv.k * GS)
     H = Pz['hip']; la = math.radians(Pz.get('lean', 0)); sn = lambda q=0.0: math.sin(ph + q)
     def t(x, y): return (H[0] + rot((x, y), la)[0], H[1] + rot((x, y), la)[1])
     TF = cv.fr(H, la)
     eye_hot = 0.5 + 0.5 * max(0.0, min(1.0, (Pz.get('glow', 115) - 90) / 80.0))
     # where the head sits: low and forward, between the shoulders
     ha = la + math.radians(Pz.get('head', 0))
-    hc = t(50, -82)
+    hc = t(62, -60)
     def hd(x, y): return (hc[0] + rot((x, y), ha)[0], hc[1] + rot((x, y), ha)[1])
-    shN, shF = t(34, -64), t(12, -72)
-    UA, FA = 40, 50
+    shN, shF = t(46, -56), t(26, -62)
+    UA, FA = 50, 66
 
     # ---- the halo (behind it all)
     if not bust or True:
-        halo(cv, hd(-4, -2), 44, ph, 0.0 if dim else Pz.get('halo', 1.0), lit, g)
+        halo(cv, hd(-8, 2), 52, ph, 0.0 if dim else Pz.get('halo', 1.0), lit, g)
 
     # ---- arms: solve both
     def arm(sh, target, bend):
@@ -215,49 +219,49 @@ def guardian_fig(cv, spec, Pz, ph=0.0):
     # ---- the far side: cables, leg, arm and claw
     for i, (x, y, dr, df) in enumerate([(-24, -40, 46, -6), (-14, -20, 30, -3), (2, -6, 20, -2)]):
         cable(cv, t(x, y), dr, df - w * 4, ph, i, 1.6, dark(G_ROOT, 5, 0.8))
-    knF = t(-4, 14); ftF = (H[0] - 2, -3)
-    cv.add(cv.ulimb(t(-6, 2), knF, 10, 8), G_IRON_FAR, round=4, noise=0.06)
-    cv.add(cv.ulimb(knF, ftF, 8, 7), G_IRON_FAR, round=4, noise=0.06)
+    knF = t(-8, 16); ftF = (H[0] - 2, -3)
+    cv.add(cv.ulimb(t(-6, 2), knF, 12, 10), G_IRON_FAR, round=4, noise=0.06)
+    cv.add(cv.ulimb(knF, ftF, 10, 8), G_IRON_FAR, round=4, noise=0.06)
     cv.add(cv.um([spline([(ftF[0] - 9, -1), (ftF[0] - 7, -9), (ftF[0] + 9, -10), (ftF[0] + 13, -1)], 4)]), G_STONE_FAR, round=3, noise=0.08, tex=_bricks)
-    cv.add(cv.ulimb(shF, elF, 8, 7), G_IRON_FAR, round=4, noise=0.05)
-    forearm(cv, elF, hF, 11, 12.5, G_STONE_FAR, G_IRON_FAR, False, ph, 4)
+    cv.add(cv.ulimb(shF, elF, 10, 9), G_IRON_FAR, round=4, noise=0.05)
+    forearm(cv, elF, hF, 13, 15, G_STONE_FAR, G_IRON_FAR, False, ph, 4)
     claw(cv, hF, Pz.get('hf', 82), Pz.get('cf', 0.5), 30, G_STONE_FAR, [G_IRON_FAR[0]], hF[1] > -8, dim=dim)
     pauldron(cv, shF, la - 0.35, 18, G_STONE_FAR, lit, 6, far=True)
 
     # ---- the near leg (short, crouched, mostly hidden)
-    knN = t(10, 12); ftN = (H[0] + 14, -3)
-    cv.add(cv.ulimb(t(6, 2), knN, 11, 9), G_IRON, round=4, noise=0.06)
-    cv.add(cv.ulimb(knN, ftN, 9, 7.5), G_IRON, round=4, noise=0.06)
+    knN = t(8, 16); ftN = (H[0] + 14, -3)
+    cv.add(cv.ulimb(t(6, 2), knN, 13, 11), G_IRON, round=4, noise=0.06)
+    cv.add(cv.ulimb(knN, ftN, 11, 9), G_IRON, round=4, noise=0.06)
     cv.add(cv.um([[t(-2, -2), t(18, -4), (knN[0] + 8, knN[1] - 4), (knN[0] - 6, knN[1] + 2)]]), G_STONE, round=4, noise=0.1, tex=_bricks)      # the thigh plate
     cv.add(cv.um([spline([(ftN[0] - 10, -1), (ftN[0] - 8, -10), (ftN[0] + 10, -11), (ftN[0] + 15, -1)], 4)]), G_STONE, round=3, noise=0.08, tex=_bricks)
 
     # ---- the trunk: a dark frame, the back's great plates over it
-    core = cv.um([spline([t(-14, 10), t(-28, -20), t(-30, -52), t(-16, -76), t(8, -88), t(32, -86), t(50, -70), t(52, -46), t(40, -20), t(20, 6)], 6)])
+    core = cv.um([spline([t(-12, 8), t(-24, -14), t(-22, -40), t(-6, -58), t(20, -70), t(44, -66), t(60, -50), t(58, -28), t(44, -10), t(22, 8)], 6)])
     cv.add(core, G_IRON, round=8, bias=-0.06, noise=0.06, frame=TF)
     ribs = np.zeros((cv.H, cv.W), bool)
     for j in range(5):                                                                     # the open chest: ribs of dark iron round the vents
-        y = -66 + j * 9
-        ribs |= path(cv, [t(28, y - 1), t(40 - j * 1.6, y + 1), t(48 - j * 2.4, y + 5)], 1.8, 1.2)
+        y = -56 + j * 8
+        ribs |= path(cv, [t(34, y - 1), t(46 - j * 1.2, y + 1), t(56 - j * 2.2, y + 5)], 1.8, 1.2)
     cv.add(ribs & core, G_IRON[1:], round=2, bias=0.1, noise=0.02, cast=False)
-    back = cv.um([spline([t(-18, 4), t(-32, -22), t(-34, -52), t(-22, -78), t(0, -94), t(24, -92), t(38, -80), t(30, -64), t(16, -58), t(10, -36), t(4, -14), t(-4, 4)], 6)])
+    back = cv.um([spline([t(-16, 6), t(-28, -16), t(-28, -40), t(-14, -60), t(8, -74), t(32, -78), t(48, -68), t(40, -56), t(24, -52), t(14, -34), t(6, -14), t(-4, 4)], 6)])
     cv.add(back, G_STONE, round=10, contrast=1.05, bias=0.02, noise=0.12, nscale=3.5, seed=2, frame=TF, tex=_bricks)
     # the plate seams of the back (it is built of courses, like a wall)
     seams = np.zeros((cv.H, cv.W), bool)
-    for pts in ([(-30, -40), (-14, -46), (6, -44), (14, -40)], [(-28, -64), (-10, -70), (12, -70), (28, -66)], [(-16, -82), (2, -86), (20, -84)], [(-26, -18), (-8, -24), (6, -22)]):
+    for pts in ([(-27, -28), (-12, -34), (4, -32), (13, -28)], [(-20, -50), (-2, -58), (18, -60), (36, -60)], [(2, -70), (18, -74), (38, -72)], [(-25, -10), (-8, -16), (5, -14)]):
         seams |= path(cv, [t(*p) for p in pts], 0.8)
     cv.add(seams & back, [G_STONE[1]], line=False, cast=False)
     if lit:
-        rn = path(cv, [t(-22, -56), t(-14, -60), t(-8, -54), t(0, -58)], 0.55) | path(cv, [t(-4, -78), t(4, -82), t(10, -76)], 0.55) | path(cv, [t(-20, -30), t(-12, -34)], 0.5)
+        rn = path(cv, [t(-18, -42), t(-10, -46), t(-4, -40), t(4, -44)], 0.55) | path(cv, [t(14, -66), t(22, -70), t(28, -64)], 0.55) | path(cv, [t(-22, -22), t(-14, -26)], 0.5)
         cv.add(rn & ndi.binary_erosion(back, iterations=1), CYAN[:2], line=False, emissive=True, noise=0)
     pelvis = cv.um([spline([t(-16, 6), t(-12, -10), t(10, -12), t(26, -4), t(22, 10), t(2, 14)], 5)])
     cv.add(pelvis, G_STONE, round=5, bias=-0.06, noise=0.1, frame=TF, tex=_bricks)
-    moss(cv, t(-8, -90), 16, 6, 3, drips=4, drop=12)
-    moss(cv, t(-30, -36), 6, 5, 8, drips=2, drop=10)
+    moss(cv, t(14, -76), 16, 4, 3, drips=4, drop=12)
+    moss(cv, t(-26, -30), 6, 3.5, 8, drips=2, drop=10)
 
     # ---- the spine of vents down its chest
     vents = []
     for j in range(7):
-        y = -62 + j * 7.4; x = 40 - j * 1.8
+        y = -52 + j * 6.2; x = 50 - j * 1.4
         vents.append([t(x - 5, y), t(x + 5, y - 0.6), t(x + 5, y + 2.6), t(x - 5, y + 3.0)])
     vm = cv.um(vents) & core
     if lit:
@@ -287,17 +291,17 @@ def guardian_fig(cv, spec, Pz, ph=0.0):
     eye = hd(15, -0.5)
 
     # ---- the near arm
-    cv.add(cv.ulimb(shN, elN, 9, 8), G_IRON, round=4, bias=-0.02, noise=0.05)
+    cv.add(cv.ulimb(shN, elN, 11, 10), G_IRON, round=4, bias=-0.02, noise=0.05)
     for i, (x, dr) in enumerate([(0.35, 26), (0.7, 18)]):
         cable(cv, _l(shN, elN, x), dr, -3 - w * 4, ph, 10 + i, 1.4, G_ROOT)
-    fm = forearm(cv, elN, hN, 12, 14, G_STONE, G_IRON, lit, ph, 9)
+    fm = forearm(cv, elN, hN, 14, 17, G_STONE, G_IRON, lit, ph, 9)
     fist = Pz.get('fist', 0.0)
     cp = claw(cv, hN, Pz.get('hn', 82), Pz.get('cn', 0.5), 30, G_STONE, [G_IRON[0]], hN[1] > -8, fist=fist, dim=dim)
     moss(cv, _l(elN, hN, 0.25), 7, 4, 11, drips=3, drop=9)
     for i, (x, dr) in enumerate([(0.15, 34), (0.5, 22)]):                                   # roots trailing off the gauntlet
         cable(cv, _l(elN, hN, x), dr * (0.6 if hN[1] < -40 else 1.0), -4 - w * 4, ph, 20 + i, 1.5, G_ROOT)
-    pd = pauldron(cv, shN, la - 0.25, 21, G_STONE, lit, 7)
-    moss(cv, (shN[0] - 4, shN[1] - 14), 12, 4.5, 13, drips=4, drop=14)
+    pd = pauldron(cv, shN, la - 0.25, 24, G_STONE, lit, 7)
+    moss(cv, (shN[0] - 4, shN[1] - 14), 13, 3.5, 13, drips=4, drop=14)
     for i, (x, y, dr) in enumerate([(14, -40, 30), (24, -22, 22), (6, -6, 16)]):          # roots off the chest and belly
         cable(cv, t(x, y), dr, -2 - w * 5, ph, 30 + i, 1.7, G_ROOT)
 
@@ -331,33 +335,34 @@ def guardian_fig(cv, spec, Pz, ph=0.0):
                 q = [_fl(p_, -0.4) for p_ in q]
                 cv.add(cv.um([q]), dark(G_HALO, 6, 0.6), round=2, noise=0.1)
     cv.glowc = GLC; cv.glowa = 0 if dim else Pz.get('glow', 115)
-    o.points.update(head=hc, chest=t(30, -50), eye=eye, tip=tip, hand=hN)
+    o.points.update(head=hc, chest=t(30, -40), eye=eye, tip=tip, hand=hN)
+    if not bust: o.points = {k_: (v[0] * GS, v[1] * GS) for k_, v in o.points.items()}
     return o
 
 def guardian_portrait(spec, k, W, H):
     kk = 1.75; cv = Cv(W, H); cv.ps = kk / 1.38
     Pz = dict(GUARDIAN_POSES['guard'], glow=140, bust=1)
-    hc = (Pz['hip'][0] + 50, Pz['hip'][1] - 82)
+    hc = (Pz['hip'][0] + 62, Pz['hip'][1] - 60)
     cv.frame(W * 0.42 - hc[0] * kk, H * 0.5 - hc[1] * kk, kk)
     f = guardian_fig(cv, spec, Pz, 0.9)
     return render(cv, scale=1, **spec.get('render', {})), cv.T(f.points['eye'])
 
 def GP(**kw):
-    d = dict(hip=(-22, -64), lean=0, head=0, grip=(84, -2), off=(56, -2), hn=84, hf=80, cn=0.5, cf=0.5, fist=0.0, sway=0.0)
+    d = dict(hip=(-22, -48), lean=0, head=0, grip=(72, -2), off=(48, -2), hn=84, hf=80, cn=0.5, cf=0.5, fist=0.0, sway=0.0)
     d.update(kw); return d
 
 GUARDIAN_POSES = dict(
     guard=GP(),
-    wind=GP(hip=(-34, -70), lean=-22, head=-10, grip=(-6, -176), hn=-60, cn=1.0, fist=1.0, sway=0.8),                     # rears back, the near fist raised over its head
-    swing=GP(hip=(-20, -66), lean=4, head=0, grip=(96, -150), hn=-10, cn=1.0, fist=1.0, sway=-0.4),
-    hit=GP(hip=(-6, -56), lean=24, head=8, grip=(132, -4), hn=60, cn=1.0, fist=1.0, off=(70, -2), sway=-1.1),             # the fist hammers the floor
-    back=GP(hip=(-12, -60), lean=12, head=4, grip=(118, -30), hn=40, cn=1.0, fist=1.0, sway=-0.3),
-    cast=GP(hip=(-28, -70), lean=-14, head=-8, gather=1, grip=(92, -4), sway=0.4),                                          # rises; light gathers in the cross
-    hurt=GP(hip=(-38, -62), lean=-22, head=-18, grip=(70, -34), hn=40, cn=0.9, off=(44, -2), sway=1.2, halo=0.6),
-    dash=GP(hip=(2, -52), lean=26, head=6, grip=(150, -38), hn=10, cn=0.2, off=(86, -2), sway=-1.4),                        # lunges, the claw open
-    block=GP(hip=(-28, -66), lean=-10, head=10, grip=(78, -112), hn=-80, cn=1.0, fist=1.0, bendN=1, sway=0.1),             # the near gauntlet up before its face
-    kneel=GP(hip=(-24, -38), lean=36, head=22, grip=(66, -2), off=(42, -2), hn=96, cn=0.2, cf=0.2, sway=0.2, halo=0.5),     # sags to the floor, the halo cracked
-    down=GP(hip=(-34, -26), lean=64, head=20, grip=(92, -2), off=(18, -2), hn=110, hf=120, cn=-0.2, cf=-0.2, dim=1, halo=0.0),
+    wind=GP(hip=(-34, -58), lean=-24, head=-12, grip=(-12, -160), hn=-60, cn=1.0, fist=1.0, sway=0.8),                     # rears back, the near fist raised over its head
+    swing=GP(hip=(-20, -54), lean=2, head=-2, grip=(88, -138), hn=-10, cn=1.0, fist=1.0, sway=-0.4),
+    hit=GP(hip=(-6, -42), lean=22, head=8, grip=(122, -4), hn=60, cn=1.0, fist=1.0, off=(64, -2), sway=-1.1),             # the fist hammers the floor
+    back=GP(hip=(-12, -46), lean=12, head=4, grip=(110, -26), hn=40, cn=1.0, fist=1.0, sway=-0.3),
+    cast=GP(hip=(-28, -58), lean=-14, head=-10, gather=1, grip=(80, -2), sway=0.4),                                          # rises; light gathers in the cross
+    hurt=GP(hip=(-38, -50), lean=-22, head=-18, grip=(62, -34), hn=40, cn=0.9, off=(40, -2), sway=1.2, halo=0.6),
+    dash=GP(hip=(2, -40), lean=24, head=6, grip=(140, -34), hn=10, cn=0.2, off=(80, -2), sway=-1.4),                        # lunges, the claw open
+    block=GP(hip=(-28, -54), lean=-10, head=10, grip=(74, -104), hn=-80, cn=1.0, fist=1.0, bendN=1, sway=0.1),             # the near gauntlet up before its face
+    kneel=GP(hip=(-24, -28), lean=30, head=22, grip=(60, -2), off=(36, -2), hn=96, cn=0.2, cf=0.2, sway=0.2, halo=0.5),     # sags to the floor, the halo cracked
+    down=GP(hip=(-34, -20), lean=60, head=20, grip=(84, -2), off=(16, -2), hn=110, hf=120, cn=-0.2, cf=-0.2, dim=1, halo=0.0),
     smear_swing=(-130, -30, 0.8), smear_hit=(-70, 40, 1.1))
 
 GUARDIAN = dict(stance='custom', poses=GUARDIAN_POSES, builder=guardian_fig, glow='cyan', glowhex='#5ee8dc', pal=P(glow='cyan'), bob=1.2,
