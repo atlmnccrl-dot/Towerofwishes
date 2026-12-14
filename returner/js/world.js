@@ -17,12 +17,30 @@
    * ease / bossEase: the region's own weight on its stages and its three bosses (fitted by test/tune.js:
    * the Archive's and the Moon-Throne's kinds were made for single fights, not runs of three). */
   const REGIONS = [
-    { id: 'courtyard', name: 'The Courtyard', lv: [12, 14], next: 15, act: 1, plate: 'courtyard',
-      foes: ['ashen_squire', 'banner_shade'], bosses: ['gatekeeper', 'crimson_stag', 'varric'],
-      joins: { 1: 'isolde', 2: 'fenn', 4: 'odile' }, needs: [], story: ['ronan', 'lys', 'baird'] },
+    // Chapter One (The Last Horizon, the author's plan 2026-12-14; the order of fights is the flow the
+    // author approved the same day). The Frontier is short: three missions before the fortress, the
+    // starter alone at first; the two starters not chosen join as the expedition forms (after the second).
+    { id: 'frontier', name: 'The Frontier', lv: [10, 12], next: 12, act: 1, plate: 'frontier', chapter: 1,
+      foes: ['highway_bandit', 'feral_wolf'], bosses: [], joins: { 2: ['ronan', 'lys', 'baird'] }, needs: [],
+      plan: [
+        { stages: [['highway_bandit'], ['highway_bandit', 'highway_bandit']], ease: 0.5 },
+        { stages: [['feral_wolf'], ['feral_wolf', 'feral_wolf']], ease: 0.42 },
+        { stages: [['highway_bandit', 'feral_wolf'], ['highway_bandit', 'highway_bandit', 'feral_wolf'], ['feral_wolf', 'highway_bandit', 'feral_wolf']], ease: 0.85 },
+      ] },
+    { id: 'courtyard', name: 'The Forgotten Courtyard', lv: [12, 14], next: 15, act: 1, plate: 'courtyard', chapter: 1,
+      foes: ['fallen_adventurer', 'ashen_squire', 'banner_shade', 'royal_soldier', 'royal_inquisitor'], bosses: ['gatekeeper', 'crimson_stag', 'guardian'],
+      joins: { 1: 'fenn', 2: 'odile', 4: 'isolde' }, needs: ['frontier'],
+      plan: [
+        { stages: [['fallen_adventurer', 'fallen_adventurer'], ['fallen_adventurer', 'ashen_squire', 'fallen_adventurer']] },
+        { stages: [['banner_shade', 'fallen_adventurer'], ['ashen_squire', 'banner_shade', 'fallen_adventurer']] },
+        { stages: [['royal_soldier', 'royal_soldier'], ['royal_soldier', 'royal_inquisitor', 'royal_soldier']], boss: 'gatekeeper' },
+        { stages: [['royal_soldier', 'ashen_squire', 'royal_soldier'], ['banner_shade', 'royal_inquisitor', 'royal_soldier'], ['royal_soldier', 'royal_inquisitor', 'royal_soldier']], guest: 'varric' },
+        { stages: [['royal_soldier', 'royal_inquisitor'], ['ashen_squire', 'banner_shade', 'royal_soldier']], boss: 'crimson_stag' },
+        { stages: [['ashen_squire', 'banner_shade', 'fallen_adventurer'], ['royal_inquisitor', 'royal_soldier', 'royal_soldier']], boss: 'guardian' },
+      ] },
     { id: 'ruins', name: 'The Drowned Ruins', lv: [15, 17], next: 17, act: 2, plate: 'ruins',
-      foes: ['drowned_sentry', 'tide_leech'], bosses: ['bell_diver', 'tide_mother', 'guardian'],
-      joins: { 1: 'corin', 2: 'wren', 4: 'sable' }, needs: ['courtyard'], arrives: ['selene'], story: STORY },
+      foes: ['drowned_sentry', 'tide_leech'], bosses: ['bell_diver', 'tide_mother'], bossAt: { 3: 0, 6: 1 }, bossEase: [1, 1.45],
+      joins: { 1: 'corin', 2: 'wren', 4: 'sable' }, needs: ['courtyard'], arrives: ['selene'] },
     { id: 'archive', name: 'The Hollow Archive', lv: [17, 20], next: 20, act: 3, plate: 'archive', ease: 0.8,
       foes: ['ink_hound', 'page_wraith', 'chained_reader', 'bookbound_sentinel'], bosses: ['the_index', 'erased_knight', 'archivist'],
       joins: { 1: 'quill', 2: 'thessaly', 4: 'bram' }, needs: ['ruins'], story: STORY },
@@ -59,32 +77,42 @@
   const PACE = { foe: 8, 3: 25, 5: 30, 6: 46 };
 
   const MISSIONS = {}, ORDER = [];
+  const SHARE3 = [0.25, 0.33, 0.42];
   for (const R of REGIONS) {
     let n = 0;                               // stages so far in this region: the line-ups walk through its kinds
     R.missions = [];
-    for (let m = 1; m <= 6; m++) {
-      const id = R.id + '_' + m, K = R.foes, stages = [];
-      const lv = R.lv[0] + Math.round((R.lv[1] - R.lv[0]) * (m - 1) / 5);
-      for (const size of SHAPE[m - 1]) {
-        const foes = [];
-        // the first stage of a region shows its first kind alone; after that the kinds mix
-        // (every third stage doubles one kind up; the rest walk through the kinds in turn)
-        for (let j = 0; j < size; j++) foes.push(n === 0 ? K[0] : K[(n + (n % 3 === 2 && j === 2 ? 0 : j)) % K.length]);
-        stages.push({ foes }); n++;
+    const count = R.plan ? R.plan.length : 6, at = R.bossAt || BOSS_AT;
+    for (let m = 1; m <= count; m++) {
+      const id = R.id + '_' + m, K = R.foes, plan = R.plan && R.plan[m - 1];
+      const lv = R.lv[0] + Math.round((R.lv[1] - R.lv[0]) * (m - 1) / Math.max(1, count - 1));
+      let stages = [], bossId = null, bi = -1;
+      if (plan) {
+        // a region with a written order of fights: its line-ups as given
+        stages = plan.stages.map(foes => ({ foes: foes.slice() }));
+        bossId = plan.boss || null; bi = bossId ? R.bosses.indexOf(bossId) : -1;
+      } else {
+        for (const size of SHAPE[m - 1]) {
+          const foes = [];
+          // the first stage of a region shows its first kind alone; after that the kinds mix
+          // (every third stage doubles one kind up; the rest walk through the kinds in turn)
+          for (let j = 0; j < size; j++) foes.push(n === 0 ? K[0] : K[(n + (n % 3 === 2 && j === 2 ? 0 : j)) % K.length]);
+          stages.push({ foes }); n++;
+        }
+        if (at[m] != null) { bi = at[m]; bossId = R.bosses[bi]; }
       }
-      const bossId = BOSS_AT[m] != null ? R.bosses[BOSS_AT[m]] : null;
       if (bossId) stages.push({ boss: bossId });
-      const ruler = m === 6, old = ruler && !!R.story;      // a ruler built before the expansion: its scenes are staged for the story's party
-      // (a guest is a fifth to take turns: the Moon-Throne's goals allow for him)
-      const turns = Math.round(stages.reduce((t, st) => t + (st.boss ? PACE[B.BOSSES[st.boss].cls || 6] : PACE.foe * st.foes.length), 0) * (R.guest ? 1.3 : 1));
-      MISSIONS[id] = { id, region: R.id, n: m, lv, stages, boss: bossId, ruler, party: old ? R.story.slice() : null, guest: R.guest || null, ease: R.ease || 1, bossEase: (R.bossEase || [])[BOSS_AT[m]] || 1,
-        joins: R.joins[m] || null, share: SHARE[m - 1], turns, act: R.act, plate: R.plate };
+      const ruler = m === count, old = ruler && !!R.story;      // a ruler built before the expansion: its scenes are staged for the story's party
+      const guest = (plan ? plan.guest : R.guest) || null;
+      // (a guest is a fifth to take turns: the goals allow for him)
+      const turns = Math.round(stages.reduce((t, st) => t + (st.boss ? PACE[B.BOSSES[st.boss].cls || 6] : PACE.foe * st.foes.length), 0) * (guest ? 1.3 : 1));
+      MISSIONS[id] = { id, region: R.id, n: m, lv, stages, boss: bossId, ruler, party: old ? R.story.slice() : null, guest, ease: (plan && plan.ease) || R.ease || 1, bossEase: (R.bossEase || [])[bi] || 1,
+        joins: R.joins[m] || null, share: count === 3 ? SHARE3[m - 1] : SHARE[m - 1], turns, act: R.act, plate: R.plate };
       R.missions.push(id); ORDER.push(id);
     }
   }
 
   const cleared = (p, id) => !!(p.cleared && p.cleared[id]);
-  const regionCleared = (p, rid) => cleared(p, rid + '_6');
+  const regionCleared = (p, rid) => cleared(p, REGION[rid].missions[REGION[rid].missions.length - 1]);
   const regionOpen = (p, rid) => REGION[rid].needs.every(r => regionCleared(p, r));
   // a mission opens when the one before it is cleared (the first with its region)
   function missionOpen(p, id) {

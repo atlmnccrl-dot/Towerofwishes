@@ -76,7 +76,9 @@
   // ---- set up the field ---------------------------------------------------------------
   // Act II: the drowned ruins, painted the other way round (Scene.mirror); the party seen from behind
   function setupRuins() {
-    S.stage = 'ruins'; S.mirror = true;
+    // the Guardian rises in the Forgotten Courtyard now (Chapter One); the ruins plate is its old field
+    const MS = G.fight && G.fight.mission && WD.MISSIONS[G.fight.mission];
+    S.stage = MS ? WD.REGION[MS.region].plate : 'ruins'; S.mirror = true;
     const gu = E.units.guardian;
     if (gu) {
       // the forge's redraw: the halo is in its picture, so the old halo prop only carries the light;
@@ -94,7 +96,7 @@
       const c = M.core();
       return { x: c.x, y: c.y, r: 300, i: 0.35 + 0.12 * Math.sin(E.t / 500), c: [255, 50, 100], floor: g.y + 20 };
     }];
-    U.boss.name = 'Ancient Guardian Ω'; U.boss.wields = null; U.boss.sub = 'The Drowned Ruins';
+    U.boss.name = 'Ancient Guardian Ω'; U.boss.wields = null; U.boss.sub = MS ? WD.REGION[MS.region].name : 'The Drowned Ruins';
   }
 
   // ---- the party, drawn from the forge's sheets (assets/units) -------------------------------
@@ -371,8 +373,8 @@
     for (const id of F.joins || []) P.join(prog, id);
     store(SAVE_KEY, G.save);
     // Varric appears as the first boss and, in Act IV, beside the party: Skybreaker's form, or the iron one
-    const varricSheets = (F.boss === 'varric' || (F.act || 0) >= 4) ? [owner === 'player' ? 'varric_iron' : 'varric'] : [];
-    await E.loadUnits((F.party || []).concat(F.foes || [], varricSheets, F.boss ? [F.boss, F.boss + '_p2', F.boss + '_p3'] : []).filter(n => E.unitIndex.includes(n)));
+    const varricSheets = (F.boss === 'varric' || (F.act || 0) >= 4 || (F.party || []).includes('varric')) ? [owner === 'player' ? 'varric_iron' : 'varric'] : [];
+    await E.loadUnits((F.party || []).concat(F.foes || [], varricSheets, MS && !F.stageIndex ? C.beatUnits(G.fightId) : [], F.boss ? [F.boss, F.boss + '_p2', F.boss + '_p3'] : []).filter(n => E.unitIndex.includes(n)));
     G.st = B.create(Object.assign({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner, boss: F.boss, foes: F.foes, partyIds: F.party, party: P.partyStats(prog), items: (MS && G.mission.items) || prog.items, act: F.act, foeScale: F.foeScale,
       level: F.level, ease: F.ease, bossEase: F.bossEase, carry: F.carry }, P.fightOpts(prog, F.party || [])));
     G.tgt = null; G.lastTarget = null;
@@ -381,11 +383,17 @@
     U.show.menu = 0; U.show.info = 0; U.show.defense = 0; U.setContext(null);
     const seen = G.save.seen = G.save.seen || { varric: !!G.save.seenIntro };
     const unitBoss = F.boss && B.BOSSES[F.boss].unit;
+    // Chapter One: a silent story beat before a mission's first stage (once; a replay goes straight in)
+    if (MS && !F.stageIndex && C.hasBeat(G.fightId) && !seen['beat_' + G.fightId]) {
+      G.cine = true; await C.storyBeat(G, G.fightId, false); G.cine = false;
+      seen['beat_' + G.fightId] = true; store(SAVE_KEY, G.save);
+    }
     if (F.foes) { G.cine = true; await C.groupIntro(G); G.cine = false; }
     else if (unitBoss) { G.cine = true; await C.unitBossIntro(G, !!(G.settings.skipIntro && seen[F.boss])); G.cine = false; seen[F.boss] = true; store(SAVE_KEY, G.save); }
     else if (!(G.settings.skipIntro && seen[F.boss])) {
       G.cine = true;
-      if (F.boss === 'guardian') await C.guardianIntro(G);
+      // its old entrance was staged for the first story's four; any other party gets the forge's entrance
+      if (F.boss === 'guardian') await (['ronan', 'lys', 'baird', 'selene'].every(id => S.actors[id]) ? C.guardianIntro(G) : C.unitBossIntro(G));
       else if (F.boss === 'archivist') await C.archivistIntro(G);
       else if (F.boss === 'collector') await C.collectorIntro(G);
       else if (F.boss === 'unreturned') await C.unreturnedIntro(G);
@@ -407,7 +415,7 @@
     else if (!MS && G.fightId === 'throne_2') G.setContext({ icon: 'attack', title: 'The Moon-Throne', sub: 'The hollow come back', lines: ['A Hollow Knight rises once more;', 'a Mask mends the others: cut it first.'] }, 7000);
     else if (F.boss === 'unreturned') G.setContext({ icon: 'skybreaker', title: 'The Unreturned', sub: 'Inside the Moon', lines: ['It fights with everything you lost.', 'Three phases: hold on to the last.'] }, 6500);
     else if (F.boss === 'collector') G.setContext({ icon: 'attack', title: 'The Collector', sub: 'Warded by his lanterns', lines: ['Only Varric and the combos', 'cut through his ward.'] }, 6500);
-    else if (F.boss === 'guardian') G.setContext({ icon: 'attack', title: 'Selene joins', sub: 'Four in the party', lines: ['Watch the red eye:', 'break or sever it.'] }, 6000);
+    else if (F.boss === 'guardian') G.setContext({ icon: 'attack', title: 'Ancient Guardian', sub: G.stageName(), lines: ['Watch the red eye:', 'break or sever it.'] }, 6000);
     else if (F.boss === 'archivist') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Every forgotten thing', lines: ['When the book opens, dodge', 'late or lose your skills.'] }, 6000);
     else if (owner === 'varric') G.setContext({ icon: 'skybreaker', title: 'Skybreaker', sub: '(Previously at Merchant)', lines: ['You didn’t buy it…', 'now he has it.'] }, 6000);
     else G.setContext({ icon: 'skybreaker', title: 'Skybreaker', sub: '(Bought at Merchant)', lines: ['It is in Ronan’s hands.', 'He came for it anyway.'] }, 6000);
@@ -773,9 +781,13 @@
     E.tween(U.show, { menu: 1, top: 0, turn: 0, cards: 0 }, 400, 'out');
     E.audio.stopMusic(800);
   }
+  // the title: the three who may set out, at dusk in the frontier town (The Last Horizon's opening)
   function setupTitleScene() {
-    G.st = B.create({ skybreakerOwner: G.save.skybreakerOwner || 'varric' });
-    setupActors();
+    G.st = B.create({ seed: 1, foes: ['highway_bandit'], partyIds: ['ronan', 'lys', 'baird'] });
+    S.actors = {}; S.fx = []; S.props = []; S.rubble = []; S.pops = [];
+    Object.assign(S.scr, { gold: 0, moon: 0, grade: 0, mono: 0, dark: 0, letterbox: 0 });
+    S.stage = 'frontier'; S.mirror = true; S.persistentLights = [];
+    addUnitParty('field');
     G.titleSt = G.st; G.st = null;
   }
 
@@ -857,7 +869,7 @@
     C.caText(ctx, 'SKYBREAKER', 70, 250, 118, '#f4f0ff', { spread: 3, glow: 'rgba(255,190,90,0.45)', align: 'left' });
     C.caText(ctx, 'VARRIC  \u2014  THE RETURNER', 76, 336, 30, '#ffd6e4', { font: 'Cinzel', weight: 700, spread: 0, align: 'left' });
     ctx.fillStyle = 'rgba(195,47,99,0.9)'; ctx.fillRect(76, 368, 360, 2);
-    U.txt(ctx, 'Working title \u00b7 Acts I\u2013V', 76, 394, 18, '#a99fb8');
+    U.txt(ctx, 'The Last Horizon', 76, 394, 20, '#c9a96a');
     ctx.restore();
   }
   function drawMerchant(ctx) {

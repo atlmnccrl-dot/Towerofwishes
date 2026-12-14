@@ -105,6 +105,8 @@
     p.train = Object.assign({ on: true, at: 0 }, p.train);
     // a save from before the regions: each ruler already beaten counts as its region's last mission
     for (const [boss, mid] of Object.entries(LEGACY)) if (p.cleared[boss] && !p.cleared[mid]) p.cleared[mid] = p.cleared[boss];
+    // a save from before the Frontier (Chapter One's first region): anything already cleared walked it
+    if (!p.starter && Object.keys(p.cleared).some(id => !/^frontier_/.test(id) && p.cleared[id])) for (const id of W.REGION.frontier.missions) p.cleared[id] = p.cleared[id] || 1;
     p.stars = Object.assign({}, p.stars);
     p.memories = p.memories | 0; p.bonds = Object.assign({}, p.bonds);
     for (const id of HEROES) { p.heroes[id].uses = Object.assign({}, p.heroes[id].uses); p.heroes[id].awake = Math.max(0, Math.min(awakeMax(id), p.heroes[id].awake | 0)); }
@@ -119,7 +121,7 @@
     const out = [];
     for (const R of W.REGIONS) {
       if (W.regionOpen(p, R.id)) for (const id of R.arrives || []) if (join(p, id)) out.push(id);
-      for (const mid of R.missions) { const M = W.MISSIONS[mid]; if (M.joins && p.cleared[mid] && join(p, M.joins)) out.push(M.joins); }
+      for (const mid of R.missions) { const M = W.MISSIONS[mid]; if (M.joins && p.cleared[mid]) for (const id of [].concat(M.joins)) if (join(p, id)) out.push(id); }
     }
     return out;
   }
@@ -179,7 +181,7 @@
       const k = bondKey(ids[i], ids[j]), was = bonded(p, ids[i], ids[j]); p.bonds[k] = (p.bonds[k] || 0) + 1;
       if (!was && bonded(p, ids[i], ids[j])) out.bonded.push([ids[i], ids[j]]);
     }
-    if (M.boss) { out.memories = first ? (M.n === 6 ? 2 : 1) : rand && rand() < AWAKE.replay ? 1 : 0; p.memories += out.memories; }
+    if (M.boss) { out.memories = first ? (M.ruler ? 2 : 1) : rand && rand() < AWAKE.replay ? 1 : 0; p.memories += out.memories; }
   }
 
   // the stats a hero fights with: reference values, grown by level, then the tree

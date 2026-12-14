@@ -23,13 +23,14 @@ const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (
   const errors = [];
   page.on('pageerror', e => errors.push(e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' | ')));
   page.on('console', m => { if (m.type() === 'error' || /^missing|^fx\?/.test(m.text())) errors.push(m.text()); });
+  if (process.env.STARTER) await page.addInitScript(s => { window.__STARTER = s; }, process.env.STARTER);
   await page.goto(`http://localhost:${srv.address().port}/`);
   await page.waitForFunction(() => window.G && G.screen === 'title', null, { timeout: 30000 });
   // a save that has cleared every mission before this one
   await page.evaluate(id => {
     localStorage.clear();
     G.save.skybreakerOwner = 'player';
-    const p = G.save.prog = Prog.fresh();
+    const p = G.save.prog = Prog.fresh(window.__STARTER);
     for (const m of World.ORDER) { if (m === id) break; if (World.MISSIONS[m].region === World.MISSIONS[id].region || World.REGION[World.MISSIONS[id].region].needs.includes(World.MISSIONS[m].region) || World.regionOpen(p, World.MISSIONS[m].region)) Prog.grantMission(p, m, { ko: [], turns: 0, lastKo: [] }, Math.random); }
     G.settings.auto = true; G.settings.assist = 'auto'; G.settings.anim = 2; G.settings.music = 0; G.settings.sfx = 0; G.applySettings();
     Journey.open(G, 'map');
@@ -58,7 +59,7 @@ const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (
     const s = await page.evaluate(() => ({ screen: G.screen, cine: G.cine, i: G.mission ? G.mission.i : -1, over: G.st && G.st.over, turn: G.st ? G.st.turn : 0, key: G.curKey || (G.st && G.tgt) }));
     if (s.screen === 'merchant') { await page.keyboard.press('Enter'); continue; }
     if (s.screen === 'ending') { await page.keyboard.press('Enter'); continue; }
-    if (s.cine) { if (n++ % 2 === 0 && shots < 60) await page.screenshot({ path: out + '/c' + String(shots++).padStart(2, '0') + '-cine.png' }); if (n % 5 === 4) await page.mouse.click(vw / 2, vh / 2); continue; }
+    if (s.cine) { if ((process.env.NOCLICK || n % 2 === 0) && shots < 60) await page.screenshot({ path: out + '/c' + String(shots++).padStart(2, '0') + '-cine.png' }); n++; if (!process.env.NOCLICK && n % 5 === 4) await page.mouse.click(vw / 2, vh / 2); continue; }
     if (s.i !== last && s.screen === 'battle') { last = s.i; await page.screenshot({ path: out + '/s' + s.i + '-start.png' }); }
     if (s.screen === 'battle' && n++ % 3 === 0 && shots < 60) await page.screenshot({ path: out + '/c' + String(shots++).padStart(2, '0') + '-s' + s.i + '-t' + s.turn + '.png' });
     if (s.screen === 'end') break;

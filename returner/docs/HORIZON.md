@@ -93,7 +93,7 @@ Not in the plan, to be shown to the author before they go in:
 - the order of missions and fights inside the chapter;
 - each new enemy's moves and each unit's starting rank beyond the plan's list.
 
-### Chapter 1 flow (proposal, awaiting the author)
+### Chapter 1 flow (approved by the author, 2026-12-14, with the seven new characters and the frontier town)
 
 The Frontier: a new short region of three missions before the Courtyard (levels 10–12, the starter
 alone at first).
@@ -118,3 +118,26 @@ The Forgotten Courtyard (the fortress), six missions, levels 12–14:
    the road on the map).
 
 Spoken lines in the whole chapter: only "Did we win?" (the author's own line).
+
+### Chapter 1 as built (2026-12-14)
+
+- **The Frontier** (`frontier`, three missions, levels 10–12): the starter alone for missions 1 and 2;
+  the two starters not chosen join when the expedition forms (after mission 2, so they fight in
+  mission 3). The first two missions are eased for a lone ★ hero (world.js, `ease` per mission).
+- **The Forgotten Courtyard** (`courtyard`, six missions, levels 12–14) in the approved order:
+  Fenn after 1, Odile after 2, Gatekeeper ends 3, Varric fights as a guest in 4 and Isolde joins after
+  it, Crimson Stag ends 5, the Ancient Guardian ends 6 (with any party; the forge's entrance plays
+  when the first story's four are not all there).
+- **The Drowned Ruins** keep their two bosses from the plan: the Bell Diver ends mission 3 and the
+  Tide Mother is now the ruler (mission 6, weighted up).
+- Five new enemy kinds fight (bestiary.js; moves and numbers are proposals): Highway Bandit, Feral
+  Wolf, Fallen Adventurer, Royal Soldier, Royal Inquisitor.
+- **Silent story beats** (js/cine3.js) before each Chapter One mission, played once: the chapter
+  card, place cards with the approved mission titles, the veteran gathering the group, the wounded
+  knight's "Did we win?" (the only spoken line), Varric's arrival in the escape.
+- The title screen is the frontier town at dusk with the three starters (no Varric).
+
+Still from the old story, to settle with the author: Selene arrives with the Ruins (the plan: she joins
+for good in Chapter 8); the Archivist, the Collector and the Unreturned are still fought by the first
+story's four; Varric's boss fight waits for Chapter 12. The world map screen is being replaced by a
+hand-built kingdom map (the author asked for one on 2026-12-14; the three menu mockups were rejected).

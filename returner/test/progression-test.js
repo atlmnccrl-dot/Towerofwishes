@@ -199,7 +199,7 @@ ok(lv15 > base, 'levelled party wins more with no defence: ' + Math.round(base *
   }
   // a whole mission grant: memories from a boss, bonds grow, uses carried
   const p2 = P.fresh(); P.normalize(p2);
-  const boss = W.REGIONS[0].missions.find(m => W.MISSIONS[m].boss);
+  const boss = W.REGION.courtyard.missions.find(m => W.MISSIONS[m].boss);
   const before = Object.keys(p2.bonds).length;
   const r = P.grantMission(p2, boss, { ko: [], turns: 1, used }, () => 0.1);
   ok(r.memories >= 1 && p2.memories === r.memories, 'a boss leaves a Memory (' + r.memories + ')');

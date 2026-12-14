@@ -59,6 +59,21 @@
   }
 
   // =====================================================================================
+  // Chapter One: the Frontier's road and the royal soldiers at the fortress (the names are the
+  // author's, from The Last Horizon; every number and move is a PROPOSAL)
+  // =====================================================================================
+  foe('highway_bandit', 'Highway Bandit', 10, 'gold', { hp: 820, atk: 74, def: 10, spd: 10.8, brkMax: 28 }, [
+    ['cutpurse_slash', strikes('Cutpurse Slash', [0.55, 0.65], [620, 420]), 3], ['knife_toss', late('Knife Toss', 0.95), 2]]);
+  foe('feral_wolf', 'Feral Wolf', 10, 'white', { hp: 700, atk: 78, def: 6, spd: 13.0, brkMax: 24 }, [
+    ['wolf_bite', strikes('Snapping Bite', [0.45, 0.45, 0.5], [520, 380, 380], { fast: true }), 3], ['wolf_lunge', slam('Lunge', 1.1), 2]]);
+  foe('fallen_adventurer', 'Fallen Adventurer', 12, 'cyan', { hp: 1000, atk: 88, def: 12, spd: 10.6, brkMax: 30 }, [
+    ['lost_swing', strikes('Old Habit', [0.65, 0.7], [700, 500]), 3], ['last_stand', sweep('Last Stand', 0.55), 2]]);
+  foe('royal_soldier', 'Royal Soldier', 12, 'gold', { hp: 1250, atk: 90, def: 20, spd: 9.6, brkMax: 38 }, [
+    ['spear_thrust', strikes('Spear Thrust', [0.7, 0.6], [720, 460]), 3], ['shield_wall', guard('Shield Wall'), 1.4], ['shield_bash', slam('Shield Bash', 1.15), 1.8]]);
+  foe('royal_inquisitor', 'Royal Inquisitor', 12, 'gold', { hp: 1150, atk: 96, def: 16, spd: 10.4, brkMax: 34 }, [
+    ['writ_lance', late('Lance of the Writ', 1.0), 2.6], ['verdict', cast('Verdict', 0.5, { seal: 2, sealName: 'SILENCED' }), 1.8], ['royal_order', mend('Royal Order', 0.2), 1.4]]);
+
+  // =====================================================================================
   // The Courtyard
   // =====================================================================================
   foe('ashen_squire', 'Ashen Squire', 12, 'crimson', { hp: 1150, atk: 92, def: 16, spd: 10.2, brkMax: 34 }, [

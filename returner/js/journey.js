@@ -61,7 +61,7 @@
     } else if (J.view === 'map') {
       const pts = P.members(p).reduce((n, id) => n + p.heroes[id].points, 0);
       items = WD.REGIONS.map(R => { const open = WD.regionOpen(p, R.id), n = WD.regionProgress(p, R.id);
-        return { label: R.name, region: R.id, ok: open, cost: !open ? 'Sealed' : n >= 6 ? 'Cleared' : n + ' / 6', costCol: !open ? '#6f6680' : n >= 6 ? '#8fe6ff' : '#ff5f97' }; });
+        return { label: R.name, region: R.id, ok: open, cost: !open ? 'Sealed' : n >= R.missions.length ? 'Cleared' : n + ' / ' + R.missions.length, costCol: !open ? '#6f6680' : n >= R.missions.length ? '#8fe6ff' : '#ff5f97' }; });
       const dOpen = P.depthOpen(p);
       items.push({ label: 'Moonwell Depths', go: 'depths', ok: dOpen, cost: dOpen ? 'Floor ' + p.depth.floor : 'Sealed', costCol: dOpen ? '#8fffe8' : '#6f6680' });
       items.push({ label: 'Team', go: 'team', cost: P.team(p).length + ' / ' + P.TEAM_MAX, costCol: '#d9cfe2' });
@@ -72,7 +72,7 @@
       items.push({ label: 'Title', go: 'title' });
     } else if (J.view === 'region') {
       items = WD.REGION[J.region].missions.map(id => { const M = WD.MISSIONS[id], open = WD.missionOpen(p, id), st = p.stars[id] || [];
-        return { label: 'Mission ' + M.n + (M.ruler ? '  ·  ' + B.BOSSES[M.boss].name.replace(/ —.*/, '') : ''), mission: id, ok: open,
+        return { label: 'Mission ' + M.n + (M.ruler && M.boss ? '  ·  ' + B.BOSSES[M.boss].name.replace(/ —.*/, '') : ''), mission: id, ok: open,
           cost: !open ? 'Sealed' : p.cleared[id] ? [0, 1, 2].map(i => st[i] ? '\u25c6' : '\u25c7').join('') : 'Lv ' + M.lv, costCol: !open ? '#6f6680' : p.cleared[id] ? '#ffd27a' : '#ff5f97' }; });
       items.push({ label: 'Back', back: true });
     } else if (J.view === 'team') {
@@ -305,9 +305,9 @@
   }
 
   // ---- the world: ten regions on one road, the five lands between the Archive and the Throne ----
-  const NODE = { courtyard: [0.07, 0.86], ruins: [0.19, 0.6], archive: [0.31, 0.32], emberfall: [0.47, 0.14], marsh: [0.47, 0.68],
+  const NODE = { frontier: [0.0, 0.5], courtyard: [0.07, 0.86], ruins: [0.19, 0.6], archive: [0.31, 0.32], emberfall: [0.47, 0.14], marsh: [0.47, 0.68],
     abbey: [0.63, 0.14], vesper: [0.63, 0.68], steppe: [0.77, 0.41], throne: [0.91, 0.68], moon: [0.91, 0.14] };
-  const ROADS = [['courtyard', 'ruins'], ['ruins', 'archive'], ['archive', 'emberfall'], ['archive', 'marsh'], ['emberfall', 'abbey'], ['marsh', 'vesper'],
+  const ROADS = [['frontier', 'courtyard'], ['courtyard', 'ruins'], ['ruins', 'archive'], ['archive', 'emberfall'], ['archive', 'marsh'], ['emberfall', 'abbey'], ['marsh', 'vesper'],
     ['abbey', 'steppe'], ['vesper', 'steppe'], ['steppe', 'throne'], ['throne', 'moon']];
   function drawMap(ctx) {
     const p = prog(), { x0, x1 } = leftArea(), w = Math.min(980, x1 - x0);
@@ -327,8 +327,9 @@
       const [x, y] = at(R.id), open = WD.regionOpen(p, R.id), n = WD.regionProgress(p, R.id), on = sel === R.id, here = next && WD.MISSIONS[next].region === R.id;
       ctx.save(); ctx.globalAlpha = open ? 1 : 0.5;
       if (here) { const k = 0.5 + 0.5 * Math.sin(E.realT / 300); diamond(ctx, x, y, 30 + k * 6, null, `rgba(255,95,151,${0.7 - k * 0.4})`); }
-      diamond(ctx, x, y, on ? 26 : 21, n >= 6 ? '#8fe6ff' : open ? '#c32f63' : '#2a2140', on ? '#ffffff' : '#f4e6ff');
-      txt(ctx, open ? (n >= 6 ? '✓' : String(n)) : '', x, y + 2, 22, n >= 6 ? '#10202a' : '#fff', { align: 'center', weight: 700 });
+      const all = n >= R.missions.length;
+      diamond(ctx, x, y, on ? 26 : 21, all ? '#8fe6ff' : open ? '#c32f63' : '#2a2140', on ? '#ffffff' : '#f4e6ff');
+      txt(ctx, open ? (all ? '✓' : String(n)) : '', x, y + 2, 22, all ? '#10202a' : '#fff', { align: 'center', weight: 700 });
       const nm = R.name.replace(/^The /, '');
       txt(ctx, nm, x, y + 54, on ? 24 : 21, on ? '#fff' : open ? COL.text : COL.dim, { align: 'center', weight: on ? 700 : 600 });
       txt(ctx, 'Lv ' + R.lv[0] + '–' + R.lv[1], x, y + 80, 17, open ? '#d9cfe2' : COL.dim, { align: 'center' });
@@ -360,7 +361,7 @@
     // the pay and the goals
     frame(ctx, x0, 590, w, 124);
     txt(ctx, (first ? 'First clear: ' : 'Again: ') + '+' + Math.round(rw.xp * (first ? 1 : P.MISSION.replayXp)) + ' XP  ·  +' + Math.round(rw.gold * (first ? 1 : P.MISSION.replayGold)) + ' gold  ·  gear', x0 + 30, 630, 24, COL.gold, { weight: 600 });
-    const who = M.joins && !p.joined.includes(M.joins) ? B.PARTY[M.joins].name + ' joins when it is cleared.' : M.party ? 'Fought by the story’s own party.' : '';
+    const nj = [].concat(M.joins || []).filter(h => !p.joined.includes(h)), who = nj.length ? nj.map(h => B.PARTY[h].name).join(' and ') + (nj.length > 1 ? ' join' : ' joins') + ' when it is cleared.' : M.party ? 'Fought by the story’s own party.' : '';
     if (who) txt(ctx, who, x0 + w - 30, 630, 22, '#8fffe8', { align: 'right', weight: 600 });
     const GOALS = ['Clear it', 'Nobody falls', 'Within ' + M.turns + ' turns'];
     GOALS.forEach((g, i) => { const x = x0 + 44 + i * (w - 60) / 3;
