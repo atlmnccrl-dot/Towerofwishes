@@ -575,7 +575,7 @@
     return list.map(([k, a]) => {
       const ok = B.canUse(st, id, k) === true;
       const cost = a.pipCost ? a.pipCost + '◆' : a.combo ? 'Combo' : a.sp ? a.sp + ' SP' : '';
-      return { label: a.name, cost, ok, key: k, costCol: a.pipCost ? '#fff4f8' : a.combo ? '#ffd27a' : '#8fe6ff' };
+      return { label: a.name, cost, ok, why: ok ? null : B.canUse(st, id, k), key: k, costCol: a.pipCost ? '#fff4f8' : a.combo ? '#ffd27a' : '#8fe6ff' };
     }).concat([{ label: 'Back', back: true }]);
   }
 
@@ -584,14 +584,17 @@
       const id = a.id;
       let mode = 'root', sel = G.lastSel && G.lastSel[id] || 0;
       const show = () => {
-        if (mode === 'root') { U.setMenu(ROOT, 'root', sel); U.info = rootInfo(id, sel); }
+        let key = null;
+        if (mode === 'root') { U.setMenu(ROOT, 'root', sel); U.info = rootInfo(id, sel); key = U.info.key || null; }
         else {
           const items = subItems(id, mode); U.setMenu(items, mode, sel);
           const it = items[U.menu.sel];
           if (it.back) U.info = { name: 'Back', desc: ['Return to the main menu.'], icon: 'defend', owner: id, color: COLOR[id] };
           else if (it.item) { const im = B.ITEMS[it.item]; U.info = { name: im.name, desc: im.desc, icon: 'items', owner: id, fx: im.sp ? 'motes_cyan' : 'motes_gold', color: [255, 196, 90], meta: 'Held: ' + G.st.items[it.item] }; }
-          else U.info = actionInfo(id, it.key);
+          else { U.info = actionInfo(id, it.key); key = it.key; }
         }
+        // the action ring (the fight's command interface): buttons round the hero, cards beside them
+        U.ring = { id, mode, root: ROOT, rootSel: mode === 'root' ? U.menu.sel : ROOT.findIndex(r => r.cat === mode), key, color: COLOR[id] };
       };
       show();
       E.tween(U.show, { menu: 1, info: 1 }, 260, 'out');
@@ -675,21 +678,36 @@
           return;
         }
         if (type === 'key') {
-          if (p === 'ArrowUp' || p === 'w') move(-1);
-          else if (p === 'ArrowDown' || p === 's') move(1);
+          if (p === 'ArrowUp' || p === 'w' || p === 'ArrowLeft' || p === 'a') move(-1);
+          else if (p === 'ArrowDown' || p === 's' || p === 'ArrowRight' || p === 'd') move(1);
           else if (p === 'Enter' || p === ' ' || p === 'z') confirm();
           else if (p === 'Escape' || p === 'Backspace' || p === 'x') back();
           return true;
         }
         if (type === 'move' && root.matchMedia && root.matchMedia('(hover: hover)').matches) {
           const i = U.hitMenu(p); if (i >= 0 && i !== U.menu.sel) { sel = i; show(); }
+          U.hoverFoe = U.foeAt(p);
         }
         if (type === 'down') {
+          // in a category, a tap on another ring button goes to it (on its own button: back)
+          if (mode !== 'root') {
+            const r = U.hitRingBtn(p);
+            if (r >= 0) { if (ROOT[r].cat === mode) back(); else { E.audio.play('ui_move', { vol: 0.35 }); mode = 'root'; sel = r; show(); } return true; }
+          }
+          // a tap on a foe strikes it with the chosen action
+          const f = U.foeAt(p);
+          if (f && U.aim(G.st)) { strike(f); return true; }
           const i = U.hitMenu(p);
           if (i >= 0) { if (i === U.menu.sel) confirm(); else { sel = i; E.audio.play('ui_move', { vol: 0.35 }); show(); } return true; }
         }
       });
-      function done(c) { off(); if (mode === 'root') (G.lastSel = G.lastSel || {})[id] = sel; resolve(c); }
+      function strike(t) {
+        const key = U.ring && U.ring.key; if (!key || B.canUse(G.st, id, key) !== true) return;
+        E.audio.play('ui_ok', { vol: 0.6 });
+        if (G.st.group) G.lastTarget = t;
+        done({ key, target: t });
+      }
+      function done(c) { off(); U.ring = null; U.hoverFoe = null; if (mode === 'root') (G.lastSel = G.lastSel || {})[id] = sel; resolve(c); }
     });
   }
 

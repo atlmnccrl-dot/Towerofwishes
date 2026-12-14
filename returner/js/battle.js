@@ -583,6 +583,30 @@
     return plan;
   }
 
+  /* A rough forecast of what an action would do to a foe, for the targeting display. Pure: it rolls
+   * nothing (a mid roll stands in for the dice) and changes nothing. Returns null for actions that
+   * do not strike a foe, else {dmg, brk, hits, countered, broken}. */
+  function estimate(s, id, key, targetId) {
+    const act = actOf(s, key);
+    if (!act || act.target !== 'enemy' || !s.actors[id]) return null;
+    const plan = planPlayer(Object.assign({}, s, { rand: () => 0.5 }), id, key, targetId);
+    const v = s.actors[plan.target], a = s.actors[id];
+    if (!v) return null;
+    if (plan.countered) return { dmg: 0, brk: 0, hits: 0, countered: true, broken: !!v.broken, target: v.id };
+    let dmg = 0, brk = 0;
+    for (const h of plan.hits) {
+      if ((h.target || plan.target) !== v.id) continue;
+      dmg += h.dmg;
+      let b = h.brk || 0;
+      if (v.mark > 0) b *= 1.5;
+      if (v.blades > 0 && !act.severs) b *= 0.5;
+      b *= a.brkMul || 1;
+      brk += b;
+    }
+    if (v.broken) brk = 0;
+    return { dmg, brk: Math.round(brk), hits: plan.hits.length, sweep: !!plan.sweep, countered: false, broken: !!v.broken, target: v.id };
+  }
+
   function applyPlayerHit(s, plan, i) {
     const h = plan.hits[i], v = foeOf(s, h.target || plan.target);
     if (!v || v.ko) return { dmg: 0, broke: false, phaseShift: false, ko: false, wasted: true, target: v && v.id };
@@ -1040,7 +1064,7 @@
   }
 
   const api = { actOf, actEntries, GROWTH, carryOut, REST, OWN, GROW, grown, fallen, rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, GUARDIAN, ARCHIVIST, COLLECTOR, UNRETURNED, BOSSES, WARD, SKYFORM, FOES, bossOf, foeOf, guarded, create, nextActor, preview, beginTurn, endTurn, available, canUse,
-    planPlayer, applyPlayerHit, finishPlayerAction, useItem, planEnemy, applyEnemyHit, finishEnemyAction, counterHit,
+    planPlayer, estimate, applyPlayerHit, finishPlayerAction, useItem, planEnemy, applyEnemyHit, finishEnemyAction, counterHit,
     enterPhase2, autoChoice, alive };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Battle = api;
 })(this);

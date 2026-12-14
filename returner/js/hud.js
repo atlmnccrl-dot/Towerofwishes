@@ -250,6 +250,186 @@
     ctx.restore();
   }
 
+  // ---- the action ring: round commands around the hero whose turn it is ------------------------------
+  // U.ring = { id, mode, root (ROOT items), rootSel, key }: set by the game while a hero chooses.
+  // Root mode: the buttons are the menu (U.menu.items). In a category the buttons stay (that one lit) and
+  // the category's cards stand beside them; the cards are then the menu.
+  const RING_ANG = [180, 232, 292, 98, 138];          // Attack, Skills, Techniques, Items, Defend (degrees, screen y down)
+  const ringOn = () => !!(U.ring && root.G && root.G.screen === 'battle');
+  U.ringOn = ringOn;
+  const ringF = () => (E.large ? 1.45 : 1);
+  function ringCentre() {
+    const S = root.Scene, a = S && U.ring && S.actors[U.ring.id];
+    if (!a) return { x: 520, y: 520 };
+    const c = a.center(), p = S.toScreen(c.x, c.y);
+    return { x: p.x, y: p.y };
+  }
+  // which way the foes stand from the hero on screen: the buttons go behind, the cards towards them
+  function foeSide(c) {
+    const S = root.Scene, st = root.G && root.G.st; if (!S || !st) return 1;
+    let sx = 0, n = 0;
+    for (const id of st.enemies) { const a = S.actors[id]; if (!a || st.actors[id].ko) continue; const q = a.center(); sx += S.toScreen(q.x, q.y).x; n++; }
+    return n && sx / n < c.x ? -1 : 1;
+  }
+  function ringLayout() {
+    const f = ringF(), c = ringCentre(), R = 178 * f, r = 44 * f, side = foeSide(c);
+    const btns = RING_ANG.map((deg, i) => {
+      const t = deg * Math.PI / 180;
+      let x = c.x + side * Math.cos(t) * R, y = c.y + Math.sin(t) * R * 0.95;
+      x = Math.max(-E.OX + r + 14, Math.min(W + E.OX - r - 14, x));
+      y = Math.max(150 + r, Math.min(760 - r, y));
+      return { x, y, r };
+    });
+    // the cards: a column on the foe's side of the hero
+    const cw = 320 * f, ch = 58 * f, gap = 8 * f;
+    const cx = side > 0 ? Math.min(W + E.OX - cw - 16, c.x + 100 * f) : Math.max(-E.OX + 16, c.x - 100 * f - cw);
+    return { c, f, btns, cw, ch, gap, cx, side };
+  }
+  // the cards' rows (y of each, the selected one taller for its description)
+  function cardRows(L, items, sel, descH) {
+    const n = items.length, tot = n * L.ch + (n - 1) * L.gap + descH;
+    let y = Math.max(150, Math.min(760 - tot, L.c.y - tot / 2));
+    return items.map((_, i) => { const r = { y, h: L.ch + (i === sel ? descH : 0) }; y += r.h + L.gap; return r; });
+  }
+  function selDesc(ctx, L) {
+    const inf = U.info; if (!inf || !inf.desc) return [];
+    const words = inf.desc.join(' ').replace(/[{}]/g, '');
+    return fitLines(ctx, words, L.cw - 30 * L.f, Math.round(16 * L.f)).slice(0, 4);
+  }
+  function drawRing(ctx) {
+    const k = U.show.menu; if (k <= 0.01 || !U.ring) return;
+    const L = ringLayout(), f = L.f, R = U.ring, inRoot = R.mode === 'root';
+    ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.3);
+    // a faint circle on the ground under the hero, in their colour
+    const col = R.color || [255, 210, 122], cs = `rgba(${col[0]},${col[1]},${col[2]},`;
+    ctx.strokeStyle = cs + '0.22)'; ctx.lineWidth = 2 * f; ctx.setLineDash([6 * f, 8 * f]);
+    ctx.beginPath(); if (L.side > 0) ctx.ellipse(L.c.x, L.c.y, 178 * f, 169 * f, 0, Math.PI * 0.45, Math.PI * 1.75); else ctx.ellipse(L.c.x, L.c.y, 178 * f, 169 * f, 0, -Math.PI * 0.75, Math.PI * 0.55); ctx.stroke(); ctx.setLineDash([]);
+    const sel = inRoot ? U.menu.sel : R.rootSel;
+    for (let i = 0; i < R.root.length; i++) {
+      const b = L.btns[i], it = R.root[i], on = i === sel;
+      const grow = on ? 1 + 0.22 * Math.min(1, k) : 1, rr = b.r * grow, dim = !inRoot && !on;
+      ctx.globalAlpha = Math.min(1, k * 1.3) * (dim ? 0.55 : 1);
+      ctx.save();
+      if (on) { ctx.shadowColor = 'rgba(255,200,90,0.75)'; ctx.shadowBlur = 18 * f; }
+      ctx.fillStyle = 'rgba(16,10,28,0.92)'; ctx.beginPath(); ctx.arc(b.x, b.y, rr, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.lineWidth = (on ? 4 : 2) * f; ctx.strokeStyle = on ? '#ffd27a' : 'rgba(150,130,190,0.75)';
+      ctx.beginPath(); ctx.arc(b.x, b.y, rr - ctx.lineWidth / 2, 0, Math.PI * 2); ctx.stroke();
+      if (on) { ctx.lineWidth = 1.5 * f; ctx.strokeStyle = 'rgba(255,210,122,0.35)'; ctx.beginPath(); ctx.arc(b.x, b.y, rr + 7 * f + Math.sin(E.realT / 220) * 2 * f, 0, Math.PI * 2); ctx.stroke(); }
+      const ic = img('icon_' + it.icon), is = 1.25 * f * grow;
+      if (ic) { ctx.imageSmoothingEnabled = false; ctx.drawImage(ic, b.x - 17 * is, b.y - 26 * is, 34 * is, 32 * is); }
+      txt(ctx, it.label, b.x, b.y + 22 * f * grow, Math.round((it.label.length > 8 ? 13 : 15) * f * (on ? 1.1 : 1)), on ? '#fff4dc' : COL.text, { align: 'center', weight: 600 });
+    }
+    ctx.globalAlpha = Math.min(1, k * 1.3);
+    // the cards: in a category its list; at the root the one action the selected button would take
+    const items = inRoot ? (U.info && U.info.name ? [{ label: U.info.name, cost: R.rootCost || '', info: true }] : []) : U.menu.items;
+    if (items.length) {
+      const desc = selDesc(ctx, L), descH = (desc.length * 20 + (U.info && U.info.meta ? 24 : 4)) * f;
+      const csel = inRoot ? 0 : U.menu.sel, rows = cardRows(L, items, csel, descH);
+      const slide = (1 - k) * 60 * L.side;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i], r = rows[i], on = i === csel, x = L.cx + slide;
+        const off = it.ok === false;
+        ctx.fillStyle = on ? 'rgba(30,18,44,0.95)' : 'rgba(16,10,28,0.88)'; ctx.fillRect(x, r.y, L.cw, r.h);
+        ctx.lineWidth = (on ? 3 : 1.5) * f; ctx.strokeStyle = on ? '#ffd27a' : 'rgba(150,130,190,0.6)';
+        ctx.strokeRect(x + ctx.lineWidth / 2, r.y + ctx.lineWidth / 2, L.cw - ctx.lineWidth, r.h - ctx.lineWidth);
+        const ty = r.y + L.ch / 2, tc = off ? '#6f6680' : on ? '#fff4dc' : COL.text;
+        const label = it.back ? '‹  Back' : it.label;
+        txt(ctx, label, x + 16 * f, ty, Math.round((label.length > 20 ? 17 : 20) * f), tc, { weight: 600 });
+        if (it.cost) txt(ctx, it.cost, x + L.cw - 16 * f, ty, Math.round(17 * f), off && !it.costCol ? '#6f6680' : (it.costCol || COL.cyan), { align: 'right', weight: 600 });
+        if (on && (desc.length || (U.info && U.info.meta))) {
+          let y = r.y + L.ch - 4 * f;
+          for (const line of desc) { txt(ctx, line, x + 16 * f, y, Math.round(16 * f), '#d9cfe2'); y += 20 * f; }
+          if (U.info && U.info.meta) txt(ctx, U.info.meta, x + 16 * f, y + 4 * f, Math.round(14 * f), off ? '#a06a80' : '#bba9d6', { weight: 600 });
+          if (off && it.why) txt(ctx, it.why, x + L.cw - 16 * f, y + 4 * f, Math.round(14 * f), '#ff8aa8', { align: 'right', weight: 600 });
+        }
+      }
+    }
+    ctx.restore();
+  }
+  // which foe the ring's current action would strike, and what it would do there
+  U.aim = function (st) {
+    const R = U.ring; if (!ringOn() || !R.key || !st || U.show.menu < 0.5) return null;
+    const B = root.Battle, act = B.actOf(st, R.key);
+    if (!act || act.target !== 'enemy' || B.canUse(st, R.id, R.key) !== true) return null;
+    const live = id => st.actors[id] && !st.actors[id].ko;
+    const tp = U.targetPick && U.targetPick.foes ? U.targetPick.sel : null;
+    const lt = root.G && root.G.lastTarget;
+    const t = [tp, U.hoverFoe, st.group ? lt : null, st.boss].find(x => x && live(x) && st.enemies.includes(x)) || st.enemies.find(live);
+    if (!t) return null;
+    const est = B.estimate(st, R.id, R.key, t);
+    return est && { target: t, est, act };
+  };
+  function drawAim(ctx, st) {
+    const A = U.aim(st), S = root.Scene; if (!A || !S) return;
+    const k = Math.min(1, U.show.menu * 1.3), f = ringF();
+    const targets = A.est.sweep ? st.enemies.filter(id => !st.actors[id].ko) : [A.target];
+    ctx.save(); ctx.globalAlpha = k;
+    ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 2 * f; ctx.setLineDash([8 * f, 6 * f]); ctx.lineDashOffset = -E.realT / 40;
+    let main = null;
+    for (const id of targets) {
+      const a = S.actors[id]; if (!a || a.hidden) continue;
+      const b = foeBox(a), w = Math.max(90, b.w * 0.8), h = b.bottom - b.top;
+      ctx.strokeRect(b.x - w / 2, b.top - 6, w, h + 12);
+      if (id === A.target) main = b;
+    }
+    ctx.setLineDash([]);
+    if (main) {
+      const e = A.est, big = Math.round(24 * f), sm = Math.round(15 * f);
+      const line1 = e.countered ? 'It will catch this blow' : '≈ ' + e.dmg + ' damage' + (A.est.sweep ? ' each' : '');
+      const line2 = e.countered ? 'Reversal stance: use magic or a ranged art' : (E.large ? 'Tap the foe to strike' : 'Tap the foe or press Enter to strike');
+      ctx.font = `600 ${big}px ${FONT}`; const w1 = ctx.measureText(line1).width;
+      const brkTxt = !e.countered && e.brk > 0 ? '  +' + e.brk + ' Break' : e.broken && !e.countered ? '  Broken ×1.5' : '';
+      const wb = brkTxt ? ctx.measureText(brkTxt).width : 0;
+      ctx.font = `500 ${sm}px ${FONT}`; const w2 = ctx.measureText(line2).width;
+      const bw = Math.max(w1 + wb, w2) + 32 * f, bh = 64 * f;
+      let bx = Math.round(main.x - bw / 2), by = Math.round(main.top - bh - 18 * f);
+      bx = Math.max(-E.OX + 12, Math.min(W + E.OX - bw - 12, bx)); by = Math.max(120, by);
+      ctx.fillStyle = 'rgba(16,10,28,0.92)'; ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = e.countered ? '#ff5f97' : '#ffd27a'; ctx.fillRect(bx, by, 4 * f, bh);
+      txt(ctx, line1, bx + 18 * f, by + 22 * f, big, e.countered ? '#ff8aa8' : '#fff4dc', { weight: 600 });
+      if (brkTxt) txt(ctx, brkTxt, bx + 18 * f + w1, by + 22 * f, big, '#ffd27a', { weight: 600 });
+      txt(ctx, line2, bx + 18 * f, by + 48 * f, sm, COL.dim);
+    }
+    ctx.restore();
+  }
+  // a foe under the pointer, in any fight (the single boss too)
+  U.foeAt = function (p) {
+    const st = root.G && root.G.st; if (!st || !root.Scene) return null;
+    let best = null, bd = 1e9;
+    for (const id of st.enemies) {
+      const v = st.actors[id], a = root.Scene.actors[id]; if (!a || v.ko || a.hidden) continue;
+      const b = foeBox(a);
+      if (p.x >= b.x - b.w / 2 - 20 && p.x <= b.x + b.w / 2 + 20 && p.y >= b.top - 60 && p.y <= b.bottom + 30) {
+        const d = Math.abs(p.x - b.x) + Math.abs(p.y - (b.top + b.bottom) / 2) * 0.5;
+        if (d < bd) { bd = d; best = id; }
+      }
+    }
+    return best;
+  };
+  // for the browser checks: the layout, and the middle of a card
+  U.ringLayoutForTest = () => ringLayout();
+  U.cardPointForTest = (i) => {
+    const L = ringLayout(), desc = selDesc(E.ctx, L), descH = (desc.length * 20 + (U.info && U.info.meta ? 24 : 4)) * L.f;
+    const r = cardRows(L, U.menu.items, U.menu.sel, descH)[i]; return r && { x: L.cx + L.cw / 2, y: r.y + L.ch / 2 };
+  };
+  // ring hit tests: a button (index into the root list) or a card (index into the menu)
+  U.hitRingBtn = function (p) {
+    if (!ringOn() || U.show.menu < 0.9) return -1;
+    const L = ringLayout();
+    for (let i = 0; i < L.btns.length; i++) { const b = L.btns[i]; if (Math.hypot(p.x - b.x, p.y - b.y) <= b.r * 1.2) return i; }
+    return -1;
+  };
+  function hitRingCard(p) {
+    if (U.ring.mode === 'root') return -1;
+    const L = ringLayout(), ctx = E.ctx || (root.document && root.document.createElement('canvas').getContext('2d'));
+    const desc = selDesc(ctx, L), descH = (desc.length * 20 + (U.info && U.info.meta ? 24 : 4)) * L.f;
+    const rows = cardRows(L, U.menu.items, U.menu.sel, descH);
+    if (p.x < L.cx || p.x > L.cx + L.cw) return -1;
+    for (let i = 0; i < rows.length; i++) if (p.y >= rows[i].y - L.gap / 2 && p.y < rows[i].y + rows[i].h + L.gap / 2) return i;
+    return -1;
+  }
+
   // ---- ability info + diamond -------------------------------------------------------------------
   function drawInfo(ctx, st) {
     const k = U.show.info; if (k <= 0.01 || !U.info) return;
@@ -544,20 +724,22 @@
     ctx.save(); ctx.translate(L, 0); drawBoss(ctx, st);
     U._party = st.party || U._party;
     ctx.save(); { const cs = cardScale(); if (cs !== 1) { ctx.translate(0, CARD_Y0); ctx.scale(cs, cs); ctx.translate(0, -CARD_Y0); } } drawCards(ctx, st); ctx.restore();
-    if (!U.bigMenu()) drawMenu(ctx); ctx.restore();
+    if (!U.bigMenu() && !ringOn()) drawMenu(ctx); ctx.restore();
     ctx.save(); ctx.translate(R, 0); drawTurn(ctx, st); drawContext(ctx); ctx.restore();
     // the info panel sits right of centre; with the large menu it keeps clear of the button column
     let ix = E.large ? Math.min(Math.round(R * 0.5), W + E.OX - 16 - LG.w - 16 - 1336) : Math.round(R * 0.5);
     // in the drowned ruins Ronan stands where the panel sits: it moves left onto the open water
     if (root.Scene && root.Scene.stage === 'ruins') ix = Math.max(-E.OX + 330 - 868, ix - 540);
-    ctx.save(); ctx.translate(ix, 0); drawInfo(ctx, st); ctx.restore();
-    if (U.bigMenu()) drawMenuLarge(ctx);
+    if (ringOn()) { drawAim(ctx, st); drawRing(ctx); }
+    else { ctx.save(); ctx.translate(ix, 0); drawInfo(ctx, st); ctx.restore(); }
+    if (U.bigMenu() && !ringOn()) drawMenuLarge(ctx);
     drawDefense(ctx);
   };
 
   // hit testing (canvas coords)
   U.hitMenu = function (p) {
     if (U.show.menu < 0.9) return -1;
+    if (ringOn()) return U.ring.mode === 'root' ? U.hitRingBtn(p) : hitRingCard(p);
     if (U.bigMenu()) {
       const L = menuLayout();
       if (p.x < L.x - 30 || p.x > L.x + L.w + 20) return -1;
