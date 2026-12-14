@@ -89,6 +89,7 @@
     // Act V: inside the Moon, the Unreturned
     add('bg_moon', 'assets/bg/moon.png'); add('bg_moon_wide', 'assets/bg/moon_wide.png');
     add('bg_depths', 'assets/bg/depths.png'); add('bg_depths_wide', 'assets/bg/depths_wide.png');
+    for (const n of ['emberfall', 'marsh', 'abbey', 'vesper', 'steppe']) { add('bg_' + n, 'assets/bg/' + n + '.png'); add('bg_' + n + '_wide', 'assets/bg/' + n + '_wide.png'); }
     for (const n of ['unreturned_idle', 'unreturned_body', 'unreturned_p3_idle', 'unreturned_p3_body', 'unreturned_weapon']) add('ch_' + n, 'assets/chars/act5/' + n + '.png');
     add('por_unreturned_turn', 'assets/portraits/unreturned_turn.png'); add('por_unreturned_panel', 'assets/portraits/unreturned_panel.png');
     for (const n of ['guardian', 'ronan_b', 'lys_b', 'baird_b', 'selene']) { add('ch_' + n + '_idle', 'assets/chars/act2/' + n + '_idle.png'); add('ch_' + n + '_body', 'assets/chars/act2/' + n + '_body.png'); }
