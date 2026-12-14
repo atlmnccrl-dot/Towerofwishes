@@ -55,7 +55,10 @@
   function build() {
     const p = prog(), sel = J.sel[J.view + (J.hero || '')] || 0;
     let items;
-    if (J.view === 'map') {
+    if (J.view === 'starter') {
+      items = P.STARTERS.map(id => ({ label: B.PARTY[id].name, starter: id, cost: stars(P.baseStars(id)) + '  ' + roleName(id), costCol: '#ffd27a' }));
+      items.push({ label: 'Back', back: true });
+    } else if (J.view === 'map') {
       const pts = P.members(p).reduce((n, id) => n + p.heroes[id].points, 0);
       items = WD.REGIONS.map(R => { const open = WD.regionOpen(p, R.id), n = WD.regionProgress(p, R.id);
         return { label: R.name, region: R.id, ok: open, cost: !open ? 'Sealed' : n >= 6 ? 'Cleared' : n + ' / 6', costCol: !open ? '#6f6680' : n >= 6 ? '#8fe6ff' : '#ff5f97' }; });
@@ -122,7 +125,8 @@
         { label: 'Back', back: true }];
     } else if (J.view === 'tree') {
       const h = p.heroes[J.hero], ca = P.canAwaken(p, J.hero);
-      items = [{ label: h.awake >= 3 ? 'Awakened ' + 'I'.repeat(3) : 'Awaken ' + 'I'.repeat(h.awake + 1), awaken: true, ok: ca === true,
+      const rk = P.rankStars(p, J.hero);
+      items = [{ label: ca === 'full' ? 'Rank ' + stars(rk) : 'Rank up to ' + stars(rk + 1), awaken: true, ok: ca === true,
         cost: ca === 'full' ? 'Done' : P.AWAKE.cost[h.awake] + ' Memor' + (P.AWAKE.cost[h.awake] > 1 ? 'ies' : 'y') + ' (' + p.memories + ')', costCol: ca === true ? '#e6d2ff' : '#6f6680' }];
       for (const br of P.TREES[J.hero]) br.nodes.forEach((n, i) => {
         const c = P.canLearn(p, J.hero, n.id);
@@ -138,6 +142,15 @@
   }
   J.build = build;
   const ROLE0 = { ronan: 'Blade', lys: 'Seer', baird: 'Vanguard', selene: 'Shade' };
+  const stars = n => '\u2605'.repeat(n);
+  // the three starters' reasons for setting out (the author's Last Horizon plan, 2026-12-14)
+  const WHY = {
+    ronan: 'Wants to become a legendary warrior and escape an ordinary life.',
+    lys: 'Wants to discover the origins of magic and explore forbidden civilizations.',
+    baird: 'Wants to travel beyond the known borders and find his missing family.',
+  };
+  // a new game asks for a starter first; a save from before (or with progress) goes straight on
+  J.needsStarter = p => !p.starter && !Object.keys(p.cleared || {}).length && P.members(p).every(id => p.heroes[id].lv === P.BASE_LV && !p.heroes[id].xp);
   const roleName = id => B.PARTY[id].roleName || ROLE0[id] || '';
 
   function back() {
@@ -157,6 +170,11 @@
     const it = U.menu.items[U.menu.sel], p = prog();
     J.sel[J.view + (J.hero || '')] = U.menu.sel;
     if (it.back) return back();
+    if (J.view === 'starter') {
+      E.audio.play('ui_ok', { vol: 0.6 });
+      const keep = p.train; J.G.save.prog = P.fresh(it.starter); J.G.save.prog.train = keep;
+      J.view = 'map'; J.sel = {}; save(); build(); return;
+    }
     if (J.view === 'map') {
       if (it.region) {
         if (it.ok === false) { E.audio.play('ui_back', { vol: 0.5 }); return; }
@@ -418,7 +436,7 @@
 
   function drawTreeView(ctx) {
     const p = prog(), id = J.hero, h = p.heroes[id], st = P.heroStats(p, id), { x0, x1 } = leftArea(), w = Math.min(900, x1 - x0);
-    title(ctx, B.PARTY[id].name.toUpperCase(), 'Lv ' + h.lv + '   ·   ' + h.points + ' skill point' + (h.points === 1 ? '' : 's') + '   ·   ' + h.xp + ' / ' + P.xpToNext(h.lv) + ' XP' + (h.awake ? '   ·   Awakened ' + 'I'.repeat(h.awake) : ''));
+    title(ctx, B.PARTY[id].name.toUpperCase(), 'Lv ' + h.lv + '   ·   ' + h.points + ' skill point' + (h.points === 1 ? '' : 's') + '   ·   ' + h.xp + ' / ' + P.xpToNext(h.lv) + ' XP' + '   ·   ' + stars(P.rankStars(p, id)));
     // stats
     frame(ctx, x0, 196, w, 120);
     const por = E.img['por_' + id + '_card']; if (por) ctx.drawImage(por, x0 + 16, 201, 110, 110);
@@ -599,13 +617,34 @@
     ctx.restore();
   }
 
+  // the choice of a first hero: the three side by side, the chosen one lit, why they set out
+  function drawStarter(ctx) {
+    const { x0, x1 } = leftArea(), w = Math.min(980, x1 - x0), it = U.menu.items[U.menu.sel], on = it && it.starter;
+    title(ctx, 'THE ADVENTURER\u2019S GATHERING', 'Choose who sets out. The other two may cross your path later.');
+    const cw = (w - 20) / 3, y = 200, ch = 380;
+    P.STARTERS.forEach((id, i) => {
+      const x = x0 + i * (cw + 10), lit = id === on;
+      ctx.save(); if (!lit) ctx.globalAlpha = 0.55;
+      frame(ctx, x, y, cw, ch, lit);
+      const u = E.units[id], idle = u && u.clips && u.clips.idle, fr = idle && u.frames[idle[Math.floor(E.realT / 1000 * (u.fps || 8)) % idle.length]];
+      if (u && fr) { const k = Math.min(u.scale * 1.3, (ch - 140) / fr[3]) * (lit ? 1 : 0.92);
+        ctx.imageSmoothingEnabled = false; ctx.drawImage(E.img['unit_' + id], fr[0], fr[1], fr[2], fr[3], x + cw / 2 + fr[4] * k, y + ch - 110 + fr[5] * k, fr[2] * k, fr[3] * k); }
+      else { const por = E.img['por_' + id + '_card']; if (por) ctx.drawImage(por, x + cw / 2 - 80, y + 40, 160, 160); }
+      txt(ctx, B.PARTY[id].name, x + cw / 2, y + ch - 76, 34, COL.text, { align: 'center', weight: 600 });
+      txt(ctx, stars(P.baseStars(id)) + '   ' + roleName(id), x + cw / 2, y + ch - 36, 24, '#ffd27a', { align: 'center' });
+      ctx.restore();
+    });
+    if (on) { const lines = U.fitLines(ctx, WHY[on], w - 40, 28); lines.forEach((l, i) => txt(ctx, l, x0 + 20, y + ch + 50 + i * 36, 28, '#e6dcef')); }
+  }
+
   J.draw = function (ctx) {
     ctx.save();
     ctx.translate(0, 0);
     const g = ctx.createLinearGradient(-E.OX, 0, W + E.OX, 0);
     g.addColorStop(0, 'rgba(6,5,14,0.9)'); g.addColorStop(0.6, 'rgba(6,5,14,0.72)'); g.addColorStop(1, 'rgba(6,5,14,0.55)');
     ctx.fillStyle = g; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
-    if (J.view === 'map') drawMap(ctx);
+    if (J.view === 'starter') drawStarter(ctx);
+    else if (J.view === 'map') drawMap(ctx);
     else if (J.view === 'region') drawRegion(ctx);
     else if (J.view === 'team') drawTeam(ctx);
     else if (J.view === 'party') { const { x0, x1 } = leftArea(), w = Math.min(980, x1 - x0), it = U.menu.items[U.menu.sel], id = it && it.hero;

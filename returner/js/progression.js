@@ -9,6 +9,21 @@
   // the first four, then the roster in the order its regions are met
   const HEROES = ['ronan', 'lys', 'baird', 'selene'].concat(Object.keys(Roster.UNITS));
   const STARTERS = ['ronan', 'lys', 'baird'];
+  /* Star ranks (the author's Last Horizon plan, 2026-12-14: the three starters begin at one star and
+   * heroes rank up). A hero's rank is where they start plus their Awakenings, up to five. The
+   * starting ranks beyond the three starters are proposals (docs/PROPOSALS.md, "Star ranks"). */
+  const STARS = {
+    ronan: 1, lys: 1, baird: 1, selene: 4, varric: 5,
+    isolde: 3, fenn: 2, odile: 2, corin: 3, wren: 2, sable: 2, quill: 3, thessaly: 3, bram: 2,
+    hale: 3, cindra: 3, ottoline: 3, garrick: 2, pip: 2, dagny: 4, nettle: 3, liesel: 3, moss: 3, brannoch: 2,
+    edda: 4, lumi: 4, anwen: 3, tolliver: 3, osk: 3, marisol: 4, pearl: 4, jory: 3, tam: 3, kit: 3,
+    asha: 4, temur: 4, ilsabet: 4, goran: 4, bao: 3, lume: 4, aubrey: 4,
+  };
+  const baseStars = id => STARS[id] || 3;
+  const awakeMax = id => Math.min(4, 5 - baseStars(id));
+  // a hero's rank now, and what it does to their strength (a three-star hero fights at the reference values)
+  const rankStars = (p, id) => Math.min(5, baseStars(id) + ((p && p.heroes[id] && p.heroes[id].awake) || 0));
+  const RANK_STAT = r => 1 + 0.06 * (r - 3);
   // the fights of the approved outline: who you face, who fights, who joins first
   const FIGHTS = {
     varric:   { boss: 'varric',   party: ['ronan', 'lys', 'baird'] },
@@ -64,10 +79,12 @@
   // the Merchant's prices (items from the fight's own list)
   const SHOP = { tonic: 60, ether: 90, phoenix: 220 };
 
-  function fresh() {
+  // a new game: one starter, chosen by the player (no starter given: the three of a save from before)
+  function fresh(starter) {
     const heroes = {};
     for (const id of HEROES) heroes[id] = { lv: BASE_LV, xp: 0, points: 0, nodes: [], uses: {}, awake: 0, gear: { weapon: null, armour: null, charm1: null, charm2: null } };
-    return { heroes, joined: STARTERS.slice(), team: STARTERS.slice(), stars: {}, memories: 0, bonds: {}, gold: 0, items: { tonic: 3, ether: 2, phoenix: 1 }, cleared: {},
+    const first = STARTERS.includes(starter) ? [starter] : STARTERS.slice();
+    return { heroes, starter: STARTERS.includes(starter) ? starter : null, joined: first.slice(), team: first.slice(), stars: {}, memories: 0, bonds: {}, gold: 0, items: { tonic: 3, ether: 2, phoenix: 1 }, cleared: {},
       bag: [], uid: 1, echoes: 0, echo: {}, depth: { floor: 1, best: 0 }, sigils: 0, moons: 0, train: { on: true, at: 0 } };
   }
   // fill in anything missing from an older save
@@ -77,7 +94,8 @@
     p.heroes = p.heroes || {};
     for (const id of HEROES) { p.heroes[id] = Object.assign({}, f.heroes[id], p.heroes[id]); p.heroes[id].gear = Object.assign({ weapon: null, armour: null, charm1: null, charm2: null }, p.heroes[id].gear); }
     p.joined = Array.isArray(p.joined) ? p.joined.filter(id => HEROES.includes(id)) : STARTERS.slice();
-    for (const id of STARTERS) if (!p.joined.includes(id)) p.joined.unshift(id);
+    if (!STARTERS.includes(p.starter)) p.starter = null;
+    for (const id of p.starter ? [p.starter] : STARTERS) if (!p.joined.includes(id)) p.joined.unshift(id);
     p.gold = p.gold | 0; p.items = Object.assign({}, f.items, p.items); p.cleared = p.cleared || {};
     p.bag = Array.isArray(p.bag) ? p.bag.filter(it => it && GEAR[it.base] && RARITY[it.rarity]) : [];
     p.uid = Math.max(p.uid | 0, 1, ...p.bag.map(it => it.uid + 1));
@@ -89,7 +107,7 @@
     for (const [boss, mid] of Object.entries(LEGACY)) if (p.cleared[boss] && !p.cleared[mid]) p.cleared[mid] = p.cleared[boss];
     p.stars = Object.assign({}, p.stars);
     p.memories = p.memories | 0; p.bonds = Object.assign({}, p.bonds);
-    for (const id of HEROES) { p.heroes[id].uses = Object.assign({}, p.heroes[id].uses); p.heroes[id].awake = Math.max(0, Math.min(3, p.heroes[id].awake | 0)); }
+    for (const id of HEROES) { p.heroes[id].uses = Object.assign({}, p.heroes[id].uses); p.heroes[id].awake = Math.max(0, Math.min(awakeMax(id), p.heroes[id].awake | 0)); }
     p.team = (Array.isArray(p.team) ? p.team : []).filter((id, i, a) => p.joined.includes(id) && a.indexOf(id) === i).slice(0, TEAM_MAX);
     if (!p.team.length) p.team = members(p).slice(0, TEAM_MAX);
     sync(p);
@@ -127,7 +145,7 @@
   // ===================================================================================
   // Mastery, Awakening, Bonds (structure approved 2026-12-13; costs and sizes are proposals)
   // ===================================================================================
-  const AWAKE = { cost: [1, 2, 3], stat: 0.08, spd: 0.4, replay: 0.5 };
+  const AWAKE = { cost: [1, 2, 3, 4], stat: 0.08, spd: 0.4, replay: 0.5 };
   const RANK = ['', 'I', 'II', 'III'];
   const rankOf = n => B.GROWTH.rank.filter(t => (n || 0) >= t).length;
   const mastery = (p, id) => { const o = {}, u = p.heroes[id].uses || {}; for (const k in u) { const r = rankOf(u[k]); if (r) o[k] = r; } return o; };
@@ -144,7 +162,7 @@
   }
   function canAwaken(p, id) {
     const h = p.heroes[id]; if (!h || !p.joined.includes(id)) return 'unknown';
-    if (h.awake >= 3) return 'full';
+    if (h.awake >= awakeMax(id)) return 'full';
     return p.memories >= AWAKE.cost[h.awake] ? true : 'no memories';
   }
   function awaken(p, id) {
@@ -178,14 +196,16 @@
     const maxSp = base.maxSp + 3 * n + mod.sp + Math.round(g.flat.sp || 0);
     // Awakening: the first rank is better stats; the second, a passive (a gauge pip in hand and a quicker step)
     if (h.awake >= 1) for (const k of ['hp', 'atk', 'mag', 'def']) mod[k] += AWAKE.stat;
+    // the star rank: each star above three is a little stronger, each below a little weaker
+    const rk = RANK_STAT(rankStars(p, id));
     if (h.awake >= 2) mod.spd += AWAKE.spd;
     return {
       lv: h.lv, pips: h.awake >= 2 ? Math.max(1, base.pips || 0) : base.pips || 0,
-      hp: Math.round((base.hp * (1 + 0.055 * n) + (g.flat.hp || 0)) * (1 + mod.hp) * perm('hp')),
+      hp: Math.round((base.hp * (1 + 0.055 * n) + (g.flat.hp || 0)) * (1 + mod.hp) * perm('hp') * rk),
       maxSp, sp: Math.min(maxSp, base.sp + 2 * n),
-      atk: Math.round((base.atk * (1 + 0.04 * n) + (g.flat.atk || 0)) * (1 + mod.atk) * perm('atk')),
-      mag: Math.round((base.mag * (1 + 0.04 * n) + (g.flat.mag || 0)) * (1 + mod.mag) * perm('mag')),
-      def: Math.round((base.def * (1 + 0.04 * n) + (g.flat.def || 0)) * (1 + mod.def) * perm('def')),
+      atk: Math.round((base.atk * (1 + 0.04 * n) + (g.flat.atk || 0)) * (1 + mod.atk) * perm('atk') * rk),
+      mag: Math.round((base.mag * (1 + 0.04 * n) + (g.flat.mag || 0)) * (1 + mod.mag) * perm('mag') * rk),
+      def: Math.round((base.def * (1 + 0.04 * n) + (g.flat.def || 0)) * (1 + mod.def) * perm('def') * rk),
       spd: +(base.spd + 0.08 * n + mod.spd + (g.flat.spd || 0)).toFixed(2),
       brkMul: +(1 + mod.brk + (g.flat.brk || 0)).toFixed(3),
     };
@@ -360,7 +380,8 @@
     const n = sigilsFor(p); if (!n) return 0;
     const f = fresh();
     for (const id of HEROES) p.heroes[id] = Object.assign(f.heroes[id], { gear: p.heroes[id].gear });
-    p.joined = STARTERS.slice(); p.team = STARTERS.slice(); p.stars = {}; p.gold = 0; p.items = f.items; p.cleared = {};
+    const first = p.starter ? [p.starter] : STARTERS.slice();
+    p.joined = first.slice(); p.team = first.slice(); p.stars = {}; p.gold = 0; p.items = f.items; p.cleared = {};
     p.depth = { floor: 1, best: 0 };
     p.sigils += n; p.moons++;
     return n;
@@ -484,7 +505,7 @@
   }
 
   const api = { hasCombo, AWAKE, RANK, rankOf, mastery, bonded, bondKey, fightOpts, canAwaken, awaken, TEAM_MAX, team, setTeam, sync, MISSION, missionReward, missionParty, missionFight, goals, grantMission, ROLE_TREE,
-    BASE_LV, HEROES, STARTERS, FIGHTS, members, join, TREES, SHOP, REWARDS, xpToNext, fresh, normalize, canLearn, learn, heroStats, guestStats, partyStats, grant, buy, findNode,
+    BASE_LV, HEROES, STARTERS, STARS, baseStars, awakeMax, rankStars, RANK_STAT, FIGHTS, members, join, TREES, SHOP, REWARDS, xpToNext, fresh, normalize, canLearn, learn, heroStats, guestStats, partyStats, grant, buy, findNode,
     SLOTS, SLOT_NAME, RARITY, RARITIES, GEAR, SETS, MAX_UP, BAG_MAX, fits, itemStats, itemName, byUid, owner, gearStats, rollItem, power, equip, upgradeCost, upgrade, salvageValue, salvage, salvageAll,
     DEPTH_KINDS, DEPTH, depthOpen, depthFight, depthReward, ECHO_STATS, echoCost, buyEcho, SIGIL, newMoonOpen, sigilsFor, newMoon, TRAIN, trainAway, partyLv };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Prog = api;

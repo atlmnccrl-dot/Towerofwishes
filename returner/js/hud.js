@@ -44,7 +44,7 @@
       x += ctx.measureText(t).width;
     }
   }
-  U.txt = txt; U.rich = rich; U.COL = COL;
+  U.txt = txt; U.rich = rich; U.COL = COL; U.fitLines = fitLines;
 
   // Stretch a frame cut from the reference without smearing it: corners stay at an even
   // scale, edges and centre stretch from a thin strip in the middle of each side.

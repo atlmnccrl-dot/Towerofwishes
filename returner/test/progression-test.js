@@ -7,7 +7,17 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
 
 const p = P.fresh();
 const s0 = P.heroStats(p, 'ronan');
-ok(s0.lv === 12 && s0.hp === B.PARTY.ronan.hp && s0.atk === B.PARTY.ronan.atk, 'a fresh save fights with the reference stats');
+ok(s0.lv === 12 && s0.hp === Math.round(B.PARTY.ronan.hp * P.RANK_STAT(1)) && s0.atk === Math.round(B.PARTY.ronan.atk * P.RANK_STAT(1)), 'a fresh save: a one-star Ronan fights at the reference stats less his rank');
+// star ranks: one starter chosen, ranks climb with Awakening up to five
+{ const q = P.fresh('lys');
+  ok(q.starter === 'lys' && q.joined.join() === 'lys' && q.team.join() === 'lys', 'a new game begins with the chosen starter alone');
+  ok(P.normalize(JSON.parse(JSON.stringify(q))).joined.join() === 'lys', 'a saved one-starter game stays one starter');
+  ok(P.rankStars(q, 'lys') === 1 && P.awakeMax('lys') === 4 && P.awakeMax('selene') === 1 && P.awakeMax('varric') === 0, 'starters at one star can rank up four times; Selene once; Varric not at all');
+  q.memories = 99; let n = 0; while (P.awaken(q, 'lys')) n++;
+  ok(n === 4 && P.rankStars(q, 'lys') === 5, 'Lys ranks up to five stars (' + n + ' steps)');
+  ok(P.heroStats(q, 'lys').mag > P.heroStats(P.fresh('lys'), 'lys').mag * 1.2, 'a five-star Lys is clearly stronger than a one-star Lys');
+  const old = P.normalize({ heroes: {}, joined: ['ronan'] });
+  ok(['ronan', 'lys', 'baird'].every(id => old.joined.includes(id)), 'a save from before keeps all three starters'); }
 const r = P.grant(p, 'varric', ['lys']);
 ok(p.heroes.ronan.lv === 15 && p.heroes.ronan.points === 3, 'Varric win: Ronan 12 → 15, 3 points (' + p.heroes.ronan.lv + ')');
 ok(p.heroes.lys.lv < p.heroes.ronan.lv, 'a fallen hero learns less (Lys ' + p.heroes.lys.lv + ')');

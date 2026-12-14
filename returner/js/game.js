@@ -746,7 +746,7 @@
     E.audio.play('ui_ok', { vol: 0.6 });
     const label = U.menu.items[pick].label;
     if (G.screen === 'title') {
-      if (label === 'Begin') J.open(G, 'map');
+      if (label === 'Begin') J.open(G, J.needsStarter(G.save.prog) ? 'starter' : 'map');
       else if (label === 'Settings') openSettings();
     } else if (G.screen === 'merchant') {
       E.tween(U.show, { menu: 0 }, 200);
