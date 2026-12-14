@@ -356,7 +356,7 @@
     // a mission: its stages are fought back to back; the party arrives at each as the last one left it
     const MS = WD.MISSIONS[G.fightId] || null;
     if (!MS) G.mission = null;
-    else if (!G.mission || G.mission.id !== G.fightId) G.mission = { id: G.fightId, i: 0, carry: null, items: null, run: { ko: [], turns: 0 } };
+    else if (!G.mission || G.mission.id !== G.fightId) G.mission = { id: G.fightId, i: 0, carry: null, items: null, run: { ko: [], turns: 0, used: {} } };
     const F = MS ? P.missionFight(G.save.prog, G.fightId, G.mission.i, G.mission.carry)
       : depth ? P.depthFight(G.save.prog, G.fightId === 'depths_farm' ? Math.max(1, G.save.prog.depth.best) : undefined) : P.FIGHTS[G.fightId] || P.FIGHTS.varric;
     G.fight = F;
@@ -370,8 +370,8 @@
     for (const id of F.joins || []) P.join(prog, id);
     store(SAVE_KEY, G.save);
     await E.loadUnits((F.party || []).concat(F.foes || [], F.boss ? [F.boss] : []).filter(n => E.unitIndex.includes(n)));
-    G.st = B.create({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner, boss: F.boss, foes: F.foes, partyIds: F.party, party: P.partyStats(prog), items: (MS && G.mission.items) || prog.items, act: F.act, foeScale: F.foeScale,
-      level: F.level, ease: F.ease, bossEase: F.bossEase, carry: F.carry });
+    G.st = B.create(Object.assign({ seed: (Date.now() % 100000) + 1, skybreakerOwner: owner, boss: F.boss, foes: F.foes, partyIds: F.party, party: P.partyStats(prog), items: (MS && G.mission.items) || prog.items, act: F.act, foeScale: F.foeScale,
+      level: F.level, ease: F.ease, bossEase: F.bossEase, carry: F.carry }, P.fightOpts(prog, F.party || [])));
     G.tgt = null; G.lastTarget = null;
     setupActors();
     G.screen = 'battle';
@@ -474,7 +474,7 @@
     const ms = G.mission;
     if (st.over === 'win' && ms && ms.i < G.fight.stages - 1) {
       // the stage is won: on to the next, as the party stands
-      ms.run.turns += st.turn; ms.carry = B.carryOut(st); ms.items = Object.assign({}, st.items); ms.i++;
+      ms.run.turns += st.turn; addUsed(ms.run.used, st.used); ms.carry = B.carryOut(st); ms.items = Object.assign({}, st.items); ms.i++;
       G.cine = true; await C.stageClear(G, ms.i, G.fight.stages); G.cine = false;
       return G.startBattle(ms.id);
     }
@@ -492,8 +492,8 @@
       G.save.wins++;
       // rewards: experience, levels, gold; the items used are spent
       const prog = G.save.prog;
-      if (ms) ms.run.turns += st.turn;
-      const r = ms ? P.grantMission(prog, ms.id, { ko: ms.run.ko, turns: ms.run.turns, lastKo: st.party.filter(id => st.actors[id].ko) }, Math.random)
+      if (ms) { ms.run.turns += st.turn; addUsed(ms.run.used, st.used); }
+      const r = ms ? P.grantMission(prog, ms.id, { ko: ms.run.ko, turns: ms.run.turns, used: ms.run.used, lastKo: st.party.filter(id => st.actors[id].ko) }, Math.random)
         : P.grant(prog, G.fightId || 'varric', st.party.filter(id => st.actors[id].ko), st.party, Math.random);
       prog.items = Object.assign({}, st.items);
       G.mission = null;
@@ -501,6 +501,9 @@
       // the drops first (the best piece on top), then the levels
       const lines = (r.joined || []).map(id => B.PARTY[id].name + ' joins you.')
         .concat(r.stars ? ['Goals: ' + r.stars.map(s => s ? '\u25c6' : '\u25c7').join(' ') + (r.bonus ? '  \u00b7  +' + r.bonus + ' gold' : '')] : [])
+        .concat(r.memories ? ['Found: ' + (r.memories > 1 ? r.memories + ' Memories' : 'a Memory') + '  \u00b7  ' + prog.memories + ' held'] : [])
+        .concat((r.mastered || []).map(([id, k, n]) => B.PARTY[id].name + ': ' + B.ACTIONS[k].name + ' reached rank ' + P.RANK[n]))
+        .concat((r.bonded || []).map(([a, b]) => B.PARTY[a].name + ' and ' + B.PARTY[b].name + ' are bonded: a combination opens.'))
         .concat(r.drops.slice().sort((a, b) => P.power(b) - P.power(a)).map(it => 'Found: ' + P.RARITY[it.rarity].name + ' ' + P.itemName(it)))
         .concat(Object.entries(r.levels).map(([id, [a, b]]) => B.PARTY[id].name + ' reached Lv ' + b + '!'));
       if (!lines.length) lines.push('Experience shared by the party.');
@@ -538,15 +541,16 @@
     earthbreaker: 'shockwave_violet', debt_of_flesh: 'flame_aura', rising_verdict: 'slash_silver', prism_lock: 'barrier_cyan', defend: 'impact_ring',
     crescent_cut: 'slash_silver', moonstep: 'motes_cyan', silver_mark: 'reticle_cyan', eclipse: 'cross_slash', skybreaker: 'pillar_gold' };
 
+  const addUsed = (to, from) => { for (const id in from || {}) for (const k in from[id]) { (to[id] = to[id] || {})[k] = (to[id][k] || 0) + from[id][k]; } };
   function actionInfo(id, key) {
-    const act = B.ACTIONS[key];
+    const act = B.actOf(G.st, key);
     const meta = [];
     if (act.sp) meta.push(act.sp + ' SP');
     if (act.pipCost) meta.push(act.pipCost + ' ' + B.PARTY[id].pipName);
     if (act.combo) meta.push('Partner ' + act.partnerSp + ' SP');
     meta.push(act.kind === 'phys' ? 'Physical' : act.kind === 'mag' ? 'Magic' : 'Support');
     if (act.brk) meta.push('Break ' + (act.brk >= 28 ? '+++' : act.brk >= 15 ? '++' : '+'));
-    return { key, name: act.name, desc: act.desc, meta: meta.join('  ·  '), icon: act.menu === 'attack' ? 'attack' : act.menu === 'defend' ? 'defend' : act.menu === 'skills' ? 'skills' : 'techniques',
+    return { key, name: act.name + (act.rank ? ' ' + P.RANK[act.rank] : ''), desc: act.desc, meta: meta.join('  ·  '), icon: act.menu === 'attack' ? 'attack' : act.menu === 'defend' ? 'defend' : act.menu === 'skills' ? 'skills' : 'techniques',
       owner: act.combo ? act.owner : id, fx: ACT_FX[key], color: COLOR[act.owner === 'any' ? id : act.owner || id] || [200, 160, 255] };
   }
 
@@ -564,7 +568,7 @@
       return Object.entries(B.ITEMS).map(([k, it]) => ({ label: it.name, cost: '×' + st.items[k], ok: st.items[k] > 0, item: k, costCol: '#ffd27a' }))
         .concat([{ label: 'Back', back: true }]);
     }
-    const list = Object.entries(B.ACTIONS).filter(([k, a]) => a.menu === cat && (a.owner === id || a.partner === id || (a.owner === 'any' && (!a.skyform || st.skyform))));
+    const list = B.actEntries(st).filter(([k, a]) => a.menu === cat && (a.owner === id || (a.partner === id && !a.bond) || (a.owner === 'any' && (!a.skyform || st.skyform))));
     return list.map(([k, a]) => {
       const ok = B.canUse(st, id, k) === true;
       const cost = a.pipCost ? a.pipCost + '◆' : a.combo ? 'Combo' : a.sp ? a.sp + ' SP' : '';
@@ -631,7 +635,7 @@
           if (!t) return;
           return done({ item: it.item, target: t });
         }
-        const act = B.ACTIONS[it.key];
+        const act = B.actOf(G.st, it.key);
         if (act.target === 'ally') {
           const t = await pickAlly(x => act.revive ? G.st.actors[x].ko : !G.st.actors[x].ko);
           if (!t) return;

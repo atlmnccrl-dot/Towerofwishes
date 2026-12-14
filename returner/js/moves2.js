@@ -59,6 +59,7 @@
     if (!a) return;
     if (act.ult) await root.Cine.cutIn(plan.actor, act.name.toUpperCase(), B.PARTY[plan.actor].name.toUpperCase() + (B.PARTY[plan.actor].roleName ? '  ·  ' + B.PARTY[plan.actor].roleName.toUpperCase() : ''), F.hex);
     if (act.target !== 'enemy') return support(plan, a, F);
+    if (act.bond) await bondOpen(plan, a, F);
     if (act.ult) { X.scr({ letterbox: 1, dark: 0.4 }, 240); a.glowColor = F.hex; tw(a, { glow: 0.5 }, 300); }
     try {
       if (act.kind === 'mag') await spell(plan, a, F);
@@ -69,6 +70,17 @@
     }
   };
 
+  // a bonded pair: the partner opens (a bolt of their own light at the foe), then the hero strikes
+  async function bondOpen(plan, a, F) {
+    const b = A(plan.act.partner), t = A(plan.target) || M.BOSS(); if (!b || !t) return;
+    const G2 = famOf(b);
+    S.pop('BOND', (a.center().x + b.center().x) / 2, Math.min(a.top(), b.top()) - 20, { size: 34, color: G2.hex, font: 'Playfair Display', weight: 900, life: 1100 });
+    a.glowColor = F.hex; b.glowColor = G2.hex; tw(a, { glow: 0.45 }, 200); tw(b, { glow: 0.45 }, 200);
+    await wind(b, 180); cut(b); snd('whoosh', { rate: 1.2 });
+    await bolt(G2, tipOf(b), t.center(), 220, 0.8);
+    S.play('impact_ring', t.center().x, t.center().y, { scale: 1.4 });
+    rest(b, 260); tw(b, { glow: 0 }, 700); tw(a, { glow: 0 }, 900);
+  }
   // what a blow leaves on the foe: shown once, after the last hit
   function marks(plan, F) {
     const act = plan.act, seen = {};

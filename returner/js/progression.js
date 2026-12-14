@@ -66,8 +66,8 @@
 
   function fresh() {
     const heroes = {};
-    for (const id of HEROES) heroes[id] = { lv: BASE_LV, xp: 0, points: 0, nodes: [], gear: { weapon: null, armour: null, charm1: null, charm2: null } };
-    return { heroes, joined: STARTERS.slice(), team: STARTERS.slice(), stars: {}, gold: 0, items: { tonic: 3, ether: 2, phoenix: 1 }, cleared: {},
+    for (const id of HEROES) heroes[id] = { lv: BASE_LV, xp: 0, points: 0, nodes: [], uses: {}, awake: 0, gear: { weapon: null, armour: null, charm1: null, charm2: null } };
+    return { heroes, joined: STARTERS.slice(), team: STARTERS.slice(), stars: {}, memories: 0, bonds: {}, gold: 0, items: { tonic: 3, ether: 2, phoenix: 1 }, cleared: {},
       bag: [], uid: 1, echoes: 0, echo: {}, depth: { floor: 1, best: 0 }, sigils: 0, moons: 0, train: { on: true, at: 0 } };
   }
   // fill in anything missing from an older save
@@ -88,6 +88,8 @@
     // a save from before the regions: each ruler already beaten counts as its region's last mission
     for (const [boss, mid] of Object.entries(LEGACY)) if (p.cleared[boss] && !p.cleared[mid]) p.cleared[mid] = p.cleared[boss];
     p.stars = Object.assign({}, p.stars);
+    p.memories = p.memories | 0; p.bonds = Object.assign({}, p.bonds);
+    for (const id of HEROES) { p.heroes[id].uses = Object.assign({}, p.heroes[id].uses); p.heroes[id].awake = Math.max(0, Math.min(3, p.heroes[id].awake | 0)); }
     p.team = (Array.isArray(p.team) ? p.team : []).filter((id, i, a) => p.joined.includes(id) && a.indexOf(id) === i).slice(0, TEAM_MAX);
     if (!p.team.length) p.team = members(p).slice(0, TEAM_MAX);
     sync(p);
@@ -122,6 +124,46 @@
     p.heroes[id].points -= 1; p.heroes[id].nodes.push(nodeId); return true;
   }
 
+  // ===================================================================================
+  // Mastery, Awakening, Bonds (structure approved 2026-12-13; costs and sizes are proposals)
+  // ===================================================================================
+  const AWAKE = { cost: [1, 2, 3], stat: 0.08, spd: 0.4, replay: 0.5 };
+  const RANK = ['', 'I', 'II', 'III'];
+  const rankOf = n => B.GROWTH.rank.filter(t => (n || 0) >= t).length;
+  const mastery = (p, id) => { const o = {}, u = p.heroes[id].uses || {}; for (const k in u) { const r = rankOf(u[k]); if (r) o[k] = r; } return o; };
+  const bondKey = (a, b) => a < b ? a + '|' + b : b + '|' + a;
+  // pairs who already have a combination of their own (the story's four) keep it
+  const hasCombo = (a, b) => Object.values(B.ACTIONS).some(A => A.combo && ((A.owner === a && A.partner === b) || (A.owner === b && A.partner === a)));
+  const bonded = (p, a, b) => (p.bonds[bondKey(a, b)] || 0) >= B.GROWTH.bond.at && !hasCombo(a, b);
+  // what a fight needs to know of all this, for the heroes in it
+  function fightOpts(p, ids) {
+    const hs = ids.filter(id => p.heroes[id]), o = { mastery: {}, awake: {}, bonds: [] };
+    for (const id of hs) { o.mastery[id] = mastery(p, id); o.awake[id] = p.heroes[id].awake; }
+    for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) if (bonded(p, hs[i], hs[j])) o.bonds.push([hs[i], hs[j]]);
+    return o;
+  }
+  function canAwaken(p, id) {
+    const h = p.heroes[id]; if (!h || !p.joined.includes(id)) return 'unknown';
+    if (h.awake >= 3) return 'full';
+    return p.memories >= AWAKE.cost[h.awake] ? true : 'no memories';
+  }
+  function awaken(p, id) {
+    if (canAwaken(p, id) !== true) return false;
+    p.memories -= AWAKE.cost[p.heroes[id].awake]; p.heroes[id].awake++; return true;
+  }
+  // after a won mission: the skills used grow, the team grows closer, a boss leaves a Memory
+  function growth(p, id, run, rand, out, first) {
+    const M = W.MISSIONS[id], ids = missionParty(p, id).filter(h => p.heroes[h]);
+    out.mastered = []; out.bonded = []; out.memories = 0;
+    for (const h of ids) { const u = (run.used || {})[h] || {}, H = p.heroes[h]; H.uses = H.uses || {};
+      for (const k in u) { const r0 = rankOf(H.uses[k]); H.uses[k] = (H.uses[k] || 0) + u[k]; const r1 = rankOf(H.uses[k]); if (r1 > r0) out.mastered.push([h, k, r1]); } }
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+      const k = bondKey(ids[i], ids[j]), was = bonded(p, ids[i], ids[j]); p.bonds[k] = (p.bonds[k] || 0) + 1;
+      if (!was && bonded(p, ids[i], ids[j])) out.bonded.push([ids[i], ids[j]]);
+    }
+    if (M.boss) { out.memories = first ? (M.n === 6 ? 2 : 1) : rand && rand() < AWAKE.replay ? 1 : 0; p.memories += out.memories; }
+  }
+
   // the stats a hero fights with: reference values, grown by level, then the tree
   function heroStats(p, id) {
     const base = B.PARTY[id], h = p.heroes[id], n = h.lv - BASE_LV;
@@ -134,8 +176,11 @@
     // the Depths' Echoes and the New Moon's Sigils: permanent percent for the whole party
     const perm = k => 1 + 0.01 * ((p.echo && p.echo[k]) || 0) + SIGIL.stat * (p.sigils || 0);
     const maxSp = base.maxSp + 3 * n + mod.sp + Math.round(g.flat.sp || 0);
+    // Awakening: the first rank is better stats; the second, a passive (a gauge pip in hand and a quicker step)
+    if (h.awake >= 1) for (const k of ['hp', 'atk', 'mag', 'def']) mod[k] += AWAKE.stat;
+    if (h.awake >= 2) mod.spd += AWAKE.spd;
     return {
-      lv: h.lv,
+      lv: h.lv, pips: h.awake >= 2 ? Math.max(1, base.pips || 0) : base.pips || 0,
       hp: Math.round((base.hp * (1 + 0.055 * n) + (g.flat.hp || 0)) * (1 + mod.hp) * perm('hp')),
       maxSp, sp: Math.min(maxSp, base.sp + 2 * n),
       atk: Math.round((base.atk * (1 + 0.04 * n) + (g.flat.atk || 0)) * (1 + mod.atk) * perm('atk')),
@@ -170,7 +215,7 @@
   function join(p, id) {
     if (p.joined.includes(id) || !B.PARTY[id]) return false;
     const lv = Math.round(partyLv(p));
-    p.heroes[id] = { lv, xp: 0, points: lv - BASE_LV, nodes: [], gear: (p.heroes[id] && p.heroes[id].gear) || { weapon: null, armour: null, charm1: null, charm2: null } };
+    p.heroes[id] = { lv, xp: 0, points: lv - BASE_LV, nodes: [], uses: {}, awake: 0, gear: (p.heroes[id] && p.heroes[id].gear) || { weapon: null, armour: null, charm1: null, charm2: null } };
     p.joined.push(id);
     p.team = team(p); if (p.team.length < TEAM_MAX) p.team.push(id);
     return true;
@@ -425,6 +470,7 @@
       for (let i = 0; i < n; i++) out.drops.push(rollItem(p, rand, M.lv + 1, luck));
     }
     share(p, out.xp, run.lastKo || [], missionParty(p, id), out);
+    growth(p, id, run, rand, out, first);
     p.cleared[id] = (p.cleared[id] || 0) + 1;
     for (const [boss, mid] of Object.entries(LEGACY)) if (mid === id) p.cleared[boss] = (p.cleared[boss] || 0) + 1;   // what the older rules read
     out.joined = sync(p);
@@ -437,7 +483,7 @@
     p.gold -= cost; p.items[item] = (p.items[item] || 0) + n; return true;
   }
 
-  const api = { TEAM_MAX, team, setTeam, sync, MISSION, missionReward, missionParty, missionFight, goals, grantMission, ROLE_TREE,
+  const api = { hasCombo, AWAKE, RANK, rankOf, mastery, bonded, bondKey, fightOpts, canAwaken, awaken, TEAM_MAX, team, setTeam, sync, MISSION, missionReward, missionParty, missionFight, goals, grantMission, ROLE_TREE,
     BASE_LV, HEROES, STARTERS, FIGHTS, members, join, TREES, SHOP, REWARDS, xpToNext, fresh, normalize, canLearn, learn, heroStats, guestStats, partyStats, grant, buy, findNode,
     SLOTS, SLOT_NAME, RARITY, RARITIES, GEAR, SETS, MAX_UP, BAG_MAX, fits, itemStats, itemName, byUid, owner, gearStats, rollItem, power, equip, upgradeCost, upgrade, salvageValue, salvage, salvageAll,
     DEPTH_KINDS, DEPTH, depthOpen, depthFight, depthReward, ECHO_STATS, echoCost, buyEcho, SIGIL, newMoonOpen, sigilsFor, newMoon, TRAIN, trainAway, partyLv };

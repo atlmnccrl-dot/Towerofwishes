@@ -137,4 +137,64 @@ ok(lv15 > base, 'levelled party wins more with no defence: ' + Math.round(base *
   ok(t2.min === P.TRAIN.capMin, 'capped at eight hours');
   q.train.on = false; ok(P.trainAway(q, 1e13) === null, 'it can be turned off');
 }
+// ---- Mastery, Awakening, Bonds ----
+{
+  const p = P.fresh(); P.normalize(p);
+  const W = require('../js/world.js');
+  // play the first courtyard mission's stages on auto until it is won, counting the skills used
+  let id = W.REGIONS[0].missions[0], carry = null, used = {}, turns = 0;
+  for (let i = 0; i < W.MISSIONS[id].stages.length; i++) {
+    const F = P.missionFight(p, id, i, carry);
+    const s = B.create(Object.assign(P.fightOpts(p, F.party), { seed: 7 + i, boss: F.boss, foes: F.foes, partyIds: F.party, party: P.partyStats(p), act: F.act, level: F.level, ease: F.ease, bossEase: F.bossEase, carry }));
+    for (let n = 0; n < 900 && !s.over; n++) {
+      const a = B.nextActor(s); B.beginTurn(s, a); if (a.ko || s.over) continue;
+      if (a.side === 'party') { const c = B.autoChoice(s, a.id); if (B.canUse(s, a.id, c.key) !== true) c.key = 'defend';
+        const plan = B.planPlayer(s, a.id, c.key, c.target); let sh = false;
+        for (let h = 0; h < plan.hits.length; h++) { const res = B.applyPlayerHit(s, plan, h); if (res.phaseShift) { B.finishPlayerAction(s, plan); B.enterPhase2(s); sh = true; break; } if (s.over) break; }
+        if (!sh && !s.over) B.finishPlayerAction(s, plan);
+      } else { const plan = B.planEnemy(s, a.id); for (let h = 0; h < plan.hits.length; h++) B.applyEnemyHit(s, plan, h, 'dodge'); B.finishEnemyAction(s, plan); }
+    }
+    if (!s.used) throw new Error('a fight keeps no count of skills used');
+    for (const h in s.used) for (const k in s.used[h]) (used[h] = used[h] || {})[k] = (used[h][k] || 0) + s.used[h][k];
+    carry = B.carryOut(s); turns += s.turn;
+  }
+  ok(Object.values(used).some(u => Object.keys(u).length), 'a fight counts the skills its heroes use');
+  // mastery: ranks from uses
+  ok(P.rankOf(5) === 0 && P.rankOf(6) === 1 && P.rankOf(18) === 2 && P.rankOf(40) === 3, 'mastery ranks at 6, 18 and 40 uses');
+  const hero = P.team(p)[0], skill = B.OWN[hero][1];
+  p.heroes[hero].uses[skill] = 40;
+  const s3 = B.create(Object.assign(P.fightOpts(p, [hero]), { partyIds: [hero], party: P.partyStats(p), boss: 'varric' }));
+  const A0 = B.ACTIONS[skill], A3 = B.actOf(s3, skill);
+  ok(A3.rank === 3 && (A0.pow ? A3.pow > A0.pow : true) && (A0.sp ? A3.sp < A0.sp : true), 'a skill at rank III hits harder and costs less (' + A0.sp + ' → ' + A3.sp + ' SP)');
+  ok(B.ACTIONS[skill].rank === undefined, 'the shared table is not changed');
+  // awakening
+  ok(P.awaken(p, hero) === false, 'no Memory, no Awakening');
+  p.memories = 6; const st0 = P.heroStats(p, hero);
+  ok(P.awaken(p, hero) && P.awaken(p, hero) && P.awaken(p, hero) && p.memories === 0 && p.heroes[hero].awake === 3, 'three Awakenings cost 1, 2 and 3 Memories');
+  const st3 = P.heroStats(p, hero);
+  ok(st3.atk > st0.atk && st3.spd > st0.spd && st3.pips >= 1, 'awakened: better stats, a quicker step, a pip in hand');
+  const sA = B.create(Object.assign(P.fightOpts(p, [hero]), { partyIds: [hero], party: P.partyStats(p), boss: 'varric' }));
+  const tech = B.OWN[hero][B.OWN[hero].length - 1];
+  ok(B.actOf(sA, tech).awakened, 'the third Awakening strengthens the technique');
+  // bonds
+  const RO = require('../js/roster.js'); const uIds = Object.keys(RO.UNITS).filter(x => !['ronan', 'lys', 'baird', 'selene'].includes(x)).slice(0, 2);
+  uIds.forEach(x => P.join(p, x));
+  const t = [hero].concat(uIds), q = t.find(x => x !== hero && !Object.values(B.ACTIONS).some(A => A.combo && ((A.owner === hero && A.partner === x) || (A.owner === x && A.partner === hero))));
+  ok(!!q, 'a pair without a combination of its own can bond');
+  if (q) {
+    p.bonds[P.bondKey(hero, q)] = B.GROWTH.bond.at;
+    const sb = B.create(Object.assign(P.fightOpts(p, [hero, q]), { partyIds: [hero, q], party: P.partyStats(p), boss: 'varric' }));
+    const keys = sb.bondKeys;
+    ok(keys.length === 2 && keys.every(k => B.available(sb, sb.acts[k].owner).some(x => x.id === k)), 'a bonded pair each has a combination in the menu');
+  }
+  // a whole mission grant: memories from a boss, bonds grow, uses carried
+  const p2 = P.fresh(); P.normalize(p2);
+  const boss = W.REGIONS[0].missions.find(m => W.MISSIONS[m].boss);
+  const before = Object.keys(p2.bonds).length;
+  const r = P.grantMission(p2, boss, { ko: [], turns: 1, used }, () => 0.1);
+  ok(r.memories >= 1 && p2.memories === r.memories, 'a boss leaves a Memory (' + r.memories + ')');
+  ok(Object.keys(p2.bonds).length > before, 'fighting together grows a bond');
+}
+
 process.exit(fails ? 1 : 0);
+

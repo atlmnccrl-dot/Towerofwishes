@@ -43,7 +43,7 @@ function playStage(opts, seed, fell) {
   }
   return { s, win: s.over === 'win', timeout: !s.over };
 }
-const toOpts = (p, F) => ({ boss: F.boss, foes: F.foes, partyIds: F.party, party: P.partyStats(p), act: F.act, level: F.level, ease: F.ease, bossEase: F.bossEase, carry: F.carry, skybreakerOwner: 'varric' });
+const toOpts = (p, F) => Object.assign(P.fightOpts(p, F.party || []), { boss: F.boss, foes: F.foes, partyIds: F.party, party: P.partyStats(p), act: F.act, level: F.level, ease: F.ease, bossEase: F.bossEase, carry: F.carry, skybreakerOwner: 'varric' });
 
 function playMission(p, id, seed) {
   const M = W.MISSIONS[id], fell = new Set();

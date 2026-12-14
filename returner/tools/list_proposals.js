@@ -22,6 +22,9 @@ for (const r of [
   'A wound (Burning, Bleeding, Poisoned) can fell a regular enemy but never ends a boss’s phase or life.',
   'Heals and barriers grow with the caster. Enemies grow with the mission’s level.',
   'The Merchant’s choice about Skybreaker is asked at Varric’s mission (Courtyard, mission 6).',
+  'Mastery: a skill or technique reaches rank I, II and III after ' + B.GROWTH.rank.join(', ') + ' uses in won missions. I: +' + Math.round((B.GROWTH.pow - 1) * 100) + '% power; II: ' + Math.round((1 - B.GROWTH.cost) * 100) + '% less SP; III: +' + Math.round((B.GROWTH.brk - 1) * 100) + '% Break (or +' + Math.round((B.GROWTH.aid - 1) * 100) + '% healing and shields).',
+  'Awakening: a boss leaves a Memory (a region’s ruler two, the first time; a replay, one half the time). Awakening a hero costs ' + P.AWAKE.cost.join(', ') + ' Memories. I: +' + P.AWAKE.stat * 100 + '% health, attack, magic and defence; II: +' + P.AWAKE.spd + ' speed and a gauge pip at the start of each fight; III: the technique +' + Math.round((B.GROWTH.awakeTech - 1) * 100) + '%.',
+  'Bonds: two heroes who win ' + B.GROWTH.bond.at + ' missions together bond and get a combination: the partner opens with a bolt, the hero strikes twice (' + B.GROWTH.bond.sp + ' SP and ' + B.GROWTH.bond.partnerSp + ' SP from the partner). Its name is “Bond: <partner>”. Pairs that already have a combination of their own (the story’s four) keep theirs.',
 ]) say('- ' + r);
 say('');
 say('## The regions and their missions');

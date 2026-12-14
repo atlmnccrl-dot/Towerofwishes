@@ -120,6 +120,36 @@
   // each hero's own actions, in menu order (attack, skills, technique)
   const OWN = {};
   for (const [k, a] of Object.entries(ACTIONS)) if (a.owner && a.owner !== 'any' && !a.combo) (OWN[a.owner] = OWN[a.owner] || []).push(k);
+  // ---- Mastery, Awakening, Bonds (structure approved 2026-12-13; every number here is a proposal) ----
+  // A fight reads its actions through actOf: the table's own, or this fight's copy (a mastered
+  // skill, an awakened technique, a bonded pair's combination).
+  const GROWTH = { rank: [6, 18, 40], pow: 1.10, cost: 0.80, brk: 1.30, aid: 1.15, awakeTech: 1.20,
+    bond: { at: 6, pow: 0.62, hits: 2, brk: 14, sp: 18, partnerSp: 14 } };
+  const actOf = (s, key) => (s && s.acts && s.acts[key]) || ACTIONS[key];
+  const actEntries = s => Object.keys(ACTIONS).concat((s && s.bondKeys) || []).map(k => [k, actOf(s, k)]);
+  const scaleAct = (a, k) => { for (const f of ['pow', 'heal', 'barrier']) if (typeof a[f] === 'number') a[f] = +(a[f] * k).toFixed(3); };
+  function buildActs(s, opts) {
+    s.acts = {}; s.bondKeys = []; s.used = {};
+    const own = k => s.acts[k] || (s.acts[k] = Object.assign({}, ACTIONS[k]));
+    for (const id of s.party) {
+      const m = (opts.mastery && opts.mastery[id]) || {};
+      for (const k in m) {
+        const r = m[k], A = ACTIONS[k]; if (!A || !r || A.owner !== id || A.combo) continue;
+        const a = own(k); a.rank = r;
+        scaleAct(a, GROWTH.pow);                                             // I: more power
+        if (r >= 2 && a.sp) a.sp = Math.max(1, Math.round(a.sp * GROWTH.cost)); // II: a lower cost
+        if (r >= 3) { if (a.brk) a.brk = Math.round(a.brk * GROWTH.brk); else scaleAct(a, GROWTH.aid); }   // III: breaks harder (or mends more)
+      }
+      if (opts.awake && opts.awake[id] >= 3 && OWN[id]) { const a = own(OWN[id][OWN[id].length - 1]); scaleAct(a, GROWTH.awakeTech); a.awakened = true; }
+    }
+    for (const [x, y] of opts.bonds || []) for (const [o, q] of [[x, y], [y, x]]) {
+      if (!s.party.includes(o) || !s.party.includes(q) || !OWN[o]) continue;
+      const base = ACTIONS[OWN[o][0]], g = GROWTH.bond, k = 'bond_' + o + '_' + q;
+      s.acts[k] = { id: k, name: 'Bond: ' + PARTY[q].name, owner: o, partner: q, menu: 'techniques', kind: base.kind, ranged: base.ranged, target: 'enemy', pow: g.pow, hits: g.hits, brk: g.brk,
+        sp: g.sp, partnerSp: g.partnerSp, combo: true, bond: true, fromAct: 1, desc: ['Strike together with ' + PARTY[q].name + ': two blows.', 'Both spend SP; ' + PARTY[q].name + '’s next turn comes later.'] };
+      s.bondKeys.push(k);
+    }
+  }
 
   const ITEMS = {
     tonic:   { name: 'Crimson Tonic', count: 3, heal: 180, desc: ['Restores {180} HP.'] },
@@ -351,6 +381,7 @@
       const c = opts.carry && opts.carry[id];
       if (c) { const a = s.actors[id]; a.hp = Math.max(0, Math.min(a.maxHp, c.hp)); a.sp = Math.min(a.maxSp, c.sp); a.pips = Math.min(3, c.pips || 0); if (a.hp <= 0) { a.ko = true; a.pips = 0; } }
     }
+    buildActs(s, opts);
     if (opts.items) for (const k in s.items) if (opts.items[k] != null) s.items[k] = opts.items[k];
     const LET = 'ABCD';
     enemies.forEach((id, i) => {
@@ -489,8 +520,8 @@
   // ---- player actions -------------------------------------------------------
   function available(s, id) {
     const a = s.actors[id]; const list = [];
-    for (const [k, act] of Object.entries(ACTIONS)) {
-      if (act.owner !== id && act.partner !== id && act.menu !== 'defend' && act.owner !== 'any') continue;
+    for (const [k, act] of actEntries(s)) {
+      if (act.owner !== id && (act.partner !== id || act.bond) && act.menu !== 'defend' && act.owner !== 'any') continue;
       if (act.skyform && !s.skyform) continue;
       if (act.combo && (!s.actors[act.owner] || !s.actors[act.partner] || (act.fromAct || 1) > s.act)) continue;
       if (s.actors[act.owner] && s.actors[act.owner].gone) continue;
@@ -502,7 +533,7 @@
 
   const fallen = s => s.party.map(id => s.actors[id]).filter(p => p && p.ko && !p.gone);
   function canUse(s, id, key) {
-    const a = s.actors[id], act = ACTIONS[key];
+    const a = s.actors[id], act = actOf(s, key);
     if (!act) return 'unknown';
     if (act.combo) {
       const lead = s.actors[act.owner], part = s.actors[act.partner];
@@ -524,7 +555,7 @@
   /* Plan a player action. Returns {actor, key, act, target, hits:[{dmg, brk}], counter}
    * Nothing is applied until applyPlayerHit / finishPlayerAction. */
   function planPlayer(s, id, key, targetId) {
-    const a = s.actors[id], act = Object.assign({ id: key }, ACTIONS[key]);
+    const a = s.actors[id], act = Object.assign({ id: key }, actOf(s, key));
     let tid = targetId;
     if (act.target === 'enemy') { const t = s.actors[tid]; if (!t || t.side !== 'enemy' || t.ko) tid = s.boss || (alive(s, 'enemy')[0] || {}).id; }
     const v = act.target === 'enemy' ? s.actors[tid] : null;
@@ -596,6 +627,7 @@
       v.stance = null; notes.push('reversal');
       endTurn(s, a); s.lastPlayerPhys = true; checkLoss(s); return notes;
     }
+    if (act.owner === a.id && !act.combo && (act.menu === 'skills' || act.menu === 'techniques')) { const u = s.used[a.id] || (s.used[a.id] = {}); u[act.id] = (u[act.id] || 0) + 1; }
     if (act.sp) a.sp -= act.sp;
     if (act.combo) { s.actors[act.partner].sp -= act.partnerSp; s.actors[act.partner].ct += turnCost(s.actors[act.partner]) * 0.8; }
     if (act.pipCost) a.pips -= act.pipCost;
@@ -914,7 +946,7 @@
     return pool.find(e => e.charge) || pool.slice().sort((a, b) => a.hp - b.hp)[0];
   }
   function autoChoice(s, id) {
-    const r = autoPick(s, id), act = ACTIONS[r.key];
+    const r = autoPick(s, id), act = actOf(s, r.key);
     if (act && act.target === 'enemy' && !r.target) r.target = autoTarget(s).id;
     return r;
   }
@@ -956,7 +988,7 @@
     if (id !== 'selene' && OWN[id]) return autoUnit(s, id, a, v, hurt);
     // from Act IV, a hero sometimes calls a partner for a combination
     if (s.act >= 4 && s.rand() < 0.22) {
-      const combos = Object.keys(ACTIONS).filter(k => ACTIONS[k].combo && ACTIONS[k].fromAct && ACTIONS[k].owner === id && can(k));
+      const combos = actEntries(s).filter(([k, A]) => A.combo && A.fromAct && A.owner === id && can(k)).map(e => e[0]);
       if (combos.length) return { key: combos[Math.floor(s.rand() * combos.length)] };
     }
     if (id === 'selene') {
@@ -973,9 +1005,10 @@
    * it can afford, then the basic attack. */
   function autoUnit(s, id, a, v, hurt) {
     const can = k => canUse(s, id, k) === true, r = () => s.rand();
-    const keys = OWN[id], atk = keys[0], tech = keys[keys.length - 1], skills = keys.slice(1, -1).filter(can).map(k => ACTIONS[k]);
-    const T = ACTIONS[tech], down = fallen(s), es = alive(s, 'enemy');
+    const keys = OWN[id], atk = keys[0], tech = keys[keys.length - 1], skills = keys.slice(1, -1).filter(can).map(k => Object.assign({ id: k }, actOf(s, k)));
+    const T = actOf(s, tech), down = fallen(s), es = alive(s, 'enemy');
     const worst = hurt.slice().sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
+    if (s.bondKeys && s.bondKeys.length && r() < 0.2) { const b = s.bondKeys.filter(k => s.acts[k].owner === id && can(k)); if (b.length) return { key: b[Math.floor(r() * b.length)] }; }
     if (can(tech)) {
       if (T.target !== 'enemy') { if (down.length || hurt.length >= 2 || (!T.reviveAll && r() < 0.4)) return { key: tech }; }
       else if (v.broken || (T.sweep && es.length >= 2) || v.charge || r() < 0.5) return { key: tech };
@@ -992,7 +1025,7 @@
     if (v.stance === 'reversal') {            // do not walk into a waiting blade: shoot, cast, or wait
       k = find(x => x.target === 'enemy' && (x.ranged || x.kind === 'mag'));
       if (k) return { key: k.id };
-      const A = ACTIONS[atk]; if (A.kind === 'mag' || A.ranged) return { key: atk };
+      const A = actOf(s, atk); if (A.kind === 'mag' || A.ranged) return { key: atk };
       k = find(x => x.target !== 'enemy'); return k ? { key: k.id, target: id } : { key: 'defend' };
     }
     if (hurt.length && r() < 0.35 && (k = find(x => x.intercept))) return { key: k.id };
@@ -1006,7 +1039,7 @@
     return { key: atk };
   }
 
-  const api = { carryOut, REST, OWN, GROW, grown, fallen, rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, GUARDIAN, ARCHIVIST, COLLECTOR, UNRETURNED, BOSSES, WARD, SKYFORM, FOES, bossOf, foeOf, guarded, create, nextActor, preview, beginTurn, endTurn, available, canUse,
+  const api = { actOf, actEntries, GROWTH, carryOut, REST, OWN, GROW, grown, fallen, rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, GUARDIAN, ARCHIVIST, COLLECTOR, UNRETURNED, BOSSES, WARD, SKYFORM, FOES, bossOf, foeOf, guarded, create, nextActor, preview, beginTurn, endTurn, available, canUse,
     planPlayer, applyPlayerHit, finishPlayerAction, useItem, planEnemy, applyEnemyHit, finishEnemyAction, counterHit,
     enterPhase2, autoChoice, alive };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Battle = api;

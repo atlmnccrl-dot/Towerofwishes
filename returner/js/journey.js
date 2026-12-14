@@ -121,7 +121,9 @@
       items = [{ label: J.sure ? 'Yes: begin the New Moon' : 'Begin the New Moon', moon: true, ok: n > 0, cost: n ? '+' + n + ' Sigils' : 'Finish the story', costCol: n ? '#e6d2ff' : '#6f6680' },
         { label: 'Back', back: true }];
     } else if (J.view === 'tree') {
-      items = [];
+      const h = p.heroes[J.hero], ca = P.canAwaken(p, J.hero);
+      items = [{ label: h.awake >= 3 ? 'Awakened ' + 'I'.repeat(3) : 'Awaken ' + 'I'.repeat(h.awake + 1), awaken: true, ok: ca === true,
+        cost: ca === 'full' ? 'Done' : P.AWAKE.cost[h.awake] + ' Memor' + (P.AWAKE.cost[h.awake] > 1 ? 'ies' : 'y') + ' (' + p.memories + ')', costCol: ca === true ? '#e6d2ff' : '#6f6680' }];
       for (const br of P.TREES[J.hero]) br.nodes.forEach((n, i) => {
         const c = P.canLearn(p, J.hero, n.id);
         items.push({ label: br.branch + ' ' + 'I'.repeat(i + 1) + ' · ' + n.label, node: n.id, ok: c === true || c === 'learned',
@@ -221,6 +223,11 @@
       save(); E.audio.play('bell'); S_FLASH();
       notice({ title: 'The New Moon', sub: '+' + n + ' Moon Sigils  ·  ' + p.sigils + ' in all', lines: ['The story begins again.', 'Gear, Echoes and Sigils stay with you.'], color: '#e6d2ff' });
       J.view = 'map'; build(); return;
+    }
+    if (J.view === 'tree' && it.awaken) {
+      if (P.awaken(p, J.hero)) { E.audio.play('heal', { vol: 0.7 }); E.audio.play('ting', { vol: 0.6 }); J.flash = { awake: true, t: E.realT }; save(); }
+      else E.audio.play('ui_back', { vol: 0.5 });
+      build(); return;
     }
     if (J.view === 'tree') {
       if (P.learn(p, J.hero, it.node)) { E.audio.play('heal', { vol: 0.6 }); E.audio.play('ting', { vol: 0.5 }); J.flash = { node: it.node, t: E.realT }; save(); }
@@ -352,12 +359,16 @@
     txt(ctx, roleName(id) + '   ·   Lv ' + p.heroes[id].lv, x0 + 150, y + 88, 24, '#ffd6e4', { weight: 600 });
     const rule = D.pipOn && RO.PIP_RULE[D.pipOn];
     if (D.pipName) txt(ctx, D.pipName + ' ◆◆◆: from the basic attack' + (rule ? ' and ' + rule : ''), x0 + 150, y + 120, 20, '#d9cfe2');
+    // bonds: the three closest partners, and how near each is to a combination
+    const near = P.members(p).filter(o => o !== id && !P.hasCombo(id, o)).map(o => [o, (p.bonds || {})[P.bondKey(id, o)] || 0]).filter(x => x[1] > 0).sort((u, v) => v[1] - u[1]).slice(0, 3);
+    if (near.length) txt(ctx, 'Bonds: ' + near.map(([o, n]) => B.PARTY[o].name + (P.bonded(p, id, o) ? ' \u2726' : ' ' + Math.min(n, B.GROWTH.bond.at) + '/' + B.GROWTH.bond.at)).join('   '), x0 + 150, y + 146, 19, '#e6d2ff');
     const stats = [['HP', st.hp], ['SP', st.maxSp], ['ATK', st.atk], ['MAG', st.mag], ['DEF', st.def], ['SPD', st.spd]];
     stats.forEach(([k, v], i) => { const x = x0 + w - 330 + (i % 3) * 108, yy = y + 44 + Math.floor(i / 3) * 46; txt(ctx, k, x, yy, 18, COL.dim, { weight: 600 }); txt(ctx, String(v), x + 46, yy, 24, COL.text, { weight: 600 }); });
     // what they can do
     (B.OWN[id] || []).slice(0, 5).forEach((k, i) => {
       const a = B.ACTIONS[k], yy = y + 166 + i * 32;
-      txt(ctx, a.name, x0 + 30, yy, 23, a.pipCost ? COL.gold : COL.text, { weight: 600 });
+      const rk = P.rankOf((p.heroes[id].uses || {})[k]);
+      txt(ctx, a.name + (rk ? ' ' + P.RANK[rk] : ''), x0 + 30, yy, 23, a.pipCost ? COL.gold : rk ? '#e6d2ff' : COL.text, { weight: 600 });
       txt(ctx, a.pipCost ? '◆◆◆' : a.sp ? a.sp + ' SP' : '', x0 + 300, yy, 20, a.pipCost ? COL.gold : '#8fe6ff');
       U.rich(ctx, (a.desc || [])[0] || '', x0 + 380, yy, 20, '#d9cfe2', COL.pink);
     });
@@ -407,7 +418,7 @@
 
   function drawTreeView(ctx) {
     const p = prog(), id = J.hero, h = p.heroes[id], st = P.heroStats(p, id), { x0, x1 } = leftArea(), w = Math.min(900, x1 - x0);
-    title(ctx, B.PARTY[id].name.toUpperCase(), 'Lv ' + h.lv + '   ·   ' + h.points + ' skill point' + (h.points === 1 ? '' : 's') + '   ·   ' + h.xp + ' / ' + P.xpToNext(h.lv) + ' XP');
+    title(ctx, B.PARTY[id].name.toUpperCase(), 'Lv ' + h.lv + '   ·   ' + h.points + ' skill point' + (h.points === 1 ? '' : 's') + '   ·   ' + h.xp + ' / ' + P.xpToNext(h.lv) + ' XP' + (h.awake ? '   ·   Awakened ' + 'I'.repeat(h.awake) : ''));
     // stats
     frame(ctx, x0, 196, w, 120);
     const por = E.img['por_' + id + '_card']; if (por) ctx.drawImage(por, x0 + 16, 201, 110, 110);

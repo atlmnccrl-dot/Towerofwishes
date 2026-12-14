@@ -15,6 +15,9 @@ Approved on 2026-12-13 (docs/EXPANSION.md): the ten regions, the 30 bosses, the 
 - A wound (Burning, Bleeding, Poisoned) can fell a regular enemy but never ends a boss’s phase or life.
 - Heals and barriers grow with the caster. Enemies grow with the mission’s level.
 - The Merchant’s choice about Skybreaker is asked at Varric’s mission (Courtyard, mission 6).
+- Mastery: a skill or technique reaches rank I, II and III after 6, 18, 40 uses in won missions. I: +10% power; II: 20% less SP; III: +30% Break (or +15% healing and shields).
+- Awakening: a boss leaves a Memory (a region’s ruler two, the first time; a replay, one half the time). Awakening a hero costs 1, 2, 3 Memories. I: +8% health, attack, magic and defence; II: +0.4 speed and a gauge pip at the start of each fight; III: the technique +20%.
+- Bonds: two heroes who win 6 missions together bond and get a combination: the partner opens with a bolt, the hero strikes twice (18 SP and 14 SP from the partner). Its name is “Bond: <partner>”. Pairs that already have a combination of their own (the story’s four) keep theirs.
 
 ## The regions and their missions
 
