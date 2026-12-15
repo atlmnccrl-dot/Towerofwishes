@@ -45,6 +45,7 @@ import { masteryLevel } from './run.js';
 import { CoopSession } from '../net/session.js';
 import { dailyKey, dailySeed, dailyCurse, dailyScore, dailyInfo, recordDaily } from './daily.js';
 import { CURSES } from './events.js';
+import { RIVAL, rivalComes, rivalScale, rivalStyle, rivalLine, rivalWon, rivalFell, rivalMet, rivalLearn, rivalOf } from './rival.js';
 import { makeTransport } from '../net/transport.js';
 import { apply as netApply, interp as netInterp } from '../net/codec.js';
 import { heroColour as heroColourOf } from '../ui/portraits.js';
@@ -323,6 +324,11 @@ export class Game {
     const prog = this.nodeProg(); prog.minis = prog.minis || [];
     let plan = []; try { plan = miniPlan(run, this.meta, n, { encs: (this.encs || []).filter((e) => e.state !== 'done').map((e) => e.id), defMinis: def.minibosses || [], known: knownBoss, exclude: [def.boss && def.boss.type].filter(Boolean) }); } catch (err) { console.error('bellmourn: miniPlan', err); plan = []; }
     this.minis = plan.map((m, i) => ({ ...m, id: 'mini' + i, done: prog.minis.includes('mini' + i) })).filter((m) => !m.done);
+    // the Hollow Warden (rival.js): he may join one of this area's fights, once a run
+    try {
+      const open = (this.encs || []).filter((e) => e.state !== 'done').map((e) => e.id).filter((id) => !this.minis.some((m) => m.enc === id));
+      if (open.length && !prog.minis.includes('rival') && knownBoss(RIVAL.type) && !(def.boss && def.boss.type === RIVAL.type) && rivalComes(this.meta, run, n, rngOf(hashSeed(run.seed, n.id || n.area, 'rival')))) this.minis.push({ type: RIVAL.type, enc: open[open.length - 1], rival: true, id: 'rival' });
+    } catch (err) { console.error('bellmourn: rival', err); }
   }
   minisStep() {
     const h = this.world && this.world.hero;
@@ -330,7 +336,9 @@ export class Game {
     // still standing after three minutes falls, so no fight (and no exit) can hang on an echo
     for (const b of this.miniLive || []) { if (b.dead) continue; const dt = 1 / 60; b.miniT = (b.miniT || 0) + dt; b.miniHid = (b.hidden || b.away) ? (b.miniHid || 0) + dt : 0;
       if (b.miniHid > 10) { b.hidden = false; b.away = false; b.iframes = 0; b.miniHid = 0; if (b.ai) { b.ai.dig = null; b.ai.chan = null; } b.state = 'idle'; }
-      if (b.miniT > 180 && this.world) { b.hp = 0; this.world._kill(b, h || b, {}); } }
+      if (b.miniT > 180 && this.world) { b.hp = 0; this.world._kill(b, h || b, {}); }
+      // what the Hollow Warden learnt: he waits out a dodge, or holds his blow against a raised guard
+      if (b.rival && h && b.ai && ((b.rivalStyle === 'dash' && h.state === 'dash') || (b.rivalStyle === 'parry' && h.state === 'parry'))) b.ai.cd = Math.max(b.ai.cd || 0, 0.45); }
     if (!h || !this.minis || !this.minis.length) return;
     for (const m of this.minis) {
       if (m.spawned || m.done) continue;
@@ -345,8 +353,14 @@ export class Game {
   }
   spawnMini(m, x, z) {
     m.spawned = true; const w = this.world; const tier = this.level.def.tier || 0; let b = null;
-    try { const S = miniScale(this.run, m.type, tier); b = w.spawnBoss(m.type, x, z, { hpMul: S.hp, dmgMul: S.dmg, mini: true }); } catch (err) { console.error('bellmourn: echo ' + m.type, err); m.done = true; return null; }
+    try { const S = miniScale(this.run, m.type, tier); const RS = m.rival ? rivalScale(this.meta) : { hp: 1, dmg: 1 }; b = w.spawnBoss(m.type, x, z, { hpMul: S.hp * RS.hp, dmgMul: S.dmg * RS.dmg, mini: true }); } catch (err) { console.error('bellmourn: echo ' + m.type, err); m.done = true; return null; }
     b.mini = true; b.miniId = m.id; b.face = angTo(b, w.hero); b.iframes = 1.4; b.ai.cd = 1.8; b.ai.aggro = true; this.miniLive.push(b);
+    if (m.rival) { // the Hollow Warden: his own name and colour, what he has learnt, his line
+      const line = rivalLine(this.meta); b.rival = true; b.def = { ...b.def, name: RIVAL.name, title: 'RANK ' + ((rivalOf(this.meta).rank | 0) + 1) }; b.tintHex = RIVAL.tint; b.rivalStyle = rivalStyle(this.meta);
+      if (this.run) this.run.flags.rivalMet = true; rivalMet(this.meta); this.persistMeta();
+      this.ui.toast(line, { color: '#b890ff', big: true, life: 3.2 }); this.sound.play('bigBell', { vol: 0.7 }); this.sound.play('toll', { delay: 0.4 });
+      this.fx.shockRing(x, z, 6, [1.4, 0.8, 2.8], 0.8); this.fx.mist(x, 1.2, z, 50, [0.3, 0.2, 0.5]); this.r.shake(0.5, 0.6); return b;
+    }
     // a short entrance: it rises out of a ring of old light, its name as a banner (PROPOSAL)
     const nm = String((b.def && b.def.name) || m.type).toUpperCase().replace(/^THE /, '');
     this.ui.toast('ECHO OF THE ' + nm, { color: COL.red, big: true, life: 2.6 }); this.sound.play('bigBell', { vol: 0.55 }); this.sound.play('roar', { delay: 0.5, vol: 0.7 });
@@ -358,6 +372,13 @@ export class Game {
     const run = this.run; this.miniLive = (this.miniLive || []).filter((x) => x !== b); if (b.noPay) return;
     const m = (this.minis || []).find((x) => x.id === b.miniId); if (m) m.done = true; const prog = this.nodeProg(); prog.minis = prog.minis || []; if (b.miniId && !prog.minis.includes(b.miniId)) prog.minis.push(b.miniId);
     if (!run) return; run.stats.minis = (run.stats.minis | 0) + 1;
+    if (b.rival) { // the Hollow Warden falls: twice an echo's embers, an epic boon of three; he will be back (PROPOSAL)
+      rivalFell(this.meta); run.flags.rivalGone = true; this.persistMeta(); const emb2 = Math.round(90 * priceK(run) + (this.level.def.tier || 0) * 6); run.embers += emb2;
+      this.ui.toast('THE HOLLOW WARDEN FALLS. HE WILL BE BACK', { color: '#b890ff', big: true, life: 3.2 }); this.after(0.7, () => this.ui.toast('+' + emb2 + ' EMBERS', { color: COL.text, life: 3 }));
+      this.sound.play('bigBell', { delay: 0.3, vol: 0.7 }); this.keepHero(); this.persist(); this.track({ type: 'miniDown', boss: b.type, area: this.levelId, rival: true });
+      const offerR = () => { if (this.state === 'play' && !(this.encs || []).some((e) => e.state === 'active' && e.mine.some((f) => !f.dead))) this.offerBoon('trial', () => {}, { minRarity: 'epic' }); else this.after(1.2, offerR); };
+      this.after(1.6, offerR); return;
+    }
     const emb = Math.round(40 * priceK(run) + (this.level.def.tier || 0) * 3); run.embers += emb;
     const nm = String((b.def && b.def.name) || b.type).toUpperCase().replace(/^THE /, '');
     this.ui.toast('THE ECHO OF THE ' + nm + ' FADES', { color: COL.gold, big: true, life: 3 }); this.after(0.7, () => this.ui.toast('+' + emb + ' EMBERS', { color: COL.text, life: 3 })); // PROPOSAL
@@ -1090,6 +1111,9 @@ export class Game {
     this.keepHero();
     if (String(outcome).startsWith('ending:')) { const n = currentNode(run); if (n && !run.cleared.includes(n.id)) completeNode(run, { boss: this.areaBoss || n.boss, echo: this.areaBoss || n.boss }); } // the last area counts
     let summary; try { summary = endRun(this.meta, run, outcome); } catch (err) { console.error('bellmourn: endRun', err); summary = { lines: ['THE RUN IS OVER.'], outcome }; }
+    // the Hollow Warden: he climbs a rank when his was the last blow; he learns the warden's habits from every run
+    try { if (!run.coop && !run.rush) { if (outcome === 'death' && this.lastHurtByRival && run.flags.rivalMet) { const R = rivalWon(this.meta); (summary.lines = summary.lines || []).unshift('THE HOLLOW WARDEN RISES TO RANK ' + (R.rank + 1)); } rivalLearn(this.meta, { dashes: run.stats.dashes | 0, parries: run.stats.perfects | 0 }); } } catch (err) { console.error('bellmourn: rival', err); }
+    this.lastHurtByRival = false;
     // The Tolling: the run's score against the day's best (an abandoned run does not count)
     if (run.daily && outcome !== 'quit') { try { const sc = dailyScore(summary, run); const R = recordDaily(this.meta, run.daily, sc); summary.title = 'THE TOLLING'; summary.daily = { score: sc, ...R, key: run.daily };
       (summary.lines = summary.lines || []).unshift('SCORE ' + sc + (R.isBest ? (R.firstToday ? '' : '  A NEW BEST TODAY') : '  BEST TODAY ' + R.best) + '  ' + R.streak + ' DAY' + (R.streak > 1 ? 'S' : '') + ' IN A ROW'); } catch (err) { console.error('bellmourn: daily', err); } } // PROPOSAL
@@ -1675,6 +1699,7 @@ export class Game {
           // the camera jolts along a heavy blow or a crit of the warden's own; the phone buzzes
           if (ev.src === hero && (ev.heavy || ev.crit) && this.settings.shake !== false) r.kick(Math.sin(ev.ang || 0), Math.cos(ev.ang || 0), ev.crit ? 0.12 : 0.09);
           if (ev.src === hero && (ev.heavy || ev.crit)) this.buzz('light');
+          if (d === hero && ev.dmg > 0) this.lastHurtByRival = !!(ev.src && ev.src.rival);
           if (d === hero && ev.dmg > 0) { this.buzz('heavy'); if (this.settings.shake !== false) r.kick(Math.sin(ev.ang || 0), Math.cos(ev.ang || 0), 0.14); }
           break;
         }
@@ -1690,7 +1715,7 @@ export class Game {
           break;
         }
         case 'perfect': if (this.run && ev.e === hero) { this.run.stats.perfects++; this.track({ type: 'perfect' }); } snd.play('perfect'); this.view.get(hero) && fx.ghost(this.view.get(hero), [0.4, 0.8, 1.6], 0.5); this.ui.toast('PERFECT', { color: COL.ice, life: 0.9 }); break;
-        case 'dash': snd.play('dash'); this.dashGhosts = 3; this.ghostT = 0; fx.dust(ev.e.x, ev.e.z, 5); break;
+        case 'dash': if (this.run && ev.e === hero) this.run.stats.dashes = (this.run.stats.dashes | 0) + 1; snd.play('dash'); this.dashGhosts = 3; this.ghostT = 0; fx.dust(ev.e.x, ev.e.z, 5); break;
         case 'stagger': fx.shockRing(ev.e.x, ev.e.z, 1.6, [2.4, 2.2, 1.2], 0.35); snd.play('block'); break;
         // the tonic: the drink starts (cork, gulps, motes up the body, a green glow on the warden), then
         // the health lands (a chime, a burst, the bar's new part flashes, "+amt" over the head)

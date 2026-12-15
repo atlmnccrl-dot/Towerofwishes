@@ -116,7 +116,7 @@ export class ActorView {
       this._glow(e, rig, dt);
       // elemental foes wear their element; a frozen body goes ice-pale (the heal glow, when it shows, wins)
       if (rig.tint && !this.glows.has(e.id)) {
-        const tc = e.dead ? null : (e.status && e.status.freeze ? ICE_TINT : (e.element ? EL_HEX[e.element] : null)); const tk = tc ? 0.5 : 0;
+        const tc = e.dead ? null : (e.status && e.status.freeze ? ICE_TINT : (e.tintHex ?? (e.element ? EL_HEX[e.element] : null))); const tk = tc ? (e.tintHex && !(e.status && e.status.freeze) ? 0.42 : 0.5) : 0;
         if (v.tintC !== tc || v.tintK !== tk) { v.tintC = tc; v.tintK = tk; rig.tint(tc, tk); }
       }
       if (v.elRing && !e.dead) { const p = 0.5 + 0.5 * Math.sin(performance.now() * 0.006 + e.id); v.elRing.material.opacity = 0.45 + 0.4 * p; }
