@@ -542,14 +542,14 @@ export class Game {
   title(dt, inp) {
     this.sound.setMusic('title');
     // PROPOSAL: the title's items
-    this.titleItems = [this.run ? { label: 'CONTINUE RUN', id: 'cont' } : null, { label: 'NEW RUN', id: 'new' }, this.dailyItem(), { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, this.coopOffered() ? { label: 'CO-OP', id: 'coop' } : null, Platform.mode !== 'none' ? { label: 'SHOP', id: 'shop' } : null, { label: 'CREDITS', id: 'credits' }, Platform.dev.on ? { label: 'DEVELOPER', id: 'dev' } : null].filter(Boolean);
+    this.titleItems = [this.run ? { label: 'CONTINUE RUN', id: 'cont' } : null, { label: 'NEW RUN', id: 'new' }, this.dailyItem(), (this.meta.runs | 0) > 0 ? { label: 'BOSS RUSH', id: 'rush', note: this.meta.rush && this.meta.rush.best ? 'BEST ' + this.meta.rush.best : '' } : null, { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, this.coopOffered() ? { label: 'CO-OP', id: 'coop' } : null, Platform.mode !== 'none' ? { label: 'SHOP', id: 'shop' } : null, { label: 'CREDITS', id: 'credits' }, Platform.dev.on ? { label: 'DEVELOPER', id: 'dev' } : null].filter(Boolean);
     const s0 = this.sel; const p = this.menuInput(inp, this.titleItems); if (this.sel !== s0 || p >= 0) this.ui.logoKick(); // the bell under the name swings as the menu moves
     if (p >= 0) {
       const id = this.titleItems[p].id;
       if (id === 'shop') { this.openShop(); return; }
       if (id === 'coop') { this.openCoop(); return; }
       if (id === 'dev') { this.openDev(); return; }
-      if (id === 'new' || id === 'daily') { this.dailyNext = id === 'daily' ? dailyKey() : null; if (this.run) { this.finishRun('quit', () => this.newRunFlow()); return; } this.newRunFlow(); }
+      if (id === 'new' || id === 'daily' || id === 'rush') { this.dailyNext = id === 'daily' ? dailyKey() : null; this.rushNext = id === 'rush'; if (this.run) { this.finishRun('quit', () => this.newRunFlow()); return; } this.newRunFlow(); }
       else if (id === 'cont') this.resumeRun();
       else { this.back = 'title'; this.go(id); }
     }
@@ -735,13 +735,16 @@ export class Game {
   dailyItem() { const I = dailyInfo(this.meta, dailyKey()); return { label: 'THE TOLLING', id: 'daily', note: I.best !== null ? 'BEST ' + I.best : (I.streak > 0 ? I.streak + ' DAY' + (I.streak > 1 ? 'S' : '') : 'TODAY') }; }
   beginRun(heroId) {
     this.closeScreen();
-    const dk = this.dailyNext; this.dailyNext = null;
+    const dk = this.dailyNext; this.dailyNext = null; const rush = !!this.rushNext; this.rushNext = false;
     this.run = newRun(this.meta, heroId, dk ? dailySeed(dk) : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
     // The Tolling: the day's seed (set above) and the day's curse on top of any the toll brings
     if (dk) { this.run.daily = dk; const c = dailyCurse(dk, CURSES); if (c && !this.run.curses.includes(c)) this.run.curses.push(c); this.ui.toast('THE TOLLING  ' + dk + (c ? '  ' + CURSES[c].name : ''), { color: COL.gold, life: 3.2, big: true }); }
     this.syncSave(); const st = this.heroStats(); this.run.maxHp = st.maxHp; this.run.hp = st.maxHp; this.run.tonics = Math.max(1, st.maxTonics - (DIFF.baseTonics - DIFF.startTonics)); // the flask starts short of full
     this.embersShown = this.run.embers; this.persist();
     this.track({ type: 'runStart', hero: heroId });
+    // Boss Rush (1.2): no road, no map, no rooms between: the warden is set down before one boss after another,
+    // with a boon after each and the boss's mending; how many fall before the warden does is the score (PROPOSAL)
+    if (rush) { this.run.rush = { t0: 0 }; this.run.flags.rush = true; this.openMap(); return; }
     this.oldRoad();
   }
   // New gear since the last area (the weapon and the armor follow the depth; the merchant sells them early): a moment
@@ -822,6 +825,7 @@ export class Game {
     this.persist();
     // A BLESSING (the Bell Tower's FAITH): the run begins with a boon of three
     if (run.blessing && !run.blessed && run.act === 1 && !run.at) { run.blessed = true; this.offerBoon('start', () => this.openMap(), { minRarity: run.blessing === 'rare' ? 'rare' : undefined }); return; }
+    if (run.rush) { const nx = nextNodes(run); const pick = nx.find((x) => x.kind === 'boss') || nx.find((x) => x.kind === 'area') || nx[0]; if (pick) { this.goNode(pick.id); return; } }
     const show = () => { if (this.run !== run) return; this.openScreen('MapScreen', { run, map: run.map, scene: this.levelId === 'map' ? this.level : null }, { pick: (id) => this.goNode(id) }); };
     if (this.mapFlat) { show(); return; }
     // the route as a place: the act's road built as a diorama, the warden standing at their stop (world/mapscene.js)
@@ -915,7 +919,8 @@ export class Game {
     if (this.duelOn) this.card = null;
     this.go('play'); this.fadeIn = 0;
     // a scene on the way in, the first time only
-    const sid = this.noAutoScenes || o.road ? null : (ON_ENTER[n.area] && !this.seen(ON_ENTER[n.area]) ? ON_ENTER[n.area] : null);
+    if (this.run && this.run.rush && this.level.def.boss && this.world && this.world.hero) { const BZ = this.level.def.boss.zone; const h = this.world.hero; h.x = (BZ[0] + BZ[2]) / 2; h.z = BZ[3] - 0.5; this.camFocus.set(h.x, 0.8, h.z); if (this.card) this.card.sup = 'BOSS RUSH  ' + ((this.run.stats.bosses || []).length + 1); }
+    const sid = this.noAutoScenes || o.road || (this.run && this.run.rush) ? null : (ON_ENTER[n.area] && !this.seen(ON_ENTER[n.area]) ? ON_ENTER[n.area] : null);
     if (sid) this.playScene(sid, {}, () => { this.go('play'); this.fadeIn = 1; if (this.card) this.card.t = 0; });
     if (n.kind !== 'road') this.track({ type: 'areaEnter', area: n.area, node: n });
   }
@@ -1088,6 +1093,8 @@ export class Game {
     // The Tolling: the run's score against the day's best (an abandoned run does not count)
     if (run.daily && outcome !== 'quit') { try { const sc = dailyScore(summary, run); const R = recordDaily(this.meta, run.daily, sc); summary.title = 'THE TOLLING'; summary.daily = { score: sc, ...R, key: run.daily };
       (summary.lines = summary.lines || []).unshift('SCORE ' + sc + (R.isBest ? (R.firstToday ? '' : '  A NEW BEST TODAY') : '  BEST TODAY ' + R.best) + '  ' + R.streak + ' DAY' + (R.streak > 1 ? 'S' : '') + ' IN A ROW'); } catch (err) { console.error('bellmourn: daily', err); } } // PROPOSAL
+    if (run.rush && outcome !== 'quit') { const nb = (run.stats.bosses || []).length; const R = this.meta.rush = this.meta.rush || { best: 0, time: 0 }; const isBest = nb > (R.best | 0) || (nb === R.best && nb > 0 && (run.time || 0) < (R.time || 1e9)); if (isBest) { R.best = nb; R.time = Math.round(run.time || 0); }
+      const mm = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); summary.title = 'BOSS RUSH'; (summary.lines = summary.lines || []).unshift(nb + ' BOSS' + (nb === 1 ? '' : 'ES') + ' IN ' + mm(run.time || 0) + (isBest ? '  A NEW BEST' : '  BEST ' + R.best)); } // PROPOSAL
     this.meta.lastHero = run.hero; this.persistMeta(); this.clearRun();
     this.autoRunsDone = (this.autoRunsDone | 0) + 1; this.lastSummary = summary;
     if (outcome === 'quit' && then) { then(); return; }
@@ -1551,8 +1558,8 @@ export class Game {
     this.after(3.4, () => {
       if (this.state === 'dead') { this.pendingScene = null; return; }
       if (sid === 'end') { this.playEnding(run && run.choice === 'sing' ? 'song' : 'dawn'); return; }
-      const next = () => this.offerBoon('boss', () => { this.pendingScene = null; this.afterBossScene(type); }, { minRarity: 'rare' });
-      if (sid) this.playScene(sid, {}, () => { this.go('play'); next(); }); else next();
+      const next = () => this.offerBoon('boss', () => { this.pendingScene = null; if (run && run.rush) { this.finishArea(); return; } this.afterBossScene(type); }, { minRarity: 'rare' });
+      if (sid && !(run && run.rush)) this.playScene(sid, {}, () => { this.go('play'); next(); }); else next();
     });
     this.sound.play('bigBell', { delay: 0.4 });
     this.after(1.8, () => {
