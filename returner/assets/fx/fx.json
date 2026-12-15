@@ -363,7 +363,7 @@
  "rise_silver": {
   "w": 94,
   "h": 104,
-  "frames": 7,
+  "frames": 5,
   "fps": 22,
   "loop": false,
   "scale": 3,
@@ -381,7 +381,7 @@
  "rise_gold": {
   "w": 94,
   "h": 104,
-  "frames": 7,
+  "frames": 5,
   "fps": 22,
   "loop": false,
   "scale": 3,
@@ -399,7 +399,7 @@
  "rise_crimson": {
   "w": 94,
   "h": 104,
-  "frames": 7,
+  "frames": 5,
   "fps": 22,
   "loop": false,
   "scale": 3,

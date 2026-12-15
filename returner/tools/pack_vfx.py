@@ -163,7 +163,8 @@ def bake(key, rel, ramp, k=1.0, fps=20, loop=False, el='impact', flip=False, vfl
     sheet = np.concatenate(out, 1)
     Image.fromarray(sheet).save(os.path.join(FX, key + '.png'), optimize=True)
     if glow > 0:
-        g = np.concatenate([glow_of(o, glow, glow_r) for o in out], 1)
+        # the packs' art is denser than the baked effects: a softer glow keeps its pixels readable
+        g = np.concatenate([glow_of(o, glow * 0.5, glow_r) for o in out], 1)
         g[..., 3] = g[..., :3].max(2)
         Image.fromarray(g).save(os.path.join(FX, key + '_glow.png'), optimize=True)
     MANIFEST[key] = {'w': w, 'h': h, 'frames': len(out), 'fps': fps, 'loop': loop, 'scale': 3, 'el': el}
@@ -192,7 +193,7 @@ def effects():
     for fam, ramp in (('silver', 'silver'), ('gold', 'gold'), ('crimson', 'crimson')):
         low = fam == 'crimson'
         bake('arc_' + fam, SL + 'Slash 3/color1/frames', ramp, k=1.6, fps=24, el='slash', flip=True, vflip=low, base=0, span=5, w_lum=0.55, edge=2.5)
-        bake('rise_' + fam, SL + 'Slash 2/color1/Frames', ramp, k=1.6, fps=22, el='slash', flip=True, vflip=low, base=0, span=5, w_lum=0.55, edge=2.5)
+        bake('rise_' + fam, SL + 'Slash 2/color1/Frames', ramp, k=1.6, fps=22, el='slash', flip=True, vflip=low, pick=[2, 3, 4, 5, 6], base=0, span=5, w_lum=0.55, edge=2.5)
     # crossing cuts (the rogue's X), alternates of cross_slash / cross_crimson
     bake('xcut_silver', ROG + 'VFX3/frames', 'silver', k=0.7, fps=24, el='slash', pick=[0, 1, 2, 3, 4, 5, 6], base=0, span=5, w_lum=0.7, edge=1.5)
     bake('xcut_crimson', ROG + 'VFX3/frames', 'crimson', k=0.7, fps=24, el='slash', pick=[0, 1, 2, 3, 4, 5, 6], base=0, span=5, w_lum=0.7, edge=1.5)
