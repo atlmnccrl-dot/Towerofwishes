@@ -249,9 +249,43 @@
   S.addActor = function (id, opt) { const a = new Actor(id, opt); const h = a.home(); a.x = h.x; a.y = h.y; S.actors[id] = a; return a; };
 
   // ---- effects ----------------------------------------------------------------
+  /* Alternates: when an effect plays, about half the time one of these takes its place, so repeated
+   * blows don't all look the same. Every alternate is of the same element and role as its original
+   * (fx.json `el`; a fire move never shows lightning, a crimson spark never blood); a move of one
+   * element varies only in that element (S.elemKey below). An alternate replaces only an effect of
+   * the same looping kind, and a play with { exact: true } always shows the original. The alternates come from tools/pack_vfx.py. */
+  const ALT = {
+    spark_gold: ['imp_star_gold', 'imp_burst_gold'], spark_crimson: ['imp_star_crimson', 'imp_burst_crimson'],
+    spark_cyan: ['imp_star_cyan', 'imp_burst_cyan'], spark_white: ['imp_star_white', 'imp_burst_white'], parry_star: ['imp_burst_gold'],
+    slash_silver: ['arc_silver', 'rise_silver'], slash_gold: ['arc_gold', 'rise_gold'], slash_crimson: ['arc_crimson', 'rise_crimson'],
+    cross_slash: ['xcut_silver'], cross_crimson: ['xcut_crimson'],
+    explosion_gold: ['blast_gold', 'blast_gold_b'],
+    lightning_cyan: ['bolt_cyan', 'bolt_cyan_b'], lightning_violet: ['bolt_violet', 'bolt_violet_b'],
+    smoke: ['dust_burst'],
+  };
+  S.ALT = ALT;
+  // an element's own name for a family effect: the same sheets, alternating only with that element's
+  // effects (a fire move's crimson spark may burst as fire; a plain crimson foe's spark never does)
+  S.elemKey = function (name, el, alts) {
+    const k = name + '~' + el;
+    if (!E.fxm[k] && E.fxm[name]) {
+      E.fxm[k] = Object.assign({}, E.fxm[name], { el });
+      E.img['fx_' + k] = E.img['fx_' + name]; E.img['fxg_' + k] = E.img['fxg_' + name];
+      ALT[k] = alts;
+    }
+    return E.fxm[k] ? k : name;
+  };
+  S.altOf = function (name, opt) {
+    const alts = ALT[name]; if (!alts || (opt && opt.exact) || Math.random() < 0.5) return name;
+    const m = E.fxm[name], loop = opt && opt.loop != null ? opt.loop : m.loop;
+    const ok = alts.filter(k => E.fxm[k] && E.img['fx_' + k] && !!E.fxm[k].loop === !!loop && E.fxm[k].el === (E.fxm[name].el || E.fxm[k].el));
+    return ok.length ? ok[Math.floor(Math.random() * ok.length)] : name;
+  };
   S.play = function (name, x, y, opt) {
     opt = opt || {};
-    const m = E.fxm[name]; if (!m) { console.warn('fx?', name); return null; }
+    if (!E.fxm[name]) { console.warn('fx?', name); return null; }
+    name = S.altOf(name, opt);
+    const m = E.fxm[name];
     const inst = Object.assign({ name, m, x, y, t0: E.t, scale: 1, rot: 0, flip: 1, alpha: 1, glow: 1, ax: 0.5, ay: 0.5, loop: m.loop, fps: m.fps,
       layer: 'front', light: null, life: null, follow: null, vx: 0, vy: 0, done: false, tint: null }, opt);
     S.fx.push(inst);
@@ -563,11 +597,9 @@
     if (!S.settings.flashes) { amt *= 0.25; }
     S.scr.flash = amt; S.scr.flashColor = color || '#fff'; S.scr.flashDecay = decay || 160;
   };
-  // posterised impact frame (black/white/red), like the reference edits
-  S.impactFrame = function (ms, style) {
-    if (!S.settings.flashes) { S.scr.dark = Math.max(S.scr.dark, 0.3); return; }
-    S.scr.impact = ms; S.scr.impactStyle = style || 0;
-  };
+  // posterised impact frame (black/white/red): turned off at the author's word (2026-12-15: "no
+  // impact frame, like it flashing black and white"). Callers stay; it does nothing now.
+  S.impactFrame = function () {};
 
   S.draw = function (ctx, dt) {
     S.lights.length = 0;

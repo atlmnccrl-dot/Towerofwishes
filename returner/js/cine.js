@@ -306,7 +306,6 @@
       const z = 1 + t / 3000;
       const w = 1400 * z, h = w * VARRIC_EYES[3] / VARRIC_EYES[2];
       eyes(ctx, 'por_varric_panel', VARRIC_EYES, W / 2 - w / 2, H / 2 - h / 2, w, h, 0.15 + 0.15 * Math.sin(t / 80));
-      if (t > 450) { ctx.globalCompositeOperation = 'difference'; ctx.fillStyle = '#fff'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H); }
     });
     snd('drone_hit');
     await wait(620);
