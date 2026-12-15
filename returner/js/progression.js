@@ -116,8 +116,11 @@
     p.team = (Array.isArray(p.team) ? p.team : []).filter((id, i, a) => p.joined.includes(id) && a.indexOf(id) === i).slice(0, TEAM_MAX);
     if (!p.team.length) p.team = members(p).slice(0, TEAM_MAX);
     sync(p);
+    titles(p);
     return p;
   }
+  // the starters' shown titles follow their rank
+  function titles(p) { if (B.setRank) for (const id of STARTERS) B.setRank(id, rankStars(p, id)); }
   const LEGACY = { varric: 'courtyard_6', guardian: 'ruins_6', archivist: 'archive_6', collector: 'throne_6', unreturned: 'moon_6' };
   // everyone the story has brought this far: who arrives with an opened region, who joined after a cleared mission
   function sync(p) {
@@ -181,7 +184,7 @@
   }
   function awaken(p, id) {
     if (canAwaken(p, id) !== true) return false;
-    p.memories -= AWAKE.cost[p.heroes[id].awake]; p.heroes[id].awake++; return true;
+    p.memories -= AWAKE.cost[p.heroes[id].awake]; p.heroes[id].awake++; titles(p); return true;
   }
   // after a won mission: the skills used grow, the team grows closer, a boss leaves a Memory
   function growth(p, id, run, rand, out, first) {
@@ -404,7 +407,7 @@
     const first = p.starter ? [p.starter] : STARTERS.slice();
     p.joined = first.slice(); p.team = first.slice(); p.stars = {}; p.gold = 0; p.items = f.items; p.cleared = {};
     p.depth = { floor: 1, best: 0 };
-    p.sigils += n; p.moons++;
+    p.sigils += n; p.moons++; titles(p);
     return n;
   }
 
@@ -526,7 +529,7 @@
   }
 
   const api = { UNLOCK, learned, locks, hasCombo, AWAKE, RANK, rankOf, mastery, bonded, bondKey, fightOpts, canAwaken, awaken, TEAM_MAX, team, setTeam, sync, MISSION, missionReward, missionParty, missionFight, goals, grantMission, ROLE_TREE,
-    BASE_LV, HEROES, STARTERS, STARS, baseStars, awakeMax, rankStars, RANK_STAT, FIGHTS, members, join, joinsOf, TREES, SHOP, REWARDS, xpToNext, fresh, normalize, canLearn, learn, heroStats, guestStats, partyStats, grant, buy, findNode,
+    BASE_LV, HEROES, STARTERS, STARS, baseStars, awakeMax, rankStars, RANK_STAT, FIGHTS, members, join, joinsOf, titles, TREES, SHOP, REWARDS, xpToNext, fresh, normalize, canLearn, learn, heroStats, guestStats, partyStats, grant, buy, findNode,
     SLOTS, SLOT_NAME, RARITY, RARITIES, GEAR, SETS, MAX_UP, BAG_MAX, fits, itemStats, itemName, byUid, owner, gearStats, rollItem, power, equip, upgradeCost, upgrade, salvageValue, salvage, salvageAll,
     DEPTH_KINDS, DEPTH, depthOpen, depthFight, depthReward, ECHO_STATS, echoCost, buyEcho, SIGIL, newMoonOpen, sigilsFor, newMoon, TRAIN, trainAway, partyLv };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Prog = api;

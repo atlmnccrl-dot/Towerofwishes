@@ -135,7 +135,7 @@
       if (!C.skip) { S.flash('#ffc04a', 0.6, 300); snd('boom', { vol: 0.6 }); S.play('pillar_gold', v.x, v.y + 6, { ay: 1, scale: 1.2, light: { c: 'gold', r: 360, i: 1, floor: v.y } }); }
       await T(v, { alpha: 1 }, 600);
       v.play('swing', { fps: 9 }); snd('whoosh');
-      const pc2 = placeCard('Varric', 'The Returner', '#ffc04a', 2400);
+      const pc2 = placeCard(root.Battle.PARTY.varric.name, 'The Returner', '#ffc04a', 2400);
       await wait(2400); C.drop(pc2);
     },
     async courtyard_5(G) {

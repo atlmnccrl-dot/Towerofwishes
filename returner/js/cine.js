@@ -372,7 +372,7 @@
     }
     await wait(1700);
     M.camHome(700);
-    HUD.boss.name = 'Varric — The Unreturned King';
+    HUD.boss.name = root.Battle.VARRIC.name + ' — The Unreturned King';
     HUD.boss.wields = G.st.skybreakerOwner === 'varric' ? 'Skybreaker (Unstable)' : 'Grave-Iron (Unstable)';
     G.setContext({ icon: 'skybreaker', title: 'Phase Two', sub: 'The Unreturned King', lines: ['Blades halve your Break.', 'Sever them or shatter them.'] }, 4200);
     await wait(500);
@@ -549,7 +549,7 @@
     S.play('motes_cyan', sh.x, sh.y - 60, { scale: 2 });
     S.play('splash_cyan', sh.x, sh.y + 6, { scale: 0.8, ay: 0.85 });
     await cam(sh.x + 40, sh.y - 140, 1.55, 700, 'out');
-    if (!C.skip) await C.cutIn('selene', 'SELENE', 'JOINS THE PARTY', '#8a5cf0');
+    if (!C.skip) await C.cutIn('selene', root.Battle.PARTY.selene.name.toUpperCase(), 'JOINS THE PARTY', '#8a5cf0');
     // end state, whether it played or was skipped
     for (const f of fxs) S.kill(f);
     Object.assign(g, { hidden: false, sil: null, oy: 0, air: 0, sq: 0, rot: 0, glow: 0 });
@@ -959,7 +959,7 @@
       snd('charge'); snd('blade_hum');
       vr.glowColor = '#ffc04a'; E.tween(vr, { glow: 0.35 }, 500);
       await wait(700);
-      await C.cutIn('varric', 'Last Return', 'Varric · gives everything to break the ward', '#ffc04a');
+      await C.cutIn('varric', 'Last Return', root.Battle.PARTY.varric.name + ' · gives everything to break the ward', '#ffc04a');
       // 3. one stroke across the court
       const f = M.front(170);
       vr.trail = true; snd('dash');

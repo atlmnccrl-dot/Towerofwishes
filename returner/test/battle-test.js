@@ -124,7 +124,7 @@ for (const fight of ['throne_1', 'throne_2', 'collector']) {
 {
   const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
   const s = B.create({ seed: 3, foes: ['ink_hound', 'bookbound_sentinel', 'ink_hound'], partyIds: ['ronan', 'lys', 'baird', 'selene'] });
-  ok(s.enemies.join() === 'ink_hound_1,bookbound_sentinel_1,ink_hound_2' && s.actors.ink_hound_2.name === 'Ink Hound B', 'group: ids and names');
+  ok(s.enemies.join() === 'ink_hound_1,bookbound_sentinel_1,ink_hound_2' && s.actors.ink_hound_2.name === 'Cursed Hound B', 'group: ids and names');
   const pl = B.planPlayer(s, 'ronan', 'lunge', 'ink_hound_2');
   ok(pl.target === 'ink_hound_2' && pl.hits[0].target === 'ink_hound_2', 'a chosen target is kept');
   const sw = B.planPlayer(s, 'baird', 'earthbreaker', 'ink_hound_1');

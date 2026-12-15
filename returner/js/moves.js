@@ -495,7 +495,7 @@
 
   PLAYER.rising_verdict = async function (plan) {
     const b = A('baird'), r = A('ronan'), v = BOSS();
-    await root.Cine.cutIn('baird', 'RISING VERDICT', 'BAIRD  ×  RONAN', '#c32f63', 'ronan');
+    await root.Cine.cutIn('baird', 'RISING VERDICT', B.PARTY.baird.name.toUpperCase() + '  ×  ' + B.PARTY.ronan.name.toUpperCase(), '#c32f63', 'ronan');
     const f = varricFront(150);
     M.cam(950, 470, 1.08, 400);
     snd('dash', { rate: 0.8 }); b.trail = true;
@@ -534,7 +534,7 @@
 
   PLAYER.prism_lock = async function (plan) {
     const l = A('lys'), b = A('baird'), v = BOSS();
-    await root.Cine.cutIn('lys', 'PRISM LOCK', 'LYS  ×  BAIRD', '#359ae2', 'baird');
+    await root.Cine.cutIn('lys', 'PRISM LOCK', B.PARTY.lys.name.toUpperCase() + '  ×  ' + B.PARTY.baird.name.toUpperCase(), '#359ae2', 'baird');
     M.cam(v.x - 120, v.y - 140, 1.15, 400);
     const cage = [];
     for (let k = 0; k < 4; k++) {
@@ -1760,7 +1760,7 @@
   // Varric's crown: The King Returns, from his own side of the field this time
   PLAYER.v_king = async function (plan) {
     const a = VG(), v = BOSS();
-    await root.Cine.cutIn('varric', 'THE KING RETURNS', 'VARRIC  ·  ALL THREE CROWNS', '#ffc04a');
+    await root.Cine.cutIn('varric', 'THE KING RETURNS', B.PARTY.varric.name.toUpperCase() + '  ·  ALL THREE CROWNS', '#ffc04a');
     scr({ letterbox: 1, dark: 0.55 }, 260);
     M.cam(a.x, a.y - 200, 1.2, 400);
     const aura = S.play('flame_aura', a.x, a.y + 10, { scale: 1.2, ay: 1, loop: true, layer: 'back', alpha: 0.85, light: { c: 'gold', r: 380, i: 1 }, follow: () => ({ x: a.x + a.ox, y: a.y + 10 - a.air }) });
@@ -1790,7 +1790,7 @@
   // Ronan × Lys: her sigil on his blade; two cuts that pass through wards
   PLAYER.sigil_edge = async function (plan) {
     const r = A('ronan'), l = A('lys'), v = BOSS();
-    await root.Cine.cutIn('ronan', 'SIGIL EDGE', 'RONAN  ×  LYS', '#359ae2', 'lys');
+    await root.Cine.cutIn('ronan', 'SIGIL EDGE', B.PARTY.ronan.name.toUpperCase() + '  ×  ' + B.PARTY.lys.name.toUpperCase(), '#359ae2', 'lys');
     const t = lysTip(l);
     S.play('sigil_cyan', t.x, t.y, { scale: 1, life: 700, loop: true, light: { c: 'cyan', r: 260, i: 0.9 } });
     snd('magic');
@@ -1818,7 +1818,7 @@
   // Selene × Ronan: a crescent and a blade crossing, four times
   PLAYER.crossing_moons = async function (plan) {
     const se = A('selene'), r = A('ronan'), v = BOSS();
-    await root.Cine.cutIn('selene', 'CROSSING MOONS', 'SELENE  ×  RONAN', '#8a5cf0', 'ronan');
+    await root.Cine.cutIn('selene', 'CROSSING MOONS', B.PARTY.selene.name.toUpperCase() + '  ×  ' + B.PARTY.ronan.name.toUpperCase(), '#8a5cf0', 'ronan');
     scr({ letterbox: 1, dark: 0.45 }, 260);
     const p0 = hitPoint(v);
     M.cam(p0.x - 60, p0.y, 1.18, 300);
@@ -1843,7 +1843,7 @@
   // Lys × Selene: the knife marks it, the sigil answers twice
   PLAYER.silver_echo = async function (plan) {
     const l = A('lys'), se = A('selene'), v = BOSS();
-    await root.Cine.cutIn('lys', 'SILVER ECHO', 'LYS  ×  SELENE', '#a98cff', 'selene');
+    await root.Cine.cutIn('lys', 'SILVER ECHO', B.PARTY.lys.name.toUpperCase() + '  ×  ' + B.PARTY.selene.name.toUpperCase(), '#a98cff', 'selene');
     const c = se.center(), p = hitPoint(v);
     tw(se, { ox: 8, rot: 0.06 }, 90, 'in');
     const knife = S.play('spark_white', c.x, c.y - 10, { scale: 0.6, loop: true, light: { c: 'violet', r: 200, i: 0.9 } });
@@ -1870,7 +1870,7 @@
   // Baird × Selene: he holds the line (a ward for everyone) while she goes over him
   PLAYER.moonward = async function (plan) {
     const b = A('baird'), se = A('selene'), v = BOSS();
-    await root.Cine.cutIn('baird', 'MOONWARD', 'BAIRD  ×  SELENE', '#59d4ff', 'selene');
+    await root.Cine.cutIn('baird', 'MOONWARD', B.PARTY.baird.name.toUpperCase() + '  ×  ' + B.PARTY.selene.name.toUpperCase(), '#59d4ff', 'selene');
     M.cam(b.x - 80, b.y - 140, 1.12, 380);
     snd('ward'); snd('clang', { rate: 0.6 });
     await tw(b, { sq: 0.1, oy: 6 }, 200, 'out');
@@ -1898,7 +1898,7 @@
   // Varric × Selene: the old king and the new moon, three strikes, the last together
   PLAYER.moon_and_crown = async function (plan) {
     const a = VG(), se = A('selene'), v = BOSS();
-    await root.Cine.cutIn('varric', 'MOON AND CROWN', 'VARRIC  ×  SELENE', '#ffc04a', 'selene');
+    await root.Cine.cutIn('varric', 'MOON AND CROWN', B.PARTY.varric.name.toUpperCase() + '  ×  ' + B.PARTY.selene.name.toUpperCase(), '#ffc04a', 'selene');
     scr({ letterbox: 1, dark: 0.45 }, 260);
     const f = varricFront(160), p = hitPoint(v);
     M.cam(p.x - 100, p.y - 40, 1.12, 360);

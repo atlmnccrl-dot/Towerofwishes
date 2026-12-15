@@ -1082,7 +1082,64 @@
     return { key: atk };
   }
 
-  const api = { STA, staOf, actOf, actEntries, GROWTH, carryOut, REST, OWN, GROW, grown, fallen, rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, GUARDIAN, ARCHIVIST, COLLECTOR, UNRETURNED, BOSSES, WARD, SKYFORM, FOES, bossOf, foeOf, guarded, create, nextActor, preview, beginTurn, endTurn, available, canUse,
+  // ===================================================================================
+  // Shown names (the author, 2026-12-15): what a character is, what they wield and how strong, not a
+  // fantasy name. The old name stays as trueName, for the info card. Checked against the sprites.
+  const TITLES = {
+    ronan: 'Basic Hero', lys: 'Powerless Mage', baird: 'Weak Knight', selene: 'Eclipse Blade', varric: 'Returning Warrior',
+    isolde: 'Crescent Glaive Warrior', corin: 'Heavy Anchor Warrior', wren: 'Water Mage', fenn: 'Battle Commander', sable: 'Harpoon Hunter',
+    quill: 'Forbidden Scribe', thessaly: 'Unbound Reader', bram: 'Wandering Lamplighter', odile: 'Rogue Crossbow',
+    hale: 'Battle Blacksmith', cindra: 'Flame Sorcerer', ottoline: 'Combat Engineer', garrick: 'Molten Guardian', pip: 'Apprentice Mechanic',
+    nettle: 'Venom Assassin', brannoch: 'Wandering Ferryman', liesel: 'Illusion Mage', dagny: 'Armored Toad Knight', moss: 'Nature Healer',
+    anwen: 'Sacred Bell Priestess', tolliver: 'Beast Hunter', edda: 'Frost Sorcerer', osk: 'Ash Priest', lumi: 'Nine-Tailed Spirit',
+    jory: 'Rogue Duelist', marisol: 'Musket Master', tam: 'Veteran Fisherman', pearl: 'Abyssal Witch', kit: 'Pirate Apprentice',
+    asha: 'Crimson Sabre Warrior', temur: 'Mounted Archer', bao: 'War Drummer', ilsabet: 'Battle Medic', goran: 'Fortress Knight',
+    lume: 'Spirit Keeper', aubrey: 'Hollow Paladin',
+    // enemies
+    highway_bandit: 'Bandit', feral_wolf: 'Wild Wolf', fallen_adventurer: 'Corrupted Adventurer', ashen_squire: 'Ashen Knight',
+    banner_shade: 'Phantom Soldier', royal_soldier: 'Royal Infantry', royal_inquisitor: 'Royal Executioner',
+    vine_swinger: 'Jungle Warrior', jungle_bear: 'Wild Bear', cave_brute: 'Cave Berserker', bone_shaman: 'Bone Mage',
+    drowned_sentry: 'Drowned Soldier', tide_leech: 'Abyssal Leech', ink_hound: 'Cursed Hound', page_wraith: 'Book Spirit',
+    chained_reader: 'Enslaved Reader', bookbound_sentinel: 'Archive Sentinel', cinder_smith: 'Flame Blacksmith', slag_golem: 'Molten Golem',
+    bellows_imp: 'Fire Imp', wisp: 'Lesser Spirit', bog_shambler: 'Swamp Monster', mirror_heron: 'Phantom Heron',
+    bell_wraith: 'Cursed Bell Spirit', frost_novice: 'Apprentice Ice Mage', snow_wolf: 'Frost Wolf', wreck_crab: 'Armored Crab',
+    drowned_corsair: 'Undead Pirate', lantern_jelly: 'Glowing Jellyfish', dust_rider: 'Desert Rider', banner_ghoul: 'Undead Soldier',
+    war_drum: 'Cursed War Drummer', lantern_bearer: 'Wandering Spirit', moon_moth: 'Lunar Moth', hollow_knight: 'Empty Armor Knight',
+    collector_mask: 'Possessed Mask', pale_echo: 'Phantom Entity',
+    // bosses
+    gatekeeper: 'Armored Gate Guardian', crimson_stag: 'Crimson Beast', guardian: 'Ancient Guardian Ω', fire_lion: 'Infernal Lion',
+    demon_gorilla: 'Demonic Ape', bell_diver: 'Abyssal Diver', tide_mother: 'Abyssal Tide Queen', the_index: 'Archive Mimic',
+    erased_knight: 'Forgotten White Knight', archivist: 'Forbidden Magic Master', anvil_saint: 'Forge Titan',
+    huff_and_rook: 'Twin Forge Golems', aldren: 'Ember Overlord', ferryman: 'Death Ferryman', mother_toad: 'Ancient Shrine Toad',
+    hespera: 'Swamp Witch Queen', the_choir: 'Cursed Choir', white_hart: 'Glacial Spirit Beast', severin: 'Corrupted High Priest',
+    figurehead: 'Haunted Figurehead', krakens_hand: 'Abyssal Kraken', maren: 'Grand Pirate Captain', the_standard: 'Cursed War Banner',
+    iron_horse: 'Iron Warhorse', roderic: 'Supreme War Commander', tithe_taker: 'Moon Enforcer', moth_queen: 'Lunar Moth Empress',
+    collector: 'Soul Collector', first_returner: 'Primordial Warrior', echo_king: 'Phantom King', unreturned: 'Unreturned Overlord',
+  };
+  const BOSS_TITLES = { varric: 'Awakened Warrior' };
+  // the three starters' titles grow with their rank (one to five stars)
+  const EVOLVE = {
+    ronan: ['Basic Hero', 'Trained Swordsman', 'Elite Swordsman', 'Awakened Hero', 'Sword Monarch'],
+    lys:   ['Powerless Mage', 'Apprentice Mage', 'Battle Mage', 'Archmage', 'Magic Sovereign'],
+    baird: ['Weak Knight', 'Armored Knight', 'Elite Guardian', 'Divine Guardian', 'Immortal Fortress'],
+  };
+  const PHASE_TITLES = { 'The Unreturned': 'Unreturned — Ascended Form' };
+  function retitle(D, title) {
+    if (!D || !title || D.trueName) return;
+    D.trueName = D.name;
+    for (const k of ['title', 'title2', 'title3']) if (D[k] === D.name) D[k] = k === 'title3' && PHASE_TITLES[D.name] ? PHASE_TITLES[D.name] : title;
+    D.name = title;
+  }
+  for (const id in PARTY) retitle(PARTY[id], TITLES[id]);
+  for (const id in FOES) retitle(FOES[id], TITLES[id]);
+  for (const id in BOSSES) retitle(BOSSES[id], BOSS_TITLES[id] || TITLES[id]);
+  for (const [D, id] of [[GUARDIAN, 'guardian'], [ARCHIVIST, 'archivist'], [COLLECTOR, 'collector'], [UNRETURNED, 'unreturned']]) retitle(D, TITLES[id]);
+  retitle(VARRIC, BOSS_TITLES.varric);
+  // a hero's shown name at a rank (stars 1–5)
+  const titleAt = (id, stars) => EVOLVE[id] ? EVOLVE[id][Math.max(1, Math.min(5, stars | 0 || 1)) - 1] : (PARTY[id] && PARTY[id].name);
+  function setRank(id, stars) { if (EVOLVE[id] && PARTY[id]) PARTY[id].name = titleAt(id, stars); }
+
+  const api = { TITLES, EVOLVE, titleAt, setRank, STA, staOf, actOf, actEntries, GROWTH, carryOut, REST, OWN, GROW, grown, fallen, rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, GUARDIAN, ARCHIVIST, COLLECTOR, UNRETURNED, BOSSES, WARD, SKYFORM, FOES, bossOf, foeOf, guarded, create, nextActor, preview, beginTurn, endTurn, available, canUse,
     planPlayer, estimate, applyPlayerHit, finishPlayerAction, useItem, planEnemy, applyEnemyHit, finishEnemyAction, counterHit,
     enterPhase2, autoChoice, alive };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Battle = api;
