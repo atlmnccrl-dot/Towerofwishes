@@ -18,6 +18,7 @@
     hale: 3, cindra: 3, ottoline: 3, garrick: 2, pip: 2, dagny: 4, nettle: 3, liesel: 3, moss: 3, brannoch: 2,
     edda: 4, lumi: 4, anwen: 3, tolliver: 3, osk: 3, marisol: 4, pearl: 4, jory: 3, tam: 3, kit: 3,
     asha: 4, temur: 4, ilsabet: 4, goran: 4, bao: 3, lume: 4, aubrey: 4,
+    vael: 4, soren: 4, astrid: 4, seraphine: 4, aerion: 4, iona: 4,
   };
   const baseStars = id => STARS[id] || 3;
   const awakeMax = id => Math.min(4, 5 - baseStars(id));

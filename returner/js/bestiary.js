@@ -262,6 +262,38 @@
     ['no_retreat', cast('No Retreat', 0.65), 2.2], ['trampled', slam('Trampled', 1.9, { slow: 18, slowName: 'TRAMPLED' }), 2.2]], { title: 'Marshal Roderic — The Last March' });
 
   // =====================================================================================
+  // The Black Crown (Chapter Nine; names from the expansion brief; every move is a PROPOSAL)
+  // =====================================================================================
+  foe('crownless_knight', 'Crownless Knight', 30, 'gold', { hp: 5600, atk: 310, def: 34, spd: 9.8, brkMax: 54 }, [
+    ['crownless_cut', strikes('Cut', [0.7, 0.8], [700, 480]), 3], ['shield_bash', must(slam('Shield Bash', 1.1)), 2], ['knight_guard', guard('Kneel and Guard'), 1]]);
+  boss('crownless_executioner', 'The Crownless Executioner', null, 'crown', 5, 'crimson', { hp: 1.1, def: 40, spd: 8.8 }, [
+    ['exe_chop', slam('Chop', 1.9), 3], ['chain_drag', late('Chain Drag', 1.1, { slow: 20, slowName: 'CHAINED' }), 2.4], ['exe_sweep', sweep('Wide Blade', 0.85), 2.4],
+    ['raised_blade', charge('Sentence', 'sentence')], ['sentence', blast('Sentence', 1.9)]], [
+    ['hidden_crimes', cast('Hidden Crimes', 0.6, { ink: 2, inkName: 'CONDEMNED' }), 2.4]]);
+  boss('king_malrec', 'King Malrec', 'The Crown Below', 'crown', 6, 'gold', { spd: 10.2, def: 44 }, [
+    ['malrec_cut', strikes('Old Blade', [0.7, 0.8, 0.9], [700, 460, 460]), 3], ['kings_word', focus('A King’s Word'), 1.2], ['crowned_thrust', late('Crowned Thrust', 1.4), 2.4],
+    ['thousand_years', stance('A Thousand Years'), 1.2],
+    ['old_war', charge('The Old War', 'old_war_blast')], ['old_war_blast', blast('The Old War', 2.0)]], [
+    ['raise_the_dead', cast('Raise the Fallen', 0.65), 2.2], ['gold_sickness', rain('Gold Sickness', [0.5, 0.5, 0.5, 0.5], [700, 420, 700, 420], { slow: 16, slowName: 'WITHERED' }), 2.2]], { title: 'King Malrec — The Crown Below' });
+
+  // =====================================================================================
+  // The Exiled Isles (Chapter Ten; names from the expansion brief; every move is a PROPOSAL)
+  // =====================================================================================
+  foe('exiled_guardian', 'Exiled Guardian', 32, 'cyan', { hp: 6000, atk: 320, def: 36, spd: 10.0, brkMax: 56 }, [
+    ['leaf_spear', strikes('Leaf Spear', [0.7, 0.85], [700, 460]), 3], ['shell_wall', guard('Shell Wall'), 1], ['tide_thrust', late('Tide Thrust', 1.15), 2]]);
+  foe('celestial_beast', 'Celestial Beast', 32, 'cyan', { hp: 5400, atk: 330, def: 26, spd: 12.6, brkMax: 46 }, [
+    ['pounce', strikes('Pounce', [0.75, 0.8], [560, 380], { fast: true }), 3], ['starlight_breath', cast('Starlight Breath', 0.5), 2]]);
+  boss('wingless_seraph', 'The Wingless Seraph', null, 'isles', 5, 'gold', { spd: 11.0, def: 36 }, [
+    ['seraph_blade', strikes('Thin Blade', [0.6, 0.7, 0.7, 0.9], [700, 420, 420, 380], { fast: true }), 3], ['cracked_halo', cast('Cracked Halo', 0.6), 2.4], ['fall', must(slam('The Fall', 1.7)), 2.2],
+    ['torn_wings', charge('Judgement', 'judgement')], ['judgement', blast('Judgement', 1.9)]], [
+    ['grounded', late('Grounded', 1.2, { seal: 1, sealName: 'HUMBLED' }), 2.4]]);
+  boss('ivory_dragon', 'The Ivory Dragon', 'The Last Dragon', 'isles', 6, 'gold', { hp: 1.1, spd: 10.0, def: 46 }, [
+    ['dragon_bite', slam('Bite', 1.9), 3], ['rake', strikes('Rake', [0.8, 0.9, 1.0], [700, 460, 460]), 2.8], ['wing_gust', sweep('Wing Gust', 0.8, { slow: 14, slowName: 'BUFFETED' }), 2.2],
+    ['tail_sweep', sweep('Tail', 0.95), 2.0],
+    ['drawing_breath', charge('Ivory Breath', 'ivory_breath')], ['ivory_breath', blast('Ivory Breath', 2.0)]], [
+    ['old_wrath', rain('Old Wrath', [0.5, 0.5, 0.5, 0.5], [700, 420, 700, 420]), 2.4]], { title: 'The Ivory Dragon — The Last Dragon' });
+
+  // =====================================================================================
   // The Moon-Throne (its four regular kinds are in battle.js)
   // =====================================================================================
   boss('tithe_taker', 'The Tithe-Taker', null, 'throne', 3, 'gold', { spd: 9.8, def: 36 }, [

@@ -12,7 +12,7 @@
   const K = root.Kingdom = { SC, cam: { x: 0, y: 0 }, glide: null, lift: null, ready: false };
 
   // a region of the world drawn at another place's stop when it has none of its own
-  const FALLBACK = { moon: 'worldsend' };
+  const FALLBACK = { moon: 'worldsend', crown: 'blackcrown' };
   // places on the map the world does not have as regions yet: they stay under fog
   const PENDING = ['jungle'];
 

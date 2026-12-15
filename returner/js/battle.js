@@ -1095,6 +1095,7 @@
     jory: 'Rogue Duelist', marisol: 'Musket Master', tam: 'Veteran Fisherman', pearl: 'Abyssal Witch', kit: 'Pirate Apprentice',
     asha: 'Crimson Sabre Warrior', temur: 'Mounted Archer', bao: 'War Drummer', ilsabet: 'Battle Medic', goran: 'Fortress Knight',
     lume: 'Spirit Keeper', aubrey: 'Hollow Paladin',
+    vael: 'Oathbreaker Knight', soren: 'Deserter Executioner', astrid: 'Monster Hunter', seraphine: 'Fallen Guardian', aerion: 'Dragon Rider', iona: 'Island Seer',
     // enemies
     highway_bandit: 'Bandit', feral_wolf: 'Wild Wolf', fallen_adventurer: 'Corrupted Adventurer', ashen_squire: 'Ashen Knight',
     banner_shade: 'Phantom Soldier', royal_soldier: 'Royal Infantry', royal_inquisitor: 'Royal Executioner',
@@ -1105,7 +1106,7 @@
     bell_wraith: 'Cursed Bell Spirit', frost_novice: 'Apprentice Ice Mage', snow_wolf: 'Frost Wolf', wreck_crab: 'Armored Crab',
     drowned_corsair: 'Undead Pirate', lantern_jelly: 'Glowing Jellyfish', dust_rider: 'Desert Rider', banner_ghoul: 'Undead Soldier',
     war_drum: 'Cursed War Drummer', lantern_bearer: 'Wandering Spirit', moon_moth: 'Lunar Moth', hollow_knight: 'Empty Armor Knight',
-    collector_mask: 'Possessed Mask', pale_echo: 'Phantom Entity',
+    collector_mask: 'Possessed Mask', pale_echo: 'Phantom Entity', crownless_knight: 'Crownless Knight', exiled_guardian: 'Island Temple Guard', celestial_beast: 'Star Beast',
     // bosses
     gatekeeper: 'Armored Gate Guardian', crimson_stag: 'Crimson Beast', guardian: 'Ancient Guardian Ω', fire_lion: 'Infernal Lion',
     demon_gorilla: 'Demonic Ape', bell_diver: 'Abyssal Diver', tide_mother: 'Abyssal Tide Queen', the_index: 'Archive Mimic',
@@ -1115,6 +1116,7 @@
     figurehead: 'Haunted Figurehead', krakens_hand: 'Abyssal Kraken', maren: 'Grand Pirate Captain', the_standard: 'Cursed War Banner',
     iron_horse: 'Iron Warhorse', roderic: 'Supreme War Commander', tithe_taker: 'Moon Enforcer', moth_queen: 'Lunar Moth Empress',
     collector: 'Soul Collector', first_returner: 'Primordial Warrior', echo_king: 'Phantom King', unreturned: 'Unreturned Overlord',
+    crownless_executioner: 'Royal Executioner of Old', king_malrec: 'Underground King', wingless_seraph: 'Fallen Seraph', ivory_dragon: 'Last Dragon',
   };
   const BOSS_TITLES = { varric: 'Awakened Warrior' };
   // the three starters' titles grow with their rank (one to five stars)

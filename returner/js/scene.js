@@ -521,7 +521,7 @@
     }
     ctx.restore();
   }
-  const MOTE = { emberfall: '255,150,70', marsh: '150,240,255', abbey: '235,240,255', vesper: '255,200,130', steppe: '255,110,110', frontier: '255,190,110', jungle: '190,255,150' };
+  const MOTE = { emberfall: '255,150,70', marsh: '150,240,255', abbey: '235,240,255', vesper: '255,200,130', steppe: '255,110,110', crown: '230,190,110', isles: '160,245,230', worldsend: '220,210,255', frontier: '255,190,110', jungle: '190,255,150' };
   function drawAmbienceBack(ctx, dt) {
     if (S.stage === 'ruins') return drawRuinsBack(ctx);
     if (S.stage === 'throne') return drawThroneBack(ctx);

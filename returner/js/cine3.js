@@ -170,7 +170,7 @@
     throne: ['The Capital Burns', 'The Thief', 'The Tithe-Taker', 'The Moth Queen', 'Everyone Converges', 'The Fall of the Moon-Throne'],
     moon: ['Beyond the Final Gateway', 'Lives Without the Sun', 'The First Returner', 'Two Worlds', 'The Returner', 'The Unreturned'],
   };
-  const HEX = { ruins: '#8fffe8', archive: '#ffd27a', emberfall: '#ff9a4a', marsh: '#8fe6ff', abbey: '#e6f0ff', vesper: '#ffc04a', steppe: '#ff6b7a', crown: '#d8b46a', isles: '#9ff2e6', throne: '#ff5f97', moon: '#e6d2ff' };
+  const HEX = { ruins: '#8fffe8', archive: '#ffd27a', emberfall: '#ff9a4a', marsh: '#8fe6ff', abbey: '#e6f0ff', vesper: '#ffc04a', steppe: '#ff6b7a', crown: '#d8b46a', isles: '#9ff2e6', throne: '#ff5f97', moon: '#e6d2ff', worldsend: '#e6d2ff' };
   // what a few missions stage after the walk-in
   const MOMENT = {
     async ruins_5(G) {           // a rare celestial event: the water draws back

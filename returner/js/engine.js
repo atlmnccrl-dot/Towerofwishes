@@ -70,7 +70,7 @@
     } catch (e) { console.warn('missing portrait', name); }
   };
 
-  E.PLATES = ['ruins', 'archive', 'throne', 'moon', 'depths', 'emberfall', 'marsh', 'abbey', 'vesper', 'steppe', 'frontier', 'jungle'];
+  E.PLATES = ['ruins', 'archive', 'throne', 'moon', 'depths', 'emberfall', 'marsh', 'abbey', 'vesper', 'steppe', 'frontier', 'jungle', 'crown', 'isles', 'worldsend'];
   E.load = async function (onProgress) {
     const list = [];
     const add = (key, src) => list.push([key, src]);

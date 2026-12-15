@@ -22,7 +22,7 @@
   };
 
   const UNITS = {}, ACTIONS = {};
-  const REGION_ORDER = ['courtyard', 'ruins', 'archive', 'emberfall', 'marsh', 'abbey', 'vesper', 'steppe', 'throne'];
+  const REGION_ORDER = ['courtyard', 'ruins', 'archive', 'emberfall', 'marsh', 'abbey', 'vesper', 'steppe', 'crown', 'isles', 'throne'];
 
   /* unit(id, name, role, region, what, pipName, tweak, actions)
    * actions: [attack, skill, skill, skill, technique], each [key, name, fields] */
@@ -297,6 +297,52 @@
     ['brace', 'Brace', party({ sp: 20, barrier: 100 })],
     ['crushing_advance', 'Crushing Advance', { sp: 24, pow: 1.25, brk: 28, sweep: true, ranged: true }],
     ['last_wall', 'Last Wall', { pow: 2.2, brk: 40, bulwark: true, barrier: 150 }],
+  ]);
+
+  // ---- the Black Crown (Chapter Nine; names and roles from the expansion brief; every move is a PROPOSAL) ----
+  unit('vael', 'Vael', 'blade', 'crown', 'The Oathbreaker', 'Oath', { spd: 11.8 }, [
+    ['broken_oath', 'Broken Oath', { pow: 1.0, brk: 10 }],
+    ['chain_lash', 'Chain Lash', { sp: 18, pow: 0.55, hits: 2, brk: 10, delay: 12 }],
+    ['prisoners_rage', 'Prisoner’s Rage', self({ sp: 18, buff: { atk: 0.35, turns: 2 } })],
+    ['vael_unbound', 'Unbound', { sp: 24, pow: 1.4, brk: 16, vsBroken: 1.4 }],
+    ['oath_of_none', 'Oath of None', { pow: 0.62, hits: 5, brk: 9, vsBroken: 1.4 }],
+  ]);
+  unit('soren', 'Soren', 'vanguard', 'crown', 'Deserted executioner', 'Block', { hp: 540, def: 34, spd: 8.6 }, [
+    ['headsman', 'Headsman’s Chop', { pow: 0.98, brk: 20 }],
+    ['stand_between', 'Stand Between', self({ sp: 14, intercept: true })],
+    ['torn_mark', 'Torn Mark', { sp: 20, pow: 0.5, brk: 6, weaken: 3 }],
+    ['wide_swing', 'Wide Swing', { sp: 24, pow: 1.15, brk: 26, sweep: true, ranged: true }],
+    ['last_sentence', 'Last Sentence', { pow: 2.3, brk: 42, bulwark: true, barrier: 140 }],
+  ]);
+  unit('astrid', 'Astrid', 'ranger', 'crown', 'Monster hunter', 'Trophy', { hp: 360, spd: 11.8 }, [
+    ['hunters_shot', 'Hunter’s Shot', { pow: 0.97, brk: 8, ranged: true }],
+    ['tracking', 'Tracking', { sp: 16, pow: 0.4, brk: 4, mark: 3, ranged: true }],
+    ['barbed_arrow', 'Barbed Arrow', { sp: 22, pow: 0.7, brk: 8, burn: [3, 0.4], burnName: 'Bleeding', ranged: true }],
+    ['twin_draw', 'Twin Draw', { sp: 24, pow: 0.6, hits: 3, brk: 8, ranged: true }],
+    ['the_kill', 'The Kill', { pow: 2.4, brk: 34, ranged: true, vsBroken: 1.3 }],
+  ]);
+
+  // ---- the Exiled Isles (Chapter Ten; names and roles from the expansion brief; every move is a PROPOSAL) ----
+  unit('seraphine', 'Seraphine', 'warden', 'isles', 'Fallen guardian', 'Lantern', { spd: 10.4 }, [
+    ['lantern_strike', 'Lantern Strike', { pow: 0.85, brk: 8, ranged: true }],
+    ['dim_halo', 'Dim Halo', ally({ sp: 22, heal: 240, cleanse: true })],
+    ['lantern_light', 'Lantern Light', party({ sp: 26, healParty: 130 })],
+    ['last_grace', 'Last Grace', ally({ sp: 26, revive: 0.4 })],
+    ['halo_rekindled', 'Halo Rekindled', party({ reviveAll: 0.5, healParty: 210, cleanse: true })],
+  ]);
+  unit('aerion', 'Aerion', 'vanguard', 'isles', 'Last dragon rider', 'Scale', { hp: 520, def: 34, spd: 9.4 }, [
+    ['fang_lance', 'Fang Lance', { pow: 0.95, brk: 18 }],
+    ['scale_guard', 'Scale Guard', self({ sp: 14, intercept: true })],
+    ['riders_wall', 'Rider’s Wall', party({ sp: 20, barrier: 110 })],
+    ['skyfall', 'Skyfall', { sp: 24, pow: 1.3, brk: 28 }],
+    ['dragon_dive', 'Dragon Dive', { pow: 2.3, brk: 40, sweep: true, bulwark: true, barrier: 140 }],
+  ]);
+  unit('iona', 'Iona', 'seer', 'isles', 'Heir of the isles', 'Pearl', {}, [
+    ['pearl_light', 'Pearl Light', mag({ pow: 0.95, brk: 6, shatters: 1, ranged: true })],
+    ['tide_sigil', 'Tide Sigil', mag({ sp: 22, pow: 1.2, brk: 12, delay: 18 })],
+    ['sea_glass', 'Sea Glass', mag({ sp: 24, pow: 0.95, brk: 10, sweep: true })],
+    ['old_song', 'Old Song', party({ sp: 22, buff: { atk: 0.2, turns: 2 } })],
+    ['the_lost_isles', 'The Lost Isles', mag({ pow: 2.0, brk: 28, sweep: true, weaken: 2 })],
   ]);
 
   // ---- the Moon-Throne ------------------------------------------------------------------------------

@@ -6,10 +6,10 @@ let fails = 0;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) { fails++; process.exitCode = 1; } };
 
 // ---- the tables ------------------------------------------------------------------------------
-ok(Object.keys(B.PARTY).filter(id => !B.PARTY[id].guest).length === 40, '40 units');
-ok(Object.keys(B.BOSSES).length === 32, '32 bosses (the Jungle adds two)');
-ok(Object.keys(B.FOES).length === 37, '37 kinds of regular enemy (five for Chapter One, four in the Jungle)');
-ok(W.ORDER.length === 69 && W.REGIONS.length === 12 && W.REGION.frontier.missions.length === 3, '12 regions, 69 missions (the Frontier has three)');
+ok(Object.keys(B.PARTY).filter(id => !B.PARTY[id].guest).length === 46, '46 units');
+ok(Object.keys(B.BOSSES).length === 36, '36 bosses (the Jungle, the Black Crown and the Isles add two each)');
+ok(Object.keys(B.FOES).length === 40, '40 kinds of regular enemy');
+ok(W.ORDER.length === 81 && W.REGIONS.length === 14 && W.REGION.frontier.missions.length === 3, '14 regions, 81 missions (the Frontier has three)');
 {
   let bad = [];
   for (const id of W.ORDER) for (const st of W.MISSIONS[id].stages) { if (st.boss && !B.BOSSES[st.boss]) bad.push(st.boss); for (const k of st.foes || []) if (!B.FOES[k]) bad.push(k); }
@@ -19,7 +19,7 @@ ok(W.ORDER.length === 69 && W.REGIONS.length === 12 && W.REGION.frontier.mission
   const kinds = new Set(); for (const id of W.ORDER) for (const st of W.MISSIONS[id].stages) for (const k of st.foes || []) kinds.add(k);
   ok(Object.keys(B.FOES).every(k => kinds.has(k)), 'every kind of enemy appears in a mission');
   const joins = W.ORDER.map(id => W.MISSIONS[id].joins).filter(j => j && j !== 'starter').concat(...W.REGIONS.map(r => r.arrives || []));
-  ok(new Set(joins).size === joins.length && joins.length === 37 && Object.keys(R.UNITS).every(u => joins.includes(u)), 'every unit joins once, through a mission');
+  ok(new Set(joins).size === joins.length && joins.length === 43 && Object.keys(R.UNITS).every(u => joins.includes(u)), 'every unit joins once, through a mission');
   ok(W.ORDER.filter(id => W.MISSIONS[id].joins === 'starter').join() === 'courtyard_3,courtyard_5', 'the two starters not chosen join after the Gatekeeper and the Crimson Stag');
   const late = { isolde: 'jungle', fenn: 'ruins', odile: 'archive' };
   ok(Object.keys(R.UNITS).every(u => W.MISSIONS[W.ORDER.find(id => W.MISSIONS[id].joins === u)].region === (late[u] || R.UNITS[u].region)), 'each joins in its own region (the expedition\'s three later, one at a time)');
@@ -117,7 +117,7 @@ function fight(opts, seed, skill) {
   ok(!stuck.length, 'no fight runs out of turns' + (stuck.length ? ': ' + [...new Set(stuck)].join(' ') : ''));
   ok(!never.length, 'every mission\'s stages can be won' + (never.length ? ': ' + never.join(' ') : ''));
   ok(!nop2.length, 'every boss reaches its second phase' + (nop2.length ? ': ' + nop2.join(' ') : ''));
-  ok(P.HEROES.every(h => used.has(h)), 'all 40 units took the field' + (P.HEROES.some(h => !used.has(h)) ? ': missing ' + P.HEROES.filter(h => !used.has(h)).join(' ') : ''));
+  ok(P.HEROES.every(h => used.has(h)), 'all 46 units took the field' + (P.HEROES.some(h => !used.has(h)) ? ': missing ' + P.HEROES.filter(h => !used.has(h)).join(' ') : ''));
   // every move can come up: ask each creature what it does, many times, in each phase (nobody strikes back)
   const reach = new Set();
   for (const b of Object.keys(Bs.BOSSES)) for (const ph of [1, 2]) {
@@ -131,7 +131,7 @@ function fight(opts, seed, skill) {
   }
   const unused = Object.keys(Bs.MOVES).filter(k => !reach.has(k));
   ok(!unused.length, 'every move a creature has can come up' + (unused.length ? ' (never: ' + unused.join(' ') + ')' : ''));
-  ok(p.joined.length === 40, 'by the end all 40 have joined');
+  ok(p.joined.length === 46, 'by the end all 46 have joined');
   ok(p.cleared.varric && p.cleared.guardian && p.cleared.archivist && p.cleared.collector && p.cleared.unreturned, 'the rulers\' older flags are set (the Depths and the New Moon read them)');
 }
 // ---- missions, teams, rewards ---------------------------------------------------------------------
@@ -174,7 +174,7 @@ function fight(opts, seed, skill) {
   // an older save
   const old = P.normalize({ heroes: { ronan: { lv: 19, xp: 0, points: 0, nodes: [] } }, joined: ['ronan', 'lys', 'baird', 'selene'], cleared: { varric: 1, guardian: 2, archive_1: 1 }, gold: 50 });
   ok(old.cleared.courtyard_6 === 1 && old.cleared.ruins_6 === 2 && W.regionOpen(old, 'archive') && W.regionCleared(old, 'jungle') && W.missionOpen(old, 'courtyard_1') && W.regionCleared(old, 'frontier') && old.team.length === 4, 'an older save: its rulers count, the regions behind them open, their missions wait to be played');
-  ok(Object.keys(old.heroes).length === 40 && !old.joined.includes('fenn') && !old.joined.includes('corin'), 'and nobody joins who has not been met');
+  ok(Object.keys(old.heroes).length === 46 && !old.joined.includes('fenn') && !old.joined.includes('corin'), 'and nobody joins who has not been met');
   // carry-over
   const s = B.create({ seed: 1, foes: ['ashen_squire'], partyIds: ['ronan', 'lys', 'baird'] });
   s.actors.ronan.hp = 100; s.actors.lys.ko = true; s.actors.lys.hp = 0; s.actors.baird.pips = 2; s.actors.ronan.sp = 10;
