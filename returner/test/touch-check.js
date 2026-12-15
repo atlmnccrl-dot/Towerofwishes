@@ -58,6 +58,8 @@ const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (
   for (let i = 0; i < 3; i++) { await page.waitForTimeout(700); await page.touchscreen.tap(vw / 2, vh / 2); }
   await page.waitForFunction(() => G.screen === 'battle' && !G.cine && HUD.show.menu > 0.9, null, { timeout: 40000 });
   await page.waitForTimeout(400);
+  // a new journey has not learned Skills yet: open them for this check of the touch menus
+  await page.evaluate(() => { G.st.locked = {}; });
   await page.screenshot({ path: out + '/01-menu.png' });
 
   await tapRow(1);                                  // select Skills
