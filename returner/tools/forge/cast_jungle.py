@@ -276,7 +276,7 @@ def _beast_clips(poses, bob=0.8):
 JUNGLE_BEAR = dict(stance='custom', glowc=WHITEGOLDC, glowhex='#f0c878', pal=P(glow=WHITEGOLD), builder=jungle_bear, poses=BEAR_POSES, bob=0.9,
                    clips=_beast_clips(BEAR_POSES), canvas=dict(W=600, H=440, ox=290, gy=390, k=1.38),
                    portrait=portrait_at(jungle_bear, dict(BEAR_POSES['guard'], head=4), (48, -56), 0.62, at=(0.42, 0.5)),
-                   body_box=dict(top=110, w=150, cx=8, cy=62),
+                   body_box=dict(top=114, w=150, cx=8, cy=58),
                    bg=((58, 44, 30), (22, 16, 14)), edge=(220, 170, 90))
 
 
@@ -460,7 +460,7 @@ LION_POSES = dict(
 FIRE_LION = dict(stance='custom', glowc=FIREC, glowhex='#ff8a32', pal=P(glow=FIREGL), builder=fire_lion, poses=LION_POSES, bob=0.8,
                  clips=_beast_clips(LION_POSES), canvas=dict(W=560, H=400, ox=270, gy=350, k=1.38),
                  portrait=portrait_at(fire_lion, dict(LION_POSES['guard'], head=2), (34, -56), 0.7, at=(0.42, 0.5)),
-                 body_box=dict(top=100, w=120, cx=8, cy=54),
+                 body_box=dict(top=112, w=124, cx=10, cy=58),
                  bg=((70, 30, 18), (26, 12, 10)), edge=(240, 150, 70))
 
 
@@ -672,8 +672,8 @@ GORILLA_POSES = dict(
 
 DEMON_GORILLA = dict(stance='custom', glowc=MOLTENC, glowhex='#ff4828', pal=P(glow=MOLTEN[1:4]), builder=demon_gorilla, poses=GORILLA_POSES, bob=1.0,
                      clips=_beast_clips(GORILLA_POSES), canvas=dict(W=780, H=600, ox=370, gy=540, k=1.56),
-                     portrait=portrait_at(demon_gorilla, dict(GORILLA_POSES['guard'], head=4), (36, -100), 0.55, at=(0.42, 0.52)),
-                     body_box=dict(top=168, w=150, cx=12, cy=84),
+                     portrait=portrait_at(demon_gorilla, dict(GORILLA_POSES['guard'], head=4), (44, -98), 0.8, at=(0.40, 0.48)),
+                     body_box=dict(top=180, w=152, cx=12, cy=90),
                      bg=((64, 18, 20), (20, 8, 10)), edge=(230, 80, 60))
 
 
@@ -870,7 +870,7 @@ def swing_vine(f):
     for i, (dx, ang) in enumerate([(-30, 140), (-20, 70), (-10, 120), (2, 60), (12, 100), (20, 40), (-26, 200), (16, -20)]):
         leaf(cv, (top[0] + dx, top[1] + (2 if i % 2 else -1)), math.radians(ang), 9, 3.0, LEAF if i % 2 else dark(LEAF, 8, 0.82))
     # a rush of air behind the swing
-    streaks(cv, [((f.hip[0] - 14, f.hip[1] + o), (f.hip[0] - 14 - ln, f.hip[1] + o + 10), wd) for (o, ln, wd) in [(-10, 30, 1.3), (2, 42, 1.7), (12, 28, 1.2)]], f.pal('glow'))
+    streaks(cv, [((f.hip[0] - 22, f.hip[1] + o), (f.hip[0] - 22 - ln, f.hip[1] + o + 14), wd) for (o, ln, wd) in [(-4, 26, 0.9), (8, 34, 1.1)]], f.pal('glow'))
 
 _SW = stances.scaled(stances.TWIN, 0.98)
 SWINGER_POSES = dict(_SW,
@@ -889,4 +889,216 @@ VINE_SWINGER = dict(stance='twin', poses=SWINGER_POSES, builder=tribal, glowc=DU
     build=scaled_build(0.98, bulk=0.9, shoulders=0.95, head=1.28), canvas=dict(W=520, H=400, ox=240, gy=348, k=1.38),
     bg=((34, 56, 30), (12, 22, 12)), edge=(150, 196, 110))
 
-CAST = dict(jungle_bear=JUNGLE_BEAR, fire_lion=FIRE_LION, demon_gorilla=DEMON_GORILLA, vine_swinger=VINE_SWINGER)
+
+# ---- Cave Brute --------------------------------------------------------------------------------------
+BRUTESKIN = ramp('#22130e', '#3c2218', '#5a3424', '#784a32', '#946242', '#ac7c56')
+MATTED = ramp('#0c0908', '#16100c', '#221812', '#2e2018', '#3c2a1e', '#4c3626')
+PELT = ramp('#14100c', '#241c14', '#382c1e', '#4e3e2a', '#665238', '#82694a', '#a0865e')
+CLUB = ramp('#120a08', '#20140e', '#321f14', '#46301e', '#5e4228', '#785636', '#946e46')
+
+def heavy_brow(f):
+    cv, hd = f.cv, f.hd; S = f.pal('skin')
+    cv.add(cv.um([spline([hd(1.6, -6.4), hd(6, -7.0), hd(9.6, -5.6), hd(9.6, -3.6), hd(5.6, -3.8), hd(1.6, -3.4)], 4)]), S, round=3, bias=0.06, noise=0.04)
+    cv.add(cv.um([[hd(3.6, -3.8), hd(9.2, -3.9), hd(9.0, -2.8), hd(3.8, -2.6)]]), [S[0]], line=False, cast=False)             # the eye sunk in shadow
+    cv.add(cv.um([[hd(6.2, -3.4), hd(7.6, -3.4), hd(7.6, -2.6), hd(6.2, -2.6)]]), [(200, 180, 150)], line=False, cast=False)
+    cv.add(path(cv, [hd(-2, 0.6), hd(2, 2.2)], 0.4), [S[1]], line=False)                                                            # a scar
+
+def matted_beard(f):
+    cv, hd, w = f.cv, f.hd, f.w; Hr = f.pal('hair')
+    m = cv.um([spline([hd(-3.6, 1.6), hd(1, 3.6), hd(5.6, 3.4), hd(9.4, 4.4), hd(10.0, 9.0), hd(7.4, 15.4 + f.sn()), hd(3.6, 12.6), hd(1.0, 16.0 + f.sn(1)), hd(-1.6, 11.0), hd(-3.8, 7)], 5)])
+    m = shag(cv, m, f.hc, 61, out=1.4)
+    cv.add(m, Hr, round=4, bias=-0.06, noise=0.16, nscale=1.6, frame=f.HF, tex=strands(61, sy=2.6, amp=0.12))
+    cv.add(cv.um([[hd(6.2, 5.0), hd(9.0, 4.8), hd(9.0, 5.8), hd(6.2, 6.0)]]), [(40, 16, 16)], line=False, cast=False)
+
+def matted_hair(f):
+    cv, hd, w = f.cv, f.hd, f.w; Hr = f.pal('hair')
+    m = cv.um([spline([hd(8.2, -6.0), hd(5, -11.6), hd(-2, -13.4), hd(-9.6, -10.6), hd(-12.6, -3), hd(-11.6, 6), hd(-8, 12 + f.sn()), hd(-5.4, 7.6), hd(-3.4, 1), hd(-0.4, -3.4), hd(3.4, -4.6), hd(6.0, -4.6)], 6)])
+    m = shag(cv, m, f.hc, 63, out=1.8)
+    cv.add(m, Hr, round=5, bias=-0.04, noise=0.16, nscale=1.6, frame=f.HF, tex=strands(63, sy=2.4, amp=0.14))
+    for (x0, y0, x1, y1) in [(-9, 4, -15, 14), (-11, -2, -19, 4), (-6, 8, -9, 18)]:
+        b, t = hd(x0, y0), hd(x1, y1); t = (t[0] + w * 4, t[1] + f.sn(x0))
+        cv.add(cv.um([ribbon([b, _l(b, t, 0.5), t], [2.4, 1.8, 0.4])]), Hr, round=2, bias=-0.1, noise=0.12)
+
+def pelt_back(f):
+    """the pelt's tail end hanging down the back"""
+    cv, tor, w = f.cv, f.tor, f.w
+    a = tor(-7 * f.bk, -f.TL + 4); b = tor(-6 * f.bk, -10)
+    pts = [a, (a[0] - 6 - w * 3, a[1] + 8), (b[0] - 6 - w * 4 + f.sn(1), b[1] + 4), (b[0] + 1, b[1])]
+    m = shag(cv, cv.um([spline(pts, 4)]), a, 71, out=2.0)
+    cv.add(m, f.pal('fur', True), round=5, bias=-0.08, noise=0.16, nscale=1.8, tex=strands(71))
+
+def pelt_front(f):
+    """a fur pelt slung over the near shoulder, across the chest to the far hip; a paw hangs at its corner"""
+    cv, tor, w = f.cv, f.tor, f.w; bk = f.bk; TL = f.TL
+    pts = [tor(-8 * bk, -TL + 2), tor(-2, -TL - 1.6), tor(5 * bk, -TL + 1), tor(9.8 * bk, -TL + 6), tor(9.4 * bk, -10), tor(5.6 * bk, -4.8), tor(2, -6), tor(5 * bk, -TL + 10), tor(-1, -TL + 7), tor(-8 * bk, -TL + 9)]
+    m = shag(cv, cv.um([spline(pts, 5)]), f.hip, 73, out=2.0)
+    cv.add(m, f.pal('fur'), round=6, bias=-0.04, noise=0.18, nscale=1.8, frame=f.TF, tex=strands(73, sy=3.0))
+    cv.add(band(m, 0, 1, _it(cv, 2)) & m, [f.pal('fur')[1]], line=False)
+    p0 = tor(9.2 * bk, -9); pw = (p0[0] + 1 + w * 3, p0[1] + 7 + f.sn())
+    cv.add(cv.ulimb(p0, pw, 2.4, 2.0), f.pal('fur'), round=2, bias=-0.06, noise=0.14)
+    for k in range(3): cv.add(cv.um([ribbon([(pw[0] - 1.6 + k * 1.4, pw[1] + 1.2), (pw[0] - 1.2 + k * 1.4, pw[1] + 3.4)], [0.6, 0.15])]), BONEC, line=False, cast=False)
+    cv.add(cv.ulimb(tor(-7.6 * bk, -6), tor(7.8 * bk, -5.4), 1.9, 1.9), f.pal('leather'), round=2, bias=0.04, noise=0.06)   # a hide strap belt
+
+def shoulder_pelt(f):
+    """the pelt over the top of the near arm (in front of it)"""
+    cv = f.cv; sh, el = f.shN, f.elN; a = _ang(sh, el)
+    def q(x, y): return rot((x, y), a, sh)
+    m = shag(cv, cv.um([spline([q(-4, -6.6 * f.bk), q(4, -6 * f.bk), q(9, -3), q(8, 4), q(1, 6.6 * f.bk), q(-5, 4.8)], 5)]), sh, 77, out=1.8)
+    cv.add(m, f.pal('fur'), round=5, bias=0.0, noise=0.18, nscale=1.8, frame=cv.fr(sh, a), tex=strands(77, sy=3.0))
+
+def knotted_club(f, L=50):
+    """a huge knotted club: a gnarled shaft swelling to a head with stones lashed in with hide"""
+    cv, wp = f.cv, f.wp; Wd = f.pal('wood'); bk = 1.0
+    cv.add(cv.ulimb(wp(-9), wp(4), 1.9, 1.9), f.pal('leather'), round=2, bias=0.06, noise=0.08)
+    for x in (-7, -4, -1, 2): cv.add(cv.ulimb(wp(x), wp(x + 0.6), 2.2, 2.2), [f.pal('leather')[1]], line=False)
+    head = cv.um([spline([wp(4, -2.2), wp(L * 0.45, -3.4), wp(L * 0.75, -6.4), wp(L, -7.6), wp(L + 6, -4.4), wp(L + 7, 2.4), wp(L + 3, 7.4), wp(L * 0.75, 6.6), wp(L * 0.45, 3.4), wp(4, 2.2)], 6)])
+    for (x, y, r) in [(L * 0.55, -4.0, 2.0), (L * 0.7, 5.4, 2.2), (L * 0.85, -7.0, 2.4), (L + 2, 6.0, 2.2), (L * 0.35, 3.0, 1.5)]: head |= cv.um(circles=[(*wp(x, y), r)])
+    cv.add(head, Wd, round=6, contrast=1.15, bias=-0.04, frame=f.WF, noise=0.14, nscale=2.0, folds=[(0.05, 1.3, 0.1, 0)])
+    inner = ndi.binary_erosion(head, iterations=_it(cv))
+    for (x, y) in [(L * 0.55, -4.0), (L * 0.7, 5.4), (L * 0.85, -7.0)]: cv.add(cv.um(circles=[(*wp(x, y), 0.8)]) & inner, [Wd[0]], line=False)   # the knots' hearts
+    for i, (x, y, r) in enumerate([(L * 0.8, -1.2, 3.6), (L - 1, 3.2, 3.2), (L + 3.6, -2.8, 3.0)]):                                           # stones, lashed in
+        c = wp(x, y); poly = [rot((math.cos(t) * r * (0.85 + 0.25 * ((i + k) % 3) / 2), math.sin(t) * r * 0.8), f.wa, c) for k, t in enumerate(np.linspace(0, 2 * math.pi, 7)[:-1])]
+        sm = cv.um([poly]); cv.add(sm, STONEC, round=3, contrast=1.3, bias=0.0, noise=0.1, frame=cv.fr(c, f.wa))
+        cv.add(path(cv, [wp(x - r * 0.4, -8), wp(x + r * 0.2, 8)], 0.55) & (head | sm), f.pal('leather'), line=False, bias=0.06)
+    f.points['tip'] = wp(L + 6, 0); f.reach = L + 8
+
+_BH = stances.scaled(stances.HEAVY, 1.08)
+BRUTE_POSES = dict(_BH,
+    guard=dict(_BH['guard'], lean=16, head=4, grip=(4, -36), wang=-58),
+    wind=dict(_BH['wind'], grip=(-10, -78), wang=-160, lean=-12, head=-2),
+    swing=dict(_BH['swing'], grip=(8, -74), wang=-80),
+    cast=dict(hip=(-2, -45), lean=-8, footF=(22, F), footB=(-24, F), head=-26, grip=(10, -76), wang=-100, lead=None, off=(-14, -70), sway=0.5, cry=1.0),
+    down=dict(_BH['down'], dead=1))
+BLB, BLF = loincloth(L=1.15, leaves=False, seed=11, fur=True)
+
+CAVE_BRUTE = dict(stance='heavy', poses=BRUTE_POSES, builder=tribal, glowc=DULLWC, glowhex='#e2d6be',
+    pal=P(skin=BRUTESKIN, hair=MATTED, cloth=PELT, fur=PELT, armor=PELT, leather=ramp('#120a08', '#20140c', '#321e12', '#462a1a', '#5c3a24'), wood=CLUB,
+          eye='hbrown', glow=DULLW),
+    hair='bald', mask=True, back=[pelt_back], between=[BLB], waist=[BLF, pelt_front], weapon=(knotted_club, {}),
+    face=P(eye='eye', skin='skin', brow='hair'), headgear=[matted_hair, matted_beard, heavy_brow], front=[shoulder_pelt], portrait=tribe_bust,
+    build=scaled_build(1.08, bulk=1.36, shoulders=1.32, head=1.3), canvas=dict(W=560, H=420, ox=260, gy=360, k=1.38),
+    bg=((52, 40, 30), (20, 15, 12)), edge=(196, 160, 110))
+
+# ---- Bone Shaman (a proposal) ------------------------------------------------------------------------
+SHAMSKIN = ramp('#180c0e', '#2a1618', '#402224', '#583232', '#704440', '#8a5a50')
+ASH = [(170, 166, 156), (200, 196, 186)]
+GRASS = ramp('#1a160a', '#2c2610', '#423a18', '#5a5022', '#74682e', '#90843e')
+
+def skull_mask(f):
+    """a beast's skull worn over the face: deep sockets lit green, a row of teeth"""
+    cv, hd = f.cv, f.hd; lit = f.P.get('dead', 0) < 0.5
+    m = cv.um([spline([hd(-3, -10), hd(4, -11.4), hd(9.4, -8.4), hd(11.6, -3), hd(13.2, 2), hd(12.4, 5.4), hd(8.6, 6.8), hd(3, 7.2), hd(-1.4, 4), hd(-3.6, -3)], 6)])
+    cv.add(m, BONEC, round=6, contrast=1.15, bias=-0.06, frame=f.HF, noise=0.08, nscale=1.8)
+    inner = ndi.binary_erosion(m, iterations=_it(cv))
+    sock = cv.um([spline([hd(4.0, -5.0), hd(8.6, -5.4), hd(9.2, -1.8), hd(6.6, -0.2), hd(4.0, -1.6)], 4)])
+    cv.add(sock & inner, [(10, 8, 8), (22, 18, 16)], line=False, cast=False)
+    if lit: cv.add(cv.um(circles=[(*hd(7.0, -2.8), 1.2)]), SPIRIT, line=False, emissive=True)
+    cv.add(cv.um([[hd(11.2, 0.4), hd(12.6, 0.2), hd(12.2, 2.2)]]) & inner, [(20, 16, 14)], line=False)                       # the nose hole
+    for i in range(5):
+        x = 4.0 + i * 1.7; cv.add(cv.um([[hd(x, 5.0), hd(x + 1.2, 5.0), hd(x + 0.6, 7.4)]]), [BONEC[3], BONEC[5]], line=False, cast=False)
+    cv.add(path(cv, [hd(1, -8), hd(3, -4), hd(2, 0)], 0.35) & inner, [BONEC[1]], line=False)                                      # a crack
+    cv.add(path(cv, [hd(-1, -6), hd(6, -7.6), hd(11, -4)], 0.5) & inner, [PAINTO[0]], line=False)                                 # a stripe of red ochre
+    # two short horns curling back off the brow
+    for (bx, far) in [(1.6, True), (-0.6, False)]:
+        cs = [hd(bx, -9.6), hd(bx - 3, -14), hd(bx - 8.5, -15.4), hd(bx - 12, -12)]
+        cv.add(cv.um([ribbon(cs, [2.0, 1.7, 1.0, 0.2])]), dark(BONEC, 7, 0.7) if far else BONEC, round=2, bias=0.0, noise=0.05)
+
+def headdress(f):
+    """feathers fanning from behind the mask"""
+    cv, hd, w = f.cv, f.hd, f.w
+    for i, (ang, L, rmp) in enumerate([(-150, 17, FEATHT), (-128, 19, FEATHR), (-106, 18, FEATHT), (-172, 14, FEATHR), (168, 12, FEATHT)]):
+        b = hd(-4, -4); a = math.radians(ang) + f.ha + 0.06 * w; t = (b[0] + math.cos(a) * L + w * 3, b[1] + math.sin(a) * L + 0.8 * f.sn(i))
+        mdl = _l(b, t, 0.5)
+        m = cv.um([ribbon([b, mdl, t], [0.8, 2.2, 0.4])]); cv.add(m, rmp, round=2, bias=0.02, noise=0.06, folds=[(math.pi / 2, 2.2, 0.1, 0)], frame=cv.fr(b, a))
+        cv.add(m & cv.um(circles=[(t[0], t[1], L * 0.22)]), [BONEC[4], BONEC[5]], line=False)
+        cv.add(path(cv, [b, t], 0.3) & m, [rmp[-1]], line=False)
+
+def bone_necklace(f):
+    cv, tor = f.cv, f.tor; bk = f.bk; TL = f.TL
+    for i in range(7):
+        t = i / 6; x = -3.6 + t * 12.4 * bk; y = -TL + 3.2 + 5.4 * math.sin(math.pi * t)
+        p = tor(x, y)
+        if i % 2 == 0:
+            cv.add(cv.um([[(p[0] - 0.9, p[1] - 0.4), (p[0] + 0.9, p[1] - 0.4), (p[0] + 0.3, p[1] + 3.6), (p[0] - 0.3, p[1] + 3.6)]]), BONEC, round=1, bias=0.06, noise=0)   # a tooth
+        else: cv.add(cv.um(circles=[(*p, 1.1)]), [(120, 40, 24), (170, 70, 40)], round=1, noise=0)
+    cv.add(cv.um(circles=[(*tor(4.6 * bk, -TL + 9.6), 2.2)]), BONEC, round=2, bias=0.04, noise=0)                                    # a small skull at its centre
+    cv.add(cv.um(circles=[(*tor(4.9 * bk, -TL + 9.3), 0.6), (*tor(4.0 * bk, -TL + 9.3), 0.6)]), [(16, 12, 12)], line=False, cast=False)
+
+def ash_ribs(f):
+    """ribs painted on the chest in white ash"""
+    cv, tor = f.cv, f.tor; bk = f.bk; TL = f.TL; m = ndi.binary_erosion(f.chest, iterations=_it(cv))
+    cv.add(path(cv, [tor(4.4 * bk, -TL + 8), tor(4.2 * bk, -8)], 0.5) & m, ASH, line=False)
+    for i in range(4):
+        y = -TL + 11 + i * 3.4
+        cv.add(path(cv, [tor(4.6 * bk, y), tor(1.0, y + 1.2), tor(-3.4, y + 0.4)], 0.45, 0.3) & m, ASH, line=False)
+
+def fringe_skirt(f):
+    """a skirt of hide strips and dried grass from the waist to the shins"""
+    cv, tor, w = f.cv, f.tor, f.w
+    for i in range(11):
+        t = i / 10; x = -7.2 * f.bk + t * 15.0 * f.bk; a = tor(x, -3.6)
+        ln = 20 + 3 * math.sin(i * 2.1) ; dx = (t - 0.5) * 6 + w * 4
+        e = (a[0] + dx + 0.8 * f.sn(i), a[1] + ln)
+        rmp = (LOIN if i % 3 else GRASS) if i % 2 else dark(GRASS, 6, 0.85)
+        cv.add(cv.um([ribbon([a, _l(a, e, 0.5), e], [1.8, 1.6, 0.6])]), rmp, round=2, bias=-0.06, noise=0.1, nscale=1.5)
+    cv.add(cv.ulimb(tor(-7.4 * f.bk, -4.0), tor(7.6 * f.bk, -3.6), 1.8, 1.8), f.pal('leather'), round=2, bias=0.04, noise=0)
+
+def skull_staff(f, L=56, down=40):
+    """a crooked staff: feathers and bone charms under a skull that carries the spirit light"""
+    cv, wp = f.cv, f.wp; Wd = f.pal('wood'); lit = f.P.get('dead', 0) < 0.5
+    shaft = path(cv, [wp(-down), wp(-down * 0.4, 0.8), wp(10, -0.6), wp(30, 0.8), wp(L, 0)], 1.3, 1.6)
+    cv.add(shaft, Wd, round=2, bias=0.08, noise=0.1, nscale=1.5)
+    for x in (-8, 6, L - 6): cv.add(cv.ulimb(wp(x), wp(x + 2.2), 2.0, 2.0), f.pal('leather'), round=2, bias=0.04, noise=0)
+    # the skull on top
+    c = wp(L + 5, 0); a = f.wa
+    def q(x, y): return rot((x, y), a, c)
+    m = cv.um([spline([q(-6, -5.4), q(2, -6.6), q(7.6, -3.4), q(8.4, 2.4), q(4, 6.4), q(-3, 6.0), q(-6.8, 1)], 5)])
+    cv.add(m, BONEC, round=4, contrast=1.15, bias=-0.04, noise=0.08, frame=cv.fr(c, a))
+    for (x, y) in [(1.6, -2.2), (1.6, 2.6)]:
+        cv.add(cv.um(circles=[(*q(x, y), 1.8)]) & m, [(10, 8, 8)], line=False, cast=False)
+        if lit: cv.add(cv.um(circles=[(*q(x + 0.3, y), 0.9)]), SPIRIT, line=False, emissive=True)
+    for k in range(4): cv.add(cv.um([[q(5.4, -2.4 + k * 1.6), q(6.8, -2.4 + k * 1.6), q(7.8, -1.6 + k * 1.6)]]) & m, [BONEC[2]], line=False)
+    # feathers and charms hanging from a cord under the skull
+    hang = wp(L - 3, 0)
+    for i, (dx, ln, rmp) in enumerate([(-2, 13, FEATHR), (0.5, 15, FEATHT), (2.8, 11, FEATHR)]):
+        b = (hang[0] + dx, hang[1] + 1); t = (b[0] + f.w * 4 - 1.4 + 0.8 * f.sn(i), b[1] + ln)
+        cv.add(path(cv, [hang, b], 0.3), [(60, 40, 30)], line=False, cast=False)
+        cv.add(cv.um([ribbon([b, _l(b, t, 0.5), t], [0.6, 1.6, 0.3])]), rmp, round=2, bias=0.04, noise=0.05)
+        cv.add(cv.um(circles=[(t[0], t[1] - ln * 0.15, 1.0)]), BONEC, round=1, noise=0)
+    f.points['tip'] = c; f.reach = L + 12
+
+def spirit_light(f):
+    """green spirits: wisps that wind about the staff's skull and rise from the open hand; brighter as the cast builds"""
+    cv = f.cv; g = f.P.get('glow', 115); P0 = f.P
+    if P0.get('dead', 0) > 0.5: return
+    amt = _clamp((g - 95) / 140.0) * (1.0 if P0.get('spirit', 0) > 0.5 else 0.35)
+    c = f.points.get('tip', f.g1)
+    n = 2 + int(5 * amt)
+    for i in range(n):
+        t = (f.ph * 0.5 + i / n) % 1.0; a = 2 * math.pi * (i / n) + f.ph
+        r = 7 + 9 * amt * (0.6 + 0.4 * math.sin(i * 1.7))
+        p0 = (c[0] + math.cos(a) * r, c[1] + math.sin(a) * r * 0.7 - 10 * t * amt)
+        p1 = (c[0] + math.cos(a + 0.9) * r * 0.8, c[1] + math.sin(a + 0.9) * r * 0.55 - 10 * t * amt - 3)
+        p2 = (c[0] + math.cos(a + 1.6) * r * 0.5, c[1] + math.sin(a + 1.6) * r * 0.4 - 10 * t * amt - 6)
+        cv.add(cv.um([ribbon([p0, p1, p2], [0.3, 1.2 + amt, 0.2])]), _hot(SPIRIT)[1:], line=False, emissive=True, round=2, bias=0.1, noise=0.1, cast=False)
+    if amt > 0.4:
+        h = f.g2
+        for i in range(3 + int(3 * amt)):
+            t = ((f.ph / (2 * math.pi)) + i / 5) % 1.0
+            cv.add(cv.um(circles=[(h[0] + 3 * math.sin(i * 2.3 + f.ph), h[1] - 4 - 26 * t * amt, 1.3 * (1.2 - 0.7 * t))]), SPIRIT[:2], line=False, emissive=True, cast=False)
+        crescent(cv, c, 14 + 8 * amt, -90, 300, 1.6 + amt, SPIRIT)
+    cv.glowc = SPIRITC
+
+SHAMAN_POSES = dict(stances.STAFF,
+    cast=dict(stances.STAFF['cast'], grip=(12, -66), off=(24, -50), head=-14, spirit=1),
+    down=dict(stances.STAFF['down'], dead=1))
+
+BONE_SHAMAN = dict(stance='staff', poses=SHAMAN_POSES, builder=tribal, glowc=SPIRITC, glowhex='#50ec96',
+    pal=P(skin=SHAMSKIN, hair=MATTED, cloth=LOIN, armor=LOIN, fur=PELT, leather=ramp('#120a08', '#20140c', '#321e12', '#462a1a', '#5c3a24'),
+          wood=ramp('#100a08', '#1e140e', '#2e2016', '#422e1e', '#583e28', '#704e32'), eye='hbrown', glow=SPIRIT),
+    hair='bald', mask=True, back=[headdress], between=[], waist=[ash_ribs, fringe_skirt], weapon=(skull_staff, {}),
+    collar=[bone_necklace], face=P(eye='eye', skin='skin'), headgear=[skull_mask], front=[spirit_light], portrait=tribe_bust,
+    build=scaled_build(1.0, bulk=0.94, shoulders=0.96, head=1.2), canvas=dict(W=540, H=420, ox=250, gy=360, k=1.38),
+    bg=((22, 48, 36), (8, 18, 14)), edge=(110, 220, 150))
+
+CAST = dict(jungle_bear=JUNGLE_BEAR, fire_lion=FIRE_LION, demon_gorilla=DEMON_GORILLA, vine_swinger=VINE_SWINGER, cave_brute=CAVE_BRUTE, bone_shaman=BONE_SHAMAN)

@@ -3,7 +3,7 @@
  * acts, a hero's tree, or the goods. All rules live in progression.js. */
 (function (root) {
   'use strict';
-  const E = root.E, U = root.HUD, C = root.Cine, P = root.Prog, B = root.Battle, WD = root.World, RO = root.Roster;
+  const E = root.E, U = root.HUD, C = root.Cine, P = root.Prog, B = root.Battle, WD = root.World, RO = root.Roster, KM = root.Kingdom;
   const W = E.W, H = E.H;
   const J = root.Journey = { G: null, view: 'map', hero: null, sel: {} };
   const COL = U.COL;
@@ -36,8 +36,9 @@
   };
 
   J.open = function (G, view, hero) {
-    J.G = G; J.view = view || 'map'; J.hero = hero || null; G.mission = null;
-    if (J.view === 'map' && J.region && G.fightId && WD.MISSIONS[G.fightId]) J.view = 'region';   // back from a mission: its region
+    J.G = G; J.view = view || 'map'; J.hero = hero || null; G.mission = null; J.drag = null;
+    // back from a mission: the map, with its region picked
+    if (J.view === 'map' && G.fightId && WD.MISSIONS[G.fightId]) { J.region = WD.MISSIONS[G.fightId].region; J.sel.map = WD.REGIONS.findIndex(R => R.id === J.region); }
     if (G.endCard) { C.drop(G.endCard); G.endCard = null; }
     G.screen = 'journey'; G.st = null; U.info = null; U.setContext(null);
     U.show.top = 0; U.show.turn = 0; U.show.cards = 0;
@@ -47,9 +48,18 @@
       save();
       const lv = Object.entries(tr.levels).map(([id, [a, b]]) => B.PARTY[id].name + ' reached Lv ' + b + '!');
       notice({ title: 'While you were away', sub: 'Trained ' + (tr.min >= 60 ? Math.floor(tr.min / 60) + ' h ' : '') + (tr.min % 60) + ' min  ·  +' + tr.xp + ' XP each', lines: lv.length ? lv.slice(0, 2) : ['The party kept training.'], color: '#ffd27a' });
-    } else save();
+    }
+    // the map: the camera glides along the road to where the party stands; places reached since the
+    // map last saw them come out of the fog once it arrives
+    const cur = KM.current(prog());
+    if (KM.init()) {
+      G.save.mapSeen = KM.prepareLift(prog(), G.save.mapSeen);
+      KM.glideTo(cur, J.camAt && J.camAt !== cur ? J.camAt : null, () => KM.startLift());
+      J.camAt = cur; J.focus = null;
+    }
+    if (J.sel.map == null) J.sel.map = Math.max(0, WD.REGIONS.findIndex(R => R.id === cur));
+    save();
     build();
-    E.tween(U.show, { menu: 1 }, 300, 'out');
   };
 
   function build() {
@@ -71,9 +81,7 @@
       if (P.newMoonOpen(p) || p.moons) items.push({ label: 'New Moon', go: 'newmoon', cost: P.sigilsFor(p) ? '+' + P.sigilsFor(p) + ' Sigils' : '', costCol: '#e6d2ff' });
       items.push({ label: 'Title', go: 'title' });
     } else if (J.view === 'region') {
-      items = WD.REGION[J.region].missions.map(id => { const M = WD.MISSIONS[id], open = WD.missionOpen(p, id), st = p.stars[id] || [];
-        return { label: 'Mission ' + M.n + (M.ruler && M.boss ? '  ·  ' + B.BOSSES[M.boss].name.replace(/ —.*/, '') : ''), mission: id, ok: open,
-          cost: !open ? 'Sealed' : p.cleared[id] ? [0, 1, 2].map(i => st[i] ? '\u25c6' : '\u25c7').join('') : 'Lv ' + M.lv, costCol: !open ? '#6f6680' : p.cleared[id] ? '#ffd27a' : '#ff5f97' }; });
+      items = WD.REGION[J.region].missions.map(id => missionItem(p, id));
       items.push({ label: 'Back', back: true });
     } else if (J.view === 'team') {
       const t = P.team(p);
@@ -139,8 +147,27 @@
       items.push({ label: 'Back', back: true });
     }
     U.setMenu(items, 'list', Math.min(sel, items.length - 1));
+    // the map has its own panel and bar: the list menu steps aside
+    E.tween(U.show, { menu: J.view === 'map' ? 0 : 1 }, J.view === 'map' ? 150 : 300, 'out');
   }
   J.build = build;
+  // one mission as a row: the region view's list and the map's panel
+  function missionItem(p, id) {
+    const M = WD.MISSIONS[id], open = WD.missionOpen(p, id), st = p.stars[id] || [];
+    return { label: 'Mission ' + M.n + (M.ruler && M.boss ? '  ·  ' + B.BOSSES[M.boss].name.replace(/ —.*/, '') : ''), mission: id, ok: open,
+      cost: !open ? 'Sealed' : p.cleared[id] ? [0, 1, 2].map(i => st[i] ? '\u25c6' : '\u25c7').join('') : 'Lv ' + M.lv, costCol: !open ? '#6f6680' : p.cleared[id] ? '#ffd27a' : '#ff5f97' };
+  }
+  // who joins when a mission is cleared (or that the story's party fights it)
+  function joinsText(p, M) {
+    const nj = [].concat(M.joins || []).filter(h => !p.joined.includes(h));
+    return nj.length ? nj.map(h => B.PARTY[h].name).join(' and ') + (nj.length > 1 ? ' join' : ' joins') + ' when it is cleared.' : M.party ? 'Fought by the story’s own party.' : '';
+  }
+  // a mission chosen: the team first (a ruler built before the expansion goes straight in)
+  function chooseMission(id, from) {
+    E.audio.play('ui_ok', { vol: 0.6 });
+    if (WD.MISSIONS[id].party) return begin(id);
+    J.pending = id; J.pendFrom = from; J.view = 'team'; J.sel.team = 0; build();
+  }
   const ROLE0 = { ronan: 'Blade', lys: 'Seer', baird: 'Vanguard', selene: 'Shade' };
   const stars = n => '\u2605'.repeat(n);
   // the three starters' reasons for setting out (the author's Last Horizon plan, 2026-12-14)
@@ -157,7 +184,7 @@
     E.audio.play('ui_back', { vol: 0.5 });
     J.sure = false;
     if (J.view === 'tree') { J.view = 'party'; J.hero = null; }
-    else if (J.view === 'team' && J.pending) { J.pending = null; J.view = 'region'; }
+    else if (J.view === 'team' && J.pending) { J.pending = null; J.view = J.pendFrom || 'region'; }
     else if (J.view === 'region' || J.view === 'team') { J.view = 'map'; }
     else if (J.view === 'slot') { J.view = 'kit'; J.slot = null; }
     else if (J.view === 'kit') { J.view = 'gear'; J.hero = null; }
@@ -190,10 +217,8 @@
     }
     if (J.view === 'region') {
       if (it.ok === false) { E.audio.play('ui_back', { vol: 0.5 }); return; }
-      E.audio.play('ui_ok', { vol: 0.6 });
       // a ruler built before the expansion is fought by the story's own party; every other mission by the team
-      if (WD.MISSIONS[it.mission].party) return begin(it.mission);
-      J.pending = it.mission; J.view = 'team'; J.sel.team = 0; build(); return;
+      return chooseMission(it.mission, 'region');
     }
     if (J.view === 'team') {
       if (it.begin) { E.audio.play('ui_ok', { vol: 0.6 }); const id = J.pending; J.pending = null; return begin(id); }
@@ -265,6 +290,8 @@
   }
 
   J.input = function (type, p) {
+    if (J.view === 'map') return mapInput(type, p);
+    if (type === 'up') return true;
     const n = U.menu.items.length;
     if (type === 'key') {
       if (p === 'ArrowUp' || p === 'w') { U.menu.sel = (U.menu.sel - 1 + n) % n; E.audio.play('ui_move', { vol: 0.35 }); }
@@ -304,38 +331,278 @@
     ctx.restore();
   }
 
-  // ---- the world: ten regions on one road, the five lands between the Archive and the Throne ----
-  const NODE = { frontier: [0.0, 0.5], courtyard: [0.07, 0.86], ruins: [0.19, 0.6], archive: [0.31, 0.32], emberfall: [0.47, 0.14], marsh: [0.47, 0.68],
-    abbey: [0.63, 0.14], vesper: [0.63, 0.68], steppe: [0.77, 0.41], throne: [0.91, 0.68], moon: [0.91, 0.14] };
-  const ROADS = [['frontier', 'courtyard'], ['courtyard', 'ruins'], ['ruins', 'archive'], ['archive', 'emberfall'], ['archive', 'marsh'], ['emberfall', 'abbey'], ['marsh', 'vesper'],
-    ['abbey', 'steppe'], ['vesper', 'steppe'], ['steppe', 'throne'], ['throne', 'moon']];
+  // ---- the map: the kingdom drawn large, a stop for every region, a panel for the one picked -----------
+  const PX = '"Pixelify Sans"';
+  const GOLD = '#ffcc5a', GOLD_D = '#aa6e28', INK = 'rgba(14,10,22,0.9)', CREAM = '#f0e4d2', DIMC = '#968caa', LOCKC = '#5a5070';
+  const ptxt = (ctx, s, x, y, size, col, opt) => txt(ctx, s, x, y, size, col, Object.assign({ font: PX, weight: 500 }, opt || {}));
+  const fitSize = (ctx, s, size, maxW, weight) => { for (let k = size; k > 12; k -= 2) { ctx.font = (weight || 500) + ' ' + k + 'px ' + PX; if (ctx.measureText(s).width <= maxW) return k; } return 12; };
+  function wrap(ctx, s, maxW, size) {
+    ctx.font = '500 ' + size + 'px ' + PX; const out = []; let cur = '';
+    for (const w of s.split(/\s+/).filter(Boolean)) { const t = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t).width > maxW) { out.push(cur); cur = w; } else cur = t; }
+    if (cur) out.push(cur); return out;
+  }
+  // a flat pixel panel: dark ink, a gold (or dim) edge and an inner line, clipped corners
+  function box(ctx, x, y, w, h, edge, fill, lw) {
+    x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h); const c = lw || 3;
+    ctx.fillStyle = fill || INK; ctx.fillRect(x + c, y, w - 2 * c, h); ctx.fillRect(x, y + c, w, h - 2 * c);
+    ctx.fillStyle = edge || GOLD_D;
+    ctx.fillRect(x + c, y, w - 2 * c, c); ctx.fillRect(x + c, y + h - c, w - 2 * c, c); ctx.fillRect(x, y + c, c, h - 2 * c); ctx.fillRect(x + w - c, y + c, c, h - 2 * c);
+  }
+  const ICONS = {
+    check: ['.......#', '......##', '#....##.', '##..##..', '.####...', '..##....'],
+    lock: ['..###..', '.#...#.', '.#...#.', '#######', '###.###', '###.###', '#######'],
+    team: ['..##...##..', '.####.####.', '.####.####.', '..##...##..', '.####.####.', '###########', '###########'],
+    party: ['....#....', '...###...', '#########', '.#######.', '..#####..', '.###.###.', '##.....##'],
+    gear: ['.......##', '......###', '.....###.', '#...###..', '##.###...', '.####....', '..##.....', '.#.##....', '#...#....'],
+    shop: ['..###..', '...#...', '.#####.', '##.#.##', '#.###.#', '#..#..#', '##.#.##', '.#####.'],
+    depths: ['#######', '.#####.', '..###..', '...#...', '#######', '.#####.', '..###..', '...#...'],
+    newmoon: ['..####.', '.##....', '##.....', '##.....', '##.....', '.##....', '..####.'],
+    back: ['....#', '...##', '..###', '.####', '..###', '...##', '....#'],
+  };
+  function icon(ctx, name, x, y, col, k) {
+    const rows = ICONS[name]; if (!rows) return; ctx.fillStyle = col;
+    rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === '#') ctx.fillRect(Math.round(x + i * k), Math.round(y + j * k), Math.ceil(k), Math.ceil(k)); });
+  }
+  const BAR = { team: ['Team', 'team'], party: ['Party', 'party'], gear: ['Gear', 'gear'], shop: ['Merchant', 'shop'], depths: ['Depths', 'depths'], newmoon: ['New Moon', 'newmoon'] };
+
+  // where everything on the map screen sits (logical coordinates; larger on phones)
+  function mapLayout() {
+    const s = E.large ? 1.3 : 1, right = W + E.OX - 18, left = -E.OX + 18;
+    const barH = Math.round(76 * s), barY = H - barH;
+    const pw = Math.round(500 * s), px = right - pw, py = Math.round(92 * s), ph = barY - 12 - py;
+    const pad = Math.round(22 * s), btnH = Math.round(66 * s), btnY = py + ph - pad - btnH;
+    const detW = Math.round(150 * s);
+    const L = { s, left, right, barY, barH, panel: { x: px, y: py, w: pw, h: ph }, pad,
+      back: { x: left, y: Math.round(16 * s), w: Math.round(54 * s), h: Math.round(54 * s) },
+      details: { x: px + pad, y: btnY, w: detW, h: btnH }, setout: { x: px + pad + detW + 12, y: btnY, w: pw - 2 * pad - detW - 12, h: btnH } };
+    // the bar: one button for each place the old list reached (but the map's regions and the title)
+    const go = U.menu.items.map((it, i) => [it, i]).filter(([it]) => it.go && BAR[it.go]);
+    const bw = Math.round(196 * s), gap = Math.round(10 * s), tot = go.length * bw + (go.length - 1) * gap;
+    const bx0 = Math.max(left, Math.min((W - tot) / 2, px - 16 - tot));
+    L.bar = go.map(([it, i], k) => ({ it, i, x: bx0 + k * (bw + gap), y: barY + Math.round(10 * s), w: bw, h: barH - Math.round(18 * s) }));
+    return L;
+  }
+  // the part of the screen the map shows through (left of the panel, above the bar)
+  function mapArea() { const L = mapLayout(); KM.area = { x0: -E.OX, x1: L.panel.x - 10, y0: 0, y1: L.barY }; }
+  const inR = (p, r, m) => r && p.x >= r.x - (m || 0) && p.x <= r.x + r.w + (m || 0) && p.y >= r.y - (m || 0) && p.y <= r.y + r.h + (m || 0);
+
+  // the regions on the map: their stop, label state and label box
+  const regionItem = () => { const it = U.menu.items[U.menu.sel]; return it && it.region ? it : null; };
+  function stops(ctx) {
+    const p = prog(), L = mapLayout(), s = L.s, cur = KM.current(p), out = [];
+    WD.REGIONS.forEach((R, i) => {
+      const st = KM.stopOf(R.id); if (!st) return;
+      const open = WD.regionOpen(p, R.id), done = WD.regionCleared(p, R.id);
+      // a sealed region shows once every region it needs has been reached; further ones stay hidden in the fog
+      const near = open || R.needs.every(r => WD.regionOpen(p, r));
+      if (!near) return;
+      const state = done ? 'done' : !open ? 'locked' : R.id === cur ? 'current' : 'open';
+      const [sx, sy] = KM.toScreen(st[0], st[1]), name = R.name.replace(/^The /, ''), fs = Math.round(24 * s);
+      ctx.font = '500 ' + fs + 'px ' + PX;
+      const iw = state === 'open' || state === 'current' ? 0 : Math.round(22 * s), tw = ctx.measureText(name).width, pad = Math.round(10 * s);
+      const w = tw + iw + 2 * pad, h = Math.round(38 * s), y = sy + Math.round(22 * s);
+      out.push({ R, i, state, sx, sy, fs, name, iw, pad, box: { x: sx - w / 2, y, w, h } });
+    });
+    return out;
+  }
+  // the panel's mission rows and the hint icons for the one picked
+  const pickOf = rid => { const p = prog(), ms = WD.REGION[rid].missions;
+    if (J.pick && J.pick[rid] && ms.includes(J.pick[rid])) return J.pick[rid];
+    return ms.find(id => WD.missionOpen(p, id) && !p.cleared[id]) || ms.filter(id => p.cleared[id]).pop() || ms[0]; };
+  function hintsFor(id) {
+    try { const H = root.Hints; if (!H || typeof H.forMission !== 'function') return [];
+      const list = H.forMission(id); return Array.isArray(list) ? list.filter(h => h && h.tag && E.img['hint_' + h.tag]) : []; }
+    catch (e) { return []; }
+  }
+  function panelRows(rid) {
+    const L = mapLayout(), P0 = L.panel, s = L.s, pad = L.pad, ms = WD.REGION[rid].missions;
+    const top = P0.y + pad + Math.round(98 * s), hintH = Math.round(50 * s), noteH = Math.round(58 * s);
+    const bottom = L.setout.y - 10 - noteH - hintH;
+    const rh = Math.min(Math.round(54 * s), Math.floor((bottom - top) / ms.length));
+    const rows = ms.map((id, k) => ({ id, x: P0.x + pad - 6, y: top + k * rh, w: P0.w - 2 * pad + 12, h: rh }));
+    const hs = Math.round(38 * s), hy = top + ms.length * rh + Math.round(8 * s);
+    const icons = hintsFor(pickOf(rid)).slice(0, 8).map((h, k) => ({ h, x: P0.x + pad + k * (hs + Math.round(8 * s)), y: hy, w: hs, h2: hs }));
+    return { rows, rh, icons, noteY: hy + (icons.length ? hs + Math.round(14 * s) : 0) };
+  }
+
   function drawMap(ctx) {
-    const p = prog(), { x0, x1 } = leftArea(), w = Math.min(980, x1 - x0);
-    const done = WD.ORDER.filter(id => p.cleared[id]).length, stars = Object.values(p.stars || {}).reduce((n, st) => n + st.filter(Boolean).length, 0);
-    title(ctx, 'THE JOURNEY', 'Gold ' + p.gold + '   ·   Missions ' + done + ' / ' + WD.ORDER.length + '   ·   Goals ' + stars + ' / ' + WD.ORDER.length * 3);
-    const my = 186, mh = 520, sel = U.menu.items[U.menu.sel] && U.menu.items[U.menu.sel].region, next = WD.nextMission(p);
-    frame(ctx, x0, my, w, mh);
-    const at = id => [x0 + 50 + NODE[id][0] * (w - 100), my + 44 + NODE[id][1] * (mh - 130)];
-    ctx.save(); ctx.lineWidth = 4; ctx.setLineDash([10, 9]);
-    for (const [a, b] of ROADS) {
-      const [ax, ay] = at(a), [bx, by] = at(b), lit = WD.regionOpen(p, b) && WD.regionOpen(p, a);
-      ctx.strokeStyle = lit ? 'rgba(255,214,228,0.6)' : 'rgba(120,105,150,0.3)';
-      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    const p = prog(), L = mapLayout(), s = L.s, t = E.realT;
+    // the camera eases toward a region picked by key or by a tap near the edge
+    if (J.focus && !KM.glide && !J.drag) {
+      const A = KM.area, fx = (A.x0 + A.x1) / 2, fy = (A.y0 + A.y1) / 2, tx = J.focus[0] - (fx + E.OX) / KM.SC, ty = J.focus[1] - fy / KM.SC;
+      KM.cam.x += (tx - KM.cam.x) * 0.14; KM.cam.y += (ty - KM.cam.y) * 0.14; KM.clampCam();
+      if (Math.abs(tx - KM.cam.x) + Math.abs(ty - KM.cam.y) < 1) J.focus = null;
     }
-    ctx.restore();
-    for (const R of WD.REGIONS) {
-      const [x, y] = at(R.id), open = WD.regionOpen(p, R.id), n = WD.regionProgress(p, R.id), on = sel === R.id, here = next && WD.MISSIONS[next].region === R.id;
-      ctx.save(); ctx.globalAlpha = open ? 1 : 0.5;
-      if (here) { const k = 0.5 + 0.5 * Math.sin(E.realT / 300); diamond(ctx, x, y, 30 + k * 6, null, `rgba(255,95,151,${0.7 - k * 0.4})`); }
-      const all = n >= R.missions.length;
-      diamond(ctx, x, y, on ? 26 : 21, all ? '#8fe6ff' : open ? '#c32f63' : '#2a2140', on ? '#ffffff' : '#f4e6ff');
-      txt(ctx, open ? (all ? '✓' : String(n)) : '', x, y + 2, 22, all ? '#10202a' : '#fff', { align: 'center', weight: 700 });
-      const nm = R.name.replace(/^The /, '');
-      txt(ctx, nm, x, y + 54, on ? 24 : 21, on ? '#fff' : open ? COL.text : COL.dim, { align: 'center', weight: on ? 700 : 600 });
-      txt(ctx, 'Lv ' + R.lv[0] + '–' + R.lv[1], x, y + 80, 17, open ? '#d9cfe2' : COL.dim, { align: 'center' });
+    const sel = regionItem(), selId = sel && sel.region, cur = KM.current(p);
+    const list = stops(ctx);
+    // the current place: rings on the ground and a pin above it
+    for (const S of list) {
+      if (S.state !== 'current') continue;
+      ctx.save(); ctx.strokeStyle = GOLD;
+      for (let r = 0; r < 3; r++) { const k = ((t / 1400) + r / 3) % 1; ctx.globalAlpha = (1 - k) * 0.9; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(S.sx, S.sy, (14 + k * 46) * s, (6 + k * 21) * s, 0, 0, Math.PI * 2); ctx.stroke(); }
       ctx.restore();
     }
-    drawParty(ctx, x0, 726, w, P.team(p));
+    for (const S of list) {
+      const col = S.state === 'locked' ? LOCKC : S.state === 'done' ? GOLD : CREAM, r = Math.round(7 * s);
+      ctx.save(); ctx.translate(Math.round(S.sx), Math.round(S.sy)); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#0e0a16'; ctx.fillRect(-r - 3, -r - 3, 2 * r + 6, 2 * r + 6); ctx.fillStyle = col; ctx.fillRect(-r, -r, 2 * r, 2 * r); ctx.restore();
+      if (S.state === 'current') {
+        const by = S.sy - Math.round(58 * s) + Math.round(Math.sin(t / 260) * 5 * s), pr = Math.round(15 * s);
+        ctx.save(); ctx.translate(Math.round(S.sx), by);
+        ctx.fillStyle = '#0e0a16'; ctx.beginPath(); ctx.moveTo(0, -pr - 4); ctx.lineTo(pr + 3, 0); ctx.lineTo(0, pr * 1.4 + 4); ctx.lineTo(-pr - 3, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = GOLD; ctx.beginPath(); ctx.moveTo(0, -pr); ctx.lineTo(pr, 0); ctx.lineTo(0, pr * 1.4); ctx.lineTo(-pr, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fff8d2'; ctx.fillRect(-3 * s, -4 * s, 6 * s, 8 * s); ctx.restore();
+      }
+    }
+    // labels: cleared (a tick, gold), open (cream), the current one (gold edge), sealed (a lock, dim)
+    for (const S of list) {
+      const b = S.box, on = S.R.id === selId;
+      const edge = on ? '#ffffff' : S.state === 'current' ? GOLD : S.state === 'done' ? GOLD_D : S.state === 'locked' ? '#463e5a' : '#6e6482';
+      box(ctx, b.x, b.y, b.w, b.h, edge, 'rgba(14,10,22,0.86)', on ? 4 : 3);
+      const tc = S.state === 'locked' ? DIMC : S.state === 'open' ? CREAM : GOLD;
+      if (S.state === 'done') icon(ctx, 'check', b.x + S.pad, b.y + b.h / 2 - 3 * 2 * s, GOLD, 2 * s);
+      if (S.state === 'locked') icon(ctx, 'lock', b.x + S.pad, b.y + b.h / 2 - 3.5 * 2 * s, DIMC, 2 * s);
+      ptxt(ctx, S.name, b.x + S.pad + S.iw, b.y + b.h / 2 + 1, S.fs, tc, { shadow: false });
+    }
+    J.stopsCache = list;
+    // the top: back to the title, the journey's count; the gold on the right
+    const done = WD.ORDER.filter(id => p.cleared[id]).length, stars = Object.values(p.stars || {}).reduce((n, st) => n + st.filter(Boolean).length, 0);
+    const bk = L.back; box(ctx, bk.x, bk.y, bk.w, bk.h, '#463e5a', 'rgba(14,10,22,0.86)'); icon(ctx, 'back', bk.x + bk.w / 2 - 6 * s, bk.y + bk.h / 2 - 10 * s, CREAM, 3 * s);
+    ptxt(ctx, 'The Journey', bk.x + bk.w + 16 * s, bk.y + 18 * s, Math.round(32 * s), CREAM, { weight: 600 });
+    ptxt(ctx, 'Missions ' + done + ' / ' + WD.ORDER.length + '   ·   Goals ' + stars + ' / ' + WD.ORDER.length * 3, bk.x + bk.w + 16 * s, bk.y + 50 * s, Math.round(20 * s), GOLD, {});
+    { const gs = String(p.gold), fs = Math.round(26 * s); ctx.font = '500 ' + fs + 'px ' + PX; const gw = ctx.measureText(gs).width + 64 * s, gx = L.right - gw, gy = Math.round(18 * s), gh = Math.round(48 * s);
+      box(ctx, gx, gy, gw, gh, '#463e5a', 'rgba(14,10,22,0.86)');
+      ctx.fillStyle = GOLD_D; ctx.beginPath(); ctx.arc(gx + 24 * s, gy + gh / 2, 11 * s, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = GOLD; ctx.beginPath(); ctx.arc(gx + 24 * s, gy + gh / 2, 8 * s, 0, Math.PI * 2); ctx.fill();
+      ptxt(ctx, gs, L.right - 14 * s, gy + gh / 2 + 1, fs, CREAM, { align: 'right', shadow: false }); }
+    if (sel) drawPanel(ctx, L, sel.region);
+    // the bar
+    ctx.fillStyle = 'rgba(14,10,22,0.9)'; ctx.fillRect(-E.OX, L.barY, W + 2 * E.OX, L.barH);
+    ctx.fillStyle = GOLD_D; ctx.fillRect(-E.OX, L.barY, W + 2 * E.OX, 3); ctx.fillStyle = '#2e2442'; ctx.fillRect(-E.OX, L.barY + 3, W + 2 * E.OX, 2);
+    for (const b of L.bar) {
+      const [lab, ic] = BAR[b.it.go], hov = J.hover && inR(J.hover, b);
+      box(ctx, b.x, b.y, b.w, b.h, hov ? GOLD : '#463e5a', '#1a1428');
+      icon(ctx, ic, b.x + 16 * s, b.y + b.h / 2 - 4 * 2.2 * s, b.it.ok === false ? LOCKC : GOLD, 2.2 * s);
+      ptxt(ctx, lab, b.x + 50 * s, b.y + b.h / 2 + 1, Math.round(24 * s), b.it.ok === false ? DIMC : CREAM, { shadow: false });
+      // unspent skill points: a gold badge on the Party button
+      if (b.it.go === 'party' && b.it.cost) { const n = String(parseInt(b.it.cost, 10) || ''), r = 12 * s;
+        ctx.fillStyle = GOLD; ctx.beginPath(); ctx.arc(b.x + b.w - 4 * s, b.y + 4 * s, r, 0, Math.PI * 2); ctx.fill();
+        ptxt(ctx, n, b.x + b.w - 4 * s, b.y + 5 * s, Math.round(18 * s), '#2a1830', { align: 'center', weight: 700, shadow: false }); }
+    }
+  }
+  function drawPanel(ctx, L, rid) {
+    const p = prog(), R = WD.REGION[rid], P0 = L.panel, s = L.s, pad = L.pad, open = WD.regionOpen(p, rid);
+    box(ctx, P0.x, P0.y, P0.w, P0.h, GOLD_D, 'rgba(14,10,22,0.93)');
+    ctx.fillStyle = '#2e2442'; ctx.fillRect(P0.x + 3, P0.y + 3, P0.w - 6, 2);
+    const n = WD.regionProgress(p, rid), m = R.missions.length;
+    ptxt(ctx, 'LV ' + R.lv[0] + '–' + R.lv[1] + '   ·   ' + n + ' / ' + m + ' CLEARED', P0.x + pad, P0.y + pad + 12 * s, Math.round(19 * s), GOLD_D, { weight: 600, shadow: false });
+    const nm = R.name, ns = fitSize(ctx, nm, Math.round(40 * s), P0.w - 2 * pad, 700);
+    ptxt(ctx, nm, P0.x + pad, P0.y + pad + 54 * s, ns, CREAM, { weight: 700 });
+    ctx.fillStyle = '#3c3054'; ctx.fillRect(P0.x + pad, P0.y + pad + 82 * s, P0.w - 2 * pad, 2);
+    const G0 = panelRows(rid), pick = pickOf(rid), fs = Math.min(Math.round(24 * s), Math.round(G0.rh * 0.52));
+    for (const r of G0.rows) {
+      const it = missionItem(p, r.id), on = r.id === pick;
+      if (on) box(ctx, r.x, r.y + 2, r.w, r.h - 4, open && it.ok ? GOLD : '#6e6482', 'rgba(60,44,80,0.55)', 2);
+      ptxt(ctx, it.label, r.x + 12 * s, r.y + r.h / 2 + 1, fitSize(ctx, it.label, fs, r.w * 0.68, 600), it.ok ? CREAM : DIMC, { weight: 600, shadow: false });
+      ptxt(ctx, it.cost, r.x + r.w - 12 * s, r.y + r.h / 2 + 1, fs, it.costCol, { align: 'right', weight: 600, shadow: false });
+    }
+    // what waits in the picked mission: small symbols, the name on a tap or under the pointer
+    for (const ic of G0.icons) {
+      const im = E.img['hint_' + ic.h.tag]; if (!im) continue;
+      box(ctx, ic.x, ic.y, ic.w, ic.h2, '#463e5a', '#1a1428', 2);
+      ctx.save(); ctx.imageSmoothingEnabled = false; const q = Math.round(ic.w * 0.12); ctx.drawImage(im, ic.x + q, ic.y + q, ic.w - 2 * q, ic.h2 - 2 * q); ctx.restore();
+    }
+    const tip = J.hintTip && J.hintTip.mission === pick && E.realT - J.hintTip.t < 2600 ? G0.icons[J.hintTip.k] : null;
+    const M = WD.MISSIONS[pick];
+    let note = !open ? 'Opens when ' + R.needs.filter(r => !WD.regionCleared(p, r)).map(r => WD.REGION[r].name).join(' and ') + ' is cleared.'
+      : !WD.missionOpen(p, pick) ? 'Sealed until the mission before it is cleared.' : joinsText(p, M);
+    const nfs = Math.round(21 * s);
+    if (tip && tip.h.label) { note = String(tip.h.label); }
+    wrap(ctx, note, P0.w - 2 * pad, nfs).slice(0, 2).forEach((l, i) => ptxt(ctx, l, P0.x + pad, G0.noteY + nfs * 0.6 + i * nfs * 1.25, nfs, tip ? CREAM : '#8fffe8', { weight: 600 }));
+    if (tip) { ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.strokeRect(Math.round(tip.x) - 1, Math.round(tip.y) - 1, tip.w + 2, tip.h2 + 2); }
+    // Details (the region's own page) and SET OUT
+    const d = L.details, go = L.setout, ok = open && WD.missionOpen(p, pick);
+    box(ctx, d.x, d.y, d.w, d.h, '#6e6482', '#1a1428');
+    ptxt(ctx, 'Details', d.x + d.w / 2, d.y + d.h / 2 + 1, Math.round(22 * s), CREAM, { align: 'center', shadow: false });
+    ctx.fillStyle = ok ? '#5a3414' : '#241c30'; ctx.fillRect(go.x, go.y + 4, go.w, go.h);
+    box(ctx, go.x, go.y, go.w, go.h, ok ? '#5a3414' : '#3c3054', ok ? '#e8a83c' : '#2a2238');
+    if (ok) { ctx.fillStyle = '#ffe28c'; ctx.fillRect(go.x + 4, go.y + 4, go.w - 8, 3); }
+    ptxt(ctx, ok ? 'SET OUT' : 'SEALED', go.x + go.w / 2, go.y + go.h / 2 + 2, Math.round(32 * s), ok ? '#2a140a' : DIMC, { align: 'center', weight: 700, shadow: false });
+  }
+
+  // ---- the map's input: drag to pan, tap a stop to pick it, the panel and the bar --------------------
+  function pickRegion(i, sound) {
+    if (i === U.menu.sel && !sound) return;
+    U.menu.sel = i; J.sel.map = i; J.hintTip = null;
+    const st = KM.stopOf(U.menu.items[i].region);
+    if (st) { const [x, y] = KM.toScreen(st[0], st[1]), A = KM.area, m = 120; if (x < A.x0 + m || x > A.x1 - m || y < A.y0 + m || y > A.y1 - m) J.focus = st; }
+    if (sound !== false) E.audio.play('ui_move', { vol: 0.4 });
+  }
+  function mapInput(type, p) {
+    if (type === 'key') {
+      const vis = (J.stopsCache || []).map(S => S.i).sort((a, b) => a - b);
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 's', 'a', 'd'].includes(p) && vis.length) {
+        const d = p === 'ArrowUp' || p === 'ArrowLeft' || p === 'w' || p === 'a' ? -1 : 1, k = vis.indexOf(U.menu.sel);
+        pickRegion(vis[((k < 0 ? 0 : k + d) + vis.length) % vis.length]);
+        const st = KM.stopOf(U.menu.items[U.menu.sel].region); if (st) J.focus = st;
+      }
+      else if (p === 'Enter' || p === ' ' || p === 'z') confirm();
+      else if (p === 'Escape' || p === 'Backspace' || p === 'x') back();
+      return true;
+    }
+    const L = mapLayout(), rid = regionItem() && regionItem().region;
+    if (type === 'move') {
+      J.hover = p;
+      if (J.drag) {
+        const dx = p.x - J.drag.x, dy = p.y - J.drag.y;
+        if (!J.drag.moved && Math.hypot(dx, dy) > 14) { J.drag.moved = true; KM.stopGlide(); J.focus = null; }
+        if (J.drag.moved) KM.pan(J.drag.cx - dx / KM.SC, J.drag.cy - dy / KM.SC);
+      } else if (rid) {
+        const k = panelRows(rid).icons.findIndex(ic => inR(p, { x: ic.x, y: ic.y, w: ic.w, h: ic.h2 }));
+        if (k >= 0 && root.matchMedia && root.matchMedia('(hover: hover)').matches) J.hintTip = { mission: pickOf(rid), k, t: E.realT };
+      }
+      return true;
+    }
+    if (type === 'up') {
+      const d = J.drag; J.drag = null;
+      if (d && !d.moved) {
+        // a tap on the map: the nearest stop (or its label) picks that region
+        let best = null, bd = 70 * L.s;
+        for (const S of J.stopsCache || []) { const dd = inR(p, S.box, 6) ? 0 : Math.hypot(p.x - S.sx, p.y - S.sy); if (dd < bd) { bd = dd; best = S; } }
+        if (best) pickRegion(best.i, true);
+      }
+      return true;
+    }
+    if (type !== 'down') return true;
+    if (inR(p, L.back, 8)) return back(), true;
+    const b = L.bar.find(q => inR(p, q, 4));
+    if (b) { const keep = U.menu.sel; U.menu.sel = b.i; confirm(); J.sel.map = keep; return true; }
+    if (rid && inR(p, L.panel)) {
+      const G0 = panelRows(rid), ms = WD.REGION[rid].missions;
+      const r = G0.rows.find(q => inR(p, q));
+      if (r) {
+        if (pickOf(rid) === r.id) return details(rid, r.id), true;
+        (J.pick = J.pick || {})[rid] = r.id; J.hintTip = null; E.audio.play('ui_move', { vol: 0.4 }); return true;
+      }
+      const k = G0.icons.findIndex(ic => inR(p, { x: ic.x, y: ic.y, w: ic.w, h: ic.h2 }, 4));
+      if (k >= 0) { J.hintTip = { mission: pickOf(rid), k, t: E.realT }; E.audio.play('ui_move', { vol: 0.3 }); return true; }
+      if (inR(p, L.details)) return details(rid, pickOf(rid)), true;
+      if (inR(p, L.setout)) {
+        const id = pickOf(rid);
+        if (!WD.regionOpen(prog(), rid) || !WD.missionOpen(prog(), id) || !ms.includes(id)) { E.audio.play('ui_back', { vol: 0.5 }); return true; }
+        chooseMission(id, 'map'); return true;
+      }
+      return true;
+    }
+    J.drag = { x: p.x, y: p.y, cx: KM.cam.x, cy: KM.cam.y, moved: false };
+    return true;
+  }
+  // the region's own page (stages, pay, goals) with a mission picked
+  function details(rid, id) {
+    const p = prog();
+    if (!WD.regionOpen(p, rid)) { E.audio.play('ui_back', { vol: 0.5 }); return; }
+    E.audio.play('ui_ok', { vol: 0.6 });
+    J.region = rid; J.view = 'region'; J.sel.region = Math.max(0, WD.REGION[rid].missions.indexOf(id)); build();
   }
 
   // ---- a region: its six missions; the one picked shows its stages, its pay and its goals ----
@@ -361,7 +628,7 @@
     // the pay and the goals
     frame(ctx, x0, 590, w, 124);
     txt(ctx, (first ? 'First clear: ' : 'Again: ') + '+' + Math.round(rw.xp * (first ? 1 : P.MISSION.replayXp)) + ' XP  ·  +' + Math.round(rw.gold * (first ? 1 : P.MISSION.replayGold)) + ' gold  ·  gear', x0 + 30, 630, 24, COL.gold, { weight: 600 });
-    const nj = [].concat(M.joins || []).filter(h => !p.joined.includes(h)), who = nj.length ? nj.map(h => B.PARTY[h].name).join(' and ') + (nj.length > 1 ? ' join' : ' joins') + ' when it is cleared.' : M.party ? 'Fought by the story’s own party.' : '';
+    const who = joinsText(p, M);
     if (who) txt(ctx, who, x0 + w - 30, 630, 22, '#8fffe8', { align: 'right', weight: 600 });
     const GOALS = ['Clear it', 'Nobody falls', 'Within ' + M.turns + ' turns'];
     GOALS.forEach((g, i) => { const x = x0 + 44 + i * (w - 60) / 3;
@@ -607,8 +874,8 @@
     const n = J.notice; if (!n) return;
     const age = E.realT - n.t; if (age > 7000) { J.notice = null; return; }
     const k = Math.min(1, age / 250, (7000 - age) / 500), L = U.menuLayout(), h = 70 + 60 + n.lines.length * 32;
-    const above = L.y - 96 >= h, w = above ? L.w : Math.min(900, leftArea().x1 - leftArea().x0);
-    const x = above ? L.x : leftArea().x0, y = above ? L.y - 16 - h : 194;
+    const above = J.view !== 'map' && L.y - 96 >= h, w = above ? L.w : Math.min(900, leftArea().x1 - leftArea().x0);
+    const x = above ? L.x : leftArea().x0, y = above ? L.y - 16 - h : J.view === 'map' ? Math.round(120 * (E.large ? 1.3 : 1)) : 194;
     ctx.save(); ctx.globalAlpha = k; ctx.translate(0, (1 - k) * -20);
     frame(ctx, x, y, w, h, false);
     ctx.fillStyle = n.color; ctx.fillRect(x + 22, y + 24, 5, h - 48);
@@ -640,10 +907,15 @@
 
   J.draw = function (ctx) {
     ctx.save();
-    ctx.translate(0, 0);
-    const g = ctx.createLinearGradient(-E.OX, 0, W + E.OX, 0);
-    g.addColorStop(0, 'rgba(6,5,14,0.9)'); g.addColorStop(0.6, 'rgba(6,5,14,0.72)'); g.addColorStop(1, 'rgba(6,5,14,0.55)');
-    ctx.fillStyle = g; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
+    // the kingdom under every journey screen; the map screen shows it clear, the others dim it
+    const mapUp = J.view === 'map';
+    if (mapUp) mapArea();
+    KM.draw(ctx, prog(), { quiet: !mapUp });
+    if (!mapUp) {
+      const g = ctx.createLinearGradient(-E.OX, 0, W + E.OX, 0);
+      g.addColorStop(0, 'rgba(6,5,14,0.9)'); g.addColorStop(0.6, 'rgba(6,5,14,0.78)'); g.addColorStop(1, 'rgba(6,5,14,0.62)');
+      ctx.fillStyle = g; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
+    }
     if (J.view === 'starter') drawStarter(ctx);
     else if (J.view === 'map') drawMap(ctx);
     else if (J.view === 'region') drawRegion(ctx);
