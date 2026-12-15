@@ -113,6 +113,9 @@
     try { E.iconm = await json('assets/icons/skills.json'); } catch (e) { E.iconm = null; }
     // (the hints are one strip, assets/ui/hints.png, a 32 px square per tag in Hints.TAGS order)
     add('hints_atlas', 'assets/ui/hints.png');
+    // the author's interface kit, one atlas (tools/pack_ui.py): frames, bars, buttons, the divider, the torch
+    add('ui_kit', 'assets/ui/kit.png');
+    try { E.kitm = await json('assets/ui/kit.json'); } catch (e) { E.kitm = null; }
     let done = 0;
     await Promise.all(list.map(async ([k, src]) => {
       try { E.img[k] = await loadImage(src); } catch (e) { console.warn('missing asset', src); }

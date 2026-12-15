@@ -124,6 +124,106 @@
   }
   U.nine = nine; U.hbar = hbar;
 
+  // ---- the author's interface kit (assets/ui/kit.png + kit.json, tools/pack_ui.py) ------------------
+  // kit(ctx, name, x, y, w, h, o): a piece at a whole-number pixel scale (o.k, or the largest that fits,
+  // at most 3). Sliced pieces stretch their edges between the corners; an ornament in the middle of an
+  // edge (sx/sy) is drawn once at its own size. o.alpha dims it (locked rows). Unsliced pieces fill the box.
+  function kitPiece(name) { const m = E.kitm && E.kitm[name]; return m && E.img.ui_kit ? m : null; }
+  function kitK(m, w, h, want) {
+    const bw = (m.l || 0) + (m.r || 0) + 2 * (m.sx || 0), bh = (m.t || 0) + (m.b || 0) + 2 * (m.sy || 0);
+    let k = want || 3;
+    while (k > 1 && ((bw && bw * k > w) || (bh && bh * k > h))) k--;
+    return k;
+  }
+  function kit(ctx, name, x, y, w, h, o) {
+    const m = kitPiece(name); if (!m) return false;
+    o = o || {};
+    const im = E.img.ui_kit, sm = ctx.imageSmoothingEnabled;
+    x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    if (o.alpha != null) ctx.globalAlpha *= o.alpha;
+    const d = (sx, sy, sw, sh, dx, dy, dw, dh) => { if (sw > 0 && sh > 0 && dw > 0 && dh > 0) ctx.drawImage(im, m.x + sx, m.y + sy, sw, sh, dx, dy, dw, dh); };
+    const L = m.l || 0, T = m.t || 0, R = m.r || 0, Bm = m.b || 0;
+    if (!L && !T && !R && !Bm) {
+      // a whole piece: a three-part strip when it has a middle ornament (the divider), else stretched
+      if (m.sx) {
+        const k = Math.max(1, Math.min(o.k || 3, Math.floor(h / m.h) || 1)), dh = m.h * k, dy = y + Math.round((h - dh) / 2);
+        const cx = Math.floor(m.w / 2), sw = 2 * m.sx, dcx = x + Math.round(w / 2);
+        d(0, 0, cx - m.sx, m.h, x, dy, dcx - m.sx * k - x, dh);
+        d(cx + m.sx, 0, m.w - cx - m.sx, m.h, dcx + m.sx * k, dy, x + w - dcx - m.sx * k, dh);
+        d(cx - m.sx, 0, sw, m.h, dcx - m.sx * k, dy, sw * k, dh);
+      } else d(0, 0, m.w, m.h, x, y, w, h);
+      ctx.restore(); ctx.imageSmoothingEnabled = sm; return true;
+    }
+    if (!T && !Bm) {
+      // horizontal-only pieces (bars, pills): the ends at the bar's height, the middle stretched
+      const kk = h / m.h, le = Math.round(L * kk), re = Math.round(R * kk);
+      if (!o.capsOnly) d(L, 0, m.w - L - R, m.h, x + le, y, w - le - re, h);
+      d(0, 0, L, m.h, x, y, le, h); d(m.w - R, 0, R, m.h, x + w - re, y, re, h);
+      ctx.restore(); ctx.imageSmoothingEnabled = sm; return true;
+    }
+    const k = kitK(m, w, h, o.k);
+    const l = L * k, t = T * k, r = R * k, b = Bm * k, iw = m.w - L - R, ih = m.h - T - Bm;
+    // the centre, then the four edges, then the corners over them
+    d(L, T, iw, ih, x + l, y + t, w - l - r, h - t - b);
+    const edgeH = (sy0, sh, dy, dh) => {           // a top or bottom edge, ornament kept whole
+      if (m.sx && T) {
+        const cx = Math.floor(m.w / 2), dcx = x + Math.round(w / 2), s = m.sx;
+        d(L, sy0, cx - s - L, sh, x + l, dy, dcx - s * k - x - l, dh);
+        d(cx + s, sy0, m.w - R - cx - s, sh, dcx + s * k, dy, x + w - r - dcx - s * k, dh);
+        d(cx - s, sy0, 2 * s, sh, dcx - s * k, dy, 2 * s * k, dh);
+      } else d(L, sy0, iw, sh, x + l, dy, w - l - r, dh);
+    };
+    const edgeV = (sx0, sw, dx, dw) => {
+      if (m.sy && L) {
+        const cy = Math.floor(m.h / 2), dcy = y + Math.round(h / 2), s = m.sy;
+        d(sx0, T, sw, cy - s - T, dx, y + t, dw, dcy - s * k - y - t);
+        d(sx0, cy + s, sw, m.h - Bm - cy - s, dx, dcy + s * k, dw, y + h - b - dcy - s * k);
+        d(sx0, cy - s, sw, 2 * s, dx, dcy - s * k, dw, 2 * s * k);
+      } else d(sx0, T, sw, ih, dx, y + t, dw, h - t - b);
+    };
+    if (T) edgeH(0, T, y, t);
+    if (Bm) edgeH(m.h - Bm, Bm, y + h - b, b);
+    if (L) edgeV(0, L, x, l);
+    if (R) edgeV(m.w - R, R, x + w - r, r);
+    if (L && T) d(0, 0, L, T, x, y, l, t);
+    if (R && T) d(m.w - R, 0, R, T, x + w - r, y, r, t);
+    if (L && Bm) d(0, m.h - Bm, L, Bm, x, y + h - b, l, b);
+    if (R && Bm) d(m.w - R, m.h - Bm, R, Bm, x + w - r, y + h - b, r, b);
+    ctx.restore(); ctx.imageSmoothingEnabled = sm; return true;
+  }
+  // a whole piece at an integer scale, centred on (cx, cy)
+  function kitAt(ctx, name, cx, cy, k, o) {
+    const m = kitPiece(name); if (!m) return false;
+    return kit(ctx, name, Math.round(cx - m.w * k / 2), Math.round(cy - m.h * k / 2), m.w * k, m.h * k, o);
+  }
+  // a framed row in its state: normal, picked, bright, locked
+  const FRAME = { normal: 'frame', sel: 'frame_sel', hi: 'frame_hi', lock: 'frame_lock' };
+  function kitFrame(ctx, state, x, y, w, h, o) {
+    const n = FRAME[state] || 'frame', m = kitPiece(n); if (!m) return false;
+    // the halo frame's glow sits outside the row: grow it to match
+    if (n === 'frame_sel') { const k = kitK(m, w, h, o && o.k), g = 4 * k; return kit(ctx, n, x - g, y - g, w + 2 * g, h + 2 * g, Object.assign({}, o, { k })); }
+    return kit(ctx, n, x, y, w, h, Object.assign({}, o, state === 'lock' ? { alpha: 0.75 } : null));
+  }
+  // a bar in the kit's frame: the fill (a colour or a gradient) inside the trough, then the frame over it
+  function kitBar(ctx, x, y, w, h, frac, fill, o) {
+    const m = kitPiece('bar'); if (!m) return false;
+    o = o || {};
+    const kk = h / m.h, le = Math.round((m.l || 16) * kk), re = Math.round((m.r || 10) * kk);
+    // the trough runs from just inside the left cap to just inside the right one
+    const ix = Math.round(x + le - 2 * kk), iy = Math.round(y + 4 * kk), iw = Math.round(w - le - re + 3 * kk), ih = Math.max(2, Math.round(h - 8 * kk));
+    kit(ctx, 'bar', x, y, w, h);
+    const fw = Math.round(iw * Math.max(0, Math.min(1, frac)));
+    if (fw > 0) {
+      if (fill && fill.width) ctx.drawImage(fill, 0, 0, Math.min(fill.width, Math.max(1, Math.round(fill.width * fw / iw))), fill.height, ix, iy, fw, ih);
+      else { ctx.fillStyle = fill; ctx.fillRect(ix, iy, fw, ih); }
+    }
+    if (o.ghost != null && o.ghost > frac) { ctx.fillStyle = o.ghostCol || 'rgba(255,240,220,0.55)'; ctx.fillRect(Math.round(ix + iw * frac), iy, Math.round(iw * (Math.min(1, o.ghost) - frac)), ih); }
+    kit(ctx, 'bar', x, y, w, h, { capsOnly: true });
+    return { ix, iy, iw, ih };
+  }
+  U.kit = kit; U.kitAt = kitAt; U.kitFrame = kitFrame; U.kitBar = kitBar; U.kitPiece = kitPiece;
+
   // ---- large interface (phones): a column of big buttons on the right edge --------------------
   const LG = { rowH: 78, w: 430, pad: 20 };
   U.LG = LG;
@@ -147,7 +247,7 @@
   function drawBoss(ctx, st) {
     const k = U.show.top; if (k <= 0) return;
     ctx.save(); ctx.globalAlpha = k; ctx.translate(0, (1 - k) * -40);
-    ctx.drawImage(img('boss_panel'), 18, 12);
+    if (!kit(ctx, 'frame', 18, 12, 414, 88, { k: 2 })) ctx.drawImage(img('boss_panel'), 18, 12);
     const por = E.img['por_' + (U.boss.portrait || st.boss || 'varric') + '_panel']; if (por) ctx.drawImage(por, 30, 20);
     if (st.phase >= 2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + 0.15 * Math.sin(E.t / 300); ctx.fillStyle = st.phase >= 3 ? '#ffc04a' : '#ff3d8a'; ctx.fillRect(30, 20, 81, 72); ctx.restore(); }
     txt(ctx, U.boss.name, 129, 43, U.boss.name.length > 24 ? 23 : 26, COL.text);
@@ -244,7 +344,10 @@
     const sub = U.menu.mode !== 'root';
     const rows = sub ? items.map((_, i) => 563 + i * 38) : ROWS;
     const mp = img('menu_panel');
-    if (!sub && items.length < ROWS.length) {
+    if (kitPiece('frame')) {
+      const hp = !sub && items.length < ROWS.length ? Math.round(rows[items.length - 1] - 528 + 24) + 18 : sub ? Math.max(232, rows[items.length - 1] - 528 + 42) : 232;
+      kit(ctx, 'frame', 40, 528, 265, hp, { k: 2 });
+    } else if (!sub && items.length < ROWS.length) {
       // shorter list: the panel's top down to the last row, then its bottom edge
       const hTop = Math.round(rows[items.length - 1] - 528 + 24), edge = 18;
       ctx.drawImage(mp, 0, 0, mp.width, hTop, 40, 528, mp.width, hTop);
@@ -254,7 +357,7 @@
       const it = items[i], y = rows[i];
       const on = i === U.menu.sel;
       if (on) {
-        ctx.drawImage(img('menu_highlight'), 56, y - 20);
+        if (!kitFrame(ctx, 'sel', 56, y - 20, 230, 40, { k: 1 })) ctx.drawImage(img('menu_highlight'), 56, y - 20);
         const bob = Math.sin(E.realT / 180) * 3;
         ctx.drawImage(img('menu_arrow'), 24 + bob, y - 15);
       }
@@ -275,7 +378,7 @@
     const k = U.show.menu; if (k <= 0.01) return;
     const L = menuLayout(), items = U.menu.items, sub = U.menu.mode !== 'root', rh = L.rh, f = L.f;
     ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.3); ctx.translate((1 - k) * 480, 0);
-    nine(ctx, img('menu_panel'), L.x, L.y, L.w, L.h, 18, 2);
+    if (!kit(ctx, 'frame', L.x, L.y, L.w, L.h, { k: 3 })) nine(ctx, img('menu_panel'), L.x, L.y, L.w, L.h, 18, 2);
     if (L.more.up || L.more.down) {
       ctx.fillStyle = COL.dim;
       const tri = (cx, cy, d) => { ctx.beginPath(); ctx.moveTo(cx - 12 * f, cy); ctx.lineTo(cx + 12 * f, cy); ctx.lineTo(cx, cy + d * 12 * f); ctx.fill(); };
@@ -286,7 +389,7 @@
       if (L.rows[i] == null) continue;
       const it = items[i], y = L.rows[i], on = i === U.menu.sel, cy = y + rh / 2;
       if (on) {
-        hbar(ctx, img('menu_highlight'), L.x + 14 * f, y + 5 * f, L.w - 28 * f, rh - 10 * f);
+        if (!kitFrame(ctx, 'sel', L.x + 14 * f, y + 5 * f, L.w - 28 * f, rh - 10 * f, { k: 2 })) hbar(ctx, img('menu_highlight'), L.x + 14 * f, y + 5 * f, L.w - 28 * f, rh - 10 * f);
         const bob = Math.sin(E.realT / 180) * 4, ar = img('menu_arrow');
         if (ar) ctx.drawImage(ar, L.x - 44 * f + bob, cy - 23 * f, 57 * f, 45 * f);
       } else if (i < items.length - 1 && !(i + 1 === U.menu.sel)) {
@@ -367,10 +470,19 @@
       ctx.globalAlpha = Math.min(1, k * 1.3) * (shut ? 0.3 : dim ? 0.55 : 1);
       ctx.save();
       if (on) { ctx.shadowColor = 'rgba(255,200,90,0.75)'; ctx.shadowBlur = 18 * f; }
+      const kb = kitPiece('btn_round');
+      if (kb) {
+        // the kit's round frame at a whole-number scale near the button's size
+        const kk = Math.max(2, Math.round(2 * rr / kb.w)), d = kb.w * kk;
+        ctx.fillStyle = 'rgba(16,10,28,0.92)'; ctx.beginPath(); ctx.arc(b.x, b.y, d * 0.42, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        kitAt(ctx, on ? 'btn_round_sel' : 'btn_round', b.x, b.y, kk);
+      } else {
       ctx.fillStyle = 'rgba(16,10,28,0.92)'; ctx.beginPath(); ctx.arc(b.x, b.y, rr, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
       ctx.lineWidth = (on ? 4 : 2) * f; ctx.strokeStyle = on ? '#ffd27a' : 'rgba(150,130,190,0.75)';
       ctx.beginPath(); ctx.arc(b.x, b.y, rr - ctx.lineWidth / 2, 0, Math.PI * 2); ctx.stroke();
+      }
       if (on) { ctx.lineWidth = 1.5 * f; ctx.strokeStyle = 'rgba(255,210,122,0.35)'; ctx.beginPath(); ctx.arc(b.x, b.y, rr + 7 * f + Math.sin(E.realT / 220) * 2 * f, 0, Math.PI * 2); ctx.stroke(); }
       const ic = img('icon_' + it.icon), is = 1.25 * f * grow;
       if (ic) { ctx.imageSmoothingEnabled = false; ctx.drawImage(ic, b.x - 17 * is, b.y - 26 * is, 34 * is, 32 * is); }
@@ -388,9 +500,11 @@
       for (let i = 0; i < items.length; i++) {
         const it = items[i], r = rows[i], on = i === csel, x = L.cx + slide;
         const off = it.ok === false;
+        if (!kitFrame(ctx, on ? 'sel' : off ? 'lock' : 'normal', x, r.y, L.cw, r.h, { k: f > 1.2 ? 2 : 1 })) {
         ctx.fillStyle = on ? 'rgba(30,18,44,0.95)' : 'rgba(16,10,28,0.88)'; ctx.fillRect(x, r.y, L.cw, r.h);
         ctx.lineWidth = (on ? 3 : 1.5) * f; ctx.strokeStyle = on ? '#ffd27a' : 'rgba(150,130,190,0.6)';
         ctx.strokeRect(x + ctx.lineWidth / 2, r.y + ctx.lineWidth / 2, L.cw - ctx.lineWidth, r.h - ctx.lineWidth);
+        }
         const ty = r.y + L.ch / 2, tc = off ? '#6f6680' : on ? '#fff4dc' : COL.text;
         const label = it.back ? '‹  Back' : it.label;
         const si = it.si || (it.info && U.info && U.info.si), isz = Math.round(36 * f);
@@ -461,7 +575,7 @@
       const bw = Math.max(w1 + wb, w2) + 32 * f, bh = 64 * f;
       let bx = Math.round(main.x - bw / 2), by = Math.round(main.top - bh - 18 * f);
       bx = Math.max(-E.OX + 12, Math.min(W + E.OX - bw - 12, bx)); by = Math.max(120, by);
-      ctx.fillStyle = 'rgba(16,10,28,0.92)'; ctx.fillRect(bx, by, bw, bh);
+      if (!kit(ctx, 'frame', bx, by, bw, bh, { k: 1 })) { ctx.fillStyle = 'rgba(16,10,28,0.92)'; ctx.fillRect(bx, by, bw, bh); }
       ctx.fillStyle = e.countered ? '#ff5f97' : '#ffd27a'; ctx.fillRect(bx, by, 4 * f, bh);
       txt(ctx, line1, bx + 18 * f, by + 22 * f, big, e.countered ? '#ff8aa8' : '#fff4dc', { weight: 600 });
       if (brkTxt) txt(ctx, brkTxt, bx + 18 * f + w1, by + 22 * f, big, '#ffd27a', { weight: 600 });
@@ -511,7 +625,7 @@
     const k = U.show.info; if (k <= 0.01 || !U.info) return;
     const inf = U.info;
     ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.3); ctx.translate(0, (1 - k) * 200);
-    ctx.drawImage(img('info_panel'), 868, 584);
+    if (!kit(ctx, 'frame', 868, 584, 468, 174, { k: 2 })) ctx.drawImage(img('info_panel'), 868, 584);
     const ic = img('icon_' + (inf.icon || 'attack'));
     if (inf.si) drawSkillIcon(ctx, inf.si, 898, 610, 34); else if (ic) ctx.drawImage(ic, 898, 612);
     txt(ctx, inf.name, 944, 627, inf.name.length > 18 ? 20 : 24, COL.text);
@@ -579,6 +693,8 @@
     return E.large ? Math.min(1.12, (W + E.OX - 16 - LG.w - 14 + E.OX) / need) : Math.min(1, (1266 + 2 * E.OX) / (need + 20));
   };
   function bar(ctx, imgK, x, y, w, k, ghost) {
+    // the kit's bar: a little taller than the old 12 px strip, centred on it
+    if (kitBar(ctx, x - 4, y - 3, w + 8, 18, Math.max(0, Math.min(1, k)), img(imgK), { ghost, ghostCol: 'rgba(255,226,234,0.6)' })) return;
     ctx.drawImage(img('bar_track'), x, y, w, 12);
     if (ghost != null && ghost > k) { ctx.globalAlpha *= 0.6; ctx.fillStyle = '#ffe2ea'; ctx.fillRect(x, y + 2, Math.round(w * ghost), 8); ctx.globalAlpha /= 0.6; }
     const fw = Math.round(w * Math.max(0, Math.min(1, k)));
@@ -597,7 +713,7 @@
       c.hp += (a.hp - c.hp) * Math.min(1, E.dt / 500);
       if (c.flash > 0) c.flash -= E.dt / 400;
       ctx.save(); ctx.translate(0, -c.lift * 10);
-      ctx.drawImage(img('card_panel'), 150 + dx, 778);
+      if (!kit(ctx, 'frame', 150 + dx, 778, 262, 119, { k: 2 })) ctx.drawImage(img('card_panel'), 150 + dx, 778);
       const por = E.img['por_' + id + '_card'];
       if (por) ctx.drawImage(por, 40 + dx, 775);
       if (a.ko) { ctx.fillStyle = 'rgba(16,10,26,0.72)'; ctx.fillRect(40 + dx, 775, 110, 110); txt(ctx, 'FALLEN', 95 + dx, 830, 20, COL.crimson, { align: 'center', weight: 700 }); }
@@ -659,7 +775,7 @@
     U.show.context += ((c ? 1 : 0) - U.show.context) * Math.min(1, (E.dt || 16) / 120);
     const k = U.show.context; if (k <= 0.01 || !c) return;
     ctx.save(); ctx.globalAlpha = k; ctx.translate((1 - k) * 380, E.large ? 128 - 766 : 0);
-    ctx.drawImage(img('context_panel'), 1296, 766);
+    if (!kit(ctx, 'frame', 1296, 766, 366, 148, { k: 2 })) ctx.drawImage(img('context_panel'), 1296, 766);
     const ic = c.icon === 'skybreaker' ? img('icon_skybreaker') : img('icon_' + c.icon);
     if (ic) {
       if (c.icon === 'skybreaker') {
@@ -693,9 +809,14 @@
       const lit = d.pressed === key && E.realT - d.pressedAt < 200;
       const off = (key === 'parry' && d.noParry) || (key === 'dodge' && d.noDodge);
       ctx.save(); ctx.globalAlpha = k * (off ? 0.35 : 1);
-      nine(ctx, img('menu_panel'), b.x, b.y, b.w, b.h, 18, 2);
-      if (key === 'parry' || lit) hbar(ctx, img('menu_highlight'), b.x + 14, b.y + 14, b.w - 28, b.h - 28);
-      if (lit) { ctx.globalCompositeOperation = 'lighter'; hbar(ctx, img('menu_highlight'), b.x + 14, b.y + 14, b.w - 28, b.h - 28); ctx.globalCompositeOperation = 'source-over'; }
+      if (kitPiece('frame')) {
+        kitFrame(ctx, key === 'parry' || lit ? 'hi' : 'normal', b.x, b.y, b.w, b.h, { k: 3 });
+        if (lit) { ctx.globalCompositeOperation = 'lighter'; kitFrame(ctx, 'hi', b.x, b.y, b.w, b.h, { k: 3 }); ctx.globalCompositeOperation = 'source-over'; }
+      } else {
+        nine(ctx, img('menu_panel'), b.x, b.y, b.w, b.h, 18, 2);
+        if (key === 'parry' || lit) hbar(ctx, img('menu_highlight'), b.x + 14, b.y + 14, b.w - 28, b.h - 28);
+        if (lit) { ctx.globalCompositeOperation = 'lighter'; hbar(ctx, img('menu_highlight'), b.x + 14, b.y + 14, b.w - 28, b.h - 28); ctx.globalCompositeOperation = 'source-over'; }
+      }
       const ic = img(key === 'parry' ? 'icon_defend' : 'icon_skills');
       if (ic) ctx.drawImage(ic, b.x + 46, b.y + b.h / 2 - 32, 68, 64);
       txt(ctx, key === 'parry' ? 'PARRY' : 'DODGE', b.x + 138, b.y + b.h / 2 + 2, 54, key === 'parry' ? COL.text : COL.cyan, { weight: 700 });
@@ -712,8 +833,8 @@
       const lit = d.pressed === key && E.realT - d.pressedAt < 200;
       const off = (key === 'parry' && d.noParry) || (key === 'dodge' && d.noDodge);
       ctx.save(); ctx.globalAlpha = k * (off ? 0.35 : 1);
-      ctx.drawImage(img('menu_highlight'), b.x, b.y, b.w, b.h);
-      if (lit) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(img('menu_highlight'), b.x, b.y, b.w, b.h); ctx.globalCompositeOperation = 'source-over'; }
+      if (!kitFrame(ctx, key === 'parry' ? 'hi' : 'normal', b.x, b.y, b.w, b.h, { k: 1 })) ctx.drawImage(img('menu_highlight'), b.x, b.y, b.w, b.h);
+      if (lit) { ctx.globalCompositeOperation = 'lighter'; if (!kitFrame(ctx, 'hi', b.x, b.y, b.w, b.h, { k: 1 })) ctx.drawImage(img('menu_highlight'), b.x, b.y, b.w, b.h); ctx.globalCompositeOperation = 'source-over'; }
       const ic = img(key === 'parry' ? 'icon_defend' : 'icon_skills');
       if (ic) ctx.drawImage(ic, b.x + 14, b.y + b.h / 2 - 16);
       txt(ctx, key === 'parry' ? 'PARRY' : 'DODGE', b.x + 56, b.y + b.h / 2, 26, COL.text, { weight: 700 });
