@@ -74,8 +74,14 @@ None introduces an eighth sin.
 - **Look.** Ceremonial gold over a starved body, a coat of stitched contracts, chains of coin, a ledger chained to his
   wrist. His coinage is stamped with the Golden Hand.
 - **Fight (implemented in this pass; `js/game/chancellor.js`).** He fights on the frozen Crown Heights (the Gilded
-  Frost variant), drawn half the time instead of the Stilled Ronin. He also returns as an Echo from Act II on. The
-  treasury vault under the Heights is **documented only**: it has no map of its own yet.
+  Frost variant), drawn half the time instead of the Stilled Ronin. He also returns as an Echo from Act II on.
+  His home is **the Gilded Vault**, an expedition from the title that opens once the Pale Regent has fallen (act 8,
+  like the Drowned Carillon's act 7). It has two maps: the Counting Halls (`counting`), then a shrine or merchant, then
+  the Treasury of Years (`treasury`), where he fights on his own floor. His keepers there are new foes
+  (`js/game/vault.js`):
+  - The Debt-Collector swings a weighted chain round up close and throws it down a marked line from further off.
+  - The Tally Clerk throws three coins at marked spots, and now and then places a lien under you: a gold circle that
+    closes a moment later.
   - Part one, a clerk with a gilded cane: a cane cut, a fan of coins thrown at marked spots, the ledger's chain whipped
     forward in a line, and Pale Knights called as debt-collectors.
   - At half health he pays with his own years. He loses 4% of his health on the spot and moves faster, and says

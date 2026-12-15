@@ -49,10 +49,21 @@ export const ACTS = {
   6: { name: 'THE THRONE', pool: [], rows: [], boss: 'throne', noRest: true, tiers: { rows: [], boss: 26 } },
   // the Drowned Carillon: an expedition from the title, never on the main road (past LAST_ACT; run.expedition)
   7: { name: 'THE DROWNED CARILLON', first: 'tidestair', pool: ['bellreef'], rows: [1], boss: 'carillon', tiers: { first: 8, rows: [9.5], boss: 11 } },
+  // the Gilded Vault: the Chancellor's treasury under Crown Heights, an expedition once the Pale Regent has fallen (PROPOSAL)
+  8: { name: 'THE GILDED VAULT', first: 'counting', pool: [], rows: [], boss: 'treasury', tiers: { first: 6, rows: [], boss: 7 } },
 };
 export const EXPEDITION_ACT = 7;
+// The expeditions from the title (PROPOSAL: names, colours, closing lines): which act each runs, which boss's
+// first fall opens it, and what the summary says.
+export const EXPEDITIONS = {
+  carillon: { act: 7, name: 'THE DROWNED CARILLON', color: '#9af0e0', opensAfter: 'silence', boss: 'carillonneur', level: 'carillon',
+    won: 'THE CARILLON FALLS SILENT. THE TIDE GOES OUT.', lost: 'THE TIDE TOOK YOU IN ' },
+  vault: { act: 8, name: 'THE GILDED VAULT', color: '#f0c850', opensAfter: 'regent', boss: 'chancellor', level: 'treasury',
+    won: 'THE CHANCELLOR\'S ACCOUNT IS CLOSED. THE YEARS GO BACK TO NO ONE.', lost: 'THE DEBT WAS CALLED IN, IN ' },
+};
+export const expeditionOf = (id) => EXPEDITIONS[id] || EXPEDITIONS.carillon;
 export const LAST_ACT = 6;
-export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 export const actRoman = (a) => ROMAN[a] || String(a);
 export const AREA_NAMES = {
   prologue: 'THE OLD ROAD', gate: 'GALLOWS GATE', market: 'LANTERN ROW', docks: 'MIREWATER DOCKS', nave: 'THE DROWNED NAVE', undercroft: 'THE UNDERCROFT',
@@ -60,15 +71,15 @@ export const AREA_NAMES = {
   catacombs: 'THE CATACOMBS', abyss: 'THE ABYSS', marsh: 'THE WEEPING MARSH', spire: 'THE CLOCKWORK SPIRE', empyrean: 'THE EMPYREAN',
   choir: 'THE SUNKEN CHOIR', orchard: 'THE GLASS ORCHARD', echoes: 'THE HALL OF ECHOES', halo: 'THE BROKEN HALO',
   ribs: 'THE RIBCAGE CATHEDRAL', unborn: 'THE SEA OF UNBORN DAYS', wake: 'THE WAKING CITY', cradle: 'THE CRADLE OF BRONZE', throne: 'THE THRONE OF THE TOLL',
-  tidestair: 'THE TIDE STAIR', bellreef: 'THE BELL REEF', carillon: 'THE DROWNED CARILLON',
+  tidestair: 'THE TIDE STAIR', bellreef: 'THE BELL REEF', carillon: 'THE DROWNED CARILLON', counting: 'THE COUNTING HALLS', treasury: 'THE TREASURY OF YEARS',
 };
 // the level's own boss (an area variant may draw another from its pool: game.js asks D's bossPool). The new
 // acts' middle areas name no boss of their own here: their level defs carry it.
 export const AREA_BOSS = { gate: 'gaoler', market: 'tallow', docks: 'harbormaster', nave: 'deacon', undercroft: 'ossuary', foundry: 'founder', heights: 'regent', belfry: 'silence',
   frostmarch: 'frostgiant', ashdunes: 'sandwyrm', catacombs: 'lich', abyss: 'archon', marsh: 'bogmother', spire: 'clockmaster', empyrean: 'wheel',
-  halo: 'seraph', cradle: 'firstfounder', throne: 'god', carillon: 'carillonneur' };
+  halo: 'seraph', cradle: 'firstfounder', throne: 'god', carillon: 'carillonneur', treasury: 'chancellor' };
 export const AREA_TIER = { gate: 0, market: 1, docks: 2, nave: 3, undercroft: 4, foundry: 5, heights: 6, belfry: 7, frostmarch: 8, ashdunes: 9, catacombs: 10, abyss: 11, marsh: 12, spire: 13, empyrean: 14,
-  choir: 15.5, orchard: 16, echoes: 17, halo: 18.5, ribs: 20, unborn: 20.5, wake: 21.5, cradle: 23, throne: 26, tidestair: 8, bellreef: 9.5, carillon: 11 };
+  choir: 15.5, orchard: 16, echoes: 17, halo: 18.5, ribs: 20, unborn: 20.5, wake: 21.5, cradle: 23, throne: 26, tidestair: 8, bellreef: 9.5, carillon: 11, counting: 6, treasury: 7 };
 // the act of an area (0: none)
 export const actOfArea = (id) => { for (const [a, A] of Object.entries(ACTS)) if (A.first === id || A.boss === id || A.pool.includes(id)) return +a; return 0; };
 // The boss that closes each act, and which act's gate its first fall opens (meta.codex.bosses): Act IV after the

@@ -18,7 +18,7 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | penitent | ODRAN, THE PENITENT | THE CENSER'S ASHES | yes | yes | kept, story added |
 | bellchoir | ISOLDE, THE BELL-CHOIR | FORTY-ONE NAMES | yes | yes | kept, story added |
 
-## Foes (65)
+## Foes (67)
 
 | Id | Name | Group | Placed in | Status |
 |---|---|---|---|---|
@@ -36,6 +36,7 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | choirmask | Choir Mask | THE HOLLOW CHOIR | empyrean, throne | kept, story added |
 | choirwraith | Choir Wraith | THE HOLLOW CHOIR | choir, echoes, halo, orchard | kept, story added |
 | chronoknight | Chrono Knight | ORTHEON | spire | kept, story added |
+| collector | Debt-Collector | THE CHANCERY | counting, treasury | new |
 | crab | Drowned Crab | VEYR | docks | kept, story added |
 | crossbow | Gallows Archer | THE CROWN | belfry, docks, gate, market, nave | kept, story added |
 | cryptspider | Crypt Spider | WILDLIFE | catacombs | kept, story added |
@@ -63,7 +64,7 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | hushed | Hushed | THE HUSHED | belfry, docks, foundry, gate, market, nave, undercroft | kept, story added |
 | icewraith | Ice Wraith | VAELGARD | frostmarch | kept, story added |
 | imp | Imp | THE TYRANT'S BROOD | abyss | kept, story added |
-| knight | Pale Knight | THE CROWN | heights, undercroft | kept, story added |
+| knight | Pale Knight | THE CROWN | counting, heights, treasury, undercroft | kept, story added |
 | leech | Bog Leech | THE UNMARKED LANDS | marsh | kept, story added |
 | marshwitch | Marsh Witch | THE UNMARKED LANDS | marsh | kept, story added |
 | memoryknight | Memory-Knight | THE DREAM | cradle, ribs, unborn, wake | kept, story added |
@@ -83,6 +84,7 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | slime | Grave Slime | THE RESTLESS DEAD | catacombs | kept, story added |
 | slimelet | Slimeling | THE RESTLESS DEAD | summoned only | kept, story added |
 | spitter | Mire Spitter | THE HUSHED | docks | kept, story added |
+| tallyclerk | Tally Clerk | THE CHANCERY | counting, treasury | new |
 | thought | Thought of the God | THE DREAM | cradle, ribs, unborn, wake | kept, story added |
 | warden | Oath-Sworn Warden | THE WARDENS | belfry, heights, nave | kept, story added |
 | wisp | Will-o'-Wisp | THE UNMARKED LANDS | marsh | kept, story added |
@@ -95,7 +97,7 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | archon | The Hollow Archon | abyss, miniboss:act2 | AN AZARETHI SCHOLAR WHO READ THE BURIED RECORDS: THE REWRITTEN HISTORY, THE WHEEL, AND WRI | kept, story added |
 | bogmother | The Bog Mother | marsh, miniboss:act3 | AN OLD BEING OF THE UNMARKED LANDS. SHE KEEPS DROWNED BELLS BECAUSE THE VOICES IN THEM TAL | kept, story added |
 | carillonneur | The Carillonneur | carillon | VEYR'S LAST BELL-PLAYER. HE PLAYED AS THE SEA TOOK HIS CITY, AND FOR EVERY BODY THAT HAS S | kept, story added |
-| chancellor | The Gilded Chancellor | miniboss:act1 | GREED. HE SOLD YEARS OF LIFE. THE RICH BOUGHT; THE POOR SOLD. HE KEPT COUNTING LONG AFTER  | new |
+| chancellor | The Gilded Chancellor | treasury, miniboss:act1 | GREED. HE SOLD YEARS OF LIFE. THE RICH BOUGHT; THE POOR SOLD. HE KEPT COUNTING LONG AFTER  | new |
 | clockmaster | The Clockmaster | spire, miniboss:act3 | ENVY. AN ORTHEON SCHOLAR WHO WANTED TO FREE MORTALS FROM THE GODS, AND NOW WANTS TO REPLAC | kept, story added |
 | deacon | The Drowned Deacon | nave, miniboss:act1 | LEADER OF THE CHOIR'S STILLNESS. HE FOUND THE TRUTH AND DECIDED NOTHING SHOULD EVER SOUND  | kept, story added |
 | firstfounder | The First Founder | cradle | PRIDE. HE OPENED HIS GATES TO EVERYONE. THEN HE CHAINED A GOD SO THE WORLD WOULD NEVER FOR | kept, story added |
@@ -118,7 +120,7 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | tallow | Mother Tallow | market, miniboss:act1 | GLUTTONY. ONCE PRIORESS OF THE LAMPLIGHTERS. WHEN THE SANCTUARY FLAMES BEGAN TO DIE, SHE F | kept, story added |
 | wheel | The Wheel | empyrean | THE WEAVER'S MACHINE, REBUILT TO CARRY THE BELL'S COST ELSEWHERE. THE DAWNBRINGER'S JAILER | kept, story added |
 
-## Maps (28) and variants
+## Maps (30) and variants
 
 | Id | Name | Act | Variants | Status |
 |---|---|---|---|---|
@@ -129,6 +131,7 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | carillon | The Drowned Carillon | 7 | - | kept |
 | catacombs | The Catacombs | 2 | flooded, plague, hallowed | kept |
 | choir | The Sunken Choir | 4 | eclipse, bloodmoon, hallowed | kept |
+| counting | The Counting Halls | 0 | - | new |
 | cradle | The Cradle of Bronze | 5 | - | kept |
 | docks | Mirewater Docks | 1 | flooded, fog, storm | kept |
 | echoes | The Hall of Echoes | 4 | eclipse, bloodmoon, hallowed | kept |
@@ -147,6 +150,7 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | spire | The Clockwork Spire | 3 | burning, storm, eclipse | kept |
 | throne | The Throne of the Toll | 6 | - | kept |
 | tidestair | The Tide Stair | 7 | - | kept |
+| treasury | The Treasury of Years | 0 | - | new |
 | unborn | The Sea of Unborn Days | 5 | - | kept |
 | undercroft | The Undercroft | 1 | plague, flooded, eclipse | kept |
 | wake | The Waking City | 5 | - | kept |

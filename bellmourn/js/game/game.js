@@ -31,7 +31,7 @@ import {
   merchantStock, buyItem, healRun, upgradeCost, rerollCost, shrineHeal, priceK, towerLevel, buyTower, toggleTalent, availableTalents, masteryOf, matchXp, talentsOf, towerAffordable,
   rngOf, hashSeed, AREA_NAMES, AREA_BOSS, AREA_TIER, RUN_VERSION, TOWER, curseMod,
   ACTS, actRoman, setPlayable, roadEnd, actUnlocked, actPlayable, foeScale, bossScale, crowdChance, bossHealFrac, lampHealFrac, arrivalFloor, emberMul, eliteChance,
-  boonChoices, tollMods, runToll, DIFF, TOLLS, miniPlan, miniScale, buildMap, EXPEDITION_ACT,
+  boonChoices, tollMods, runToll, DIFF, TOLLS, miniPlan, miniScale, buildMap, EXPEDITION_ACT, EXPEDITIONS, expeditionOf,
 } from './run.js';
 import { Duel } from './tutorial.js';
 import { buildMapScene } from '../world/mapscene.js';
@@ -569,14 +569,14 @@ export class Game {
   title(dt, inp) {
     this.sound.setMusic('title');
     // PROPOSAL: the title's items
-    this.titleItems = [this.run ? { label: 'CONTINUE RUN', id: 'cont' } : null, { label: 'NEW RUN', id: 'new' }, this.dailyItem(), (this.meta.runs | 0) > 0 ? { label: 'BOSS RUSH', id: 'rush', note: this.meta.rush && this.meta.rush.best ? 'BEST ' + this.meta.rush.best : '' } : null, this.carillonOpen() ? { label: 'THE DROWNED CARILLON', id: 'carillon', note: this.carillonNote() } : null, { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, this.coopOffered() ? { label: 'CO-OP', id: 'coop' } : null, Platform.mode !== 'none' ? { label: 'SHOP', id: 'shop' } : null, { label: 'CREDITS', id: 'credits' }, Platform.dev.on ? { label: 'DEVELOPER', id: 'dev' } : null].filter(Boolean);
+    this.titleItems = [this.run ? { label: 'CONTINUE RUN', id: 'cont' } : null, { label: 'NEW RUN', id: 'new' }, this.dailyItem(), (this.meta.runs | 0) > 0 ? { label: 'BOSS RUSH', id: 'rush', note: this.meta.rush && this.meta.rush.best ? 'BEST ' + this.meta.rush.best : '' } : null, this.carillonOpen() ? { label: 'THE DROWNED CARILLON', id: 'carillon', note: this.carillonNote() } : null, this.expOpen('vault') ? { label: 'THE GILDED VAULT', id: 'vault', note: this.expNote('vault') } : null, { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, this.coopOffered() ? { label: 'CO-OP', id: 'coop' } : null, Platform.mode !== 'none' ? { label: 'SHOP', id: 'shop' } : null, { label: 'CREDITS', id: 'credits' }, Platform.dev.on ? { label: 'DEVELOPER', id: 'dev' } : null].filter(Boolean);
     const s0 = this.sel; const p = this.menuInput(inp, this.titleItems); if (this.sel !== s0 || p >= 0) this.ui.logoKick(); // the bell under the name swings as the menu moves
     if (p >= 0) {
       const id = this.titleItems[p].id;
       if (id === 'shop') { this.openShop(); return; }
       if (id === 'coop') { this.openCoop(); return; }
       if (id === 'dev') { this.openDev(); return; }
-      if (id === 'new' || id === 'daily' || id === 'rush' || id === 'carillon') { this.dailyNext = id === 'daily' ? dailyKey() : null; this.rushNext = id === 'rush'; this.expNext = id === 'carillon' ? 'carillon' : null; if (this.run) { this.finishRun('quit', () => this.newRunFlow()); return; } this.newRunFlow(); }
+      if (id === 'new' || id === 'daily' || id === 'rush' || EXPEDITIONS[id]) { this.dailyNext = id === 'daily' ? dailyKey() : null; this.rushNext = id === 'rush'; this.expNext = EXPEDITIONS[id] ? id : null; if (this.run) { this.finishRun('quit', () => this.newRunFlow()); return; } this.newRunFlow(); }
       else if (id === 'cont') this.resumeRun();
       else { this.back = 'title'; this.go(id); }
     }
@@ -762,7 +762,10 @@ export class Game {
   dailyItem() { const I = dailyInfo(this.meta, dailyKey()); return { label: 'THE TOLLING', id: 'daily', note: I.best !== null ? 'BEST ' + I.best : (I.streak > 0 ? I.streak + ' DAY' + (I.streak > 1 ? 'S' : '') : 'TODAY') }; }
   // the Drowned Carillon (PROPOSAL): an expedition from the title once the Belfry has fallen; three areas and the Carillonneur
   carillonOpen() { const b = this.meta && this.meta.codex && this.meta.codex.bosses; return !!(LEVELS.carillon && knownBoss('carillonneur') && ((b && b.silence) || this.meta.allActs || Platform.dev.on)); }
-  carillonNote() { const R = this.meta.expedition && this.meta.expedition.carillon; return R && R.cleared ? 'CLEARED ' + R.cleared : 'NEW'; }
+  carillonNote() { return this.expNote('carillon'); }
+  // any expedition (run.js EXPEDITIONS): open once its boss's level is built and the boss it waits for has fallen
+  expOpen(id) { const X = EXPEDITIONS[id]; if (!X) return false; if (id === 'carillon') return this.carillonOpen(); const b = this.meta && this.meta.codex && this.meta.codex.bosses; return !!(LEVELS[X.level] && knownBoss(X.boss) && ((b && b[X.opensAfter]) || this.meta.allActs || Platform.dev.on)); }
+  expNote(id) { const R = this.meta.expedition && this.meta.expedition[id]; return R && R.cleared ? 'CLEARED ' + R.cleared : 'NEW'; }
   beginRun(heroId) {
     this.closeScreen();
     const dk = this.dailyNext; this.dailyNext = null; const rush = !!this.rushNext; this.rushNext = false; const exp = this.expNext; this.expNext = null;
@@ -775,7 +778,7 @@ export class Game {
     // Boss Rush (1.2): no road, no map, no rooms between: the warden is set down before one boss after another,
     // with a boon after each and the boss's mending; how many fall before the warden does is the score (PROPOSAL)
     if (rush) { this.run.rush = { t0: 0 }; this.run.flags.rush = true; this.openMap(); return; }
-    if (exp) { const R = this.run; R.expedition = exp; R.act = EXPEDITION_ACT; R.map = buildMap(R.seed, R.act, this.meta, R); R.at = null; R.blessed = true; this.ui.toast('THE DROWNED CARILLON', { color: '#9af0e0', life: 3, big: true }); this.openMap(); return; }
+    if (exp) { const R = this.run; const X = expeditionOf(exp); R.expedition = exp; R.act = X.act || EXPEDITION_ACT; R.map = buildMap(R.seed, R.act, this.meta, R); R.at = null; R.blessed = true; this.ui.toast(X.name, { color: X.color, life: 3, big: true }); this.openMap(); return; }
     this.oldRoad();
   }
   // New gear since the last area (the weapon and the armor follow the depth; the merchant sells them early): a moment
@@ -1130,7 +1133,7 @@ export class Game {
       (summary.lines = summary.lines || []).unshift('SCORE ' + sc + (R.isBest ? (R.firstToday ? '' : '  A NEW BEST TODAY') : '  BEST TODAY ' + R.best) + '  ' + R.streak + ' DAY' + (R.streak > 1 ? 'S' : '') + ' IN A ROW'); } catch (err) { console.error('bellmourn: daily', err); } } // PROPOSAL
     if (run.rush && outcome !== 'quit') { const nb = (run.stats.bosses || []).length; const R = this.meta.rush = this.meta.rush || { best: 0, time: 0 }; const isBest = nb > (R.best | 0) || (nb === R.best && nb > 0 && (run.time || 0) < (R.time || 1e9)); if (isBest) { R.best = nb; R.time = Math.round(run.time || 0); }
       const mm = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); summary.title = 'BOSS RUSH'; (summary.lines = summary.lines || []).unshift(nb + ' BOSS' + (nb === 1 ? '' : 'ES') + ' IN ' + mm(run.time || 0) + (isBest ? '  A NEW BEST' : '  BEST ' + R.best)); } // PROPOSAL
-    if (run.expedition && outcome !== 'quit') { summary.title = 'THE DROWNED CARILLON'; (summary.lines = summary.lines || []).unshift(outcome === 'victory' ? 'THE CARILLON FALLS SILENT. THE TIDE GOES OUT.' : 'THE TIDE TOOK YOU IN ' + (AREA_NAMES[(run.stats.areas || []).slice(-1)[0]] || 'THE DROWNED CARILLON')); } // PROPOSAL
+    if (run.expedition && outcome !== 'quit') { const X = expeditionOf(run.expedition); summary.title = X.name; (summary.lines = summary.lines || []).unshift(outcome === 'victory' ? X.won : X.lost + (AREA_NAMES[(run.stats.areas || []).slice(-1)[0]] || X.name)); } // PROPOSAL
     this.meta.lastHero = run.hero; this.persistMeta(); this.clearRun();
     this.autoRunsDone = (this.autoRunsDone | 0) + 1; this.lastSummary = summary;
     if (outcome === 'quit' && then) { then(); return; }

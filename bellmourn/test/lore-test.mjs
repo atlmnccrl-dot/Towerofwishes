@@ -42,5 +42,15 @@ for (const [id, o] of Object.entries(L.ORIGINS)) ok(o.text.length <= 110, `origi
 for (const [id, t] of Object.entries(L.BOSS_LORE)) ok(t.length <= 150, `boss story ${id} is too long`);
 for (const t of [...Object.values(L.RETURN_LINES), ...L.RIVAL_LINES]) ok(t.length <= 80 && t === t.toUpperCase(), `line too long or not upper case: ${t}`);
 
+// the Gilded Vault (an expedition): its route ends at the Chancellor, its keepers are registered and told of
+{
+  const R = await import('../js/game/run.js'); const U = await import('../js/game/units.js'); const B2 = await import('../js/game/bosses2.js'); const L = await import('../js/game/lore.js');
+  const X = R.EXPEDITIONS.vault; ok(X && X.act === 8 && R.ACTS[8], 'the vault is an expedition with its own act');
+  const m = R.buildMap(7, 8, {}, { seed: 7 }); const boss = m.nodes.find((n) => n.kind === 'boss');
+  ok(m.nodes[0].area === 'counting' && boss && boss.area === 'treasury' && boss.boss === 'chancellor', 'the vault runs from the Counting Halls to the Chancellor');
+  ok(B2.BOSSES2.chancellor && R.AREA_NAMES.counting && R.AREA_NAMES.treasury, 'the vault\'s names and boss are registered');
+  for (const t of ['collector', 'tallyclerk']) ok(U.UNITS[t] && L.ORIGINS[t], `${t}: registered, with an origin`);
+  ok(R.EXPEDITIONS.carillon.act === R.EXPEDITION_ACT, 'the Carillon keeps act 7');
+}
 console.log(fails ? `${fails} of ${checks} lore checks FAIL` : `all ${checks} lore checks pass`);
 process.exit(fails ? 1 : 0);

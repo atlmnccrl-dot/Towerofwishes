@@ -231,6 +231,7 @@ The quest steps (15) are kept, and new steps are added for Odran (2) and Isolde 
 | Ten bosses drop no Echo | Incomplete content | Not changed in this pass: an Echo is a gameplay effect, and the true ending counts Echoes. Proposed for a balance pass |
 | The Bell Tower and shards are off | Deliberately disabled | Not reactivated |
 | No Sinner of Greed in the game | Missing content (the brief) | The Gilded Chancellor is implemented: an alternate boss of the Gilded Frost, an Echo from Act II, with codex pages and return lines. He drops no Echo (the true ending's count is unchanged) |
+| The Chancellor's treasury under Crown Heights | Missing content (the brief) | Implemented: the Gilded Vault, an expedition from the title once the Pale Regent has fallen. It has two maps (the Counting Halls, the Treasury of Years) and two new foes (the Debt-Collector, the Tally Clerk) |
 | Found in testing: an event's codex page crashed `applyChanges` | Bug (introduced earlier in this pass, fixed) | Fixed. Before the fix, event rewards did not apply in the game. The error was caught and logged |
 | Found in testing: the shrine menu opened under Sister Ash's scene | Bug (introduced earlier in this pass, fixed) | The menu now waits for the scene to end |
 | Found in testing: resting at the Haven restores full health, not the stated percentage | Bug (existed before this pass) | **Not changed** (it affects balance). The warden's body in the Haven always has full health, and every save copies it into the run. Needs the author's decision |
