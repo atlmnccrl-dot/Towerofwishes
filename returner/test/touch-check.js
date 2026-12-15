@@ -43,6 +43,7 @@ const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (
   const rowCss = await page.evaluate(() => HUD.LG.rowH * E.viewScale);
   check(rowCss >= 30, 'menu rows are ' + rowCss.toFixed(1) + ' css px tall');
 
+  await page.waitForFunction(() => HUD.show.menu > 0.9, null, { timeout: 5000 });   // the title's menu has slid in
   await choose(0);                                  // title: Begin
   await page.waitForFunction(() => G.screen === 'journey', null, { timeout: 5000 });
   await page.waitForTimeout(400);

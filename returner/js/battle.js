@@ -470,7 +470,7 @@
       a.sta = Math.min(a.maxSta, a.sta + Math.round(a.maxSta * STA.regen));
       if (a.inked > 0) {          // Inked: the hound's ink eats a little of the wound each turn
         const d = Math.max(1, Math.round(a.maxHp * 0.06));
-        a.hp = Math.max(0, a.hp - d); a.inked--; info.ink = d;
+        a.hp = Math.max(0, a.hp - d); a.inked--; info.ink = d; info.inkName = a.inkName || null;
         if (a.hp === 0) { a.ko = true; info.ko = true; a.pips = 0; a.barrier = 0; a.sealed = 0; a.inked = 0; checkLoss(s); }
       }
     }
@@ -899,7 +899,7 @@
     if (plan.move.ink && plan.move.inkName) res.inkName = plan.move.inkName;
     if (plan.move.undertow) { t.ct += plan.move.undertow; res.undertow = true; }
     if (plan.move.seal) { t.sealed = plan.move.seal; res.sealed = true; }
-    if (plan.move.ink) { t.inked = plan.move.ink; res.inked = true; }
+    if (plan.move.ink) { t.inked = plan.move.ink; t.inkName = plan.move.inkName || null; res.inked = true; }
     if (plan.move.bind) { t.ct += plan.move.bind; res.bound = true; }
     if (plan.move.dust) { t.ct += plan.move.dust; res.dusted = true; }
     if (plan.move.tithe) {          // the Collector's price: what it takes, the hero forgets (Crown, Edge, Echo...)

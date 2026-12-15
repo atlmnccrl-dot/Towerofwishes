@@ -111,11 +111,21 @@
     tw(a, { glow: 0, oy: 14, sq: 0.15, alpha: 0 }, 900, 'in').then(() => { a.hidden = true; });
   };
 
+  // a lasting wound shows its own element (tools/pack_vfx.py): a burn in fire, a bleed in blood,
+  // frostbite as ice out of the floor; ink (and anything else) as the Archive's ink
+  M.woundFx = function (name, a, sc) {
+    const c = a.center(), n = String(name || '').toUpperCase();
+    if (n === 'BURNING') S.play('fire_burst', c.x, c.y, { scale: 1.1 * sc, light: { c: 'gold', r: 220, i: 0.7 } });
+    else if (n === 'BLEEDING') S.play('blood_burst', c.x, c.y, { scale: 1.2 * sc });
+    else if (n === 'FROSTBITTEN') S.play('ice_spikes', c.x, a.y, { scale: 0.8 * sc, layer: 'back', light: { c: 'cyan', r: 200, i: 0.6, floor: a.y } });
+    else S.play('splash_ink', c.x, a.y, { scale: 0.9 * sc, ay: 0.85 });
+  };
+
   // ink eats at a hero at the start of its turn
   M.inkTick = async function (id, info) {
     const a = A(id); if (!a) return;
     const c = a.center();
-    S.play('splash_ink', c.x, a.y, { scale: 0.9, ay: 0.85 });
+    M.woundFx(info.inkName, a, 1);
     a.flash = 0.7; a.flashColor = '#3c3358'; a.hurt = 0.6;
     S.pop(info.ink, c.x, c.y - 40, { color: '#b49cff', size: 34 });
     S.pop('INKED', c.x, a.top() - 30, { size: 22, color: '#b49cff' });
@@ -147,10 +157,14 @@
     a.trail = true;
     if (opt.lines !== false) { S.scr.speedAng = Math.atan2(y - a.y, x - a.x); scr({ speed: 0.55 }, 80); }
     // anticipation squash, stretch through the dash, squash on the plant, settle
+    // (a puff of dust where the feet push off and where they plant: tools/pack_vfx.py's dust_ring)
+    const dust = (px, py, sc) => { if (!a.air) S.play('dust_ring', px, py + 4, { scale: sc * (a.sc || 1), layer: 'back', alpha: 0.75 }); };
     await tw(a, { sq: 0.1 }, 60, 'out');
+    dust(a.x, a.y, 0.7);
     tw(a, { sq: 0, stx: 0.24 }, ms * 0.35, 'out');
     await tw(a, { x, y, ox: 0 }, ms, opt.ease || 'in');
     a.stx = 0; a.sq = 0.13;
+    dust(x, y, 0.9);
     tw(a, { sq: -0.03 }, 90, 'out').then(() => tw(a, { sq: 0 }, 140, 'inout'));
     scr({ speed: 0 }, 160);
     a.trail = false;
@@ -647,7 +661,7 @@
       if (res.ko) { snd('thud'); M.fall(t); }
       if (res.undertow) { S.play('wave_cyan', c.x, t.y - 10, { scale: 0.8, life: 500, layer: 'back' }); S.pop('SLOWED', c.x, t.top() - 40, { size: 24, color: '#8fe6ff' }); }
       if (res.sealed) { S.play('sigil_ink', c.x, c.y, { scale: 1.2, life: 700 }); S.play('pages_burst', c.x, c.y, { scale: 1.0 }); S.pop(res.sealName ? res.sealName.toUpperCase() : G.st.boss === 'unreturned' ? 'FORGOTTEN' : 'UNWRITTEN', c.x, t.top() - 40, { size: 26, color: '#8ff0ff' }); }
-      if (res.inked) { S.play('splash_ink', c.x, t.y, { scale: 1.1, ay: 0.85 }); S.pop((res.inkName || 'INKED').toUpperCase(), c.x, t.top() - 40, { size: 24, color: '#b49cff' }); }
+      if (res.inked) { M.woundFx(res.inkName, t, 1.2); S.pop((res.inkName || 'INKED').toUpperCase(), c.x, t.top() - 40, { size: 24, color: '#b49cff' }); }
       if (res.slowed) { S.pop(String(res.slowed).toUpperCase(), c.x, t.top() - 40, { size: 24, color: '#8fe6ff' }); }
       if (res.bound) { S.pop('BOUND', c.x, t.top() - 40, { size: 24, color: '#c9c3d6' }); }
       if (res.dusted) { S.play('motes_cyan', c.x, c.y - 20, { scale: 1.3 }); S.pop('SLOWED', c.x, t.top() - 40, { size: 24, color: '#e6d2ff' }); }

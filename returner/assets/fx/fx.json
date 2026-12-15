@@ -542,44 +542,76 @@
   "scale": 3,
   "el": "frost"
  },
- "spark_fire": {
-  "w": 72,
-  "h": 72,
-  "frames": 14,
-  "fps": 24,
-  "loop": false,
-  "scale": 3,
-  "src": "spark_crimson",
-  "el": "fire"
- },
- "spark_blood": {
-  "w": 72,
-  "h": 72,
-  "frames": 14,
-  "fps": 24,
-  "loop": false,
-  "scale": 3,
-  "src": "spark_crimson",
-  "el": "blood"
- },
- "well_blood": {
-  "w": 96,
-  "h": 72,
-  "frames": 20,
+ "imp_star_gold": {
+  "w": 56,
+  "h": 58,
+  "frames": 5,
   "fps": 18,
-  "loop": true,
-  "scale": 3,
-  "src": "well_crimson",
-  "el": "blood"
- },
- "ring_frost": {
-  "w": 180,
-  "h": 70,
-  "frames": 14,
-  "fps": 24,
   "loop": false,
   "scale": 3,
-  "src": "shockwave_cyan",
-  "el": "frost"
+  "el": "impact"
+ },
+ "imp_burst_gold": {
+  "w": 56,
+  "h": 58,
+  "frames": 5,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "impact"
+ },
+ "imp_star_crimson": {
+  "w": 56,
+  "h": 58,
+  "frames": 5,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "impact"
+ },
+ "imp_burst_crimson": {
+  "w": 56,
+  "h": 58,
+  "frames": 5,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "impact"
+ },
+ "imp_star_cyan": {
+  "w": 56,
+  "h": 58,
+  "frames": 5,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "impact"
+ },
+ "imp_burst_cyan": {
+  "w": 56,
+  "h": 58,
+  "frames": 5,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "impact"
+ },
+ "imp_star_white": {
+  "w": 56,
+  "h": 58,
+  "frames": 5,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "impact"
+ },
+ "imp_burst_white": {
+  "w": 56,
+  "h": 58,
+  "frames": 5,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "impact"
  }
 }

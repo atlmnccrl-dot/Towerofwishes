@@ -31,6 +31,18 @@
   }
   const famOf = a => (a && a.unit && famOfHex(a.unit.glow)) || FAM.white;
   M.fam = famOf; M.FAM = FAM;
+  // a move of one element (fire, blood or frost, read from its name: js/hints.js) keeps its family's
+  // effects and gains alternates of that element only, in the roles where the packs have one
+  // (js/scene.js S.elemKey; tools/pack_vfx.py)
+  const ELEM = { fire: { spark: ['fire_burst', 'fire_burst_b'] }, blood: { spark: ['blood_burst'], sigil: ['blood_swirl'] }, frost: { ring: ['ice_spikes'] } };
+  function elemFam(F, name, m) {
+    const el = root.Hints && root.Hints.elementOf(name, m), roles = el && ELEM[el];
+    if (!roles) return F;
+    const o = Object.assign({}, F);
+    for (const r in roles) o[r] = S.elemKey(F[r], el, roles[r]);
+    return o;
+  }
+  M.elemFam = elemFam;
   const light = (F, r, i) => ({ c: F.c, r: r || 280, i: i || 0.85 });
   const foeOf = id => G.st.actors[id];
   const liveFoes = () => G.st.enemies.filter(id => !foeOf(id).ko).map(A).filter(Boolean);
@@ -55,7 +67,7 @@
   // The party
   // ===================================================================================
   M.genericPlayer = async function (plan) {
-    const a = A(plan.actor), act = plan.act, F = famOf(a);
+    const a = A(plan.actor), act = plan.act, F = elemFam(famOf(a), act.name, act);
     if (!a) return;
     if (act.ult) await root.Cine.cutIn(plan.actor, act.name.toUpperCase(), B.PARTY[plan.actor].name.toUpperCase() + (B.PARTY[plan.actor].roleName ? '  ·  ' + B.PARTY[plan.actor].roleName.toUpperCase() : ''), F.hex);
     if (act.target !== 'enemy') return support(plan, a, F);
@@ -249,7 +261,7 @@
   const mid = list => ({ x: list.reduce((s, t) => s + t.x, 0) / list.length, y: list.reduce((s, t) => s + t.y, 0) / list.length });
 
   M.genericEnemy = async function (plan) {
-    const a = A(plan.actor), mv = plan.move, F = FAM[mv.fx] || famOf(a);
+    const a = A(plan.actor), mv = plan.move, F = elemFam(FAM[mv.fx] || famOf(a), mv.name, mv);
     if (!a) return;
     const fn = THROWN[mv.anim] || THROWN.strikes;
     await fn(plan, a, F, mv);
@@ -461,7 +473,11 @@
   M.burnTick = async function (id, info) {
     const a = A(id); if (!a || !info.dmg) return;
     const c = a.center();
-    S.play('embers', c.x, c.y, { scale: 1.3 }); a.flash = 0.6; a.hurt = 0.6;
+    // a bleed bleeds (it used to show the fire's embers); a burn keeps its embers and bursts in fire
+    const nm = String(info.name || 'Burning').toUpperCase();
+    if (nm === 'BLEEDING') S.play('blood_burst', c.x, c.y, { scale: 1.4 });
+    else { S.play('embers', c.x, c.y, { scale: 1.3 }); if (nm === 'BURNING') S.play('fire_burst', c.x, c.y, { scale: 1.1, light: { c: 'gold', r: 220, i: 0.7 } }); }
+    a.flash = 0.6; a.hurt = 0.6;
     S.pop(info.dmg, c.x, c.y - 40, { color: '#ffb86b', size: 34 });
     S.pop(String(info.name || 'Burning').toUpperCase(), c.x, a.top() - 10, { size: 22, color: '#ffb86b' });
     snd('impact', { vol: 0.5, rate: 1.3 });

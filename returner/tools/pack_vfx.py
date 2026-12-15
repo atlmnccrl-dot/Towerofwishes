@@ -172,6 +172,7 @@ def bake(key, rel, ramp, k=1.0, fps=20, loop=False, el='impact', flip=False, vfl
     print('packed', key, w, h, len(out))
 
 
+IMP = 'Pixel_Art_VFX_Impacts_-_FREE_Version/'
 SL = 'Pixel_Art_Animations_-_Slashes/64x64/'
 FIRE = 'Pixel_Art_VFX_-_Fire_Explosions_-_FREE_Version/'
 LTN = 'Pixel_Art_Skill_Animations_-_Lightning/'
@@ -179,11 +180,13 @@ SMK = 'Pixel_Art_VFX_-_SmokeDust_-_Free_Version/'
 BLD = 'Pixel_Art_VFX_-_Blood_Mage_-_FREE_Version/'
 FRO = 'Pixel_Art_VFX_-_Frost_Knight_-_FREE_Version/'
 ROG = 'Pixel_Art_VFX_-_Rogue_-_FREE_Version/'
-NEC = 'Pixel_Art_VFX_-_Necromancer_-_FREE_Version/'
-STC = 'Pixel_Art_VFX_-_Starcaller_-_FREE_Version/'
 
 
 def effects():
+    # plain impacts (the white/grey sheets), one per colour family: alternates of the spark_* hits
+    for fam, ramp in (('gold', 'gold'), ('crimson', 'crimson'), ('cyan', 'cyan'), ('white', 'silver')):
+        bake('imp_star_' + fam, IMP + 'VFX3/B&W/Frames', ramp, fps=18, el='impact', base=0, span=5, w_lum=0.4, edge=3.5)
+        bake('imp_burst_' + fam, IMP + 'VFX4/B&W/Frames', ramp, fps=18, el='impact', base=0, span=4, w_lum=0.6, edge=2.0, glow=1.3)
     # sword arcs: Slash 3 mirrored runs over the top the way slash_silver/gold run; turned over for
     # slash_crimson's low cut. Slash 2 (a rising cut) the second alternate. Grown to the old arcs' size.
     for fam, ramp in (('silver', 'silver'), ('gold', 'gold'), ('crimson', 'crimson')):
@@ -215,9 +218,6 @@ def effects():
 # ---------------------------------------------------------------------------------------------
 # icons
 # ---------------------------------------------------------------------------------------------
-ALIAS = {'spark_fire': ('spark_crimson', 'fire'), 'spark_blood': ('spark_crimson', 'blood'),
-         'well_blood': ('well_crimson', 'blood'), 'ring_frost': ('shockwave_cyan', 'frost')}
-
 ICON_SRC = {
     'warrior': ('Pixel_Art_Skill_Icons_-_Warrior_-_Free_Version/PNG Files/warrior_skill_icon_%d.png', 10),
     'rogue': ('Pixel_Art_Skill_Icons_-_Rogue_-_Free_Version/PNG Files/rogue_skill_icon_%d.png', 10),
@@ -288,8 +288,8 @@ HINT = [
     ('charge', 'icon:psi_4', 'gold'), ('many', 'icon:rogue_2', 'silver'),
     ('fire', 'fx:' + FIRE + 'VFX1/Frames:3', 'ember'), ('frost', 'fx:' + FRO + 'VFX3/Frames:3', 'cyan'),
     ('lightning', 'icon:psi_1', 'cyan'), ('crimson', 'fx:' + BLD + 'VFX2/frames:4', 'crimson'),
-    ('cyan', 'icon:warlock_3', 'cyan'), ('violet', 'fx:' + NEC + 'VFX 4/Frames:7', 'violet'),
-    ('white', 'fx:' + STC + 'VFX 1/Frames:2', 'silver'), ('gold', 'icon:warrior_4', 'gold'),
+    ('cyan', 'fx:' + IMP + 'VFX2/B&W/Frames:3', 'cyan'), ('violet', 'icon:warlock_3', 'violet'),
+    ('white', 'fx:' + IMP + 'VFX3/B&W/Frames:2', 'silver'), ('gold', 'fx:' + IMP + 'VFX4/B&W/Frames:2', 'gold'),
 ]
 
 
@@ -337,10 +337,8 @@ if __name__ == '__main__':
     effects()
     man = json.load(open(os.path.join(FX, 'fx.json')))
     man.update(MANIFEST)
-    # an element's own keys: they draw the family's sheet (src) and alternate only with that element's
-    # effects (js/scene.js ALT), so a fire move's hits can vary in fire and a plain crimson foe's never do
-    for k, (src, el) in ALIAS.items():
-        man[k] = dict(man[src], src=src, el=el)
+    for k in ('spark_fire', 'spark_blood', 'well_blood', 'ring_frost'):   # older aliases, now made in js/scene.js
+        man.pop(k, None)
     json.dump(man, open(os.path.join(FX, 'fx.json'), 'w'), indent=1)
     icons()
     hints()
