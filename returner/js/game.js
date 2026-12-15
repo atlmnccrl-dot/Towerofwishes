@@ -570,6 +570,7 @@
     if (cat === 'attack') return actionInfo(id, Object.keys(B.ACTIONS).find(k => B.ACTIONS[k].owner === id && B.ACTIONS[k].menu === 'attack'));
     if (cat === 'defend') return actionInfo(id, 'defend');
     const ci = CAT_INFO[cat];
+    if (G.st.locked && G.st.locked[cat]) return { name: ci.name + ' — locked', desc: [cat === 'skills' ? 'Learned when the Gatekeeper falls.' : 'Learned when the Courtyard is cleared.'], icon: cat, owner: id, color: COLOR[id] };
     return { name: ci.name, desc: ci.desc, icon: cat, owner: id, color: COLOR[id] };
   }
 
@@ -636,6 +637,7 @@
             return done({ key: k });
           }
           if (cat === 'defend') return done({ key: 'defend' });
+          if (G.st.locked && G.st.locked[cat]) { E.audio.play('ui_back', { vol: 0.5 }); return; }
           (G.lastSel = G.lastSel || {})[id] = sel;
           mode = cat; sel = 0; show(); return;
         }

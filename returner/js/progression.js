@@ -156,8 +156,17 @@
   const hasCombo = (a, b) => Object.values(B.ACTIONS).some(A => A.combo && ((A.owner === a && A.partner === b) || (A.owner === b && A.partner === a)));
   const bonded = (p, a, b) => (p.bonds[bondKey(a, b)] || 0) >= B.GROWTH.bond.at && !hasCombo(a, b);
   // what a fight needs to know of all this, for the heroes in it
+  /* Skills and Techniques are learned on the road (proposal points: Skills when the Gatekeeper falls,
+   * Techniques when the Courtyard is cleared). A save already past them keeps both. */
+  const UNLOCK = { skills: 'courtyard_3', techniques: 'courtyard_6' };
+  function learned(p, menu) {
+    const mid = UNLOCK[menu]; if (!mid || p.cleared[mid]) return true;
+    const at = W.REGIONS.findIndex(R => R.missions.includes(mid));
+    return W.REGIONS.some((R, i) => i > at && R.missions.some(m => p.cleared[m]));
+  }
+  function locks(p) { const o = {}; for (const k in UNLOCK) if (!learned(p, k)) o[k] = true; return o; }
   function fightOpts(p, ids) {
-    const hs = ids.filter(id => p.heroes[id]), o = { mastery: {}, awake: {}, bonds: [] };
+    const hs = ids.filter(id => p.heroes[id]), o = { mastery: {}, awake: {}, bonds: [], locked: locks(p) };
     for (const id of hs) { o.mastery[id] = mastery(p, id); o.awake[id] = p.heroes[id].awake; }
     for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) if (bonded(p, hs[i], hs[j])) o.bonds.push([hs[i], hs[j]]);
     return o;
@@ -506,7 +515,7 @@
     p.gold -= cost; p.items[item] = (p.items[item] || 0) + n; return true;
   }
 
-  const api = { hasCombo, AWAKE, RANK, rankOf, mastery, bonded, bondKey, fightOpts, canAwaken, awaken, TEAM_MAX, team, setTeam, sync, MISSION, missionReward, missionParty, missionFight, goals, grantMission, ROLE_TREE,
+  const api = { UNLOCK, learned, locks, hasCombo, AWAKE, RANK, rankOf, mastery, bonded, bondKey, fightOpts, canAwaken, awaken, TEAM_MAX, team, setTeam, sync, MISSION, missionReward, missionParty, missionFight, goals, grantMission, ROLE_TREE,
     BASE_LV, HEROES, STARTERS, STARS, baseStars, awakeMax, rankStars, RANK_STAT, FIGHTS, members, join, TREES, SHOP, REWARDS, xpToNext, fresh, normalize, canLearn, learn, heroStats, guestStats, partyStats, grant, buy, findNode,
     SLOTS, SLOT_NAME, RARITY, RARITIES, GEAR, SETS, MAX_UP, BAG_MAX, fits, itemStats, itemName, byUid, owner, gearStats, rollItem, power, equip, upgradeCost, upgrade, salvageValue, salvage, salvageAll,
     DEPTH_KINDS, DEPTH, depthOpen, depthFight, depthReward, ECHO_STATS, echoCost, buyEcho, SIGIL, newMoonOpen, sigilsFor, newMoon, TRAIN, trainAway, partyLv };

@@ -351,6 +351,11 @@
   const foeOf = (s, id) => s.actors[id] || s.actors[s.boss] || alive(s, 'enemy')[0];
 
   // ---- state ----------------------------------------------------------------
+  /* Stamina for dodging and parrying (proposal numbers): a quicker hero has more of it; each dodge
+   * and parry spends some, a little comes back at the hero's turn, Defend fills it. Without enough,
+   * the hero is WINDED and the blow lands. */
+  const STA = { dodge: 28, parry: 18, regen: 0.4 };
+  const staOf = spd => Math.round(60 + 4 * (spd || 10));
   function create(opts) {
     opts = opts || {};
     const owner = opts.skybreakerOwner || 'varric';   // 'varric' (you passed) | 'player' (you bought it)
@@ -367,6 +372,8 @@
       items: JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(ITEMS).map(([k, v]) => [k, v.count])))),
       actors: {}, order: party.concat(enemies),
       lastPlayerPhys: false, echoBest: { dmg: 0, move: null }, flags: { ultUsed: false, phase2Started: false },
+      // menus not yet learned on this journey (opts.locked: { skills: true, techniques: true })
+      locked: Object.assign({}, opts.locked),
     };
     for (const id of party) {
       // opts.party (from progression: levels and skill tree) overrides the reference values
@@ -374,7 +381,7 @@
       s.actors[id] = { id, side: 'party', name: p.name, lv: p.lv, hp: p.hp, maxHp: p.hp, sp: Math.min(p.sp, p.maxSp), maxSp: p.maxSp,
         atk: p.atk, mag: p.mag, def: p.def, spd: p.spd, pips: p.pips, maxPips: 3, ct: 0, guard: false, barrier: 0,
         intercept: false, bulwark: false, moonstep: false, sealed: 0, inked: 0, ko: false, brkMul: p.brkMul || 1, guest: !!PARTY[id].guest,
-        pipOn: PARTY[id].pipOn || null, buff: null,
+        pipOn: PARTY[id].pipOn || null, buff: null, sta: staOf(p.spd), maxSta: staOf(p.spd),
         // how far this hero has grown past the reference values: heals and barriers grow with it
         aid: Math.max(1, Math.max(p.mag / PARTY[id].mag, p.atk / PARTY[id].atk)) };
       // a mission's later stages: the party arrives as the last stage left it (opts.carry)
@@ -460,6 +467,7 @@
     if (a.side === 'party') {
       a.guard = false; a.intercept = false; a.moonstep = false; a.sealedNow = a.sealed > 0; a.sealed = Math.max(0, a.sealed - 1);
       if (s.skyform) a.sp = Math.min(a.maxSp, a.sp + 10);
+      a.sta = Math.min(a.maxSta, a.sta + Math.round(a.maxSta * STA.regen));
       if (a.inked > 0) {          // Inked: the hound's ink eats a little of the wound each turn
         const d = Math.max(1, Math.round(a.maxHp * 0.06));
         a.hp = Math.max(0, a.hp - d); a.inked--; info.ink = d;
@@ -535,6 +543,7 @@
   function canUse(s, id, key) {
     const a = s.actors[id], act = actOf(s, key);
     if (!act) return 'unknown';
+    if (s.locked && s.locked[act.menu]) return 'Unlocks later';
     if (act.combo) {
       const lead = s.actors[act.owner], part = s.actors[act.partner];
       if (!lead || !part || (act.fromAct || 1) > s.act) return 'Not in this fight';
@@ -693,7 +702,7 @@
     if (a.pipOn === 'open' && plan.open && !act.pipCost) a.pips = Math.min(a.maxPips, a.pips + 1);
     if (act.intercept) a.intercept = true;
     if (act.bulwark) a.bulwark = true;
-    if (act.guard) { a.guard = true; a.sp = Math.min(a.maxSp, a.sp + 12); }
+    if (act.guard) { a.guard = true; a.sp = Math.min(a.maxSp, a.sp + 12); a.sta = a.maxSta; }
     if (act.echo) s.echoBest = { dmg: 0, move: null };
     if (act.id === 'sigil_bolt') a.pips = Math.min(a.maxPips, a.pips + 1);
     s.lastPlayerPhys = act.kind === 'phys' && act.target === 'enemy';
@@ -724,6 +733,10 @@
     const move = Object.assign({ id: key }, MOVES[key]);
     const targets = alive(s, 'party');
     const plan = { actor: v.id, key, move, hits: [] };
+    // a Sure Strike readied last turn: this move's blows cannot be dodged or parried
+    const sure = v.sure && move.hits.length > 0;
+    if (sure) { v.sure = false; plan.sure = true; }
+    if (move.focus) v.sure = true;
     if (move.guards) {             // the Sentinel stands over the ally in most danger
       const ward = alive(s, 'enemy').filter(e => e !== v).sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
       if (ward) { ward.guardedBy = v.id; plan.ward = ward.id; }
@@ -746,8 +759,8 @@
         let tgt = t;
         const guardian = targets.find(p => p.intercept);          // whoever stepped in front (Baird, or another Vanguard)
         if (guardian && t !== guardian) tgt = guardian;
-        plan.hits.push({ index: i, target: tgt.id, intended: t.id, pow: h.pow, parry: h.parry, dodge: h.dodge, narrow: !!h.narrow,
-          late: !!h.late, fast: !!h.fast, blade: !!h.blade, dmg: enemyDamage(s, move, h, tgt, v) * (tgt !== t ? 0.7 : 1) | 0 });
+        plan.hits.push({ index: i, target: tgt.id, intended: t.id, pow: h.pow, parry: sure ? false : h.parry, dodge: sure ? false : h.dodge, narrow: !!h.narrow,
+          late: !!h.late, fast: !!h.fast, blade: !!h.blade, tight: !!h.tight, sure, dmg: enemyDamage(s, move, h, tgt, v) * (tgt !== t ? 0.7 : 1) | 0 });
       }
     }
     v.lastMoves.unshift(key); v.lastMoves.length = Math.min(v.lastMoves.length, 4);
@@ -812,6 +825,7 @@
     if (m.guards) return es.length < 2 || es.some(e => e.guardedBy === v.id);
     if (m.heals && !m.hits.length) return !es.some(e => e.hp < e.maxHp * 0.8);
     if (m.stance) return !s.lastPlayerPhys;
+    if (m.focus) return !!v.sure;
     if (m.seal) return !alive(s, 'party').some(p => !p.sealed);
     return false;
   }
@@ -870,6 +884,11 @@
     // Moonstep: Selene slips the first dodgeable hit and answers it
     const pip = on => { if (t.pipOn === on) t.pips = Math.min(t.maxPips, t.pips + 1); };
     if (t.moonstep && h.dodge) { t.moonstep = false; res.result = 'dodge'; res.moonstep = true; res.counter = true; pip('dodge'); return res; }
+    // stamina: a dodge or parry without the breath for it fails, and the blow lands
+    if ((defence === 'parry' && h.parry) || (defence === 'dodge' && h.dodge)) {
+      const cost = STA[defence];
+      if (t.sta < cost) { res.winded = true; defence = 'none'; } else t.sta -= cost;
+    }
     if (defence === 'parry' && h.parry) { res.result = 'parry'; v.brk = Math.min(v.brkMax, v.brk + (v.blades ? 5 : 10)); t.sp = Math.min(t.maxSp, t.sp + 4);
       pip('parry');
       if (v.brk >= v.brkMax && !v.broken) { breakBoss(s, v); res.broke = true; }
@@ -1063,7 +1082,7 @@
     return { key: atk };
   }
 
-  const api = { actOf, actEntries, GROWTH, carryOut, REST, OWN, GROW, grown, fallen, rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, GUARDIAN, ARCHIVIST, COLLECTOR, UNRETURNED, BOSSES, WARD, SKYFORM, FOES, bossOf, foeOf, guarded, create, nextActor, preview, beginTurn, endTurn, available, canUse,
+  const api = { STA, staOf, actOf, actEntries, GROWTH, carryOut, REST, OWN, GROW, grown, fallen, rng, PARTY, ACTIONS, ITEMS, MOVES, VARRIC, GUARDIAN, ARCHIVIST, COLLECTOR, UNRETURNED, BOSSES, WARD, SKYFORM, FOES, bossOf, foeOf, guarded, create, nextActor, preview, beginTurn, endTurn, available, canUse,
     planPlayer, estimate, applyPlayerHit, finishPlayerAction, useItem, planEnemy, applyEnemyHit, finishEnemyAction, counterHit,
     enterPhase2, autoChoice, alive };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Battle = api;

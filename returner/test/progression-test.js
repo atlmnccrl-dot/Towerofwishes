@@ -151,6 +151,11 @@ ok(lv15 > base, 'levelled party wins more with no defence: ' + Math.round(base *
 {
   const p = P.fresh(); P.normalize(p);
   const W = require('../js/world.js');
+  // Skills and Techniques are learned on the road
+  ok(P.locks(p).skills && P.locks(p).techniques, 'a new journey starts without Skills or Techniques');
+  p.cleared.courtyard_3 = 1; ok(!P.locks(p).skills && P.locks(p).techniques, 'the Gatekeeper teaches Skills');
+  p.cleared.courtyard_6 = 1; ok(!Object.keys(P.locks(p)).length, 'the cleared Courtyard teaches Techniques');
+  const old = P.fresh(); P.normalize(old); old.cleared.ruins_1 = 1; ok(!Object.keys(P.locks(old)).length, 'a save past the Courtyard keeps both');
   // play the first courtyard mission's stages on auto until it is won, counting the skills used
   let id = W.REGIONS[0].missions[0], carry = null, used = {}, turns = 0;
   for (let i = 0; i < W.MISSIONS[id].stages.length; i++) {

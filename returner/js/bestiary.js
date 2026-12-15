@@ -21,17 +21,25 @@
   const stance = name => ({ name, anim: 'stance', stance: 'reversal', hits: [] });
   const mend = (name, frac) => ({ name, anim: 'mend', heals: frac, hits: [] });
   const guard = name => ({ name, anim: 'guard', guards: true, hits: [] });
+  // readies a Sure Strike: its next move cannot be dodged or parried (proposal)
+  const focus = name => ({ name, anim: 'focus', focus: true, hits: [] });
+  // a blow that cannot be dodged, only parried; a hard one (tight) halves the windows
+  const nod = h => Object.assign(h, { dodge: false, parry: true });
+  const hard = m => { for (const h of m.hits) h.tight = true; return m; };
+  const must = m => { for (const h of m.hits) nod(h); return m; };
 
   // a move's hint for the player, from what it does (no prose to approve: only the rules)
   function tellOf(m) {
     if (m.charge) return 'It gathers power. Break it, or sever the charge.';
+    if (m.focus) return 'It steadies itself: its next attack cannot be dodged or parried.';
     if (m.stance) return 'It waits. A careless strike will be returned.';
     if (m.guards) return 'It stands over an ally: that ally takes half damage.';
     if (m.heals && !m.hits.length) return 'It mends one of its own.';
     const h = m.hits[0], n = m.hits.length, x = [];
-    x.push(m.unblockable ? 'It cannot be blocked: dodge at the last moment.' : m.aoe ? (n > 1 ? 'It hits everyone, ' + n + ' times.' : 'It hits everyone.')
+    x.push(h.dodge === false && h.parry ? 'It cannot be dodged: parry it.' : m.unblockable ? 'It cannot be blocked: dodge at the last moment.' : m.aoe ? (n > 1 ? 'It hits everyone, ' + n + ' times.' : 'It hits everyone.')
       : m.spread ? n + ' blows, out of rhythm, at anyone.' : n > 1 ? n + ' blows.' + (h.fast ? ' They come quick.' : '') : h.late ? 'Dodge late.' : h.parry ? 'One blow. Parry it.' : 'It cannot be parried: dodge.');
-    if (!m.unblockable && n > 1 && h.parry) x.push('Parry them all to counter.');
+    if (h.tight) x.push('It is hard to read: the timing is tight.');
+    else if (!m.unblockable && n > 1 && h.parry) x.push('Parry them all to counter.');
     const s = m.seal ? 'your skills are sealed' : m.ink ? 'the wound keeps hurting' : m.slow ? 'you act later' : m.tithe ? 'it takes your diamonds and SP' : null;
     if (s) x.push('If it lands, ' + s + '.');
     return x.slice(0, 2).join(' ');
@@ -69,9 +77,9 @@
   foe('fallen_adventurer', 'Fallen Adventurer', 12, 'cyan', { hp: 1000, atk: 88, def: 12, spd: 10.6, brkMax: 30 }, [
     ['lost_swing', strikes('Old Habit', [0.65, 0.7], [700, 500]), 3], ['last_stand', sweep('Last Stand', 0.55), 2]]);
   foe('royal_soldier', 'Royal Soldier', 12, 'gold', { hp: 1250, atk: 90, def: 20, spd: 9.6, brkMax: 38 }, [
-    ['spear_thrust', strikes('Spear Thrust', [0.7, 0.6], [720, 460]), 3], ['shield_wall', guard('Shield Wall'), 1.4], ['shield_bash', slam('Shield Bash', 1.15), 1.8]]);
+    ['spear_thrust', strikes('Spear Thrust', [0.7, 0.6], [720, 460]), 3], ['shield_wall', guard('Shield Wall'), 1.4], ['shield_bash', slam('Shield Bash', 1.15), 1.8], ['soldier_focus', focus('Steady Aim'), 0.8]]);
   foe('royal_inquisitor', 'Royal Inquisitor', 12, 'gold', { hp: 1150, atk: 96, def: 16, spd: 10.4, brkMax: 34 }, [
-    ['writ_lance', late('Lance of the Writ', 1.0), 2.6], ['verdict', cast('Verdict', 0.5, { seal: 2, sealName: 'SILENCED' }), 1.8], ['royal_order', mend('Royal Order', 0.2), 1.4]]);
+    ['writ_lance', late('Lance of the Writ', 1.0), 2.6], ['verdict', cast('Verdict', 0.5, { seal: 2, sealName: 'SILENCED' }), 1.8], ['royal_order', mend('Royal Order', 0.2), 1.4], ['inquisitor_focus', focus('Judgement'), 1.2]]);
 
   // =====================================================================================
   // The Courtyard
@@ -81,12 +89,12 @@
   foe('banner_shade', 'Banner Shade', 12, 'crimson', { hp: 900, atk: 84, def: 10, spd: 11.4, brkMax: 28 }, [
     ['tattered_sweep', sweep('Tattered Sweep', 0.5), 3], ['shade_rally', mend('Rally', 0.2), 2]]);
   boss('gatekeeper', 'The Gatekeeper', null, 'courtyard', 3, 'gold', { hp: 1.1, def: 44, spd: 8.2 }, [
-    ['chain_sweep', sweep('Chain Sweep', 0.8), 3], ['gate_slam', slam('Gate Slam', 1.7), 2.6], ['portcullis_drop', rain('Portcullis Drop', [0.55, 0.55, 0.55], [900, 600, 900]), 2.2],
-    ['lowered_gate', charge('Iron Fall', 'iron_fall')], ['iron_fall', blast('Iron Fall', 1.7)]], [
+    ['chain_sweep', sweep('Chain Sweep', 0.8), 3], ['gate_slam', must(slam('Gate Slam', 1.7)), 2.6], ['portcullis_drop', rain('Portcullis Drop', [0.55, 0.55, 0.55], [900, 600, 900]), 2.2],
+    ['lowered_gate', charge('Iron Fall', 'iron_fall')], ['iron_fall', hard(blast('Iron Fall', 1.7))]], [
     ['dragging_chains', sweep('Dragging Chains', 0.6, { slow: 18, slowName: 'CHAINED' }), 2.6]]);
   boss('crimson_stag', 'The Crimson Stag', null, 'courtyard', 5, 'crimson', { spd: 10.6 }, [
-    ['antler_rake', strikes('Antler Rake', [0.6, 0.7], [700, 480]), 3], ['red_charge', slam('Red Charge', 1.6), 2.6], ['falling_leaves', rain('Falling Leaves', [0.5, 0.5, 0.5], [800, 500, 900]), 2.2],
-    ['rooting', charge('Crimson Bloom', 'crimson_bloom')], ['crimson_bloom', blast('Crimson Bloom', 1.75)]], [
+    ['antler_rake', strikes('Antler Rake', [0.6, 0.7], [700, 480]), 3], ['red_charge', must(slam('Red Charge', 1.6)), 2.6], ['falling_leaves', rain('Falling Leaves', [0.5, 0.5, 0.5], [800, 500, 900]), 2.2],
+    ['rooting', charge('Crimson Bloom', 'crimson_bloom')], ['crimson_bloom', hard(blast('Crimson Bloom', 1.75))]], [
     ['thorn_ring', cast('Thorn Ring', 0.55, { ink: 2, inkName: 'BLEEDING' }), 2.6]]);
 
   // =====================================================================================

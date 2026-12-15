@@ -86,7 +86,7 @@ def portrait_at(builder, pose, focus, zoom=1.0, at=(0.47, 0.5)):
         return render(cv, scale=1, **spec.get('render', {})), cv.T(f.points['eye'])
     return por
 
-def leg2(cv, top, foot, l1, l2, bend, r0, r1, r2, rmp, frame_kw=None, furry=None):
+def leg2(cv, top, foot, l1, l2, bend, r0, r1, r2, rmp, frame_kw=None, furry=None, blend=False):
     """a two-bone limb from top to foot (foot clamped to reach); returns the joint and the foot. furry=seed: the upper
     part has no line of its own (it grows out of the body) and a shaggy edge"""
     foot = reach(top, foot, l1 + l2 - 0.4); j = ik(top, foot, l1, l2, bend)
@@ -95,7 +95,7 @@ def leg2(cv, top, foot, l1, l2, bend, r0, r1, r2, rmp, frame_kw=None, furry=None
     if furry is not None:
         um = shag(cv, um, top, furry, out=1.8)
         cv.add(um, rmp, frame=cv.fr(top, _ang(top, j)), line=False, **kw)
-    else: cv.add(um, rmp, frame=cv.fr(top, _ang(top, j)), **kw)
+    else: cv.add(um, rmp, frame=cv.fr(top, _ang(top, j)), line=not blend, **kw)
     cv.add(cv.ulimb(j, foot, r1, r2), rmp, frame=cv.fr(j, _ang(j, foot)), **dict(kw, bias=kw['bias'] - 0.02))
     return j, foot
 
@@ -256,9 +256,9 @@ BEAR_POSES = dict(
     cast=BP(hip=(-30, -50), off=(12, -64), grip=(42, -74), head=-26, fF=(26, -3), fF2=(16, -3), fB=(-22, -3), fB2=(-33, -3), mouth=1.0, roar=1.0, sway=0.4),
     hurt=BP(hip=(-36, -50), off=(4, -70), grip=(24, -86), head=-34, fF=(16, -14), fF2=(22, -3), fB=(-28, -3), fB2=(-40, -3), mouth=0.6, sway=1.2),
     dash=BP(hip=(-26, -46), off=(20, -48), grip=(52, -44), head=14, fF=(56, -12), fF2=(42, -3), fB=(-60, -12), fB2=(-48, -3), mouth=0.5, sway=-1.4, charge=1),
-    block=BP(hip=(-32, -44), off=(10, -44), grip=(38, -38), head=30, fF=(36, -40), fF2=(20, -3), fB=(-24, -3), fB2=(-34, -3), mouth=0.5),
+    block=BP(hip=(-32, -44), off=(10, -44), grip=(38, -38), head=30, paw_front=1, fF=(40, -46), fF2=(20, -3), fB=(-24, -3), fB2=(-34, -3), mouth=0.5),
     kneel=BP(hip=(-30, -36), off=(12, -28), grip=(42, -20), head=30, fF=(36, -3), fF2=(26, -3), fB=(-14, -3), fB2=(-24, -3), mouth=0.2, lit=0.5),
-    down=BP(hip=(-34, -20), off=(14, -20), grip=(46, -14), head=16, fF=(52, -4), fF2=(46, -12), fB=(4, -4), fB2=(-2, -12), mouth=0.1, lit=0.0, dead=1),
+    down=BP(hip=(-36, -17), off=(12, -16), grip=(46, -11), head=22, fF=(60, -4), fF2=(52, -8), fB=(12, -4), fB2=(4, -8), mouth=0.1, lit=0.0, dead=1),
 )
 
 def _beast_clips(poses, bob=0.8):
@@ -266,7 +266,7 @@ def _beast_clips(poses, bob=0.8):
     def run(spec):
         S = spec['poses']; k = spec.get('canvas', {}).get('k', 1.38); g = S['guard']; out = []
         for Pz, a in stances.idle_cycle(S, 8, k, spec.get('bob', bob)): out.append(('idle', Pz, a))
-        out += [('hold', S['wind'], 1.0), ('hold', stances.mix(g, S['wind'], 0.55), 0.5), ('hold', S['back'], 5.1), ('hold', dict(S['hit'], sway=-0.3, smear=None), 4.1)]
+        out += [('hold', S['wind'], 1.0), ('hold', stances.mix(g, S['wind'], 0.55), 0.5), ('hold', S['back'], 5.1), ('hold', dict(S['hit'], sway=-0.3, smear=None, smash=0.0), 4.1)]
         out += [('swing', S['swing'], 2.2), ('swing', dict(S['hit'], glow=170), 3.0)]
         out += [('cast', dict(stances.mix(g, S['cast'], 0.6), glow=150), 0.8), ('cast', dict(S['cast'], glow=200), 1.6), ('cast', dict(S['cast'], glow=235, sway=0.8), 2.6)]
         out += [('hurt', S['hurt'], 2.0), ('dash', S['dash'], 3.0), ('block', S['block'], 0.4), ('kneel', S['kneel'], 1.0), ('down', S['down'], 0.0)]
@@ -279,4 +279,401 @@ JUNGLE_BEAR = dict(stance='custom', glowc=WHITEGOLDC, glowhex='#f0c878', pal=P(g
                    body_box=dict(top=110, w=150, cx=8, cy=62),
                    bg=((58, 44, 30), (22, 16, 14)), edge=(220, 170, 90))
 
-CAST = dict(jungle_bear=JUNGLE_BEAR)
+
+# =====================================================================================
+# Fire Lion: a lean tawny lion whose mane is living flame; its tail ends in a flame that sheds embers.
+# It pounces with its claws out (the swing) and roars a blast of fire (the cast)
+# =====================================================================================
+LFUR = ramp('#22100a', '#3a1e0e', '#5a3214', '#7c481c', '#9e6226', '#bc7e34', '#d69c4a', '#ecbe6e')    # tawny, warm in the light
+LBELLY = ramp('#5a3418', '#80522a', '#a6763e', '#c69a5a', '#e0bc80', '#f2d8a6')
+FIRE = ramp('#7a1608', '#b8300e', '#e45418', '#f8842a', '#ffb844', '#ffe27e', '#fff8d8')              # the mane, rim to heart
+FIREGL = ramp('#ff8a2a', '#ffd070', '#fff4cc'); FIREC = (255, 138, 50)
+LEYE = ramp('#ffb02a', '#ffe680', '#fffbe0')
+
+def flame(cv, b, a, L, wd, ph, seed=0, layer=0, curl=0.35, rise=0.45):
+    """one tongue of flame from b along angle a (radians), length L; it bends upward and flickers with the phase"""
+    rs = np.random.RandomState(seed); fl = 0.78 + 0.22 * math.sin(ph * 2 + seed * 1.7) + 0.08 * math.sin(ph * 5 + seed)
+    L = L * fl; u = (math.cos(a), math.sin(a)); n = (-u[1], u[0]); wv = 0.18 * L * math.sin(ph * 3 + seed * 2.3) * (0.6 + 0.4 * rs.rand())
+    p1 = (b[0] + u[0] * L * 0.35 + n[0] * wv * 0.5, b[1] + u[1] * L * 0.35 + n[1] * wv * 0.5 - L * rise * 0.15)
+    p2 = (b[0] + u[0] * L * 0.7 - n[0] * wv * curl, b[1] + u[1] * L * 0.7 - n[1] * wv * curl - L * rise * 0.35)
+    tip = (b[0] + u[0] * L + n[0] * wv, b[1] + u[1] * L + n[1] * wv - L * rise * 0.6)
+    return ribbon([b, p1, p2, tip], [wd, wd * 0.95, wd * 0.55, 0.12])
+
+def fire_mass(cv, base, tongues, ph, seed, heat=1.0, layers=3, core=0.0):
+    """a body of flame: tongues (angle deg, length, width) from base, drawn in layers from the red rim to the pale heart"""
+    if heat < 0.2:                                                      # spent: a smouldering, dark mass
+        m = cv.um([flame(cv, base, math.radians(a), L * 0.5, wd, 0.0, seed + i) for i, (a, L, wd) in enumerate(tongues)])
+        cv.add(m, [(40, 22, 20), (60, 30, 24), (84, 40, 28)], round=3, bias=0.0, noise=0.2, nscale=2)
+        return m
+    allm = np.zeros((cv.H, cv.W), bool)
+    for k in range(layers):
+        z = 1.0 - 0.22 * k
+        m = cv.um([flame(cv, base, math.radians(a), L * z * heat, wd * z, ph + k * 0.7, seed + i * 3 + k) for i, (a, L, wd) in enumerate(tongues)],
+                  circles=[(base[0], base[1], core * z)] if core else ())
+        cv.add(m, [FIRE[0], FIRE[1], FIRE[2], FIRE[3]] if k == 0 else (FIRE[2:6] if k == 1 else FIRE[4:7]), line=False, emissive=True, round=3,
+               bias=0.0 + 0.12 * k, noise=0.2, nscale=2.0, dither=0.15, cast=False)
+        if k == 0: allm = m
+    return allm
+
+def embers(cv, base, ph, n=5, rise=30.0, drift=-14.0, spread=5.0, r=0.9, seed=0):
+    """sparks that leave a point, drift back and up, and die"""
+    cs = []
+    for i in range(n):
+        t = ((ph / (2 * math.pi)) + i / n + seed * 0.37) % 1.0
+        x = base[0] + drift * t + spread * math.sin(i * 2.4 + seed) + 2.0 * math.sin(ph * 2 + i * 1.9)
+        y = base[1] - rise * t
+        cs.append((x, y, r * (1.2 - 0.75 * t)))
+    cv.add(cv.um(circles=cs), FIREGL[:2], line=False, emissive=True, cast=False)
+
+def fire_lion(cv, spec, Pz, ph=0.0):
+    """pose keys: hip, off (chest), grip (head centre), head (degrees), fF, fF2, fB, fB2 (paws), tail (tip from root), mouth,
+    claws (1 out), blast (the fire roar), lit"""
+    b = _Body(); Fr = LFUR; FD = dark(LFUR, 8, 0.72); lit = Pz.get('lit', 1.0); heat = Pz.get('heat', 1.0)
+    w = Pz.get('sway', 0.0); sn = lambda o=0.0: math.sin(ph + o)
+    H, C, G = Pz['hip'], Pz['off'], Pz['grip']
+    ha = math.radians(Pz.get('head', 0)); mouth = Pz.get('mouth', 0.0); claws = Pz.get('claws', 0.0)
+    HS = 1.2
+    def hp(x, y): return rot((x * HS, y * HS), ha, G)
+    ba = _ang(H, C); BL = math.hypot(C[0] - H[0], C[1] - H[1])
+    def bp(x, y): return rot((x, y), ba, H)
+    FUR = dict(noise=0.1, nscale=2.4, dither=0.05)
+
+    def paw(pw, la, rmp, far, front):
+        _paw(cv, pw, (la - math.pi / 2) * 0.7, rmp, size=0.68, claws=3 if (claws > 0.5 and front) else 0, clawL=6.0, far=far)
+
+    def foreleg(pw, far):
+        sh = bp(BL - (0 if far else 2.5), 4.5); rmp = FD if far else Fr
+        el, pw = leg2(cv, sh, pw, 21, 20, 1, 9.0 if not far else 8.0, 4.4, 3.3, rmp, dict(noise=0.08), blend=not far)
+        paw(pw, _ang(el, pw), rmp, far, True)
+        return pw
+
+    def hindleg(pw, far):
+        hj = bp(2.0 if far else 0.0, 4.0); rmp = FD if far else Fr
+        u, d = _unit(pw, hj); t = _clamp((d - 34) / 12)
+        dx, dy = (1 - t) * -0.34 + t * u[0], (1 - t) * -0.94 + t * u[1]; nn = math.hypot(dx, dy) or 1
+        hk = (pw[0] + dx / nn * 14.5, pw[1] + dy / nn * 14.5); hk = reach(hj, hk, 33.0); pw = reach(hk, pw, 14.6)
+        kn = ik(hj, hk, 18.0, 16.0, -1)
+        cv.add(cv.ulimb(hj, kn, 10.5 if not far else 9, 4.6), rmp, round=6, bias=-0.04, frame=cv.fr(hj, _ang(hj, kn)), line=far, **FUR)
+        cv.add(cv.ulimb(kn, hk, 4.0, 2.4), rmp, round=3, bias=-0.06, noise=0.06)
+        cv.add(cv.ulimb(hk, pw, 2.4, 2.4), rmp, round=2, bias=-0.06, noise=0.04)
+        paw(pw, _ang(hk, pw), rmp, far, False)
+
+    sm = Pz.get('smear')
+    if Pz.get('leap'):
+        streaks(cv, [(bp(-6, o), bp(-6 - ln, o + 7), wd) for (o, ln, wd) in [(-6, 40, 1.5), (3, 52, 2.0), (10, 34, 1.3)]], FIREGL)
+
+    # the far side of the mane, behind everything
+    mb = hp(-5, -1); mh = heat * lit
+    fire_mass(cv, mb, [(-150, 26, 5.6), (-120, 30, 6.0), (-95, 26, 5.4), (-175, 24, 5.4), (160, 20, 5.0), (-70, 20, 4.6)], ph + 1.3, 70, heat=mh * 0.95, layers=2, core=12)
+
+    foreleg(Pz['fF2'], True); hindleg(Pz['fB2'], True)
+
+    # the tail: long and thin, a tuft of flame at its tip that sheds embers
+    tb = bp(-6.0, -3.0); tv = Pz.get('tail', (-22, 18)); tc = Pz.get('tcurl', 5.0)
+    tip = (tb[0] + tv[0] + w * 4 + 1.2 * sn(1.1), min(tb[1] + tv[1] + 1.5 * sn(2.0), -4))
+    u, d = _unit(tb, tip); n = (-u[1], u[0])
+    c1 = (tb[0] + (tip[0] - tb[0]) * 0.35 - n[0] * tc, tb[1] + (tip[1] - tb[1]) * 0.35 - n[1] * tc)
+    c2 = (tb[0] + (tip[0] - tb[0]) * 0.7 + n[0] * tc * 0.6 + sn(0.4), tb[1] + (tip[1] - tb[1]) * 0.7 + n[1] * tc * 0.6)
+    tend = (tip[0] + u[0] * 4 - n[0] * 3, tip[1] + u[1] * 4 - n[1] * 3)
+    cv.add(cv.um([ribbon([tb, c1, c2, tip, tend], [2.6, 2.0, 1.6, 1.4, 1.2])]), Fr, round=3, bias=-0.06, noise=0.06)
+    fire_mass(cv, tend, [(-90 + 20 * sn(0.3), 10, 3.2), (-130, 8, 2.6), (-55, 8, 2.6), (-160, 6, 2.0)], ph * 1.4, 90, heat=mh * 0.9)
+    if mh > 0.2: embers(cv, tend, ph, n=5, rise=26, drift=-12 - 10 * abs(w), seed=2)
+
+    # the body: deep chest, a narrow waist, powerful shoulders and haunch
+    waist = bp(BL * 0.5, -1.0)
+    body = (cv.um(circles=[(*bp(0, 0.5), 12.0)]) | cv.ulimb(bp(0, 0), waist, 11.5, 9.4) | cv.ulimb(waist, C, 9.4, 13.4) |
+            cv.um(circles=[(*bp(BL - 2, -2.5), 12.8)]) | cv.ulimb(bp(BL + 2, -3), hp(-5, 2), 10.5, 8.0))
+    cv.add(body, Fr, round=9, contrast=1.05, bias=-0.05, frame=cv.fr(H, ba), **FUR)
+    cv.add(band(body, 0, 1, _it(cv, 3)) & cv.ulimb(bp(2, 8), bp(BL + 4, 10), 7, 9), LBELLY[1:5], line=False, round=2, bias=0.0, noise=0.1, cast=False)   # the pale belly
+    cv.add(cv.um([spline([bp(BL - 10, -10), bp(BL - 4, -12.5), bp(BL + 2, -10), bp(BL - 2, -6), bp(BL - 9, -6)], 4)]) & body, [Fr[6]], line=False)   # the shoulder blade
+    cv.add(cv.um(circles=[(*bp(-2, -6.5), 2.6)]) & body, [Fr[6]], line=False)                                                                         # the hip
+
+    hindleg(Pz['fB'], False)
+    pF = foreleg(Pz['fF'], False)
+
+    # the near mane: flame wrapping the neck and chest, rising behind the head
+    fire_mass(cv, hp(-6, 4), [(-95, 24, 6.0), (-125, 28, 6.6), (-155, 26, 6.4), (178, 24, 6.2), (150, 22, 6.0), (122, 22, 6.0), (96, 22, 6.0), (70, 18, 5.4), (-65, 18, 5.0), (45, 12, 4.4)], ph, 30, heat=mh, core=13)
+
+    # the head: broad, a short muzzle, a dark nose pad, gold eyes
+    jo = (3.0, 4.6); ja = mouth * 0.62
+    def jw(x, y): return hp(*rot((x - jo[0], y - jo[1]), ja, jo))
+    if mouth > 0.12:
+        cv.add(cv.um([[hp(3, 3.6), hp(14, 3.4), jw(13, 5.0), jw(3, 5.6)]]), [(60, 14, 10), (110, 30, 16)], line=False, cast=False)
+    cv.add(cv.um([spline([jw(1, 4.0), jw(8, 4.6), jw(13, 4.6), jw(13, 6.8), jw(6, 8.6), jw(0, 8.2)], 4)]), LBELLY, round=3, bias=-0.12, noise=0.04)
+    if mouth > 0.3:
+        cv.add(cv.um([[hp(11.6, 3.4), hp(13.0, 3.4), hp(12.2, 7.2)], [hp(6.6, 3.6), hp(7.8, 3.6), hp(7.2, 5.6)], [jw(10.8, 4.8), jw(12.0, 4.8), jw(11.4, 1.6)]]), [(236, 226, 200)], line=False, cast=False)
+    head = cv.um(circles=[(*hp(0, -0.5), 8.8)]) | cv.um([spline([hp(2, -7), hp(9, -5.4), hp(14.6, -2.2), hp(15.4, 1.6), hp(13.6, 4.2), hp(4, 5.6), hp(-2, 7.4)], 5)])
+    cv.add(head, Fr, round=6, contrast=1.05, bias=0.0, frame=cv.fr(G, ha), noise=0.06, nscale=2.2)
+    muz = cv.um([spline([hp(7, -1.6), hp(13, -1.8), hp(15.4, 1.0), hp(14, 4.4), hp(8, 5.0), hp(5.6, 2.6)], 4)]) & head
+    cv.add(muz, LBELLY, line=False, round=3, bias=0.0, noise=0.05)
+    cv.add(cv.um([[hp(12.4, -2.0), hp(15.6, -0.8), hp(15.2, 1.4), hp(12.6, 0.4)]]), [(40, 18, 16), (78, 38, 34)], line=False, round=2)          # the nose pad
+    cv.add(cv.um([spline([hp(3.6, -6.4), hp(9.6, -4.8), hp(12.6, -2.6), hp(8, -2.8), hp(3.6, -3.6)], 4)]) & head, [Fr[2]], line=False)       # the brow and the line down the nose
+    cv.add(path(cv, [hp(8.4, -3.2), hp(12.2, -1.2)], 0.45) & head, [Fr[1]], line=False)
+    if mouth <= 0.12: cv.add(cv.um([[hp(6, 4.0), hp(14, 3.6), hp(14, 4.3), hp(6, 4.8)]]) & head, [Fr[1]], line=False)
+    for (x, y) in [(10.6, 2.0), (12.0, 2.6), (10.0, 3.4)]: cv.add(cv.um(circles=[(*hp(x, y), 0.45)]) & head, [Fr[2]], line=False)               # whisker spots
+    ear = cv.um([spline([hp(-5.6, -6.4), hp(-3.6, -10.6), hp(-0.6, -10.2), hp(-0.6, -6.6)], 4)])
+    cv.add(ear, Fr, round=2, bias=-0.04, noise=0.05)
+    cv.add(cv.um(circles=[(*hp(-2.8, -8.2), 1.3)]) & ear, [Fr[1]], line=False)
+    if lit > 0.3:
+        cv.add(cv.um([[hp(3.8, -3.6), hp(8.0, -3.8), hp(8.2, -1.6), hp(4.4, -1.6)]]) & head, [(30, 10, 6)], line=False)
+        cv.add(cv.um([[hp(4.6, -3.4), hp(7.6, -3.6), hp(7.6, -1.9), hp(4.8, -1.8)]]) & head, LEYE, line=False, emissive=True)
+    else: cv.add(cv.um([[hp(3.8, -2.8), hp(8.0, -3.0), hp(8.0, -2.2), hp(3.8, -2.0)]]) & head, [Fr[0]], line=False)
+    # the ruff of flame that frames the face (in front of the head's back edge)
+    fire_mass(cv, hp(-6.5, 0.5), [(-115, 13, 3.8), (-145, 13, 3.8), (175, 12, 3.6), (145, 11, 3.4), (115, 10, 3.0), (-85, 10, 3.0)], ph + 2.1, 50, heat=mh, layers=3)
+
+    # the roar of fire
+    amt = Pz.get('blast', 0.0) * _clamp((Pz.get('glow', 115) - 120) / 115.0)
+    if amt > 0.05:
+        o = jw(14, 4.0); a0 = math.degrees(ha) + 8
+        L = 20 + 46 * amt
+        cone = [(a0 + d, L * (1 - abs(d) / 60), 4.5 + 4 * amt) for d in (-18, -9, 0, 9, 18)]
+        cone += [(a0 + d, L * 0.7, 3.4 + 3 * amt) for d in (-26, 26)]
+        for i, (a, ln, wd) in enumerate(cone):
+            cv.add(cv.um([flame(cv, o, math.radians(a), ln, wd, ph + i, 200 + i, rise=0.12)]), FIRE[1:], line=False, emissive=True, round=4, bias=0.12 + 0.05 * (2 - abs(i - 2)), noise=0.2, nscale=2.6, dither=0.15, cast=False)
+        cv.add(cv.um([flame(cv, o, math.radians(a0), L * 0.6, 3.4 + 2 * amt, ph, 260, rise=0.1)]), FIRE[4:], line=False, emissive=True, round=3, bias=0.1, noise=0.1, cast=False)
+        embers(cv, (o[0] + L * 0.7, o[1]), ph, n=6, rise=22, drift=8, spread=8, r=1.0, seed=5)
+    if sm: claw_marks(cv, sm[0], math.radians(sm[1]), sm[2], FIREGL, gap=4.6)
+    cv.glowc = FIREC; cv.glowa = Pz.get('glow', 115) * (0.25 + 0.75 * lit) * (1.15 if mh > 0.2 else 0.0)
+    if Pz.get('dead', 0) > 0.5: lights_out(cv); cv.glowa = 0
+    b.points = dict(tip=pF, hand=pF, head=G, chest=C, eye=hp(6.2, -2.6))
+    return b
+
+def LP(**kw):
+    d = dict(head=0, mouth=0.1, sway=0.0, lit=1.0, heat=1.0, claws=0, blast=0.0, tcurl=5.0); d.update(kw); return d
+
+LION_POSES = dict(
+    guard=LP(hip=(-22, -44), off=(14, -45), grip=(34, -54), head=10, fF=(22, -3), fF2=(13, -3), fB=(-26, -3), fB2=(-17, -3), tail=(-22, 20), mouth=0.2),
+    wind=LP(hip=(-28, -34), off=(6, -32), grip=(26, -36), head=14, fF=(20, -3), fF2=(13, -3), fB=(-30, -3), fB2=(-22, -3), tail=(-26, 8), mouth=0.5, sway=0.6),
+    swing=LP(hip=(-12, -52), off=(22, -62), grip=(42, -70), head=-6, fF=(62, -56), fF2=(55, -48), fB=(-34, -20), fB2=(-27, -14), tail=(-30, -6), mouth=0.9, sway=-0.6, claws=1, leap=1,
+             smear=((64, -46), 100, 28)),
+    hit=LP(hip=(2, -40), off=(36, -38), grip=(56, -44), head=18, fF=(60, -3), fF2=(52, -6), fB=(-18, -10), fB2=(-10, -6), tail=(-30, -4), mouth=1.0, sway=-1.2, claws=1,
+           smear=((62, -22), 75, 30)),
+    back=LP(hip=(-12, -42), off=(22, -43), grip=(42, -50), head=10, fF=(32, -3), fF2=(24, -3), fB=(-16, -3), fB2=(-8, -3), tail=(-22, 14), mouth=0.4, sway=-0.4),
+    cast=LP(hip=(-24, -42), off=(12, -48), grip=(32, -56), head=-4, fF=(22, -3), fF2=(14, -3), fB=(-26, -3), fB2=(-18, -3), tail=(-24, 4), mouth=1.0, blast=1.0, sway=0.5),
+    hurt=LP(hip=(-28, -42), off=(4, -52), grip=(20, -66), head=-30, fF=(12, -10), fF2=(18, -3), fB=(-30, -3), fB2=(-22, -3), tail=(-12, 18), mouth=0.6, sway=1.2, heat=0.6),
+    dash=LP(hip=(-18, -40), off=(18, -40), grip=(38, -44), head=8, fF=(52, -14), fF2=(44, -8), fB=(-52, -12), fB2=(-44, -8), tail=(-30, -2), mouth=0.3, sway=-1.4, leap=1),
+    block=LP(hip=(-26, -34), off=(8, -32), grip=(26, -36), head=20, fF=(26, -3), fF2=(16, -3), fB=(-26, -3), fB2=(-18, -3), tail=(-14, 14), tcurl=8, mouth=0.7),
+    kneel=LP(hip=(-24, -28), off=(10, -16), grip=(28, -14), head=24, fF=(32, -3), fF2=(24, -3), fB=(-20, -3), fB2=(-12, -3), tail=(-22, 20), mouth=0.1, lit=0.6, heat=0.5),
+    down=LP(hip=(-22, -11), off=(16, -11), grip=(36, -9), head=16, fF=(44, -3), fF2=(40, -8), fB=(10, -3), fB2=(6, -8), tail=(-32, 6), tcurl=-2, lit=0.0, heat=0.0, dead=1),
+)
+
+FIRE_LION = dict(stance='custom', glowc=FIREC, glowhex='#ff8a32', pal=P(glow=FIREGL), builder=fire_lion, poses=LION_POSES, bob=0.8,
+                 clips=_beast_clips(LION_POSES), canvas=dict(W=560, H=400, ox=270, gy=350, k=1.38),
+                 portrait=portrait_at(fire_lion, dict(LION_POSES['guard'], head=2), (34, -56), 0.7, at=(0.42, 0.5)),
+                 body_box=dict(top=100, w=120, cx=8, cy=54),
+                 bg=((70, 30, 18), (26, 12, 10)), edge=(240, 150, 70))
+
+
+# =====================================================================================
+# Demon Gorilla (a boss): a hulking ape, black-red hide, small curved horns, red eyes, cracked molten veins over the
+# bare chest and down the arms. It knuckle-walks; its swing raises both fists and smashes the ground; its cast beats
+# its chest and sends out a red shockwave
+# =====================================================================================
+GHIDE = ramp('#050405', '#0a0708', '#110b0c', '#191011', '#231415', '#2e1818', '#3c1d1c', '#4e2522')    # black fur, red beneath
+GSKIN = ramp('#0e0608', '#1a0a0c', '#281010', '#371614', '#481c18', '#5c241e', '#723026')                # bare, leathery hide
+GRIDGE = ramp('#2a0a0c', '#44100f', '#601614', '#7e1e18', '#9c2a1c')                                      # the red-tipped crest of the back
+GHORN = ramp('#0e0a0a', '#221a18', '#3a2e28', '#56483c', '#786652', '#9c8a70')
+MOLTEN = ramp('#a81a0a', '#f0401a', '#ff8a3a', '#ffd27a', '#fff4d0'); MOLTENC = (255, 72, 40)
+GFANG = ramp('#5a4e44', '#9a8c78', '#d4c8b0', '#f2ead6')
+
+def crack_paths(rs, o, a, L, n=3, depth=2):
+    """a branching crack from o along angle a (unit space): a list of polylines"""
+    out = []
+    def grow(p, ang, ln, d):
+        pts = [p]; q = p
+        for i in range(3):
+            ang += (rs.rand() - 0.5) * 0.9; seg = ln / 3
+            q = (q[0] + math.cos(ang) * seg, q[1] + math.sin(ang) * seg); pts.append(q)
+        out.append(pts)
+        if d > 0:
+            for k in range(rs.randint(1, 3)):
+                grow(pts[1 + k % 3], ang + (rs.rand() - 0.5) * 2.2, ln * 0.55, d - 1)
+    for i in range(n): grow(o, a + (rs.rand() - 0.5) * 1.2, L * (0.7 + 0.5 * rs.rand()), depth)
+    return out
+
+def molten(cv, polys, within, heat, w0=0.75, w1=0.35):
+    """glowing veins: polylines of molten light, clipped to `within`"""
+    m = np.zeros((cv.H, cv.W), bool)
+    for pl in polys: m |= path(cv, pl, w0, w1)
+    m &= within
+    if heat < 0.15: cv.add(m, [(20, 10, 12)], line=False, cast=False); return m
+    if heat < 0.6: cv.add(m, [(96, 24, 16), (120, 34, 20)], line=False, cast=False); return m
+    halo = ndi.binary_dilation(m, iterations=_it(cv)) & within & ~m
+    cv.add(halo, [(120, 26, 18), (150, 34, 20)], line=False, cast=False)
+    cv.add(m, MOLTEN[1:] if heat > 1.2 else MOLTEN[:4], line=False, emissive=True, round=1, bias=0.1, noise=0.2, nscale=1.5, cast=False)
+    return m
+
+def ell_band(c, rx, ry, th, t0=0.0, t1=2 * math.pi, n=40):
+    out, inn = [], []
+    for i in range(n + 1):
+        t = t0 + (t1 - t0) * i / n; k = math.sin(math.pi * i / n) ** 0.6 if (t1 - t0) < 6 else 1.0
+        out.append((c[0] + math.cos(t) * rx, c[1] + math.sin(t) * ry)); inn.append((c[0] + math.cos(t) * (rx - th * k), c[1] + math.sin(t) * (ry - th * k * ry / rx)))
+    return out + inn[::-1]
+
+def demon_gorilla(cv, spec, Pz, ph=0.0):
+    """pose keys: hip, off (the top of the chest, between the shoulders), grip (head centre), head (degrees), hN, hF (near and far
+    fists), fN, fF (feet), mouth, heat (the veins), beat (the chest-beat shockwave), smash (the impact), lit"""
+    b = _Body(); Fr = GHIDE; FD = dark(GHIDE, 8, 0.7); heat = Pz.get('heat', 1.0) * Pz.get('lit', 1.0); lit = Pz.get('lit', 1.0)
+    w = Pz.get('sway', 0.0); sn = lambda o=0.0: math.sin(ph + o)
+    H, C, G = Pz['hip'], Pz['off'], Pz['grip']
+    ha = math.radians(Pz.get('head', 0)); mouth = Pz.get('mouth', 0.0)
+    HS = 1.15
+    def hp(x, y): return rot((x * HS, y * HS), ha, G)
+    ba = _ang(H, C); BL = math.hypot(C[0] - H[0], C[1] - H[1])
+    def bp(x, y): return rot((x, y), ba, H)
+    FUR = dict(noise=0.16, nscale=2.0, dither=0.07)
+    rs = np.random.RandomState(5)
+
+    def arm(sh, fist, far, seed):
+        rmp = FD if far else Fr; sk = dark(GSKIN, 7, 0.7) if far else GSKIN
+        fist = reach(sh, fist, 41 + 38 - 0.5); el = ik(sh, fist, 41, 38, 1)
+        wr = _l(el, fist, 0.84)
+        up = shag(cv, cv.ulimb(sh, el, 13 if not far else 11.5, 9.5), sh, seed, out=2.0)
+        cv.add(up, rmp, round=7, bias=-0.04 if far else 0.03, frame=cv.fr(sh, _ang(sh, el)), tex=strands(seed, sy=4.5), **FUR)
+        fo = shag(cv, cv.ulimb(el, wr, 9.5, 10.5), el, seed + 1, out=2.4, sx=1.0, sy=3.0)
+        cv.add(fo, rmp, round=6, bias=-0.05 if far else 0.02, frame=cv.fr(el, _ang(el, wr)), tex=strands(seed + 1, sy=3.5), **FUR)
+        # the fist: knuckles down, the fingers' backs bare
+        fa = _ang(el, fist)
+        def q(x, y): return rot((x, y), fa, fist)
+        fm = cv.um([spline([q(-6, -8), q(3, -8.6), q(8.6, -5), q(9.4, 2), q(6.4, 7.6), q(-3, 8.2), q(-7.4, 4)], 5)])
+        cv.add(fm, sk, round=5, bias=-0.02, noise=0.08, frame=cv.fr(fist, fa))
+        for k in range(3): cv.add(path(cv, [q(2.6, -5 + k * 4.2), q(8.0, -3.6 + k * 3.8)], 0.4) & fm, [sk[0]], line=False)
+        if not far:
+            inner = ndi.binary_erosion(up | fo, iterations=_it(cv, 2))
+            molten(cv, crack_paths(np.random.RandomState(seed), _l(sh, el, 0.3), _ang(sh, el), 22, n=1, depth=1) +
+                   crack_paths(np.random.RandomState(seed + 7), _l(el, wr, 0.15), _ang(el, wr), 20, n=2, depth=1), inner, heat, 0.7, 0.3)
+        return fist
+
+    def leg(hj, ft, far, seed):
+        rmp = FD if far else Fr; sk = dark(GSKIN, 7, 0.7) if far else GSKIN
+        an = (ft[0] - 4, ft[1] - 5)
+        kn, an = leg2(cv, hj, an, 24, 22, -1, 13 if not far else 11.5, 9, 7, rmp, dict(tex=strands(seed)), furry=seed if not far else None)
+        def q(x, y): return (an[0] + x, an[1] + y)
+        fm = cv.um([spline([q(-6, -3), q(4, -4), q(12, -1.6), q(17, 2.4), q(16, 5.4), q(-6, 5.4), q(-8, 1)], 5)])
+        cv.add(fm, sk, round=3, bias=-0.04, noise=0.08)
+        for x in (10.5, 13.5): cv.add(path(cv, [q(x, 1.4), q(x + 1.2, 5.2)], 0.35) & fm, [sk[0]], line=False)
+
+    sm = Pz.get('smear')
+    if Pz.get('charge'):
+        streaks(cv, [(bp(4, o), bp(4 - ln, o + 3), wd) for (o, ln, wd) in [(-18, 46, 1.8), (-4, 60, 2.4), (10, 40, 1.6)]], MOLTEN[1:4])
+
+    shN, shF = bp(BL - 13, 5), bp(BL - 5, -6)
+    hjN, hjF = bp(2, 8), bp(5, -1)
+    # the far side
+    arm(shF, Pz['hF'], True, 21)
+    leg(hjF, Pz['fF'], True, 31)
+    leg(hjN, Pz['fN'], False, 33)
+
+    # the trunk: a small pelvis, a vast chest, the hump of muscle behind the head
+    nk0, nk1 = bp(BL + 2, -6), hp(-6, 3)
+    body = (cv.um(circles=[(*bp(0, 0), 17)]) | cv.ulimb(bp(0, 0), bp(BL - 6, 2), 17, 26) | cv.um(circles=[(*bp(BL - 6, 5), 27)]) |
+            cv.um(circles=[(*bp(BL - 6, -12), 20)]) | cv.ulimb(nk0, nk1, 16, 11))
+    body = shag(cv, body, H, 17, out=2.4)
+    cv.add(body, Fr, round=13, contrast=1.05, bias=-0.04, frame=cv.fr(H, ba), tex=strands(19, sy=5.0), **FUR)
+    # the red crest along the back
+    back = body & ~shift(body, _it(cv, 3), _it(cv, 4)) & cv.ulimb(bp(-6, -14), bp(BL + 2, -26), 16, 16)
+    cv.add(back & blotches(cv, H, 1.5, -0.12, 9), GRIDGE, line=False, round=2, bias=0.04, noise=0.3, nscale=1.4, cast=False)
+    # the bare chest: two great slabs of muscle, split by molten cracks
+    cc = bp(BL - 6, 12)
+    chest = cv.um([spline([bp(BL - 26, 12), bp(BL - 14, 6), bp(BL + 2, 4), bp(BL + 10, 10), bp(BL + 8, 24), bp(BL - 6, 30), bp(BL - 22, 25)], 5)]) & ndi.binary_erosion(body, iterations=_it(cv, 2))
+    cv.add(chest, GSKIN, round=6, contrast=1.15, bias=-0.04, noise=0.1, nscale=2.2, frame=cv.fr(cc, ba), line=False, cast=False)
+    cv.add(path(cv, [bp(BL - 3, 5), bp(BL - 7, 14), bp(BL - 13, 22)], 0.6) & chest, [GSKIN[0]], line=False)                         # the split between the pecs
+    cv.add(band(chest, 0, 1, _it(cv, 2)) & chest, [GSKIN[1]], line=False)
+    molten(cv, crack_paths(np.random.RandomState(3), bp(BL - 4, 12), ba + math.pi * 0.6, 14, n=3, depth=2) +
+           crack_paths(np.random.RandomState(4), bp(BL - 14, 18), ba + math.pi * 0.2, 11, n=2, depth=1), ndi.binary_erosion(chest, iterations=_it(cv)), heat)
+    # a few hanging strands of longer hair along the belly
+    for (x, y) in [(6, 14), (14, 18), (BL * 0.5, 20)]:
+        o = bp(x, y); cv.add(cv.um([ribbon([o, (o[0] - 1 + w, o[1] + 4), (o[0] - 2 + w * 2, o[1] + 8)], [1.4, 1.1, 0.2])]), Fr, round=2, bias=-0.06, noise=0.1)
+
+    # the head: a peaked crest, a heavy brow over red eyes, a deep muzzle with fangs, two small curved horns
+    def horn(base, far):
+        rmp = dark(GHORN, 6, 0.7) if far else GHORN
+        cs = [hp(*base), hp(base[0] - 1.5, base[1] - 4.5), hp(base[0] - 5.5, base[1] - 7.4), hp(base[0] - 10, base[1] - 6.6)]
+        cv.add(cv.um([ribbon(cs, [2.4, 2.0, 1.2, 0.2])]), rmp, round=2, bias=0.04, noise=0.05)
+        for t in (0.25, 0.5): cv.add(path(cv, [_l(cs[0], cs[1], t * 2), _l(cs[0], cs[1], t * 2 + 0.06)], 0.5) & cv.um([ribbon(cs, [2.4, 2.0, 1.2, 0.2])]), [rmp[1]], line=False)
+    horn((3.6, -9.6), True)
+    jo = (5.0, 5.0); ja = mouth * 0.5
+    def jw(x, y): return hp(*rot((x - jo[0], y - jo[1]), ja, jo))
+    if mouth > 0.12:
+        cv.add(cv.um([[hp(6, 3.6), hp(15, 3.4), jw(14.4, 6.4), jw(6, 6.6)]]), [(60, 8, 10), (110, 20, 16)], line=False, cast=False)
+    jaw = cv.um([spline([jw(2, 4.6), jw(10, 5.4), jw(15, 5.4), jw(15, 8.2), jw(8, 10.4), jw(1, 9.6)], 4)])
+    cv.add(jaw, GSKIN, round=3, bias=-0.06, noise=0.06)
+    if mouth > 0.3:
+        cv.add(cv.um([[hp(12.2, 3.4), hp(14.0, 3.4), hp(13.2, 8.4)], [hp(8, 3.6), hp(9.4, 3.6), hp(8.8, 6.2)], [jw(10.8, 5.4), jw(12.4, 5.4), jw(11.6, 1.4)]]), GFANG, line=False, round=1, bias=0.1, cast=False)
+    skull = (cv.um(circles=[(*hp(0, -0.5), 10.4)]) | cv.um([spline([hp(-9, -6), hp(-5, -15.4), hp(1, -11.6), hp(7, -7.4), hp(-2, -4)], 4)]))
+    skull = shag(cv, skull, G, 23, out=1.6)
+    cv.add(skull, Fr, round=6, bias=-0.04, frame=cv.fr(G, ha), noise=0.14, nscale=2.0)
+    face = cv.um([spline([hp(2.4, -7), hp(10.6, -6.4), hp(12.6, -2.4), hp(15.6, 0.6), hp(15.8, 4.2), hp(9, 5.4), hp(3, 4.4), hp(1.2, -1)], 5)])
+    cv.add(face, GSKIN, round=5, contrast=1.1, bias=-0.02, frame=cv.fr(G, ha), noise=0.08)
+    cv.add(cv.um([spline([hp(2, -7.6), hp(11.8, -7.4), hp(13.2, -4.4), hp(11, -3.4), hp(3, -4.2)], 4)]), GSKIN, round=3, bias=0.08, noise=0.05)   # the brow ridge
+    cv.add(cv.um([[hp(12.6, 0.2), hp(15.4, 1.2), hp(15.2, 2.6), hp(12.8, 2.0)]]) & face, [GSKIN[0]], line=False)                                 # the nostrils
+    cv.add(path(cv, [hp(10.6, -2.0), hp(12.8, 0.4)], 0.4) & face, [GSKIN[1]], line=False)
+    if mouth <= 0.12: cv.add(cv.um([[hp(6, 4.0), hp(15, 3.6), hp(15, 4.4), hp(6, 4.9)]]) & (face | jaw), [GSKIN[0]], line=False)
+    cv.add(cv.um([[hp(4.4, -3.6), hp(10.6, -3.6), hp(10.6, -1.0), hp(4.6, -0.8)]]) & face, [(8, 2, 4)], line=False)                              # the deep sockets
+    if lit > 0.3:
+        cv.add(cv.um([[hp(6.0, -3.2), hp(10.0, -3.4), hp(10.0, -1.4), hp(6.2, -1.2)]]) & face, MOLTEN[1:], line=False, emissive=True, bias=0.1)
+    horn((0.4, -9.0), False)
+    molten(cv, [[hp(-4, -9), hp(-2, -5), hp(-4.6, -1)]], skull & ~face, heat * 0.8, 0.5, 0.3)
+
+    # the near arm in front of everything
+    hn = arm(shN, Pz['hN'], False, 25)
+
+    # the beat and the smash
+    amt = Pz.get('beat', 0.0) * _clamp((Pz.get('glow', 115) - 120) / 115.0)
+    if amt > 0.05:
+        c0 = bp(BL - 8, 12)
+        for i in range(1 + int(2.6 * amt)):
+            r = 30 + 14 * i + 8 * amt
+            for a in (0, 180): crescent(cv, c0, r, a, 110 - 10 * i, 5.0 - 1.0 * i, MOLTEN[1:4])
+        cv.add(cv.um(circles=[(c0[0], c0[1], 14 + 6 * amt)]) & ~cv.um(circles=[(c0[0], c0[1], 11 + 6 * amt)]), _hot(MOLTEN[1:4]), line=False, emissive=True, round=2, bias=0.1, noise=0.3, nscale=2, cast=False)
+    smash = Pz.get('smash', 0.0)
+    if smash > 0.05:
+        g0 = (_l(Pz['hN'], Pz['hF'], 0.5)[0] + 4, -1.0)
+        cv.add(cv.um([ell_band((g0[0], -2), 34 * smash, 7 * smash, 3.0, 0.0, math.pi)]), _hot(MOLTEN[1:4]), line=False, emissive=True, round=4, bias=0.1, noise=0.2, nscale=3, cast=False)
+        cv.add(cv.um([ell_band((g0[0], -2), 52 * smash, 10 * smash, 2.4, 0.0, math.pi)]), _hot(MOLTEN[1:4]), line=False, emissive=True, round=4, bias=0.05, noise=0.2, nscale=3, cast=False)
+        polys = []
+        for i, a in enumerate([-160, -128, -100, -72, -46, -20]):
+            ln = 24 + 14 * ((i * 37) % 5) / 4; aa = math.radians(a)
+            bb = (g0[0] + math.cos(aa) * 5, -2 + math.sin(aa) * 5); tt = (g0[0] + math.cos(aa) * ln * smash, -2 + math.sin(aa) * ln * smash)
+            nx, ny = -math.sin(aa) * 1.8, math.cos(aa) * 1.8
+            polys.append([(bb[0] + nx, bb[1] + ny), tt, (bb[0] - nx, bb[1] - ny)])
+        cv.add(cv.um(polys), MOLTEN[1:4], line=False, emissive=True, round=2, bias=0.2, noise=0.1, nscale=3, cast=False)
+        for (x, y, r) in [(-16, -6, 3.2), (18, -10, 2.6), (-30, -3, 2.2), (30, -4, 2.8), (6, -16, 2.0)]:
+            cv.add(cv.um([[(g0[0] + x - r, -1 + y), (g0[0] + x, -1 + y - r * 1.3), (g0[0] + x + r, -1 + y + 0.4), (g0[0] + x + r * 0.2, -1 + y + r)]]), dark(GSKIN, 7, 1.0), round=2, bias=0.02, noise=0.1)
+    if sm:
+        c0, rr, a0, a1, k = sm
+        a0, a1 = math.radians(a0), math.radians(a1); outer, inner = [], []
+        for i in range(19):
+            t = i / 18; a = a0 + (a1 - a0) * t; th = (0.04 + 0.6 * t ** 2.2) * k
+            outer.append((c0[0] + math.cos(a) * rr, c0[1] + math.sin(a) * rr)); inner.append((c0[0] + math.cos(a) * (rr - rr * 0.34 * th), c0[1] + math.sin(a) * (rr - rr * 0.34 * th)))
+        cv.add(cv.um([outer + inner[::-1]]), _hot(MOLTEN[1:4]), line=False, emissive=True, round=7, bias=0.12, noise=0.16, nscale=6, frame=cv.fr(c0, 0), dither=0.2, cast=False)
+    cv.glowc = MOLTENC; cv.glowa = Pz.get('glow', 115) * (0.25 + 0.75 * min(1.0, heat))
+    if Pz.get('dead', 0) > 0.5: lights_out(cv); cv.glowa = 0
+    b.points = dict(tip=hn, hand=hn, head=G, chest=C, eye=hp(8, -2.2))
+    return b
+
+def GZ(**kw):
+    d = dict(head=0, mouth=0.15, sway=0.0, lit=1.0, heat=1.0, beat=0.0, smash=0.0); d.update(kw); return d
+
+GORILLA_POSES = dict(
+    guard=GZ(hip=(-28, -56), off=(14, -92), grip=(40, -94), head=14, hN=(44, -8), hF=(30, -8), fN=(-12, -3), fF=(-30, -3), mouth=0.3),
+    wind=GZ(hip=(-16, -58), off=(-6, -112), grip=(10, -126), head=-12, hN=(-12, -176), hF=(2, -172), fN=(4, -3), fF=(-26, -3), mouth=0.9, sway=0.6, heat=1.3),
+    swing=GZ(hip=(-8, -56), off=(12, -106), grip=(32, -112), head=4, hN=(64, -126), hF=(56, -118), fN=(10, -3), fF=(-24, -3), mouth=1.0, sway=-0.5, heat=1.3,
+             smear=((14, -96), 80, -120, -10, 0.9)),
+    hit=GZ(hip=(0, -50), off=(30, -88), grip=(54, -84), head=28, hN=(70, -9), hF=(58, -9), fN=(8, -3), fF=(-22, -3), mouth=1.0, sway=-1.2, heat=1.5, smash=1.0),
+    back=GZ(hip=(-20, -56), off=(22, -92), grip=(48, -94), head=14, hN=(54, -8), hF=(40, -8), fN=(-4, -3), fF=(-24, -3), mouth=0.5, sway=-0.4),
+    cast=GZ(hip=(-14, -58), off=(-2, -114), grip=(14, -126), head=-16, hN=(14, -96), hF=(26, -106), fN=(8, -3), fF=(-26, -3), mouth=1.0, beat=1.0, sway=0.5, heat=1.4),
+    hurt=GZ(hip=(-26, -54), off=(-8, -100), grip=(8, -110), head=-32, hN=(6, -40), hF=(30, -64), fN=(-10, -3), fF=(-36, -3), mouth=0.7, sway=1.2, heat=0.7),
+    dash=GZ(hip=(-22, -48), off=(20, -84), grip=(44, -84), head=16, hN=(64, -16), hF=(52, -8), fN=(-44, -12), fF=(-34, -3), mouth=0.5, sway=-1.4, charge=1),
+    block=GZ(hip=(-20, -50), off=(8, -92), grip=(28, -90), head=26, hN=(42, -92), hF=(40, -76), fN=(-8, -3), fF=(-30, -3), mouth=0.5, heat=0.8),
+    kneel=GZ(hip=(-20, -36), off=(14, -72), grip=(36, -68), head=30, hN=(44, -8), hF=(32, -8), fN=(10, -3), fF=(-22, -3), mouth=0.2, heat=0.4, lit=0.6),
+    down=GZ(hip=(-36, -16), off=(16, -22), grip=(46, -14), head=24, hN=(70, -6), hF=(62, -10), fN=(-64, -5), fF=(-70, -9), mouth=0.1, heat=0.0, lit=0.0, dead=1),
+)
+
+DEMON_GORILLA = dict(stance='custom', glowc=MOLTENC, glowhex='#ff4828', pal=P(glow=MOLTEN[1:4]), builder=demon_gorilla, poses=GORILLA_POSES, bob=1.0,
+                     clips=_beast_clips(GORILLA_POSES), canvas=dict(W=780, H=600, ox=370, gy=540, k=1.56),
+                     portrait=portrait_at(demon_gorilla, dict(GORILLA_POSES['guard'], head=4), (36, -100), 0.55, at=(0.42, 0.52)),
+                     body_box=dict(top=168, w=150, cx=12, cy=84),
+                     bg=((64, 18, 20), (20, 8, 10)), edge=(230, 80, 60))
+
+CAST = dict(jungle_bear=JUNGLE_BEAR, fire_lion=FIRE_LION, demon_gorilla=DEMON_GORILLA)

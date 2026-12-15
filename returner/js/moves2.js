@@ -423,6 +423,16 @@
     S.pop('IT WAITS', c.x, a.top() - 20, { size: 30, color: F.hex, font: 'Playfair Display', weight: 900, life: 1300 });
     await wait(800);
   };
+  // a Sure Strike readied: the next move's blows cannot be dodged or parried
+  THROWN.focus = async function (plan, a, F) {
+    const c = a.center();
+    snd('ward', { rate: 0.6, vol: 0.6 }); snd('riser', { vol: 0.4 });
+    a.glowColor = '#ff6a6a'; a.glow = 0.9; a.casting = E.t;
+    S.play(F.sigil, a.x, a.y, { scale: 1.8, layer: 'back', alpha: 0.85, life: 1100, light: { c: 'crimson', r: 280, i: 0.7, floor: a.y } });
+    S.pop('SURE STRIKE', c.x, a.top() - 20, { size: 30, color: '#ff8a8a', font: 'Playfair Display', weight: 900, life: 1300 });
+    await wait(900);
+    tw(a, { glow: 0.35 }, 400);
+  };
   THROWN.mend = async function (plan, a, F) {
     a.casting = E.t; snd('heal');
     await wait(320);

@@ -576,18 +576,23 @@
     const st = G.st.actors[hit.target];
     const guard = st.guard ? 50 : 0;
     const wide = set.assist === 'wide' ? 1.7 : 1;
-    let parryWin = (120 + guard) * wide, dodgeWin = (hit.narrow ? 150 : 300) * wide;
-    if (hit.late) dodgeWin = 150 * wide;
+    // a quicker hero has longer to dodge; a tight blow halves both windows
+    const quick = Math.max(0.75, Math.min(1.3, (st.spd || 10) / 10)), tight = hit.tight ? 0.5 : 1;
+    let parryWin = (120 + guard) * wide * tight, dodgeWin = (hit.narrow ? 150 : 300) * wide * quick * tight;
+    if (hit.late) dodgeWin = 150 * wide * quick * tight;
     const impact = E.t + lead;
     const w = { impact, open: impact - Math.max(dodgeWin, parryWin) - 250, press: null, pressT: 0, hit };
     G.defWin = w;
-    HUD.defense.noParry = !hit.parry;
-    if (set.assist !== 'off' && set.assist !== 'auto') HUD.cue(t.x, t.y - 4, impact, Math.min(lead, 700), hit.parry ? '#ffffff' : '#ffd27a');
+    const S2 = B.STA;
+    HUD.defense.noParry = !hit.parry || st.sta < S2.parry;
+    HUD.defense.noDodge = !hit.dodge || st.sta < S2.dodge;
+    HUD.defense.label = hit.sure ? 'SURE STRIKE — it cannot be avoided' : !hit.parry && !hit.dodge ? '' : st.sta < Math.min(S2.parry, S2.dodge) ? 'WINDED' : hit.tight ? 'Hard to read' : '';
+    if (set.assist !== 'off' && set.assist !== 'auto' && (hit.parry || hit.dodge)) HUD.cue(t.x, t.y - 4, impact, Math.min(lead, 700), !hit.dodge ? '#ff8a8a' : hit.parry ? '#ffffff' : '#ffd27a');
     await E.wait(lead);
     G.defWin = null;
     if (set.assist === 'auto') {
       const r = Math.random();
-      return hit.parry && r < 0.45 ? 'parry' : (r < 0.8 ? 'dodge' : 'none');
+      return hit.parry && (r < 0.45 || !hit.dodge) ? (r < 0.8 ? 'parry' : 'none') : (r < 0.8 ? 'dodge' : 'none');
     }
     if (!w.press) return 'none';
     const early = impact - w.pressT;
@@ -629,6 +634,8 @@
       await tw(t, { ox: -70, air: 34 }, 120, 'out');
       tw(t, { ox: 0, air: 0 }, 260, 'inout').then(() => { t.trail = false; });
     } else if (res.result === 'hit') {
+      if (res.winded) S.pop('WINDED', c.x, t.top() - 50, { size: 26, color: '#c9b8d8' });
+      else if (h.sure && hi === plan.hits.findIndex(x => x.target === h.target)) S.pop('SURE STRIKE', c.x, t.top() - 50, { size: 26, color: '#ff8a8a' });
       t.flash = 1; t.hurt = 1;
       HUD.cards[h.target] && (HUD.cards[h.target].flash = 1);
       S.play(opt.spark || 'spark_gold', c.x, c.y, { scale: 1.2, light: { c: 'gold', r: 260, i: 0.8 } });

@@ -308,7 +308,8 @@
     for (let i = 0; i < R.root.length; i++) {
       const b = L.btns[i], it = R.root[i], on = i === sel;
       const grow = on ? 1 + 0.22 * Math.min(1, k) : 1, rr = b.r * grow, dim = !inRoot && !on;
-      ctx.globalAlpha = Math.min(1, k * 1.3) * (dim ? 0.55 : 1);
+      const shut = root.G && root.G.st && root.G.st.locked && root.G.st.locked[it.cat];
+      ctx.globalAlpha = Math.min(1, k * 1.3) * (shut ? 0.3 : dim ? 0.55 : 1);
       ctx.save();
       if (on) { ctx.shadowColor = 'rgba(255,200,90,0.75)'; ctx.shadowBlur = 18 * f; }
       ctx.fillStyle = 'rgba(16,10,28,0.92)'; ctx.beginPath(); ctx.arc(b.x, b.y, rr, 0, Math.PI * 2); ctx.fill();
@@ -562,6 +563,13 @@
       ctx.font = `500 23px ${FONT}`; const sw = ctx.measureText(spS).width;
       txt(ctx, 'SP', 357 + dx - sw - 5, 868, 16, COL.dim, { align: 'right' });
       bar(ctx, 'bar_sp_full', 172 + dx, 877, 196, a.sp / a.maxSp);
+      // stamina for dodging and parrying: a thin bar under SP, dim when too low to defend
+      if (a.maxSta) {
+        const sk = a.sta / a.maxSta, low = a.sta < (root.Battle ? root.Battle.STA.parry : 18);
+        ctx.fillStyle = 'rgba(10,6,18,0.8)'; ctx.fillRect(172 + dx, 893, 196, 6);
+        ctx.fillStyle = low ? '#7a6a86' : '#9fe28a'; ctx.fillRect(173 + dx, 894, Math.round(194 * Math.max(0, Math.min(1, sk))), 4);
+        txt(ctx, low ? 'WINDED' : 'STAMINA', 368 + dx, 910, 12, low ? '#c9b8d8' : COL.dim, { align: 'right' });
+      }
       // special-resource diamonds
       for (let i = 0; i < 3; i++) {
         // filled = white, the one building = blue outline, the rest empty
@@ -625,7 +633,7 @@
     const d = U.defense, k = U.show.defense, B = U.defBtns();
     for (const [key, b] of Object.entries(B)) {
       const lit = d.pressed === key && E.realT - d.pressedAt < 200;
-      const off = (key === 'parry' && d.noParry);
+      const off = (key === 'parry' && d.noParry) || (key === 'dodge' && d.noDodge);
       ctx.save(); ctx.globalAlpha = k * (off ? 0.35 : 1);
       nine(ctx, img('menu_panel'), b.x, b.y, b.w, b.h, 18, 2);
       if (key === 'parry' || lit) hbar(ctx, img('menu_highlight'), b.x + 14, b.y + 14, b.w - 28, b.h - 28);
@@ -635,7 +643,7 @@
       txt(ctx, key === 'parry' ? 'PARRY' : 'DODGE', b.x + 138, b.y + b.h / 2 + 2, 54, key === 'parry' ? COL.text : COL.cyan, { weight: 700 });
       ctx.restore();
     }
-    if (d.label) txt(ctx, d.label, B.dodge.x + B.dodge.w / 2, B.dodge.y - 28, 26, COL.text, { align: 'center', weight: 600 });
+    if (d.label) txt(ctx, d.label, B.dodge.x + B.dodge.w, B.dodge.y - 28, 26, d.label === 'WINDED' ? '#c9b8d8' : '#ff9a9a', { align: 'right', weight: 600 });
   }
   function drawDefense(ctx) {
     const k = U.show.defense; if (k <= 0.01) return;
@@ -644,7 +652,7 @@
     if (E.large) { drawDefenseLarge(ctx); ctx.restore(); return; }
     for (const [key, b] of Object.entries(U.DEF_BTNS)) {
       const lit = d.pressed === key && E.realT - d.pressedAt < 200;
-      const off = (key === 'parry' && d.noParry);
+      const off = (key === 'parry' && d.noParry) || (key === 'dodge' && d.noDodge);
       ctx.save(); ctx.globalAlpha = k * (off ? 0.35 : 1);
       ctx.drawImage(img('menu_highlight'), b.x, b.y, b.w, b.h);
       if (lit) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(img('menu_highlight'), b.x, b.y, b.w, b.h); ctx.globalCompositeOperation = 'source-over'; }

@@ -16,19 +16,27 @@ units read on it; its far edge is at screen y = 546, as in the other field plate
 Writes assets/bg/jungle.png (1672 x 941) and jungle_wide.png (2272 x 941; the normal plate is the
 middle of the wide one). Run: python3 tools/make_plate10.py (prints the light positions).
 
-Lights, in normal-plate pixels (x 0..1671, y 0..940), as printed by the script:
-  cave fire           649  329 / 724  262 / 1171  365
-  firefly             see the script's print (about 60 points, x 0..1671, y 280..640)
-  hut door            460  320 / 778  302 / 1312  341 / 1474  329
-  moon                646   88
-  torch               412  320 / 568  302 / 856  305 / 1264  341 / 1414  326 / 1531  329
-  waterfall           934  280 (the fall) / 934  514 (its foot, the spray)
+Lights, in normal-plate pixels (x 0..1671, y 0..940; art pixel centres), as the script prints them:
+  moon (cool)              649   88
+  waterfall (cool)         928  382 (the fall)    928  508 (its foot: spray and pool)
+  cave fire (warm)         649  316    757  381   1105  353
+  hut door (warm)          295  307    487  296   1312  316   1477  308
+  torch (warm)             274  301    514  286   1354  310   1438  298 (platforms)
+                           853  499   1012  493 (by the river, with a reflection on the floor)
+  firefly (yellow-green, small), 46 points (x, y):
+    (-20, 532) (46, 556) (46, 574) (166, 619) (202, 349) (322, 460) (334, 418) (397, 619)
+    (403, 337) (457, 598) (466, 391) (499, 292) (526, 340) (595, 541) (607, 427) (649, 325)
+    (676, 496) (709, 385) (757, 391) (826, 331) (856, 397) (856, 286) (889, 409) (925, 286)
+    (1144, 352) (1174, 328) (1207, 403) (1210, 559) (1246, 298) (1258, 493) (1264, 343)
+    (1273, 577) (1282, 298) (1339, 337) (1342, 337) (1342, 580) (1363, 409) (1390, 319)
+    (1402, 493) (1408, 457) (1438, 511) (1546, 577) (1594, 604) (1603, 445) (1624, 346)
+    (1672, 586)
 """
 import os, sys, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_plate7 as P
 from make_plate7 import *
-from make_plate8a import edge, waterfall, moon
+from make_plate8a import edge, moon
 
 LIGHTS = []                                   # (kind, art x, art y)
 def light(kind, x, y): LIGHTS.append((kind, x, y))
@@ -115,7 +123,7 @@ def crown_discs(rng, cx, cy, w, h, n, rmin, rmax, off=0.0):
 # trunks, vines, platforms
 # ------------------------------------------------------------------------------------------------
 def trunk(art, xc, w, ytop, ybot, seed, R=BARK, hk=0.0, hazec=HAZE, fins=2, lean=0.0, lit=1,
-          tone=0.0, moss=True, flare=1.0):
+          tone=0.0, moss=True, flare=1.0, rim=None):
     """A rainforest giant: a ribbed trunk that flares into buttress roots at its foot."""
     rng = np.random.default_rng(seed)
     wob = (noise(seed, 30, 24)[:, 7] - 0.5) * 3.0
@@ -136,32 +144,39 @@ def trunk(art, xc, w, ytop, ybot, seed, R=BARK, hk=0.0, hazec=HAZE, fins=2, lean
     grv = mb & (((XX + off) % 5) == 0) & (np.abs(U) < 0.92)
     t = t - grv * 0.2 + (mb & (((XX + off) % 5) == 4) & (U * lit < 0.2)) * 0.07
     col = pick(R, t, 0.7)
-    # buttress fins: curved plates from the trunk to the ground, the far ones darker
-    fm_all = M()
+    # buttress roots: the flare is a dark cavity; plank-like fins stand out of it, lit on top
     fins_l = []
     for side in (-1, 1):
         for k in range(fins):
-            h = w * (2.6 - 0.55 * k) * flare * rng.uniform(0.85, 1.1)
-            spread = w * (1.1 + 0.9 * (fins - k)) * rng.uniform(0.85, 1.15) * flare
-            fins_l.append((side, k, h, spread))
-    fins_l.sort(key=lambda f: -f[1])                              # wide fins behind, short in front
-    for (side, k, h, spread) in fins_l:
-        yt = ybot - h
-        pts_o, pts_i = [], []
-        for i in range(13):
-            f = i / 12.0; y = yt + h * f
+            f_ = k / max(1, fins - 1)                                  # 0 = the outermost
+            h = w * (1.5 + 0.8 * f_) * flare * rng.uniform(0.9, 1.1)
+            spread = w * (1.25 - 0.6 * f_) * flare * rng.uniform(0.9, 1.1)
+            fins_l.append((side, k, h, spread, 2.0 + w * 0.14 * (1 - 0.4 * f_)))
+    def fin_curve(side, h, spread, inset=0.0):
+        yt = ybot - h; pts = []
+        for i in range(15):
+            f = i / 14.0; y = yt + h * f
             c = xc + wob[int(np.clip(y, 0, AH - 1))] + lean * (ybot - y)
-            xo = c + side * (w * 0.35 + (spread - w * 0.35) * f ** 2.0)
-            pts_o.append((xo, y)); pts_i.append((c, y))
-        pts = pts_o + [(pts_o[-1][0] - side * (2 + k), ybot + 1)] + pts_i[::-1]
-        fm = M(); poly(fm, pts); fb = fm.astype(bool)
-        ft = 0.4 - side * lit * 0.12 - 0.06 * (fins - 1 - k) + tone + (noise(seed + 9 + k, 4, 10) - 0.5) * 0.12
-        fcol = pick(R, ft, 0.7)
-        col[fb] = fcol[fb] if np.ndim(fcol) == 3 else fcol
-        top = edge(fb, 1, 0) | (edge(fb, 0, side) & (YY < ybot - 2))
-        col[top] = R[min(len(R) - 1, 5 if side * lit < 0 else 4)]
-        col[edge(fb, 0, -side) & ~top] = R[0]
-        fm_all |= fm
+            hw0 = w / 2.0
+            pts.append((c + side * (hw0 * 0.7 + (hw0 * 0.3 + spread - inset * f) * f ** 2.3), y))
+        return pts
+    cav = M()
+    for (side, k, h, spread, th) in fins_l:
+        po = fin_curve(side, h, spread)
+        poly(cav, po + [(xc, ybot), (xc, ybot - h)])
+    cvb = cav.astype(bool) & ~mb
+    col[cvb] = pick(R, 0.16 + tone + (noise(seed + 8, 3, 6) - 0.5) * 0.1, 0.6)[cvb]
+    mb = mb | cvb
+    for (side, k, h, spread, th) in sorted(fins_l, key=lambda f: -f[2] * 0 + f[1]):
+        po = fin_curve(side, h, spread)
+        pi = fin_curve(side, h * 0.92, spread, inset=0)[::-1]
+        pi = [(x - side * th * ((y - (ybot - h)) / h) ** 1.2, y + 0.0) for (x, y) in pi]
+        fm = M(); poly(fm, po + [(po[-1][0], ybot + 1), (pi[0][0], ybot + 1)] + pi); fb = fm.astype(bool)
+        ft = 0.4 - side * lit * 0.1 + tone + (noise(seed + 9 + k, 3, 8) - 0.5) * 0.1 + 0.04 * k
+        col[fb] = pick(R, ft + (YY - ybot) * 0.0, 0.7)[fb]
+        top = edge(fb, 1, 0) | edge(fb, 0, side)
+        col[top & fb] = R[6 if side * lit < 0 else 4]
+        col[edge(fb, 0, -side) & fb & ~top] = R[1]
         mb = mb | fb
     # a front fin coming toward us
     fr = M(); poly(fr, [(xc - 1.2, ybot - w * 1.6), (xc + 1.2, ybot - w * 1.6), (xc + 2.6, ybot + 2), (xc - 2.6, ybot + 2)])
@@ -170,10 +185,15 @@ def trunk(art, xc, w, ytop, ybot, seed, R=BARK, hk=0.0, hazec=HAZE, fins=2, lean
     col[edge(frb, 0, 1 if lit > 0 else -1) & frb] = R[min(len(R) - 1, 5)]
     mb = mb | frb
     if moss:
-        mo = mb & (noise(seed + 4, 5, 9) > 0.6) & (U * lit < 0.15) & (YY > ytop + 4)
+        mo = mb & (noise(seed + 4, 3, 7) * 0.7 + noise(seed + 6, 2, 2) * 0.3 > 0.62) & (U * lit < -0.35) & (YY > ytop + 4)
         col[mo] = pick(MOSS, 0.3 + tone + (noise(seed + 5, 2, 3) - 0.5) * 0.5, 0.8)[mo]
     # the shadow edge, and the lit rim
     col[edge(mb, 0, -1 if lit > 0 else 1)] = R[0]
+    if rim is not None:                                             # the cool light from the clearing
+        re_ = edge(mb, 0, 1 if lit > 0 else -1) & (YY > ytop + 6)
+        col[re_] = col[re_] * 0.35 + np.asarray(rim, F32) * 0.65
+        re2 = np.roll(re_, 1 if lit > 0 else -1, 1) & mb & (DITH > 0.5) & ~re_
+        col[re2] = col[re2] * 0.7 + np.asarray(rim, F32) * 0.3
     if hk: col = col * (1 - hk) + np.asarray(hazec, F32) * hk
     art[mb] = col[mb]
     return mb, cen, hws
@@ -312,45 +332,56 @@ def torch(art, G, x, y, k=0.32, refl=0.0):
 # near plants
 # ------------------------------------------------------------------------------------------------
 def big_leaf(art, x, y, L, Wd, ang, R, seed, droop=0.35, stalk=None):
-    """An elephant-ear leaf: a blade on a midrib that droops toward its tip, the lit half lighter,
-    veins running out from the rib."""
+    """An elephant-ear leaf: a heart-shaped blade with two lobes at its foot and a pointed tip, on a
+    midrib that droops toward the tip; the upper half lit, the lower in shade, veins out from the rib."""
     ca, sa = math.cos(ang), math.sin(ang)
-    left, right, rib = [], [], []
+    rib = []
+    for i in range(17):
+        t = i / 16.0; d = t * L
+        rib.append((x + ca * d, y - sa * d + droop * L * t * t))
+    left, right = [], []
     for i in range(17):
         t = i / 16.0
-        d = t * L
-        px = x + ca * d; py = y - sa * d + droop * L * t * t
-        nx, ny = sa, ca                                              # the normal
-        wv = Wd * (math.sin(math.pi * min(1.0, t * 1.04)) ** 0.75) * (1 - 0.15 * t)
-        left.append((px - nx * wv, py - ny * wv)); right.append((px + nx * wv, py + ny * wv)); rib.append((px, py))
-    a = M(); poly(a, left + rib[::-1]); b = M(); poly(b, right + rib[::-1])
+        j0, j1 = max(0, i - 1), min(16, i + 1)
+        tx_, ty_ = rib[j1][0] - rib[j0][0], rib[j1][1] - rib[j0][1]
+        n_ = math.hypot(tx_, ty_) or 1.0
+        nx, ny = -ty_ / n_, tx_ / n_                                    # the normal, turning with the rib
+        wv = Wd * (0.5 + 0.5 * math.sin(math.pi * min(1.0, 0.2 + t * 1.1))) * (1 - t) ** 0.55
+        left.append((rib[i][0] + nx * wv, rib[i][1] + ny * wv)); right.append((rib[i][0] - nx * wv, rib[i][1] - ny * wv))
+    tx0, ty0 = (rib[1][0] - rib[0][0]), (rib[1][1] - rib[0][1]); n0 = math.hypot(tx0, ty0) or 1.0
+    tx0, ty0 = tx0 / n0, ty0 / n0
+    lobeL = (rib[0][0] - tx0 * Wd * 0.45 - ty0 * Wd * 0.4, rib[0][1] - ty0 * Wd * 0.45 + tx0 * Wd * 0.4)
+    lobeR = (rib[0][0] - tx0 * Wd * 0.45 + ty0 * Wd * 0.4, rib[0][1] - ty0 * Wd * 0.45 - tx0 * Wd * 0.4)
+    a = M(); poly(a, [rib[0], lobeL] + left[1:] + rib[::-1]); b = M(); poly(b, [rib[0], lobeR] + right[1:] + rib[::-1])
     ab, bb = a.astype(bool), b.astype(bool)
     up = ab if (left[8][1] < right[8][1]) else bb                    # the upper half catches the light
     lo = bb if up is ab else ab
-    art[up] = pick(R, 0.55 + (noise(seed, 4, 4) - 0.5) * 0.12, 0.6)[up]
-    art[lo] = pick(R, 0.32 + (noise(seed + 1, 4, 4) - 0.5) * 0.12, 0.6)[lo]
+    lo = lo & ~up
+    art[up] = pick(R, 0.6 + (noise(seed, 4, 4) - 0.5) * 0.1, 0.6)[up]
+    art[lo] = pick(R, 0.3 + (noise(seed + 1, 4, 4) - 0.5) * 0.1, 0.6)[lo]
     vm = M()
-    for i in range(2, 15, 2):
+    for i in range(1, 15, 2):
         px, py = rib[i]
-        for s, side in ((1, left), (-1, right)):
+        for side in (left, right):
             ex, ey = side[min(16, i + 2)]
-            line(vm, px, py, px + (ex - px) * 0.85, py + (ey - py) * 0.85)
+            mx_, my_ = (px + ex) / 2 + (rib[min(16, i + 2)][0] - px) * 0.3, (py + ey) / 2 + (rib[min(16, i + 2)][1] - py) * 0.3
+            line(vm, px, py, mx_, my_); line(vm, mx_, my_, px + (ex - px) * 0.9, py + (ey - py) * 0.9)
     vb = vm.astype(bool) & (ab | bb)
-    art[vb & up] = R[min(len(R) - 1, 6)] * 0.5 + art[vb & up] * 0.5
-    art[vb & lo] = R[1]
+    art[vb & up] = R[min(len(R) - 1, 5)] * 0.5 + art[vb & up] * 0.5
+    art[vb & lo] = R[2] * 0.6 + art[vb & lo] * 0.4
     rm = M()
     for i in range(16): line(rm, rib[i][0], rib[i][1], rib[i + 1][0], rib[i + 1][1])
-    art[rm.astype(bool)] = R[min(len(R) - 1, 6)]
+    art[rm.astype(bool)] = R[min(len(R) - 1, 7)]
     full = ab | bb
     art[edge(full, -1, 0) & full] = R[0]
-    art[edge(full, 1, 0) & up] = R[min(len(R) - 1, 7)]
+    art[edge(full, 1, 0) & full] = R[min(len(R) - 1, 7)]
     if stalk is not None:
-        sm = M(); line(sm, stalk[0], stalk[1], x, y, 2 if L > 30 else 1)
-        sb = sm.astype(bool) & ~full; art[sb] = R[2]; art[edge(sb, 0, 1) & sb] = R[4]
+        sm = M(); line(sm, stalk[0], stalk[1], rib[0][0], rib[0][1], 2 if L > 30 else 1)
+        sb = sm.astype(bool) & ~full; art[sb] = R[2]; art[edge(sb, 0, 1) & sb] = R[5]
     return full
 
-def fern(m, hi, x, y, L, ang, curl, rng, pinna=1.0):
-    """A fern frond: an arched spine, leaflets that shorten toward the tip."""
+def fern(m, hi, x, y, L, ang, curl, rng, pinna=1.0, every=1):
+    """A fern frond: an arched spine, leaflets that shorten toward the tip (every n-th step)."""
     px, py = x, y; a = ang
     n = int(L / 2)
     for i in range(n):
@@ -359,14 +390,38 @@ def fern(m, hi, x, y, L, ang, curl, rng, pinna=1.0):
         nx, ny = px + math.cos(a) * 2, py - math.sin(a) * 2
         line(m, px, py, nx, ny)
         ln = (1 - f) * L * 0.22 * pinna + 1
+        if i % every:
+            if hi is not None and every > 1: line(hi, px, py, nx, ny)
+            px, py = nx, ny; continue
         for s in (1, -1):
             ex = nx + math.cos(a + s * 1.15) * ln; ey = ny - math.sin(a + s * 1.15) * ln + ln * 0.25
             line(m, nx, ny, ex, ey)
             if s == 1 and hi is not None: hi[int(np.clip(ny, 0, AH - 1)), int(np.clip(nx, 0, AW - 1))] = 1
         px, py = nx, ny
 
+def fall(art, G, x0, y0, y1, w, seed, spread=4):
+    """A waterfall: columns of water of different tone, light streaks running down them in broken
+    lengths, darker sides; it widens a little as it falls."""
+    m = np.zeros((AH, AW), bool)
+    for y in range(int(y0), int(y1)):
+        f = (y - y0) / max(1.0, y1 - y0)
+        a, b = int(round(x0 - spread * f * 0.5)), int(round(x0 + w - 1 + spread * f * 0.5))
+        m[y, max(0, a):min(AW, b + 1)] = True
+    u = np.clip((XX - x0) / max(1.0, w - 1), -0.3, 1.3)
+    colt = hash2(XX // 2, 0, seed)
+    seg = hash2(XX, (YY + (hash2(XX, 1, seed) * 60).astype(int)) // (4 + (XX % 3) * 2), seed + 1)
+    core = 1 - np.abs(u - 0.45) * 1.5
+    t = 0.18 + colt * 0.22 + core * 0.3 + (seg > 0.62) * 0.18 + (seg > 0.88) * 0.2
+    t = t + (1 - np.clip((YY - y0) / 5.0, 0, 1)) * 0.3
+    art[m] = pick(WATER, t, 0.7)[m]
+    art[edge(m, 0, 1)] = WATER[1]; art[edge(m, 0, -1)] = WATER[0]
+    glow(G, x0 + w / 2, (y0 + y1) / 2, w * 1.4 + 2, (y1 - y0) / 2.2, hx('#8ad8d0'), 0.12)
+    return m
+
 def flowers(art, G, pts, rng, kind):
-    """Small blooms: red-orange heliconia bracts (kind 0) or glowing pink-violet blooms (kind 1)."""
+    """Small blooms on stems: red-orange heliconia bracts (kind 0) or glowing pink blooms (kind 1)."""
+    for (x, y) in pts:
+        sm = M(); line(sm, x + rng.uniform(-6, 6), AH + 2, x, y + 1); art[sm.astype(bool)] = LEAF[3]
     if kind == 0:
         C = hexs('#5a0e14', '#a01e22', '#e0482a', '#ffb040')
         for (x, y) in pts:
@@ -435,9 +490,10 @@ def jungle():
     # --- the cliff, its caves and the waterfall -------------------------------------------------
     cx0, cx1 = 286, 536
     prof = 66 + noise1(51, 30) * 22 + noise1(52, 7) * 6
-    prof = prof + np.clip(np.abs(XX[0] - (cx0 + cx1) / 2) - 95, 0, None) * 0.9          # falls off at the ends
-    prof[(XX[0] > WX - 10) & (XX[0] < WX + 10)] = np.maximum(prof[(XX[0] > WX - 10) & (XX[0] < WX + 10)], 0) + 4  # the notch
-    cm = (YY >= prof[None, :]) & (XX >= cx0 - 30) & (XX <= cx1 + 30) & (YY < HZ - 6)
+    prof = prof + np.clip(np.abs(XX[0] - (cx0 + cx1) / 2) - 100, 0, None) ** 1.25 * 0.9   # falls off at the ends
+    notch = (XX[0] > WX - 12) & (XX[0] < WX + 12)
+    prof[notch] = prof[notch] + 5 - np.abs(XX[0][notch] - WX) * 0.2                       # the notch
+    cm = (YY >= prof[None, :]) & (YY < HZ - 6)
     # faces: steps of light by a slanted noise, strata lines and cracks
     face = noise(53, 18, 26) * 0.6 + noise(54, 6, 9) * 0.4
     sl = (XX - (YY - prof[None, :]) * 0.35)
@@ -446,14 +502,14 @@ def jungle():
     col = pick(ROCK, ct, 0.8)
     strata = (((YY + (noise(55, 20, 6) * 6).astype(int)) % 11) == 0) & (DITH > 0.2)
     col[strata] = col[strata] * 0.62
-    col[np.roll(strata, 1, 0)] = col[np.roll(strata, 1, 0)] * 1.12
+    col[np.roll(strata, 1, 0)] = col[np.roll(strata, 1, 0)] * 1.25
     cr_ = (((sl + (noise(56, 4, 12) * 8)).astype(int) % 23) == 0) & (hash2(XX // 23, YY // 9, 5) > 0.45)
     col[cr_] = ROCK[0]
     blend_c = col * 0.86 + hx('#24404a') * 0.14
     art[cm] = blend_c[cm]
     art[cm & ~np.roll(cm, 1, 0)] = ROCK[6]
     # caves: arched mouths with firelight inside, ledges under them, a ladder between
-    caves = [(316, 109, 7, 10), (341, 86, 5, 8), (468, 121, 6, 9)]
+    caves = [(316, 109, 7, 10), (352, 130, 5, 8), (468, 121, 6, 9)]
     for (x, yb, hw, hh) in caves:
         am = M(); arch(am, x, yb, hw, hh * 0.45, hh * 0.6, power=2.4); ab = am.astype(bool)
         fr = cv2.dilate(am, np.ones((3, 3), np.uint8)).astype(bool) & ~ab
@@ -468,8 +524,8 @@ def jungle():
         glow(G, x, yb - hh * 0.4, hw * 1.1, hh * 0.7, FI[4], 0.36); glow(G, x, yb, hw * 3, 5, FI[3], 0.14)
         light('cave fire', x, yb - hh * 0.4)
     ld = M()
-    for lx in (330, 334): rect(ld, lx, 88, lx, 108)
-    for ly in range(90, 108, 3): rect(ld, 330, ly, 334, ly)
+    for lx in (336, 340): rect(ld, lx, 110, lx, 130)
+    for ly in range(112, 130, 3): rect(ld, 336, ly, 340, ly)
     art[ld.astype(bool)] = TH[3]
     # vegetation on top of the cliff and hanging down its face
     top = []
@@ -488,11 +544,12 @@ def jungle():
 
     # the waterfall: a wide fall from the notch, a thin one to its right
     ftop = int(prof[WX]) - 1
-    waterfall(art, G, WX - 9, ftop, HZ - 13, 19, 61, WATER, glowc=hx('#9ae0d8'), gk=0.3)
-    wl = M(); rect(wl, WX - 10, ftop, WX + 10, ftop + 1); art[wl.astype(bool)] = WATER[5]  # the lip
-    art[ftop - 1, WX - 8:WX + 9] = WATER[3]
+    fall(art, G, WX - 9, ftop, HZ - 13, 19, 61, spread=8)
+    for i, xx in enumerate(range(WX - 10, WX + 11)):                        # the lip, curving over
+        art[ftop - 1, xx] = WATER[4] if 1 < i < 19 else WATER[2]
+        art[ftop, xx] = WATER[6] if (i % 4) else WATER[5]
     tx_ = 486; ttop = int(prof[tx_]) + 1
-    waterfall(art, G, tx_, ttop, HZ - 12, 3, 62, WATER[:6], glowc=hx('#9ae0d8'), gk=0.12)
+    fall(art, G, tx_, ttop, HZ - 12, 3, 62, spread=1)
     light('waterfall', WX, (ftop + HZ - 13) / 2)
 
     # the gorge's river below the falls, between dark banks
@@ -503,8 +560,12 @@ def jungle():
         y = int(rng.integers(HZ - 12, HZ - 4)); x = int(rng.integers(215, 595)); ln = int(rng.integers(2, 8))
         w_ = math.exp(-((x - WX) / 70.0) ** 2)
         art[y, x:x + ln] = WATER[5] * (0.5 + 0.5 * w_) if rng.random() < 0.3 + 0.6 * w_ else WATER[1]
-    # foam and spray at the foot
-    for _ in range(260):
+    # foam and spray at the foot: piled puffs, lit on top
+    fo = [(WX + rng.normal(0, 9), HZ - 12 + rng.uniform(-3, 2), rng.uniform(2, 5), 0.1) for _ in range(26)]
+    fo.sort(key=lambda d: d[1])
+    T, D = clumps(fo, 63, lobes=(4, 6))
+    paint_clumps(art, T, D, WATER, base=0.25, span=0.85, sparkle=False)
+    for _ in range(160):
         fx = WX + rng.normal(0, 12); fy = HZ - 12 + abs(rng.normal(0, 2.0)) - abs(rng.normal(0, 4)) * 0.6
         if 0 <= int(fx) < AW and 0 <= int(fy) < AH: art[int(fy), int(fx)] = WATER[int(rng.integers(4, 7))]
     sp = np.exp(-((XX - WX) / 26.0) ** 2 - ((YY - (HZ - 16)) / 10.0) ** 2) * (0.5 + 0.5 * noise(64, 8, 5))
@@ -526,14 +587,16 @@ def jungle():
 
     # --- the nearer forest wings left and right (in front of the cliff's ends) ------------------
     wing = []
-    for x in range(-10, 300, 9):
-        wing += crown_discs(rng, x, HZ - 56 + abs(x - 150) * 0.06 + rng.normal(0, 6), 18, 12, 3, 7, 13, off=0.02)
-    for x in range(520, AW + 10, 9):
-        wing += crown_discs(rng, x, HZ - 58 + abs(x - 640) * 0.05 + rng.normal(0, 6), 18, 12, 3, 7, 13, off=0.02)
+    for x in range(-10, 318, 8):
+        lift = max(0, x - 250) * 0.5
+        for row, dy in enumerate((-58, -38, -20)):
+            wing += crown_discs(rng, x, HZ + dy + lift + abs(x - 150) * 0.05 + rng.normal(0, 5), 16, 8, 2, 6, 12, off=0.03 - row * 0.05)
+    for x in range(506, AW + 10, 8):
+        lift = max(0, 570 - x) * 0.5
+        for row, dy in enumerate((-60, -40, -20)):
+            wing += crown_discs(rng, x, HZ + dy + lift + abs(x - 640) * 0.05 + rng.normal(0, 5), 16, 8, 2, 6, 12, off=0.03 - row * 0.05)
     wing.sort(key=lambda d: d[1])
     T, D = clumps(wing, 8)
-    sides = ~np.isnan(T)
-    T = np.where(((XX < 290) | (XX > 528)) & (YY > HZ - 50) & (YY < HZ - 4) & np.isnan(T), 0.25, T)
     paint_clumps(art, T, D, LEAF, base=0.04, span=0.6, hazec=hx('#1f3c3c'), hk=0.4, seed=8)
     mist(art, HZ - 22, 12, MIST, 0.36, 9, sx=70)
 
@@ -565,8 +628,8 @@ def jungle():
     # --- the far canopy over the top, hazed (behind the hanging vines) --------------------------
     bc = []
     for x in range(-10, AW + 10, 7):
-        gap = math.exp(-((x - 360) / 150.0) ** 2)
-        y = 8 + (1 - gap) * 22 - gap * 30 + rng.normal(0, 4)
+        gap = math.exp(-((x - 370) / 120.0) ** 2)
+        y = 12 + (1 - gap) * 24 - gap * 26 + rng.normal(0, 4)
         bc += crown_discs(rng, x, y, 12, 8, 2, 8, 15, off=0.04)
     bc.sort(key=lambda d: d[1])
     T, D = clumps(bc, 10)
@@ -578,17 +641,21 @@ def jungle():
     s = np.clip((YY - HZ) / float(AH - HZ), 0, 1)
     vn = vnoise(X / 300.0, Z / 220.0, 3) * 0.65 + vnoise(X / 90.0, Z / 70.0, 4) * 0.35
     vis = np.clip((d - 3) / 10.0, 0, 1)                                    # no detail where it would alias
-    mossm = fl & (vn + (DITH - 0.5) * 0.06 > 0.56) & (vis > 0.5)
-    pool = np.exp(-((XX - (CX + 10)) / 190.0) ** 2 - ((YY - (HZ + 52)) / 52.0) ** 2)
-    tt = 0.5 - s * 0.22 + (noise(65, 40, 7) - 0.5) * 0.08 + (noise(66, 6, 2) - 0.5) * 0.05 + pool * 0.16
+    mossm = fl & (vn > 0.56) & (vis > 0.5)
+    mossm &= ~((np.abs(XX - CX) < 120 + (YY - HZ) * 0.6) & (YY > HZ + 40))     # the near middle stays bare
+    pool = np.exp(-((XX - (CX + 10)) / 280.0) ** 2 - ((YY - (HZ + 40)) / 70.0) ** 2)
+    tt = 0.5 - s * 0.22 + (noise(65, 40, 7) - 0.5) * 0.08 + (noise(66, 6, 2) - 0.5) * 0.05 + pool * 0.04
     base = pick(EA, tt)
-    mcol = pick(MOSS, tt * 0.95 - 0.02 + (vn - 0.56) * 0.6)
+    mcol = pick(MOSS[:6], tt * 1.0 + 0.02 + (vn - 0.56) * 0.5)
     base[mossm] = mcol[mossm]
-    mrim = mossm & ~np.roll(mossm, 1, 0) & (DITH > 0.3)
-    base[mrim] = base[mrim] * 0.8 + MOSS[5] * 0.2
-    # the packed path through the middle, darker ruts of old roots
-    rootf = fl & (np.abs(np.sin(X / 260.0 + vnoise(X / 400.0, Z / 300.0, 8) * 4)) < 0.03 * (1 + d / 60.0)) & (d > 10)
-    base[rootf] = base[rootf] * 0.7
+    mrim = mossm & ~np.roll(mossm, 1, 0) & (YY > HZ + 6)
+    base[mrim] = base[mrim] * 0.7 + MOSS[5] * 0.3
+    mlow = ~mossm & np.roll(mossm, 1, 0) & fl & (YY > HZ + 10)
+    base[mlow] = base[mlow] * 0.72
+    tuft = np.roll(mrim, -1, 0) & (hash2(XX, YY, 21) > 0.55) & ~mossm & (YY > HZ + 8)    # blades of moss over its edge
+    base[tuft] = MOSS[3] * 0.8 + base[tuft] * 0.2
+    tuft2 = np.roll(tuft, -1, 0) & (hash2(XX, YY, 22) > 0.6) & (YY > HZ + 30)
+    base[tuft2] = MOSS[2] * 0.7 + base[tuft2] * 0.3
     # pebbles and fallen leaves
     peb = fl & (hash2(XX, YY, 7) > 0.993) & (YY > HZ + 8)
     base[peb] = EA[7]; base[np.roll(peb, 1, 0) & fl] = EA[1]
@@ -596,20 +663,26 @@ def jungle():
     base[lf] = hx('#5a3a1c')
     base[fl] = base[fl] * (1 - 0.14 * s[fl])[:, None] + hx('#0c1820') * (0.14 * s[fl])[:, None]
     base += (hx('#3a6460') * 0.35)[None, None, :] * (np.exp(-(YY - HZ) / 18.0) * fl)[..., None]
-    base += (hx('#6aa0a0') * 0.12)[None, None, :] * (pool * fl)[..., None]
     art = mirror(art, base, lambda dd: 0.2 - 0.16 * min(1, dd / 40.0), dark=0.6, stretch=0.8, ripple=0.8, seed=11)
     dashes(art, 70, EA[7], 71, HZ + 6, AH - 20, k=0.2, lmin=2, lmax=10)
     dashes(art, 30, hx('#4a7a70'), 72, HZ + 2, HZ + 50, k=0.18, lmin=3, lmax=12)
-    # a fringe of low ferns along the far edge of the clearing
-    ff = M(); fh = M()
-    for x in range(-4, AW + 4, 5):
-        if abs(x - WX) < 30 and hash2(x, 1, 1) < 0.7: continue
-        fern(ff, fh, x + rng.uniform(-2, 2), HZ + 1, rng.uniform(5, 11), rng.uniform(1.2, 1.9), -0.5, rng)
-        fern(ff, fh, x + rng.uniform(-2, 2), HZ + 1, rng.uniform(5, 10), rng.uniform(1.2, 1.9) + 0.0, 0.5, rng)
+    # a fringe of low ferns and bushes along the far edge of the clearing, in clusters
+    ff = M(); fh = M(); bush = []
+    x = -6
+    while x < AW + 6:
+        near_fall = abs(x - WX) < 40
+        if not near_fall or rng.random() < 0.3:
+            bush += crown_discs(rng, x, HZ - 1, 7, 2, int(rng.integers(2, 5)), 2.5, 5.5 if not near_fall else 3.5, off=0.0)
+        if rng.random() < 0.45 and not near_fall:
+            for _ in range(int(rng.integers(2, 4))):
+                fern(ff, fh, x + rng.normal(0, 3), HZ + 1, rng.uniform(9, 15), rng.uniform(1.3, 1.85), rng.uniform(-0.7, 0.7), rng, 1.2)
+        x += int(rng.integers(7, 15))
+    bush.sort(key=lambda d: d[1])
+    T, D = clumps(bush, 77)
+    paint_clumps(art, T, D, LEAF, base=0.05, span=0.55, hazec=hx('#1e3836'), hk=0.3, seed=77)
     ffb = ff.astype(bool)
-    art[ffb] = pick(LEAF, 0.22 + (hash2(XX, YY, 2) - 0.5) * 0.1)[ffb] * 0.7 + hx('#1e3836') * 0.3
-    art[fh.astype(bool) & ffb] = LEAF[4] * 0.7 + hx('#2a4a46') * 0.3
-
+    art[ffb] = pick(LEAF, 0.24 + (hash2(XX, YY, 2) - 0.5) * 0.1)[ffb] * 0.7 + hx('#1e3836') * 0.3
+    art[fh.astype(bool) & ffb] = LEAF[5] * 0.7 + hx('#2a4a46') * 0.3
     # --- stones and roots on the clearing, at its sides -----------------------------------------
     stn = M(); st_hi = M()
     for _ in range(26):
@@ -628,11 +701,13 @@ def jungle():
     art[mo] = MOSS[4]
 
     # --- the near giants: buttressed trunks framing the field ------------------------------------
-    nears = [(24, 30, HZ + 30, 3, -0.02, 1), (128, 22, HZ + 14, 3, 0.03, 1),
-             (642, 24, HZ + 16, 3, -0.03, -1), (738, 32, HZ + 32, 3, 0.02, -1)]
+    nears = [(24, 30, HZ + 30, 3, -0.02, -1), (128, 22, HZ + 14, 3, 0.03, -1),
+             (642, 24, HZ + 16, 3, -0.03, 1), (738, 32, HZ + 32, 3, 0.02, 1)]
     roots = M(); roots_hi = M()
+    near_geo = []
     for (x, w, yb, fins, ln, lit) in nears:
-        trunk(art, x, w, -2, yb, 300 + x, fins=fins, lean=ln, lit=lit, tone=-0.04, flare=1.15)
+        _, cen_, hws_ = trunk(art, x, w, -2, yb, 300 + x, fins=fins, lean=ln, lit=lit, tone=-0.02, flare=1.15, rim=hx('#4a7a74'))
+        near_geo.append((cen_, hws_))
         # surface roots snaking out over the floor
         for k in range(3):
             side = 1 if (x < CX) else -1
@@ -652,20 +727,21 @@ def jungle():
     art[rb & (noise(81, 4, 3) > 0.62)] = MOSS[3]
     # strangler vines wrapping the near trunks
     sv = M()
-    for (x, w, yb, _, ln, lit) in nears:
-        for k in range(3):
-            y0 = int(rng.uniform(30, 150)); dirn = 1 if k % 2 else -1
-            for i in range(0, 60, 2):
-                yy = y0 + i; xx = x + dirn * (w * 0.5) * math.sin(i * 0.09 + k)
-                line(sv, xx, yy, x + dirn * (w * 0.5) * math.sin((i + 2) * 0.09 + k), yy + 2, 2)
+    for (x, w, yb, _, ln, lit), (cen, hws) in zip(nears, near_geo):
+        y0 = int(rng.uniform(40, 70)); turn = rng.uniform(26, 34)
+        for i in range(0, 120):                                   # a spiral: only its front strokes show
+            yy = y0 + i; ph = ((i / turn) % 1.0)
+            if ph > 0.75: continue
+            xx = cen[yy] - hws[yy] + 2 * hws[yy] * ph / 0.75
+            sv[yy:yy + 2, int(round(xx)):int(round(xx)) + 2] = 1
     svb = sv.astype(bool)
     art[svb] = BARK[3]; art[edge(svb, 0, 1) & svb] = BARK[6]; art[edge(svb, -1, 0) & svb] = BARK[0]
 
     # --- the near canopy across the top and its hanging vines and lianas -----------------------
     nc = []
     for x in range(-10, AW + 10, 6):
-        gap = math.exp(-((x - 370) / 130.0) ** 2)
-        y = -2 + (1 - gap) * 14 - gap * 26 + rng.normal(0, 3)
+        gap = math.exp(-((x - 370) / 105.0) ** 2)
+        y = 2 + (1 - gap) * 18 - gap * 24 + rng.normal(0, 3)
         if x < 170 or x > 600: y += 6
         nc += crown_discs(rng, x, y, 10, 8, 2, 9, 17, off=0.0)
     for (x, w, *_r) in nears:                                                 # the crowns over the giants
@@ -676,7 +752,7 @@ def jungle():
     # hanging vines: many thin ones, a few long ones down into the upper field
     vm = M(); vl = M()
     for x in range(-4, AW + 4, 4):
-        if hash2(x, 7, 3) < 0.35: continue
+        if hash2(x, 7, 3) < 0.35 or abs(x - MX) < 12: continue
         gap = math.exp(-((x - 370) / 130.0) ** 2)
         y0 = 6 + (1 - gap) * 14 - gap * 20
         L = rng.uniform(10, 60) * (1.2 if (x < 200 or x > 560) else 0.8)
@@ -704,21 +780,22 @@ def jungle():
         big_leaf(art, x, y, L, W_, a, LEAF, int(x), droop=0.1)
 
     # --- foreground plants in the lower corners -------------------------------------------------
-    PL = hexs('#020504', '#050c08', '#09140c', '#0d1c10', '#122614', '#18321a', '#203e20', '#2a4c26')
+    PL = hexs('#020504', '#061008', '#0a180c', '#0f2210', '#152e16', '#1c3a1c', '#264a22', '#335c2a', '#467038')
     fm = M(); fh2 = M()
-    for (x, n) in ((4, 9), (52, 7), (110, 5), (650, 5), (708, 7), (756, 9)):
+    for (x, n) in ((40, 5), (96, 6), (146, 5), (612, 5), (662, 6), (718, 5)):
         for _ in range(n):
-            a = (1.0 if x < CX else 2.14) + rng.uniform(-0.5, 0.6)
-            fern(fm, fh2, x + rng.normal(0, 10), AH + 2, rng.uniform(26, 58), a, (-0.9 if x < CX else 0.9) * rng.uniform(0.5, 1.2), rng, 1.1)
+            out = -1 if x < CX else 1                                  # arching out of the picture
+            a = math.pi / 2 - out * rng.uniform(-0.15, 0.55)
+            fern(fm, fh2, x + rng.normal(0, 6), AH + 2, rng.uniform(30, 58), a, -out * rng.uniform(0.3, 0.9), rng, 0.8, every=2)
     fmb = fm.astype(bool)
-    art[fmb] = pick(PL, 0.3 + (hash2(XX, YY, 3) - 0.5) * 0.2 + (AH - YY) / 300.0)[fmb]
-    art[fh2.astype(bool) & fmb] = PL[6]
-    leaves = [(20, 300, 64, 22, 0.95, 0.45), (88, 314, 52, 18, 0.55, 0.4), (150, 316, 38, 13, 0.8, 0.5),
-              (-6, 250, 46, 16, 0.4, 0.3), (740, 300, 64, 22, 2.2, 0.45), (676, 314, 52, 18, 2.6, 0.4),
-              (614, 316, 38, 13, 2.35, 0.5), (764, 252, 46, 16, 2.75, 0.3)]
-    for (x, y, L, W_, a, dr) in leaves:
-        bx = x + math.cos(a) * 10; by = y - math.sin(a) * 18
-        big_leaf(art, bx, by, L, W_, a, PL, int(x) + 40, droop=dr, stalk=(x, AH + 2))
+    art[fmb] = pick(PL, 0.38 + (hash2(XX, YY, 3) - 0.5) * 0.14 + (AH - YY) / 240.0)[fmb]
+    art[fh2.astype(bool) & fmb] = PL[7]
+    # elephant-ear leaves: big blades on stalks, the field's corners only
+    leaves = [(30, AH + 2, 44, 60, 21, 0.3, 0.3), (74, AH + 2, 20, 64, 22, 0.72, 0.45), (128, AH + 2, 2, 46, 16, 1.08, 0.5), (164, AH + 2, -10, 34, 12, 1.25, 0.5),
+              (728, AH + 2, 44, 60, 21, 2.84, 0.3), (684, AH + 2, 20, 64, 22, 2.42, 0.45), (630, AH + 2, 2, 46, 16, 2.06, 0.5), (594, AH + 2, -10, 34, 12, 1.89, 0.5)]
+    for (x, y, sh_, L, W_, a, dr) in leaves:
+        bx = x + math.cos(a) * 8; by = y - 34 - sh_
+        big_leaf(art, bx, by, L, W_, a, PL, int(x) + 40, droop=dr, stalk=(x, y))
     # blooms
     flowers(art, G, [(64, 266), (138, 284), (30, 236), (694, 262), (626, 286), (742, 232)], rng, 0)
     flowers(art, G, [(96, 280), (44, 292), (118, 262), (668, 280), (716, 294), (640, 266), (176, 300), (586, 302)], rng, 1)
@@ -746,7 +823,7 @@ def jungle():
     # the moon's light: a soft cool shaft down through the canopy gap onto the clearing
     sh = np.exp(-((XX - (CX - 10 + (YY - 60) * 0.18)) / (36 + YY * 0.2)) ** 2) * np.clip((YY - 30) / 80.0, 0, 1) * (YY < HZ + 40)
     G += (hx('#5a8a86') * 0.05)[None, None, :] * sh[..., None]
-    glow(G, CX + 10, HZ + 46, 150, 30, hx('#3a6460'), 0.1)
+    glow(G, CX + 10, HZ + 40, 200, 34, hx('#4a7a76'), 0.12)
 
     # the floor's grain: soft, earthy (no paving lines)
     tex = 1.0 + 0.16 * (noise(91, 60, 6) - 0.5) + 0.1 * (noise(92, 9, 3) - 0.5)

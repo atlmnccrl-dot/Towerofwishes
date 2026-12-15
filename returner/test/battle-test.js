@@ -212,3 +212,25 @@ for (const fight of ['throne_1', 'throne_2', 'collector']) {
   const h3 = B.applyPlayerHit(s, { hits: [{ dmg: 50, brk: 0, target: u.id }], act: {}, target: u.id }, 0);
   ok(s.over === 'win' && !h3.phaseShift, 'it falls in the last phase');
 }
+
+// Defence stamina, the Sure Strike, undodgeable and tight blows, the learned menus
+{
+  const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+  const s = B.create({ seed: 5, foes: ['royal_inquisitor'], partyIds: ['ronan', 'baird'], locked: { skills: true, techniques: true } });
+  const r = s.actors.ronan, b = s.actors.baird, v = s.actors.royal_inquisitor_1;
+  ok(r.maxSta > b.maxSta, 'a quicker hero has more stamina (' + r.maxSta + ' vs ' + b.maxSta + ')');
+  const plan = { actor: v.id, key: 'x', move: {}, hits: [{ target: 'ronan', parry: true, dodge: true, dmg: 10 }] };
+  let n = 0; while (B.applyEnemyHit(s, plan, 0, 'dodge').result === 'dodge') n++;
+  ok(n === Math.floor(r.maxSta / B.STA.dodge), 'dodges run out with stamina (' + n + ')');
+  const w = B.applyEnemyHit(s, plan, 0, 'dodge');
+  ok(w.result === 'hit' && w.winded, 'a winded hero is hit');
+  const before = r.sta; B.beginTurn(s, r); ok(r.sta > before, 'a little comes back at the hero\'s turn');
+  ok(B.canUse(s, 'ronan', B.actEntries(s).find(([k, a]) => a.owner === 'ronan' && a.menu === 'skills')[0]) === 'Unlocks later', 'locked skills cannot be used');
+  ok(B.canUse(s, 'ronan', 'defend') === true, 'Defend still can');
+  // the Inquisitor's Judgement: its next blows cannot be dodged or parried
+  v.sure = true;
+  let p2; for (let i = 0; i < 20; i++) { p2 = B.planEnemy(s, v.id); if (p2.hits.length) break; }
+  ok(p2.sure && p2.hits.every(h => !h.parry && !h.dodge) && !v.sure, 'a Sure Strike cannot be avoided, and is spent');
+  ok(B.MOVES.red_charge.hits[0].dodge === false && B.MOVES.red_charge.hits[0].parry === true, 'the Crimson Stag\'s charge must be parried');
+  ok(B.MOVES.crimson_bloom.hits[0].tight, 'Crimson Bloom is hard to dodge');
+}
