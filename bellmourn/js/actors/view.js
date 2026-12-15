@@ -32,6 +32,7 @@ const EL_HEX = { fire: 0xff6a20, frost: 0x70d0ff, poison: 0x80e040, storm: 0xffe
 const ICE_TINT = 0x4aa8ff;
 const hexRgb = (h) => [((h >> 16) & 255) / 255 * 2.6, ((h >> 8) & 255) / 255 * 2.6, (h & 255) / 255 * 2.6];
 
+const STRIKE = /^(slash|thrust|heavy|hsmash|whirl|kslash|kstab|kcross|asweep|aslam|fslash|fthrust|pounce|slam|sweep|bash|spin|leap)/;
 export class ActorView {
   constructor(scene, fx) {
     this.scene = scene; this.fx = fx; this.map = new Map(); this.glows = new Map(); this.tmpA = new THREE.Vector3(); this.tmpB = new THREE.Vector3();
@@ -58,6 +59,8 @@ export class ActorView {
     const look = this.lookFor(e);
     const rig = (look.rig && makeBeast(look)) || new Rig(look);
     rig.root.position.set(e.x, 0, e.z); rig.root.rotation.y = e.face;
+    // a warden's weapon is cast a size larger than life: at 200 pixels tall it has to read at a glance (the silhouette)
+    if ((e.team === 'hero' || e.heroId) && rig.weapon && !rig.animate) rig.weapon.scale.setScalar(1.15);
     this.scene.add(rig.root);
     v = { rig, e, key, pose: null, from: null, blend: 1, anim: null, lastX: e.x, lastZ: e.z };
     if (e.team === 'hero' && look.aura) { this._aura(v, look.aura); v.look = { trail: look.trail || null, motes: look.motes ? hexRgb(look.motes) : null }; } // a regalia's glow at the feet
@@ -92,6 +95,16 @@ export class ActorView {
         let p = poseFor(e, e.animT);
         if (v.blend < 1 && v.from) { v.blend = Math.min(1, v.blend + dt / v.fade); p = mix(v.from, p, v.blend); }
         v.pose = p; rig.apply(p);
+        // squash and stretch: a body squashes for a blink when a blow lands on it and stretches into a strike
+        // as it begins (on top of the clip; the rig's own scale is kept as the rest size)
+        if (rig.body && !e.dead) {
+          if (v.s0 === undefined) v.s0 = rig.body.scale.x;
+          const fl = e.flash > 0; if (fl && !v.wasFlash) v.sq = 1; v.wasFlash = fl;
+          if (e.anim !== v.sqAnim) { v.sqAnim = e.anim; if (STRIKE.test(e.anim)) v.st = 1; }
+          v.sq = Math.max(0, (v.sq || 0) - dt * 7); v.st = Math.max(0, (v.st || 0) - dt * 4.5);
+          const q = v.sq * v.sq * (e.boss ? 0.05 : 0.12), s = Math.sin(Math.PI * (1 - v.st)) * v.st * 0.12;
+          if (q > 0 || s > 0 || v.sqOn) { v.sqOn = q > 0 || s > 0; const sy = 1 - q + s, sx = 1 + q * 0.8 - s * 0.45; rig.body.scale.set(v.s0 * sx, v.s0 * sy, v.s0 * sx); }
+        }
       }
       if (rig.silhouette && !!e.silhouette !== !!v.sil) { v.sil = !!e.silhouette; rig.silhouette(v.sil); } // a locked warden on the select screen
       if (rig.onEnt) rig.onEnt(e, dt); // a boss's stage looks (bosses2.js stageLook): parts shown by stage

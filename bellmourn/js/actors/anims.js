@@ -43,6 +43,26 @@ export function idle(t) {
   return { ...STANCE, hipsY: STANCE.hipsY + b, chest: [0.06 + b, 0.2, 0], shL: [0.12 + b * 2, 0, 0.16] };
 }
 
+// A warden left standing shows who they are: after three seconds, and every seven after, a short habit on
+// top of the guard (PROPOSAL: each habit). Carmine rolls the sword up to look along the edge, the huntress
+// scans the roofs, Bram lets the hammer settle on his shoulder, the lamplighter lifts the lantern, Kestrel
+// rocks on her heels, Hollis heaves a slow breath, Mother Wren tilts her head to a note no one else hears.
+const HABIT = {
+  warden: (k) => ({ shR: [-0.5 * k, 0, -0.2 * k], elR: [-0.9 * k, 0, 0], weapon: [-0.6 * k, 0, 0], head: [0.25 * k, -0.35 * k, 0], chest: [0, 0.15 * k, 0] }),
+  huntress: (k, t) => ({ head: [-0.1 * k, Math.sin(t * 2.2) * 0.8 * k, 0], chest: [0, Math.sin(t * 2.2) * 0.25 * k, 0] }),
+  bellbreaker: (k) => ({ shR: [-1.1 * k, 0, -0.35 * k], elR: [-1.3 * k, 0, 0], weapon: [-0.4 * k, 0, 0], chest: [-0.08 * k, 0, 0], head: [-0.1 * k, 0, 0] }),
+  lamplighter: (k) => ({ shL: [-0.9 * k, 0, 0.1 * k], elL: [-0.7 * k, 0, 0], head: [-0.15 * k, 0.25 * k, 0] }),
+  kestrel: (k, t) => ({ hipsY: Math.abs(Math.sin(t * 5)) * 0.05 * k, bodyRz: Math.sin(t * 5) * 0.06 * k, head: [0, Math.sin(t * 2.5) * 0.3 * k, 0] }),
+  hollis: (k, t) => ({ chest: [-0.18 * k * (0.5 + 0.5 * Math.sin(t * 2)), 0, 0], shL: [0, 0, 0.2 * k], shR: [0, 0, -0.2 * k], head: [-0.2 * k, 0, 0] }),
+  wren: (k) => ({ head: [0.1 * k, 0.15 * k, 0.35 * k], shL: [-0.5 * k, 0, 0.3 * k], elL: [-0.9 * k, 0, 0] }),
+};
+export function heroIdle(t, heroId) {
+  const p = idle(t); const H = HABIT[heroId]; if (!H || t < 3) return p;
+  const u = (t - 3) % 7; if (u > 1.8) return p;
+  const k = u < 0.35 ? ease(u / 0.35) : u > 1.4 ? ease((1.8 - u) / 0.4) : 1;
+  return add(p, H(k, t));
+}
+
 export function run(t, speedK = 1) {
   const f = t * 9.5 * Math.max(0.6, speedK); const s = Math.sin(f), c = Math.cos(f);
   return {
@@ -325,7 +345,7 @@ const FOE_ATTACK = { fslash, fthrust, pounce, cast, aim, slam, sweep, bash, spin
 export function poseFor(e, t) {
   let p;
   switch (e.anim) {
-    case 'idle': p = e.def && e.def.hover ? hover(t) : idle(t); break;
+    case 'idle': p = e.def && e.def.hover ? hover(t) : (e.heroId ? heroIdle(t, e.heroId) : idle(t)); break;
     case 'run': p = run(t, e.team === 'hero' ? 1 : 0.8); break;
     case 'walk': p = walk(t); break;
     case 'slash1': p = slash1(t); break;
