@@ -855,7 +855,7 @@ export class World {
       if (real <= 0.5) { dst.iframes = Math.max(dst.iframes, 0.25); dst.flash = 0.08; this.emit('block', { e: dst, src, x: dst.x, z: dst.z, shield: true }); if (src && src.element) this._elOnHero(src, dst, 0); return false; }
       real = Math.max(1, Math.round(real));
       // Barnacle Guard: what strikes Hollis in close is cut and chilled
-      if (dst.buffs.barnacle > 0 && o.melee && src && !src.dead && src.team === 'foe') this._damage(dst, src, dst.barnDmg, { kb: 3, aoe: true, status: { frost: 1 }, kind: 'barnacle' });
+      if (dst.buffs.barnacle > 0 && o.melee && src && !src.dead && src.team === 'foe') this._damage(dst, src, dst.barnDmg || this.heroDmg(dst, 14), { kb: 3, aoe: true, status: { frost: 1 }, kind: 'barnacle' }); // the trait's shells (Barnacle Hide) cut too, at the ability's base
       dst.hp -= real; dst.flash = 0.15; dst.iframes = 0.55; if (isMain) this.stats.damageTaken += real;
       this._gain(dst, METER.onHurt);
       const ang = src ? Math.atan2(dst.x - src.x, dst.z - src.z) : 0; const kb = (o.kb || 3) * (dst.kit.armor ? 0.5 : 1);
@@ -1022,6 +1022,7 @@ export class World {
     const drop = e.boss ? 0 : Math.round((e.def.drop || 5) * (e.elite ? 2.5 : 1)); this.embers += drop;
     const xp = e.boss ? 0 : Math.round((e.def.drop || 5) * 2.2 * (e.elite ? 2.5 : 1) * (1 + (e.def.tier || 0) * 0.25));
     this.emit('kill', { e, src, drop, xp, x: e.x, z: e.z, boss: !!e.boss, elite: e.elite });
+    if (src && src === hero && !e.boss) this.stop(o && o.heavy ? 0.1 : 0.065); // the killing blow lands a beat longer
     if (this.foes().length === 0 || e.boss) this.slow(e.boss ? 2.2 : 0.55, e.boss ? 0.2 : 0.35);
     return 'kill';
   }

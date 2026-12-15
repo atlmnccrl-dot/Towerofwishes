@@ -171,7 +171,7 @@ export class Game {
     // the permanent save (meta v3; the old v2 save migrates once) and the run in progress, if any
     this.meta = upgradeMeta(load(META_KEY)) || (load(SAVE_KEY) ? migrateSave(load(SAVE_KEY)) : freshMeta()); store(META_KEY, this.meta);
     this.run = loadRun(load(RUN_KEY));
-    this.settings = { sound: true, music: 0.55, shake: true, quality: 0, touchScale: 1.3, abilityMode: 'attack', ...(load(SET_KEY) || {}), ...(this.meta.settings || {}) };
+    this.settings = { sound: true, music: 0.55, shake: true, quality: 0, touchScale: 1.3, abilityMode: 'attack', numbers: true, haptics: true, ...(load(SET_KEY) || {}), ...(this.meta.settings || {}) };
     if (!BUTTONS.includes(this.settings.touchScale)) this.settings.touchScale = 1.3;
     if (!ABILITY_MODES.some((m) => m.id === this.settings.abilityMode)) this.settings.abilityMode = 'attack';
     this.applyQuality();
@@ -398,6 +398,8 @@ export class Game {
   persist() { this.keepHero(); if (this.run && !this.run.coop) store(RUN_KEY, this.run); store(META_KEY, this.meta); } // a co-op run never touches the single-player save
   persistMeta() { store(META_KEY, this.meta); }
   clearRun() { const coop = this.run && this.run.coop; this.run = null; if (!coop) { try { localStorage.removeItem(RUN_KEY); } catch (e) { /* */ } } this.syncSave(); }
+  // a buzz on a blow that matters (HAPTICS setting): never more than one every 90 ms, a heavy one wins
+  buzz(kind = 'light') { if (this.settings.haptics === false) return; const now = performance.now(); if (now - (this.buzzAt || 0) < (kind === 'heavy' ? 60 : 90)) return; this.buzzAt = now; Platform.haptic(kind); }
   saveSettings() { store(SET_KEY, this.settings); this.meta.settings = { ...this.settings }; this.persistMeta(); }
 
   // ------------------------------------------------------------------ state machine
@@ -1248,6 +1250,7 @@ export class Game {
     const s = this.settings;
     this.setItems = [{ label: 'SOUND', value: s.sound ? 'ON' : 'OFF' }, { label: 'MUSIC', value: String(Math.round(s.music * 10)) }, { label: 'SCREEN SHAKE', value: s.shake ? 'ON' : 'OFF' }, { label: 'PIXELS', value: QUALITY[s.quality || 0].label },
       { label: 'BUTTONS', value: BUTTON_LABEL[s.touchScale] || 'MEDIUM' }, { label: 'ABILITIES', value: (ABILITY_MODES.find((m) => m.id === s.abilityMode) || ABILITY_MODES[0]).label },
+      { label: 'NUMBERS', value: s.numbers !== false ? 'ON' : 'OFF' }, { label: 'HAPTICS', value: s.haptics !== false ? 'ON' : 'OFF' },
       // the store and privacy (Android): restore what was bought; the consent choices, where the law asks for them
       Platform.native ? { label: 'RESTORE PURCHASES', id: 'restore', value: this.restoring ? '...' : '' } : null, Platform.privacyRequired() ? { label: 'PRIVACY OPTIONS', id: 'privacy', value: '' } : null,
       PRIVACY_URL ? { label: 'PRIVACY POLICY', id: 'policy', value: '' } : null, { label: 'BACK' }].filter(Boolean); // PROPOSAL
@@ -1272,6 +1275,8 @@ export class Game {
     // touch button size: small / medium / large (the stick grows with them)
     if (pick === 4) { const i = Math.max(0, BUTTONS.indexOf(s.touchScale)); s.touchScale = BUTTONS[(i + d + BUTTONS.length) % BUTTONS.length]; this.ui.touchScale = s.touchScale; }
     // abilities: fired by the attack when ready (default), or cast on their own during a fight
+    if (pick === 6) s.numbers = s.numbers === false;
+    if (pick === 7) { s.haptics = s.haptics === false; if (s.haptics) this.buzz('heavy'); }
     if (pick === 5) { const i = Math.max(0, ABILITY_MODES.findIndex((m) => m.id === s.abilityMode)); s.abilityMode = ABILITY_MODES[(i + 1) % ABILITY_MODES.length].id; if (this.world) this.world.abilityMode = s.abilityMode; }
     if (pick < n - 1) this.saveSettings();
     if (pick === n - 1 || inp.back) this.go(this.back || 'title');
@@ -1641,6 +1646,19 @@ export class Game {
           if (ev.hero && d === hero) { snd.play('heroHurt'); r.post.hurt = 0.7; if (this.run && d === hero) { this.run.stats.damageTaken += ev.dmg || 0; this.track({ type: 'hit', hero: true, dst: d, dmg: ev.dmg }); } }
           else snd.play(ev.heavy || ev.crit ? 'hitHeavy' : 'hit', { vol: ev.kind === 'bolt' ? 0.5 : 1 });
           if (ev.special) fx.slashLine(d.x, 1.1, d.z, 2.6);
+          // the numbers (NUMBERS setting): a warden's blows in bone white, a crit twice the size in gold with a pop,
+          // a companion's dimmer, a blow taken in red; quick blows on one foe add up into one number
+          const byHeroTeam = ev.src && ev.src.team === 'hero';
+          if (this.settings.numbers !== false && ev.dmg >= 1 && this.ui.floatText && (byHeroTeam || (d && d.team === 'hero' && d.heroId))) {
+            const p = r.project(new THREE.Vector3(d.x, 1.35 * (d.def?.scale || 1) + 0.2, d.z)); const taken = d.team === 'hero';
+            const col = taken ? '#ff5a4a' : ev.crit ? '#ffd040' : (ev.src === hero ? (ev.heavy ? '#fff0c8' : '#e8dcc0') : '#9a9284');
+            const side = Math.sin(ev.ang || 0) >= 0 ? 1 : -1;
+            this.ui.floatText(String(Math.round(ev.dmg)) + (ev.crit ? '!' : ''), p.x + side * 3, p.y, col, { scale: ev.crit ? 2 : 1, pop: ev.crit || ev.heavy ? 1 : 0, drift: side * (ev.crit ? 10 : 6), key: ev.crit || taken ? null : d.id, add: Math.round(ev.dmg), life: ev.crit ? 1.2 : 0.95 });
+          }
+          // the camera jolts along a heavy blow or a crit of the warden's own; the phone buzzes
+          if (ev.src === hero && (ev.heavy || ev.crit) && this.settings.shake !== false) r.kick(Math.sin(ev.ang || 0), Math.cos(ev.ang || 0), ev.crit ? 0.12 : 0.09);
+          if (ev.src === hero && (ev.heavy || ev.crit)) this.buzz('light');
+          if (d === hero && ev.dmg > 0) { this.buzz('heavy'); if (this.settings.shake !== false) r.kick(Math.sin(ev.ang || 0), Math.cos(ev.ang || 0), 0.14); }
           break;
         }
         case 'kill': {
@@ -1651,7 +1669,7 @@ export class Game {
           if (ev.elite) this.ui.toast('ELITE SLAIN', { color: COL.gold, life: 1.5 });
           if (e.type && e.team === 'foe' && noteKill(this.codexSave(), e.type)) this.ui.toast('NEW IN THE BESTIARY', { color: COL.ice, life: 2 });
           if (ev.boss && e.mini) { this.miniDown(e); r.shake(0.5, 0.8); fx.mist(e.x, 1.5, e.z, 40, [0.3, 0.3, 0.36]); fx.shockRing(e.x, e.z, 6, [2.0, 1.8, 2.6], 0.7); }
-          else if (ev.boss) { this.bossDown(); r.shake(0.8, 1.2); this.zoomPunch = 1.3; { const sc = (e.def && (e.def.scale || (e.def.look && e.def.look.scale))) || 1; this.killCam = { t: 0, dur: 2.6, x: e.x, z: e.z, h: Math.min(3, 0.8 * sc), zoom: e.def && e.def.colossal ? 0.8 : Math.max(1.05, 1.7 - 0.22 * sc), dir: hero && hero.x > e.x ? -1 : 1 }; } fx.mist(e.x, 1.5, e.z, 60, [0.3, 0.3, 0.36]); fx.embers(e.x, 1.5, e.z, 60, [3, 1.4, 0.4]); fx.shockRing(e.x, e.z, 9, [2.6, 2.2, 1.6], 0.9); r.post.flash = 0.35; this.flashT = 0.12; }
+          else if (ev.boss) { this.bossDown(); this.buzz('heavy'); r.shake(0.8, 1.2); this.zoomPunch = 1.3; { const sc = (e.def && (e.def.scale || (e.def.look && e.def.look.scale))) || 1; this.killCam = { t: 0, dur: 2.6, x: e.x, z: e.z, h: Math.min(3, 0.8 * sc), zoom: e.def && e.def.colossal ? 0.8 : Math.max(1.05, 1.7 - 0.22 * sc), dir: hero && hero.x > e.x ? -1 : 1 }; } fx.mist(e.x, 1.5, e.z, 60, [0.3, 0.3, 0.36]); fx.embers(e.x, 1.5, e.z, 60, [3, 1.4, 0.4]); fx.shockRing(e.x, e.z, 9, [2.6, 2.2, 1.6], 0.9); r.post.flash = 0.35; this.flashT = 0.12; }
           break;
         }
         case 'perfect': if (this.run && ev.e === hero) { this.run.stats.perfects++; this.track({ type: 'perfect' }); } snd.play('perfect'); this.view.get(hero) && fx.ghost(this.view.get(hero), [0.4, 0.8, 1.6], 0.5); this.ui.toast('PERFECT', { color: COL.ice, life: 0.9 }); break;
@@ -1967,7 +1985,7 @@ export class Game {
       if (!back) { const vx = bx + bw - 8; ui.text('>', vx, by + Math.round((h - 7) / 2), { align: 'right', color: '#8a6a3a', shadow: false }); ui.text(it.value, vx - 10, by + Math.round((h - 7) / 2), { align: 'right', color: COL.gold, shadow: false }); if (bx + 8 + ui.measure(it.label) + 10 < vx - 16 - ui.measure(it.value) - 5) ui.text('<', vx - 16 - ui.measure(it.value), by + Math.round((h - 7) / 2), { align: 'right', color: '#8a6a3a', shadow: false }); }
       this.menuRects.push({ ...r, i });
     });
-    const tip = ['SOUND EFFECTS AND MUSIC', 'MUSIC VOLUME, 0 TO 10', 'THE SCREEN SHAKES ON HEAVY BLOWS', 'BIGGER PIXELS RUN FASTER', 'THE SIZE OF THE TOUCH BUTTONS AND THE STICK', 'ON ATTACK: A READY SKILL FIRES FROM YOUR ATTACK. AUTO: ALSO ON ITS OWN', ''][this.sel] || '';
+    const tip = ['SOUND EFFECTS AND MUSIC', 'MUSIC VOLUME, 0 TO 10', 'THE SCREEN SHAKES ON HEAVY BLOWS', 'BIGGER PIXELS RUN FASTER', 'THE SIZE OF THE TOUCH BUTTONS AND THE STICK', 'ON ATTACK: A READY SKILL FIRES FROM YOUR ATTACK. AUTO: ALSO ON ITS OWN', 'DAMAGE NUMBERS OVER EACH BLOW', 'THE PHONE BUZZES ON HEAVY BLOWS', ''][this.sel] || '';
     if (tip) ui.text(fit(ui, tip, W - sl - sr - 12), W / 2, H - tipH, { align: 'center', color: COL.dim });
   }
 

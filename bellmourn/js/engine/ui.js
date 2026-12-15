@@ -100,9 +100,12 @@ export class UI {
   outline(x, y, w, h, c) { this.rect(x, y, w, 1, c); this.rect(x, y + h - 1, w, 1, c); this.rect(x, y + 1, 1, h - 2, c); this.rect(x + w - 1, y + 1, 1, h - 2, c); }
 
   // A text at a point in buffer pixels (a projected head, say) that rises about 10 px and fades over a second.
-  floatText(text, sx, sy, color = COL.white) {
+  // o: scale (a crit is twice the size), drift (px sideways over its life), key + add (a number for the same foe
+  // within a quarter second adds up instead of stacking a second one), pop (it starts larger and settles)
+  floatText(text, sx, sy, color = COL.white, o = {}) {
     if (!isFinite(sx) || !isFinite(sy)) return;
-    this.floats.push({ text: String(text), x: sx, y: sy, color, t: 0, life: 1.05 });
+    if (o.key && o.add) { const f = this.floats.find((q) => q.key === o.key && q.t < 0.25); if (f) { f.sum += o.add; f.text = String(f.sum) + (o.suffix || ''); f.t = Math.min(f.t, 0.05); f.scale = Math.max(f.scale, o.scale || 1); f.color = o.scale > 1 ? color : f.color; return; } }
+    this.floats.push({ text: String(text), x: sx, y: sy, color, t: 0, life: o.life || 1.05, scale: o.scale || 1, drift: o.drift || 0, key: o.key, sum: o.add || 0, pop: o.pop || 0 });
     if (this.floats.length > 24) this.floats.shift();
   }
   // drawn once per frame (hud() calls it; a screen without the HUD may call it itself)
@@ -111,7 +114,8 @@ export class UI {
     for (const f of this.floats) {
       f.t += dt; const k = Math.min(1, f.t / f.life); const rise = 10 * (1 - (1 - k) * (1 - k));
       const a = Math.max(0, Math.min(1, f.t * 10, (1 - k) * 3));
-      if (a > 0) this.text(f.text, f.x, f.y - 9 - rise, { align: 'center', color: f.color, alpha: a, shadow: '#06140a' });
+      const sc = (f.scale || 1) + (f.pop && f.t < 0.12 ? 1 : 0); const dx = (f.drift || 0) * k;
+      if (a > 0) this.text(f.text, f.x + dx, f.y - 9 - rise - (sc - 1) * 4, { align: 'center', color: f.color, alpha: a, shadow: '#06140a', scale: sc });
     }
     this.floats = this.floats.filter((f) => f.t < f.life);
   }

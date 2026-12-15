@@ -28,7 +28,8 @@ for (const hero of HERO_ORDER) {
     spawn(); const bot = makeBot(3, seed * 7 + 1); let t = 0, gone = 0, err = null;
     try {
       while (t < 45) {
-        h.hp = Math.round(h.maxHp * 0.5); // hurt, never down: healing traits have something to mend if (t % 5 < 1 / 60) w.meter = 100;
+        h.hp = Math.round(h.maxHp * 0.5); // hurt, never down: healing traits have something to mend
+        if (t % 5 < 1 / 60) w.meter = 100; // the wrath fills now and then: the traits that ride on it fire too
         w.update(1 / 60, bot(w, 1 / 60)); w.drain(); if (w.fxq) w.fxq.length = 0; t += 1 / 60;
         if (!w.foes().length && (gone += 1 / 60) > 0.5) { gone = 0; spawn(); }
         for (const e of w.ents) if (!Number.isFinite(e.x) || !Number.isFinite(e.hp)) { err = 'NaN on ' + e.type; break; } if (err) break;

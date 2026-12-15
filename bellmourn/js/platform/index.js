@@ -53,6 +53,8 @@ export const Platform = {
   },
   privacyRequired() { return this.native && !!this.consent.privacyRequired; },
   showPrivacyOptions() { return call('consent.privacyForm', {}, 0).then((d) => { Object.assign(this.consent, d || {}); this.ads.canRequest = !!this.consent.canRequestAds; }).catch(() => {}); },
+  // a short buzz (game.buzz decides when): the app's haptics on Android, the Vibration API where a browser has it
+  haptic(kind) { if (this.native) { call('app.haptic', { kind }, 2000).catch(() => {}); return; } try { if (navigator.vibrate) navigator.vibrate(kind === 'heavy' ? 35 : 12); } catch (e) { /* */ } },
   openUrl(url) { if (this.native) return call('app.openUrl', { url }, 5000).catch(() => {}); try { window.open(url, '_blank', 'noopener'); } catch (e) { /* */ } return Promise.resolve(); },
 };
 

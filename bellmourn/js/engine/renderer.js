@@ -37,7 +37,8 @@ export class PixelRenderer {
 
     this.view = { yaw: YAW, pitch: PITCH }; // the angle the camera looks from (cinematics may swing it; play keeps the default)
     this.focus = new THREE.Vector3();     // where the camera looks (smoothed by the caller)
-    this.shakeAmt = 0; this.shakeT = 0;
+    this.shakeAmt = 0; this.shakeT = 0; this.shakeT0 = 0.25; this.shakeClock = 0;
+    this.kickV = new THREE.Vector3();     // a punch along a blow's direction that springs back (kick())
     this.ppu = PPU; this.zoom = 1;
     this.sub = new THREE.Vector2();
 
@@ -157,7 +158,9 @@ export class PixelRenderer {
   }
 
   setZoom(z) { if (Math.abs(z - this.zoom) > 1e-4) { this.zoom = z; this._updateFrustum(); } }
-  shake(amount, time = 0.25) { this.shakeAmt = Math.max(this.shakeAmt, amount); this.shakeT = Math.max(this.shakeT, time); }
+  shake(amount, time = 0.25) { this.shakeAmt = Math.max(this.shakeAmt, amount); if (time > this.shakeT) { this.shakeT = time; this.shakeT0 = time; } }
+  // the camera jolts a little along a blow (world x, z direction) and eases back
+  kick(dx, dz, amt = 0.1) { const l = Math.hypot(dx, dz) || 1; this.kickV.x += dx / l * amt; this.kickV.z += dz / l * amt; if (this.kickV.length() > 0.35) this.kickV.setLength(0.35); }
 
   // World point -> buffer pixel position on screen (top-left origin), for HUD anchoring.
   project(v, out = { x: 0, y: 0 }) {
@@ -180,10 +183,14 @@ export class PixelRenderer {
     // camera: snap focus to whole buffer pixels along the view plane, keep the remainder for the final pass
     let f = this.focus.clone();
     if (this.shakeT > 0) {
-      this.shakeT -= dt; const a = this.shakeAmt * Math.min(1, this.shakeT * 6);
-      f.addScaledVector(this.right, (Math.random() - 0.5) * a).addScaledVector(this.up, (Math.random() - 0.5) * a);
+      // smooth noise (two sines per axis) instead of a new random spot each frame: a rumble, not a jitter; it fades
+      // out with the square of the time left, so a blow lands hard and settles quickly
+      this.shakeT -= dt; this.shakeClock += dt; const k = Math.max(0, this.shakeT / (this.shakeT0 || 0.25)); const a = this.shakeAmt * Math.min(1, k * 1.6) * (0.35 + 0.65 * k);
+      const c = this.shakeClock; const nx = Math.sin(c * 47.3) * 0.6 + Math.sin(c * 83.1 + 1.7) * 0.4, ny = Math.sin(c * 53.9 + 0.6) * 0.6 + Math.sin(c * 91.7 + 2.9) * 0.4;
+      f.addScaledVector(this.right, nx * a * 0.5).addScaledVector(this.up, ny * a * 0.5);
       if (this.shakeT <= 0) this.shakeAmt = 0;
     }
+    if (this.kickV.lengthSq() > 1e-6) { f.add(this.kickV); this.kickV.multiplyScalar(Math.exp(-dt * 16)); }
     const ppu = this.ppu * this.zoom;
     const fx = f.dot(this.right), fy = f.dot(this.up), fz = f.dot(this.fwd);
     const sx = Math.round(fx * ppu) / ppu, sy = Math.round(fy * ppu) / ppu;

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.view.HapticFeedbackConstants
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import org.json.JSONArray
@@ -68,6 +69,8 @@ class NativeBridge(private val activity: MainActivity, private val web: WebView)
             "net.close" -> { net.close(); ok(id) }
             "app.openUrl" -> { val u = a.optString("url"); if (u.startsWith("https://")) activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))); ok(id) }
             "app.minimize" -> { activity.moveTaskToBack(true); ok(id) }
+            // a short buzz on a heavy blow (the game's HAPTICS setting); the phone's own haptics setting still rules
+            "app.haptic" -> { web.performHapticFeedback(if (a.optString("kind") == "heavy") HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.VIRTUAL_KEY); ok(id) }
             else -> fail(id, "unknown-command", cmd)
         }
     }
