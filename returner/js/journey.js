@@ -38,7 +38,12 @@
   J.open = function (G, view, hero) {
     J.G = G; J.view = view || 'map'; J.hero = hero || null; G.mission = null; J.drag = null;
     // back from a mission: the map, with its region picked
-    if (J.view === 'map' && G.fightId && WD.MISSIONS[G.fightId]) { J.region = WD.MISSIONS[G.fightId].region; J.sel.map = WD.REGIONS.findIndex(R => R.id === J.region); }
+    // (once that region is cleared, the region the party moves on to)
+    if (J.view === 'map' && G.fightId && WD.MISSIONS[G.fightId]) {
+      J.region = WD.MISSIONS[G.fightId].region;
+      const rid = WD.regionCleared(prog(), J.region) ? KM.current(prog()) : J.region;
+      J.sel.map = WD.REGIONS.findIndex(R => R.id === rid);
+    }
     if (G.endCard) { C.drop(G.endCard); G.endCard = null; }
     G.screen = 'journey'; G.st = null; U.info = null; U.setContext(null);
     U.show.top = 0; U.show.turn = 0; U.show.cards = 0;
@@ -367,10 +372,10 @@
 
   // where everything on the map screen sits (logical coordinates; larger on phones)
   function mapLayout() {
-    const s = E.large ? 1.3 : 1, right = W + E.OX - 18, left = -E.OX + 18;
+    const s = E.large ? 1.45 : 1, right = W + E.OX - 18, left = -E.OX + 18;
     const barH = Math.round(76 * s), barY = H - barH;
-    const pw = Math.round(500 * s), px = right - pw, py = Math.round(92 * s), ph = barY - 12 - py;
-    const pad = Math.round(22 * s), btnH = Math.round(66 * s), btnY = py + ph - pad - btnH;
+    const pw = Math.round(500 * s), px = right - pw, py = Math.round(18 * s), ph = barY - 12 - py;
+    const pad = Math.round(22 * s), btnH = Math.round(58 * s), btnY = py + ph - pad - btnH;
     const detW = Math.round(150 * s);
     const L = { s, left, right, barY, barH, panel: { x: px, y: py, w: pw, h: ph }, pad,
       back: { x: left, y: Math.round(16 * s), w: Math.round(54 * s), h: Math.round(54 * s) },
@@ -414,15 +419,27 @@
       const list = H.forMission(id); return Array.isArray(list) ? list.filter(h => h && h.tag && E.img['hint_' + h.tag]) : []; }
     catch (e) { return []; }
   }
-  function panelRows(rid) {
+  // the line under the rows: why a region or a mission is sealed, or who joins when it is cleared
+  function noteFor(rid) {
+    const p = prog(), R = WD.REGION[rid], pick = pickOf(rid);
+    if (!WD.regionOpen(p, rid)) return 'Opens when ' + R.needs.filter(r => !WD.regionCleared(p, r)).map(r => WD.REGION[r].name).join(' and ') + ' is cleared.';
+    return !WD.missionOpen(p, pick) ? 'Sealed until the mission before it is cleared.' : joinsText(p, WD.MISSIONS[pick]);
+  }
+  function panelRows(rid, ctx) {
     const L = mapLayout(), P0 = L.panel, s = L.s, pad = L.pad, ms = WD.REGION[rid].missions;
-    const top = P0.y + pad + Math.round(98 * s), hintH = Math.round(50 * s), noteH = Math.round(58 * s);
-    const bottom = L.setout.y - 10 - noteH - hintH;
+    const nfs = Math.round(21 * s), icons0 = hintsFor(pickOf(rid)).slice(0, 8), hs = Math.round(38 * s);
+    // the note, or the name of the hint picked in its place (room for the longer of the two)
+    const tipK = J.hintTip && J.hintTip.mission === pickOf(rid) && E.realT - J.hintTip.t < 2600 ? J.hintTip.k : -1, tipH = icons0[tipK];
+    const note = ctx ? wrap(ctx, noteFor(rid), P0.w - 2 * pad, nfs).slice(0, 2) : [''];
+    const tipL = ctx && tipH && tipH.label ? wrap(ctx, String(tipH.label), P0.w - 2 * pad, nfs).slice(0, 2) : null;
+    const lines = tipL || note, room = Math.max(1, note.length, icons0.some(h => h.label && String(h.label).length > 30) ? 2 : 1);
+    const top = P0.y + pad + Math.round(74 * s), hintH = icons0.length ? hs + Math.round(12 * s) : 0, noteH = Math.round(room * nfs * 1.25 + 8 * s);
+    const bottom = L.setout.y - 8 - noteH - hintH;
     const rh = Math.min(Math.round(54 * s), Math.floor((bottom - top) / ms.length));
     const rows = ms.map((id, k) => ({ id, x: P0.x + pad - 6, y: top + k * rh, w: P0.w - 2 * pad + 12, h: rh }));
-    const hs = Math.round(38 * s), hy = top + ms.length * rh + Math.round(8 * s);
-    const icons = hintsFor(pickOf(rid)).slice(0, 8).map((h, k) => ({ h, x: P0.x + pad + k * (hs + Math.round(8 * s)), y: hy, w: hs, h2: hs }));
-    return { rows, rh, icons, noteY: hy + (icons.length ? hs + Math.round(14 * s) : 0) };
+    const hy = top + ms.length * rh + Math.round(6 * s);
+    const icons = icons0.map((h, k) => ({ h, x: P0.x + pad + k * (hs + Math.round(8 * s)), y: hy, w: hs, h2: hs }));
+    return { rows, rh, icons, lines, tip: tipL ? icons[tipK] : null, nfs, noteY: hy + hintH };
   }
 
   function drawMap(ctx) {
@@ -470,11 +487,7 @@
     const done = WD.ORDER.filter(id => p.cleared[id]).length, stars = Object.values(p.stars || {}).reduce((n, st) => n + st.filter(Boolean).length, 0);
     const bk = L.back; box(ctx, bk.x, bk.y, bk.w, bk.h, '#463e5a', 'rgba(14,10,22,0.86)'); icon(ctx, 'back', bk.x + bk.w / 2 - 6 * s, bk.y + bk.h / 2 - 10 * s, CREAM, 3 * s);
     ptxt(ctx, 'The Journey', bk.x + bk.w + 16 * s, bk.y + 18 * s, Math.round(32 * s), CREAM, { weight: 600 });
-    ptxt(ctx, 'Missions ' + done + ' / ' + WD.ORDER.length + '   ·   Goals ' + stars + ' / ' + WD.ORDER.length * 3, bk.x + bk.w + 16 * s, bk.y + 50 * s, Math.round(20 * s), GOLD, {});
-    { const gs = String(p.gold), fs = Math.round(26 * s); ctx.font = '500 ' + fs + 'px ' + PX; const gw = ctx.measureText(gs).width + 64 * s, gx = L.right - gw, gy = Math.round(18 * s), gh = Math.round(48 * s);
-      box(ctx, gx, gy, gw, gh, '#463e5a', 'rgba(14,10,22,0.86)');
-      ctx.fillStyle = GOLD_D; ctx.beginPath(); ctx.arc(gx + 24 * s, gy + gh / 2, 11 * s, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = GOLD; ctx.beginPath(); ctx.arc(gx + 24 * s, gy + gh / 2, 8 * s, 0, Math.PI * 2); ctx.fill();
-      ptxt(ctx, gs, L.right - 14 * s, gy + gh / 2 + 1, fs, CREAM, { align: 'right', shadow: false }); }
+    ptxt(ctx, 'Gold ' + p.gold + '   ·   Missions ' + done + ' / ' + WD.ORDER.length + '   ·   Goals ' + stars + ' / ' + WD.ORDER.length * 3, bk.x + bk.w + 16 * s, bk.y + 50 * s, Math.round(20 * s), GOLD, {});
     if (sel) drawPanel(ctx, L, sel.region);
     // the bar
     ctx.fillStyle = 'rgba(14,10,22,0.9)'; ctx.fillRect(-E.OX, L.barY, W + 2 * E.OX, L.barH);
@@ -495,11 +508,11 @@
     box(ctx, P0.x, P0.y, P0.w, P0.h, GOLD_D, 'rgba(14,10,22,0.93)');
     ctx.fillStyle = '#2e2442'; ctx.fillRect(P0.x + 3, P0.y + 3, P0.w - 6, 2);
     const n = WD.regionProgress(p, rid), m = R.missions.length;
-    ptxt(ctx, 'LV ' + R.lv[0] + '–' + R.lv[1] + '   ·   ' + n + ' / ' + m + ' CLEARED', P0.x + pad, P0.y + pad + 12 * s, Math.round(19 * s), GOLD_D, { weight: 600, shadow: false });
-    const nm = R.name, ns = fitSize(ctx, nm, Math.round(40 * s), P0.w - 2 * pad, 700);
-    ptxt(ctx, nm, P0.x + pad, P0.y + pad + 54 * s, ns, CREAM, { weight: 700 });
-    ctx.fillStyle = '#3c3054'; ctx.fillRect(P0.x + pad, P0.y + pad + 82 * s, P0.w - 2 * pad, 2);
-    const G0 = panelRows(rid), pick = pickOf(rid), fs = Math.min(Math.round(24 * s), Math.round(G0.rh * 0.52));
+    const nm = R.name, ns = fitSize(ctx, nm, Math.round(36 * s), P0.w - 2 * pad, 700);
+    ptxt(ctx, nm, P0.x + pad, P0.y + pad + 18 * s, ns, CREAM, { weight: 700 });
+    ptxt(ctx, 'LV ' + R.lv[0] + '–' + R.lv[1] + '   ·   ' + n + ' / ' + m + ' CLEARED', P0.x + pad, P0.y + pad + 50 * s, Math.round(19 * s), GOLD, { weight: 600, shadow: false });
+    ctx.fillStyle = '#3c3054'; ctx.fillRect(P0.x + pad, P0.y + pad + 66 * s, P0.w - 2 * pad, 2);
+    const G0 = panelRows(rid, ctx), pick = pickOf(rid), fs = Math.min(Math.round(24 * s), Math.round(G0.rh * 0.56));
     for (const r of G0.rows) {
       const it = missionItem(p, r.id), on = r.id === pick;
       if (on) box(ctx, r.x, r.y + 2, r.w, r.h - 4, open && it.ok ? GOLD : '#6e6482', 'rgba(60,44,80,0.55)', 2);
@@ -512,13 +525,9 @@
       box(ctx, ic.x, ic.y, ic.w, ic.h2, '#463e5a', '#1a1428', 2);
       ctx.save(); ctx.imageSmoothingEnabled = false; const q = Math.round(ic.w * 0.12); ctx.drawImage(im, ic.x + q, ic.y + q, ic.w - 2 * q, ic.h2 - 2 * q); ctx.restore();
     }
-    const tip = J.hintTip && J.hintTip.mission === pick && E.realT - J.hintTip.t < 2600 ? G0.icons[J.hintTip.k] : null;
-    const M = WD.MISSIONS[pick];
-    let note = !open ? 'Opens when ' + R.needs.filter(r => !WD.regionCleared(p, r)).map(r => WD.REGION[r].name).join(' and ') + ' is cleared.'
-      : !WD.missionOpen(p, pick) ? 'Sealed until the mission before it is cleared.' : joinsText(p, M);
-    const nfs = Math.round(21 * s);
-    if (tip && tip.h.label) { note = String(tip.h.label); }
-    wrap(ctx, note, P0.w - 2 * pad, nfs).slice(0, 2).forEach((l, i) => ptxt(ctx, l, P0.x + pad, G0.noteY + nfs * 0.6 + i * nfs * 1.25, nfs, tip ? CREAM : '#8fffe8', { weight: 600 }));
+    const tip = G0.tip;
+    const nfs = G0.nfs;
+    G0.lines.forEach((l, i) => ptxt(ctx, l, P0.x + pad, G0.noteY + nfs * 0.6 + i * nfs * 1.25, nfs, tip ? CREAM : '#8fffe8', { weight: 600 }));
     if (tip) { ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.strokeRect(Math.round(tip.x) - 1, Math.round(tip.y) - 1, tip.w + 2, tip.h2 + 2); }
     // Details (the region's own page) and SET OUT
     const d = L.details, go = L.setout, ok = open && WD.missionOpen(p, pick);
@@ -558,7 +567,7 @@
         if (!J.drag.moved && Math.hypot(dx, dy) > 14) { J.drag.moved = true; KM.stopGlide(); J.focus = null; }
         if (J.drag.moved) KM.pan(J.drag.cx - dx / KM.SC, J.drag.cy - dy / KM.SC);
       } else if (rid) {
-        const k = panelRows(rid).icons.findIndex(ic => inR(p, { x: ic.x, y: ic.y, w: ic.w, h: ic.h2 }));
+        const k = panelRows(rid, E.ctx).icons.findIndex(ic => inR(p, { x: ic.x, y: ic.y, w: ic.w, h: ic.h2 }));
         if (k >= 0 && root.matchMedia && root.matchMedia('(hover: hover)').matches) J.hintTip = { mission: pickOf(rid), k, t: E.realT };
       }
       return true;
@@ -578,7 +587,7 @@
     const b = L.bar.find(q => inR(p, q, 4));
     if (b) { const keep = U.menu.sel; U.menu.sel = b.i; confirm(); J.sel.map = keep; return true; }
     if (rid && inR(p, L.panel)) {
-      const G0 = panelRows(rid), ms = WD.REGION[rid].missions;
+      const G0 = panelRows(rid, E.ctx), ms = WD.REGION[rid].missions;
       const r = G0.rows.find(q => inR(p, q));
       if (r) {
         if (pickOf(rid) === r.id) return details(rid, r.id), true;

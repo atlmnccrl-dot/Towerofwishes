@@ -118,8 +118,8 @@
   // a tileable cloud texture (value noise on a periodic lattice, a few octaves)
   function hash(s, i, j) { let h = (i * 374761393 + j * 668265263 + s * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
   function cloudTile(seed) {
-    const N = 128, out = new Float32Array(N * N);
-    const oct = [[4, 0.5], [8, 0.27], [16, 0.15], [32, 0.08]];
+    const N = 256, out = new Float32Array(N * N);
+    const oct = [[4, 0.52], [8, 0.26], [16, 0.14], [32, 0.08]];
     for (const [P, w] of oct) {
       const c = N / P;
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -132,7 +132,7 @@
     return out;
   }
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
-  const FOG = [[18, 16, 30], [26, 24, 42], [35, 33, 55], [46, 44, 70], [60, 57, 86], [78, 75, 106], [98, 95, 128]];
+  const FOG = [[16, 14, 27], [23, 21, 37], [31, 29, 49], [40, 38, 61], [52, 49, 75], [67, 64, 92], [86, 82, 114]];
 
   // how far each place's clearing has opened (0 under fog, 1 clear); newly reached places lift slowly
   function amounts(p) {
@@ -161,8 +161,8 @@
     for (const j of D.seq) {
       const k = easeOut(a[j]); if (k <= 0) continue;
       const c = D.center[j], s = D.stop[j];
-      clear(c[0] / AP, c[1] / AP, 92 * k, 70 * k, 0.45);
-      clear(s[0] / AP, s[1] / AP, 52 * k, 44 * k, 0.5);
+      clear(c[0] / AP, c[1] / AP, 76 * k, 58 * k, 0.3);
+      clear(s[0] / AP, s[1] / AP, 44 * k, 36 * k, 0.35);
     }
     // the road: whole between two places reached, a short stretch ahead (and behind) of each one
     for (const L of D.legs) {
@@ -189,22 +189,28 @@
     const cv = K.fogCv, fx = K.fogCx;
     if (cv.width !== aw || cv.height !== ah) { cv.width = aw; cv.height = ah; K.fogImg = fx.createImageData(aw, ah); }
     const img = K.fogImg, px = img.data, M = K.mask, T1 = K.T1, T2 = K.T2, t = E.realT / 1000;
-    const o1x = Math.floor(t * 1.6), o1y = Math.floor(t * 0.5), o2x = Math.floor(t * 3.8), o2y = Math.floor(-t * 1.1);
+    const o1x = Math.floor(t * 1.2), o1y = Math.floor(t * 0.4), o2x = Math.floor(t * 3.2), o2y = Math.floor(-t * 0.8);
     for (let y = 0; y < ah; y++) {
       const ay = ay0 + y;
       for (let x = 0; x < aw; x++) {
         const ax = ax0 + x, o = (y * aw + x) * 4;
         const m = ax < 0 || ay < 0 || ax >= AW || ay >= AH ? 255 : M[ay * AW + ax];
         if (m === 0) { px[o + 3] = 0; continue; }
-        const c1 = T1[((ax + o1x) & 127) + (((ay + o1y) & 127) << 7)], c2 = T2[((ax + o2x) & 127) + (((ay + o2y) & 127) << 7)];
-        const b = BAYER[(ax & 3) + ((ay & 3) << 2)];
+        const u1 = (ax + o1x) & 255, v1 = (ay + o1y) & 255, u2 = (ax + o2x) & 255, v2 = (ay + o2y) & 255;
+        const c1 = T1[u1 + (v1 << 8)], c2 = T2[u2 + (v2 << 8)];
+        const b = BAYER[(ax & 3) + ((ay & 3) << 2)], e = (b - 0.5) * 0.03;
         // the edge of a clearing billows with the cloud
-        const thick = m / 255 + (c1 - 0.5) * 0.5 + (c2 - 0.5) * 0.25;
-        if (thick < b * 0.9) { px[o + 3] = 0; continue; }
-        let tone = (c1 * 0.65 + c2 * 0.55) * 5 - 1.2 + (b - 0.5) * 0.9;
-        if (thick < b * 0.9 + 0.22) tone += 1.6;           // a lit rim where the cloud thins
-        tone = Math.max(0, Math.min(FOG.length - 1, Math.round(tone)));
-        const C = FOG[tone]; px[o] = C[0]; px[o + 1] = C[1]; px[o + 2] = C[2]; px[o + 3] = 246;
+        const thick = m / 255 + (c1 - 0.5) * 0.6 + (c2 - 0.5) * 0.3;
+        if (thick < b * 0.22 + 0.34) { px[o + 3] = 0; continue; }
+        // a dark bank below, banded in three tones; puffs of lighter cloud drift over it,
+        // lit along their tops and shaded underneath (hard bands, a little dither where they meet)
+        let tone = c1 + e < 0.43 ? 1 : c1 + e < 0.53 ? 2 : 3;
+        if (c2 + e > 0.56) {
+          const above = T2[u2 + (((v2 - 2) & 255) << 8)], below = T2[u2 + (((v2 + 2) & 255) << 8)];
+          tone = above <= 0.56 ? 6 : below <= 0.56 ? 3 : c2 > 0.62 ? 5 : 4;
+        }
+        if (thick < b * 0.22 + 0.44) tone = Math.min(6, tone + 2);      // a lit rim where the cloud thins
+        const C = FOG[tone]; px[o] = C[0]; px[o + 1] = C[1]; px[o + 2] = C[2]; px[o + 3] = 255;
       }
     }
     fx.putImageData(img, 0, 0);

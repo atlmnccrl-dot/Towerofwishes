@@ -350,5 +350,266 @@
   "fps": 20,
   "loop": true,
   "scale": 3
+ },
+ "imp_star_gold": {
+  "w": 56,
+  "h": 58,
+  "frames": 5,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "impact"
+ },
+ "imp_burst_gold": {
+  "w": 56,
+  "h": 58,
+  "frames": 5,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "impact"
+ },
+ "imp_star_crimson": {
+  "w": 56,
+  "h": 58,
+  "frames": 5,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "impact"
+ },
+ "imp_burst_crimson": {
+  "w": 56,
+  "h": 58,
+  "frames": 5,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "impact"
+ },
+ "imp_star_cyan": {
+  "w": 56,
+  "h": 58,
+  "frames": 5,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "impact"
+ },
+ "imp_burst_cyan": {
+  "w": 56,
+  "h": 58,
+  "frames": 5,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "impact"
+ },
+ "imp_star_white": {
+  "w": 56,
+  "h": 58,
+  "frames": 5,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "impact"
+ },
+ "imp_burst_white": {
+  "w": 56,
+  "h": 58,
+  "frames": 5,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "impact"
+ },
+ "arc_silver": {
+  "w": 78,
+  "h": 80,
+  "frames": 9,
+  "fps": 24,
+  "loop": false,
+  "scale": 3,
+  "el": "slash"
+ },
+ "rise_silver": {
+  "w": 94,
+  "h": 104,
+  "frames": 7,
+  "fps": 22,
+  "loop": false,
+  "scale": 3,
+  "el": "slash"
+ },
+ "arc_gold": {
+  "w": 78,
+  "h": 80,
+  "frames": 9,
+  "fps": 24,
+  "loop": false,
+  "scale": 3,
+  "el": "slash"
+ },
+ "rise_gold": {
+  "w": 94,
+  "h": 104,
+  "frames": 7,
+  "fps": 22,
+  "loop": false,
+  "scale": 3,
+  "el": "slash"
+ },
+ "arc_crimson": {
+  "w": 78,
+  "h": 80,
+  "frames": 9,
+  "fps": 24,
+  "loop": false,
+  "scale": 3,
+  "el": "slash"
+ },
+ "rise_crimson": {
+  "w": 94,
+  "h": 104,
+  "frames": 7,
+  "fps": 22,
+  "loop": false,
+  "scale": 3,
+  "el": "slash"
+ },
+ "xcut_silver": {
+  "w": 70,
+  "h": 72,
+  "frames": 7,
+  "fps": 24,
+  "loop": false,
+  "scale": 3,
+  "el": "slash"
+ },
+ "xcut_crimson": {
+  "w": 70,
+  "h": 72,
+  "frames": 7,
+  "fps": 24,
+  "loop": false,
+  "scale": 3,
+  "el": "slash"
+ },
+ "blast_gold": {
+  "w": 106,
+  "h": 108,
+  "frames": 8,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "fire"
+ },
+ "blast_gold_b": {
+  "w": 118,
+  "h": 122,
+  "frames": 7,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "fire"
+ },
+ "fire_burst": {
+  "w": 72,
+  "h": 72,
+  "frames": 7,
+  "fps": 20,
+  "loop": false,
+  "scale": 3,
+  "el": "fire"
+ },
+ "fire_burst_b": {
+  "w": 64,
+  "h": 66,
+  "frames": 8,
+  "fps": 20,
+  "loop": false,
+  "scale": 3,
+  "el": "fire"
+ },
+ "bolt_cyan": {
+  "w": 94,
+  "h": 168,
+  "frames": 5,
+  "fps": 16,
+  "loop": false,
+  "scale": 3,
+  "el": "lightning"
+ },
+ "bolt_cyan_b": {
+  "w": 94,
+  "h": 184,
+  "frames": 5,
+  "fps": 16,
+  "loop": false,
+  "scale": 3,
+  "el": "lightning"
+ },
+ "bolt_violet": {
+  "w": 94,
+  "h": 168,
+  "frames": 5,
+  "fps": 16,
+  "loop": false,
+  "scale": 3,
+  "el": "lightning"
+ },
+ "bolt_violet_b": {
+  "w": 94,
+  "h": 184,
+  "frames": 5,
+  "fps": 16,
+  "loop": false,
+  "scale": 3,
+  "el": "lightning"
+ },
+ "dust_burst": {
+  "w": 82,
+  "h": 82,
+  "frames": 6,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "smoke"
+ },
+ "dust_ring": {
+  "w": 82,
+  "h": 52,
+  "frames": 5,
+  "fps": 16,
+  "loop": false,
+  "scale": 3,
+  "el": "smoke"
+ },
+ "blood_burst": {
+  "w": 56,
+  "h": 56,
+  "frames": 12,
+  "fps": 20,
+  "loop": false,
+  "scale": 3,
+  "el": "blood"
+ },
+ "blood_swirl": {
+  "w": 92,
+  "h": 66,
+  "frames": 5,
+  "fps": 10,
+  "loop": true,
+  "scale": 3,
+  "el": "blood"
+ },
+ "ice_spikes": {
+  "w": 98,
+  "h": 102,
+  "frames": 11,
+  "fps": 18,
+  "loop": false,
+  "scale": 3,
+  "el": "frost"
  }
 }
