@@ -4,6 +4,7 @@
 // choir-stalls of empty masks, rivers of light pouring off the isles' edges, feathers drifting down, and
 // far off the vast Wheel of eyes turning. In the last court, under the Great Bell's twin that holds the
 // Voice, the Wheel itself comes down to guard it. The final fight; the choice; the endings.
+import { depths } from '../kit4.js';
 import * as P from '../props/empyrean.js';
 import { barrier3 } from '../kit3.js';
 import { VARIANTS } from '../../game/variants.js';
@@ -73,7 +74,7 @@ export default {
     // ------------------------------------------------ the isles and the bridges
     for (const r of ISLES) P.isle(ctx, ...r);
     for (const r of BRIDGES) P.bridge(ctx, ...r);
-    P.voidFill(ctx, BOUNDS, WALKS);
+    P.voidFill(ctx, BOUNDS, WALKS); depths(ctx, BOUNDS, { deep: 0xb8ae9c, window: 0xfff0c0, y: -9 }); // the depths under the islands (1.2)
     for (const [x, y, z, s] of [[-11, -4, 8, 1.4], [13, -6, 4, 1.2], [-12, -3, -9, 1.8], [14, -5, -20, 1.4], [-11, -6, -36, 1.6], [18, -4, -50, 1.3], [-12, -5, -56, 1.5], [9, -7, -34, 1.0], [-6, -7, -18, 0.9], [13, -3, -40, 0.8]]) P.shard(ctx, x, y, z, s);
 
     // ------------------------------------------------ the threshold

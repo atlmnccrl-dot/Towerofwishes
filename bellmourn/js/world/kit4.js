@@ -11,7 +11,7 @@ import { add, box, cyl, geo, plane, solid } from './kit.js';
 import { M, cutout } from '../engine/materials.js';
 import * as T from '../engine/textures.js';
 import { once, worldMat, pix, decal } from './kit2.js';
-import { W3, fade, puffTex } from './kit3.js';
+import { W3, fade, puffTex, skyLayer } from './kit3.js';
 export { fade };
 
 // ---------------------------------------------------------------- textures (16 texels per metre)
@@ -130,9 +130,59 @@ export { voidFill } from './props/belfry.js';
 // ---------------------------------------------------------------- the deep below
 // A great plane far below the walks in the colour of the deep, with drifting murk over it; o.y its depth.
 export function deepFloor(ctx, bounds, color, o = {}) {
+  if (o.depths !== false) depths(ctx, bounds, { deep: color, y: (o.y ?? -14) + 2, ...(o.depthsOpt || {}) });
   const [x0, z0, x1, z1] = bounds; const m = 40; const w = x1 - x0 + m * 2, d = z1 - z0 + m * 2;
   const pl = new THREE.Mesh(plane(w, d), new THREE.MeshBasicMaterial({ color, fog: false })); pl.rotation.x = -Math.PI / 2; pl.position.set((x0 + x1) / 2, o.y ?? -14, (z0 + z1) / 2); pl.renderOrder = -50; ctx.group.add(pl);
   return pl;
+}
+
+// ---------------------------------------------------------------- the depths (1.2)
+// What lies under a floating district, so the islands hang over something: banks of cloud drifting slowly far
+// below (two layers moving at different speeds) and, further down, the drowned spires of what fell, dark
+// towers and broken belfries with a few lit windows, drawn behind everything. o: deep (the floor colour),
+// glow (the cloud colour; from the deep colour by default), y (the cloud height), spires (false: none),
+// seed. PROPOSAL: the drowned spires under heaven's districts.
+const cloudTex = () => pix('k4-cloud', 64, 64, (g, W, H) => {
+  const n1 = noise(4191, W, H, 16), n2 = noise(4192, W, H, 6);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const dx = (x - W / 2) / (W / 2), dy = (y - H / 2) / (H / 2); const r = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy));
+    const v = r * (0.55 + n1(x, y) * 0.6 + n2(x, y) * 0.25) - 0.25; if (v <= 0) continue;
+    const a = Math.min(1, v * 2.2); g.fillStyle = `rgba(255,255,255,${(Math.round(a * 4) / 4).toFixed(2)})`; g.fillRect(x, y, 1, 1);
+  }
+});
+export function depths(ctx, bounds, o = {}) {
+  const [x0, z0, x1, z1] = bounds; const R = T.rng(o.seed ?? 4190); const deep = new THREE.Color(o.deep ?? 0x06040a);
+  // a dark district's clouds glow in its own hue (the deep colour brightened, added on light); a bright one's are plain white veils
+  const dim = deep.r * 0.3 + deep.g * 0.59 + deep.b * 0.11 < 0.3; const add = dim && o.add !== false;
+  const glow = new THREE.Color(o.glow ?? (dim ? new THREE.Color(Math.min(1, deep.r * 7 + 0.03), Math.min(1, deep.g * 7 + 0.03), Math.min(1, deep.b * 7 + 0.03)).getHex() : 0xffffff)); const y = o.y ?? -12;
+  const grp = new THREE.Group(); ctx.group.add(grp); const clouds = [];
+  for (let layer = 0; layer < 2; layer++) {
+    const n = Math.min(10, Math.round((x1 - x0) * (z1 - z0) / 500) + 5); // kept few: every cloud is a draw call on a phone
+    for (let i = 0; i < n; i++) {
+      const s = 14 + R() * 22; const m = new THREE.MeshBasicMaterial({ map: cloudTex(), color: glow.clone().multiplyScalar(layer ? 0.7 : 1), transparent: true, opacity: add ? (layer ? 0.28 : 0.4) : (layer ? 0.3 : 0.45), depthWrite: false, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+      const c = new THREE.Mesh(plane(s, s * (0.5 + R() * 0.3)), m); c.rotation.x = -Math.PI / 2; c.rotation.z = R() * Math.PI;
+      c.position.set(x0 - 20 + R() * (x1 - x0 + 40), y - layer * 3.5, z0 - 20 + R() * (z1 - z0 + 40)); c.renderOrder = -40 + layer; grp.add(c);
+      clouds.push({ c, v: (layer ? 0.35 : 0.6) * (0.7 + R() * 0.6) });
+    }
+  }
+  ctx.anims.push({ update(dt) { for (const k of clouds) { k.c.position.x += k.v * dt; if (k.c.position.x > x1 + 24) k.c.position.x = x0 - 24; } return false; } });
+  if (o.spires !== false) {
+    const far = new THREE.Group(); const dark = dim ? deep.clone().lerp(glow, 0.22) : deep.clone().multiplyScalar(0.8); const lit = new THREE.Color(o.window ?? 0xffc070);
+    const body = new THREE.MeshBasicMaterial({ color: dark, fog: false }), rim = new THREE.MeshBasicMaterial({ color: dark.clone().lerp(glow, 0.5), fog: false }), win = new THREE.MeshBasicMaterial({ color: lit, fog: false });
+    const ring = Math.min(14, Math.round((x1 - x0 + z1 - z0) / 12) + 6);
+    for (let i = 0; i < ring; i++) {
+      const side = i % 4; const t = R(); const out = 8 + R() * 14;
+      const x = side === 0 ? x0 - out : side === 1 ? x1 + out : x0 + t * (x1 - x0); const z = side === 2 ? z0 - out : side === 3 ? z1 + out : z0 + t * (z1 - z0);
+      const h = 8 + R() * 16, w = 1.2 + R() * 2.2; const top = y - 4 - R() * 6; const tw = new THREE.Group(); tw.position.set(x, top - h, z); tw.rotation.z = (R() - 0.5) * 0.2; tw.rotation.x = (R() - 0.5) * 0.15;
+      const shaft = new THREE.Mesh(box(w, h, w), body); shaft.position.y = h / 2; tw.add(shaft);
+      if (R() < 0.6) { const cap = new THREE.Mesh(new THREE.ConeGeometry(w * 0.85, w * 2.2, 4), rim); cap.position.y = h + w * 1.1; cap.rotation.y = Math.PI / 4; tw.add(cap); }
+      else { const bel = new THREE.Mesh(box(w * 1.3, w * 0.9, w * 1.3), rim); bel.position.y = h + w * 0.45; tw.add(bel); }
+      for (let k = 0; k < 1; k++) if (R() < 0.6) { const wd = new THREE.Mesh(box(0.25, 0.4, 0.05), win); wd.position.set((R() - 0.5) * w * 0.5, h * (0.3 + R() * 0.6), w / 2 + 0.03); tw.add(wd); }
+      far.add(tw);
+    }
+    ctx.group.add(far); skyLayer(ctx, far, 0.22, [(x0 + x1) / 2, (z0 + z1) / 2]); // drawn behind, drifting a little against the islands: far below
+  }
+  return grp;
 }
 
 // ---------------------------------------------------------------- the bronze sea

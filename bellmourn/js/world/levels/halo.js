@@ -6,7 +6,7 @@
 // hanging in the air and turning, the Last Seraph keeps the way into God's dream.
 import * as P from '../props/halo.js';
 import * as CH from '../props/choir.js';
-import { slab, span, voidFill, barrier4, motes, W4 } from '../kit4.js';
+import { slab, span, voidFill, barrier4, motes, W4, depths } from '../kit4.js';
 import { VARIANTS } from '../../game/variants4.js';
 
 const SEA = P.SEA;
@@ -87,7 +87,7 @@ export default {
     const goldM = W4.gold('#a8803a'), marbM = W4.marble('#d8d0c0'), wayM = W4.gold('#8a6a30');
     for (const r of ROOMS) slab(ctx, ...r, r === ROOMS[6] ? W4.marble('#5a5448') : marbM, SEA, { kerb: W4.gold('#e0b050'), depth: 2.2, range: 3 });
     for (const r of WAYS) span(ctx, ...r, wayM, SEA, { rail: W4.gold('#e0b050') });
-    voidFill(ctx, BOUNDS, WALKS);
+    voidFill(ctx, BOUNDS, WALKS); depths(ctx, BOUNDS, { deep: 0x140c04, window: 0xffd070, y: -9 }); // the depths under the islands (1.2)
     motes(ctx, [[-30, -116, 32, 20]], 120, { vy: -0.15, h: 9, y0: 0, color: 0xfff0c0, add: true, k: 1.6, blink: true, sway: 0.6, seed: 4801 });
     // the ring's broken arcs lying in the sea all round, pillars of light where pieces sank, bell-buoys
     P.arc(ctx, -40, -30, 30, 0.7, 1.5, { y: -0.5, solid: false }); P.arc(ctx, 48, -60, 32, -1.4, -0.7, { y: -0.4, solid: false }); P.arc(ctx, 0, 40, 24, 2.6, 3.4, { y: -0.6, solid: false });

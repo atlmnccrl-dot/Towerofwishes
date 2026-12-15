@@ -3,6 +3,7 @@
 // bridge of light, and the vast court of God's throne: a floor of bronze-veined marble ringed by columns, the
 // throne itself a great cracked bell turned into a seat, and behind it the sun. God sits there. The fight's
 // layout (where He sits, where the bells come down, where the floor cracks) is THRONE in js/game/bosses8.js.
+import { depths } from '../kit4.js';
 import * as P from '../props/empyrean.js';
 import { barrier3 } from '../kit3.js';
 import { THRONE } from '../../game/bosses8.js';
@@ -51,7 +52,7 @@ export default {
     // ------------------------------------------------ the isles and the bridge
     for (const r of ISLES) P.isle(ctx, ...r);
     for (const r of BRIDGES) P.bridge(ctx, ...r);
-    P.voidFill(ctx, BOUNDS, WALKS);
+    P.voidFill(ctx, BOUNDS, WALKS); depths(ctx, BOUNDS, { deep: 0xc0b49c, window: 0xfff0c0, y: -9 }); // the depths under the islands (1.2)
     for (const [x, y, z, s] of [[-12, -4, 8, 1.4], [14, -6, 6, 1.2], [-16, -5, -14, 1.8], [20, -5, -20, 1.5], [-15, -7, -30, 1.3], [21, -6, -34, 1.1]]) P.shard(ctx, x, y, z, s);
 
     // ------------------------------------------------ the threshold: the last Hushed kneel here

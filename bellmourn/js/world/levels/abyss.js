@@ -3,6 +3,7 @@
 // a red void, rivers of fire far below, the first ritual circle, the court of chained altars cut by a river
 // of fire, the brink and the last lamp, and the great circle under the wheel of eyes where the Archon keeps
 // the rite that stilled the bell. Embers rise, ash falls; the dark breathes red.
+import { depths } from '../kit4.js';
 import { wheelEye } from '../props/sites.js';
 import * as P from '../props/abyss.js';
 import { W2, barrier } from '../kit2.js';
@@ -77,7 +78,7 @@ export default {
     // ------------------------------------------------ the walks: basalt islands and glass bridges
     for (const r of ISLANDS) { K.floor(ctx, r[0], r[1], r[2], r[3], W2.basalt(P.BASALT), 0, 0.3); P.island(ctx, r[0], r[1], r[2], r[3]); }
     for (const r of BRIDGES) P.bridge(ctx, r[0], r[1], r[2], r[3]);
-    P.voidFill(ctx, BOUNDS, WALKS);
+    P.voidFill(ctx, BOUNDS, WALKS); depths(ctx, BOUNDS, { deep: 0x1a0505, window: 0xff6040, y: -9 }); // the depths under the islands (1.2)
 
     // ------------------------------------------------ the rift
     P.rift(ctx, -2.6, 15.2, 1.7);

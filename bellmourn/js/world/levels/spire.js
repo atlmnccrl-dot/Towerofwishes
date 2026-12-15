@@ -4,6 +4,7 @@
 // turning beside the walks and far below, pistons pumping, steam bursting from the vents, sparks raining
 // from the works above. The gear hall, the pendulum hall, the last deck, and the Clockmaster's chamber with
 // its dial in the floor and the great clock face. Far above, the rim of the Wheel.
+import { depths } from '../kit4.js';
 import { clockHand } from '../props/sites.js';
 import * as P from '../props/spire.js';
 import { barrier3, W3 } from '../kit3.js';
@@ -69,7 +70,7 @@ export default {
     // ------------------------------------------------ the decks, the catwalks, the drop
     for (const r of DECKS) P.deck(ctx, ...r, { mat: r === DECKS[1] || r === DECKS[4] ? W3.brass('#7e6232') : undefined });
     for (const r of CATWALKS) P.catwalk(ctx, ...r);
-    P.voidFill(ctx, BOUNDS, WALKS);
+    P.voidFill(ctx, BOUNDS, WALKS); depths(ctx, BOUNDS, { deep: 0x161028, window: 0xc0a0ff, y: -9 }); // the depths under the islands (1.2)
     // far below: great gears turning in the dark, chains falling into it
     for (const [x, y, z, R, sp] of [[-10, -9, 2, 7, 0.05], [12, -12, -10, 6, -0.06], [-12, -14, -30, 8, 0.04], [13, -10, -36, 5, -0.07], [-12, -11, -56, 6.5, 0.05], [16, -15, -60, 7, -0.04], [3, -16, -24, 6, 0.05]]) P.gear(ctx, x, y, z, R, { axis: 'y', speed: sp, deep: 14, cast: false, thick: 0.8 });
     for (const [x, z, y] of [[-3, 0, -6], [7.4, -17, -8], [-1.4, -34, -7], [9, -42, -9], [0.6, -64, -6], [12, 2, -10]]) P.chain(ctx, x, 1.5, z, y);
