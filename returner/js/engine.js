@@ -105,7 +105,14 @@
     // Act V: the Unreturned stands on the pale sea where the Collector sat
     for (const k of ['unreturned', 'unreturned_p3']) if (rigs5[k]) { rigs5[k].home = [1190, 530]; rigs5[k].front = 130; }
     E.fxm = fxm; E.anims = Object.assign(anims, anims2, anims3, anims4, anims5); E.rigs = Object.assign(rigs, rigs2, rigs3, rigs4, rigs5);
-    for (const k of Object.keys(fxm)) { add('fx_' + k, 'assets/fx/' + k + '.png'); add('fxg_' + k, 'assets/fx/' + k + '_glow.png'); }
+    // an entry with `src` draws another entry's sheets under its own name (an element's own key that
+    // starts as the family's effect and has alternates of that element only, js/scene.js ALT)
+    for (const k of Object.keys(fxm)) { const f = fxm[k].src || k; add('fx_' + k, 'assets/fx/' + f + '.png'); if (fxm[k].glow !== false) add('fxg_' + k, 'assets/fx/' + f + '_glow.png'); }
+    // the skill icons (tools/pack_vfx.py): one atlas, a row per icon and a column per colour family;
+    // and the mission hints (assets/ui/hints, js/hints.js), drawn as E.img['hint_' + tag]
+    add('icons_skills', 'assets/icons/skills.png');
+    try { E.iconm = await json('assets/icons/skills.json'); } catch (e) { E.iconm = null; }
+    for (const t of (root.Hints && root.Hints.TAGS) || []) add('hint_' + t, 'assets/ui/hints/' + t + '.png');
     let done = 0;
     await Promise.all(list.map(async ([k, src]) => {
       try { E.img[k] = await loadImage(src); } catch (e) { console.warn('missing asset', src); }
