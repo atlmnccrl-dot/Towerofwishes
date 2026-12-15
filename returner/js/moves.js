@@ -61,6 +61,7 @@
     snd(opt.sfx || 'impact', { vary: 0.12, vol: 0.9 });
     E.stop(opt.stop || (crit ? 110 : 60));
     S.shake(opt.shake || (crit ? 0.6 : 0.3));
+    M.juice(v, { crit, ko: res.ko, last: st.over === 'win', color: opt.light });
     if (res.broke) M.breakFx(v);
     if (res.phaseShift) G.pendingPhase = true;
     if (res.ko && st.group) M.foeFalls(v.id);
@@ -76,6 +77,25 @@
     }
     G.refresh();
     return res;
+  };
+
+  // the weight of a blow: the foe is knocked back; a heavy blow slows time for a breath, the camera
+  // leans in and a ring runs over the floor; the blow that wins the fight is held in slow motion
+  const RINGC = { gold: '255,214,130', crimson: '255,90,140', cyan: '120,230,255', violet: '190,150,255', white: '255,240,225' };
+  let slowTok = 0;
+  M.slow = function (k, ms) {
+    const tok = ++slowTok; E.slowmo = k;
+    setTimeout(() => { if (tok === slowTok) E.tween ? E.tween(E, { slowmo: 1 }, 260) : (E.slowmo = 1); }, ms);
+  };
+  M.juice = function (v, o) {
+    if (!v) return;
+    const push = (o.ko ? 46 : o.crit ? 30 : 14) * (v.rig && v.rig.size && v.rig.size[1] > 330 ? 0.4 : 1);
+    if (!v._kb) { v._kb = true; tw(v, { ox: push }, 70, 'out').then(() => tw(v, { ox: 0 }, 320, 'inout')).then(() => { v._kb = false; }); }
+    const col = RINGC[o.color] || RINGC.white;
+    if (o.crit || o.ko) { S.ring(v.x, v.y, col, o.ko ? 1.3 : 0.9); S.punch(o.ko ? 0.06 : 0.035); }
+    if (o.last) { M.slow(0.22, 900); S.punch(0.09); S.ring(v.x, v.y, col, 1.8); setTimeout(() => S.ring(v.x, v.y, col, 1.2), 160); }
+    else if (o.ko) M.slow(0.4, 380);
+    else if (o.crit) M.slow(0.5, 180);
   };
 
   // a Hollow Knight gets up again, once
@@ -667,7 +687,7 @@
       snd(opt.sfx || 'impact', { vary: 0.15 });
       E.stop(60); S.shake(0.4);
       tw(t, { ox: -24 }, 80, 'out').then(() => tw(t, { ox: 0 }, 300));
-      if (res.ko) { snd('thud'); M.fall(t); }
+      if (res.ko) { snd('thud'); M.fall(t); S.ring(t.x, t.y, '255,120,150', 1); S.punch(0.04); M.slow(0.45, 320); }
       if (res.undertow) { S.play('wave_cyan', c.x, t.y - 10, { scale: 0.8, life: 500, layer: 'back' }); S.pop('SLOWED', c.x, t.top() - 40, { size: 24, color: '#8fe6ff' }); }
       if (res.sealed) { S.play('sigil_ink', c.x, c.y, { scale: 1.2, life: 700 }); S.play('pages_burst', c.x, c.y, { scale: 1.0 }); S.pop(res.sealName ? res.sealName.toUpperCase() : G.st.boss === 'unreturned' ? 'FORGOTTEN' : 'UNWRITTEN', c.x, t.top() - 40, { size: 26, color: '#8ff0ff' }); }
       if (res.inked) { M.woundFx(res.inkName, t, 1.2); S.pop((res.inkName || 'INKED').toUpperCase(), c.x, t.top() - 40, { size: 24, color: '#b49cff' }); }

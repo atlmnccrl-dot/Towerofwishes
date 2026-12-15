@@ -70,11 +70,13 @@
     const a = A(plan.actor), act = plan.act, F = elemFam(famOf(a), act.name, act);
     if (!a) return;
     if (act.ult) await root.Cine.cutIn(plan.actor, act.name.toUpperCase(), B.PARTY[plan.actor].name.toUpperCase() + (B.PARTY[plan.actor].roleName ? '  ·  ' + B.PARTY[plan.actor].roleName.toUpperCase() : ''), F.hex);
-    if (act.target !== 'enemy') return support(plan, a, F);
+    const role = B.PARTY[plan.actor] && B.PARTY[plan.actor].unitRole, sig = act.ult && M.SIGNATURE && M.SIGNATURE[role];
+    if (act.target !== 'enemy') { if (act.ult && M.SIGNATURE && M.SIGNATURE.dome) await M.SIGNATURE.dome(plan, a, F); return support(plan, a, F); }
     if (act.bond) await bondOpen(plan, a, F);
     if (act.ult) { X.scr({ letterbox: 1, dark: 0.4 }, 240); a.glowColor = F.hex; tw(a, { glow: 0.5 }, 300); }
     try {
-      if (act.kind === 'mag') await spell(plan, a, F);
+      if (sig) await sig(plan, a, F, { hitOpt: last => hitOpt(F, act, last), liveFoes, light, bolt, wind, cut, rest, tipOf });
+      else if (act.kind === 'mag') await spell(plan, a, F);
       else if (act.ranged) await shot(plan, a, F);
       else await melee(plan, a, F);
     } finally {

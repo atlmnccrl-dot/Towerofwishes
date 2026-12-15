@@ -270,7 +270,7 @@ def _beast_clips(poses, bob=0.8):
         out += [('swing', S['swing'], 2.2), ('swing', dict(S['hit'], glow=170), 3.0)]
         out += [('cast', dict(stances.mix(g, S['cast'], 0.6), glow=150), 0.8), ('cast', dict(S['cast'], glow=200), 1.6), ('cast', dict(S['cast'], glow=235, sway=0.8), 2.6)]
         out += [('hurt', S['hurt'], 2.0), ('dash', S['dash'], 3.0), ('block', S['block'], 0.4), ('kneel', S['kneel'], 1.0), ('down', S['down'], 0.0)]
-        return out
+        return out + stances.motion_clips(S)
     return run
 
 JUNGLE_BEAR = dict(stance='custom', glowc=WHITEGOLDC, glowhex='#f0c878', pal=P(glow=WHITEGOLD), builder=jungle_bear, poses=BEAR_POSES, bob=0.9,

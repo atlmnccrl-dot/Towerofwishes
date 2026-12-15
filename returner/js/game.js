@@ -12,7 +12,7 @@
   const G = root.G = {
     screen: 'loading', st: null, defWin: null, blades: [], pendingPhase: false, queueCounter: null,
     save: load(SAVE_KEY, { skybreakerOwner: null, wins: 0, seenIntro: false }),
-    settings: load(SET_KEY, { ui: 'auto', anim: 1, assist: 'ring', flashes: true, shake: 1, auto: false, skipIntro: false, music: 0.55, sfx: 0.9 }),
+    settings: load(SET_KEY, { ui: 'auto', anim: 1, assist: 'ring', flashes: true, weather: true, shake: 1, auto: false, skipIntro: false, music: 0.55, sfx: 0.9 }),
     ctxTimer: 0,
   };
   M.bind(G);
@@ -21,7 +21,7 @@
   G.store = () => store(SAVE_KEY, G.save);
 
   G.applySettings = function () {
-    S.settings.flashes = G.settings.flashes; S.settings.shake = G.settings.shake;
+    S.settings.flashes = G.settings.flashes; S.settings.weather = G.settings.weather !== false; S.settings.shake = G.settings.shake;
     E.uiPref = G.settings.ui || 'auto'; if (E.fit) E.fit();
     E.audio.vol.music = G.settings.music; E.audio.vol.sfx = G.settings.sfx; E.audio.setVol();
     store(SET_KEY, G.settings);
@@ -370,6 +370,7 @@
 
   // ---- battle -----------------------------------------------------------------------------------
   G.startBattle = async function (actId) {
+    E.slowmo = 1; S.cam.punch = 0; S.rings.length = 0;
     G.fightId = actId || 'varric';
     // the Moonwell Depths: the next floor down, or the deepest cleared floor again (farming)
     const depth = /^depths/.test(G.fightId);
@@ -512,6 +513,8 @@
       // someone who has a word for it says so
       const cheer = st.party.filter(id => !st.actors[id].ko && E.audio.voices[id + '.win']);
       if (cheer.length) G.voice(cheer[Math.floor(Math.random() * cheer.length)], 'win', { chance: 0.8 });
+      // the standing heroes raise their weapons, each a beat after the last
+      st.party.forEach((id, i) => { const a = S.actors[id]; if (a && a.unit && !st.actors[id].ko && !a.down) setTimeout(() => { if (!a.down) a.play('win', { fps: 7, hold: 6000 }); }, 250 + i * 140); });
       let card = await C.victory(G);
       if (st.boss === 'unreturned') {
         // Skybreaker breaks and every return is undone: the player chooses who stays unreturned
@@ -840,6 +843,7 @@
       ${opt('Animation speed', 'anim', [[1, '1×'], [1.5, '1.5×'], [2, '2×']])}
       ${opt('Defence timing', 'assist', [['ring', 'Ring cue'], ['wide', 'Wide windows'], ['off', 'No cue'], ['auto', 'Automatic']])}
       ${opt('Flashes', 'flashes', [[true, 'On'], [false, 'Reduced']])}
+      ${opt('Weather', 'weather', [[true, 'On'], [false, 'Off']])}
       ${opt('Camera shake', 'shake', [[1, 'Full'], [0.4, 'Reduced'], [0, 'Off']])}
       ${opt('Party control', 'auto', [[false, 'Manual'], [true, 'Full auto']])}
       ${opt('Intro', 'skipIntro', [[false, 'Always play'], [true, 'Skip if seen']])}

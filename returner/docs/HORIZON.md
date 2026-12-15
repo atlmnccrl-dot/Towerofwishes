@@ -143,3 +143,16 @@ Still from the old story, to settle with the author: Selene arrives with the Rui
 for good in Chapter 8); the Archivist, the Collector and the Unreturned are still fought by the first
 story's four; Varric's boss fight waits for Chapter 12. The world map screen is being replaced by a
 hand-built kingdom map (the author asked for one on 2026-12-14; the three menu mockups were rejected).
+
+## The upgrade pass (2026-12-15, the author: "Do it all")
+
+- **Chapter order fixed** as the plan gives it: the Ruins (2), the Archive (3), Emberfall (4), the Marsh (5),
+  the Abbey (6), Vesper (7), the Steppe (8), the Black Crown (9, new), the Exiled Isles (10, new), the
+  Moon-Throne (11), Where the World Ends (12, the old "Inside the Moon"). Each land opens when the one
+  before it falls; the paired level bands are now one climb (Emberfall 20–22 … Vesper 26–28).
+- **Silent story beats for Chapters 2–12** (js/cine3.js): the plan's chapter name on a card, then a place
+  card per mission. PROPOSALS: every mission title on those cards, and the four staged moments (the waters
+  recede in Ruins 5, the starter's other self in Marsh 3, the frozen legion in Abbey 4, Varric's return in
+  Steppe 4). No spoken lines were added.
+- Still the old story, to settle with the author: Selene joining in the Ruins (the plan: a rival who joins
+  for good in Chapter 8), the Collector and the Merchant, the ending.

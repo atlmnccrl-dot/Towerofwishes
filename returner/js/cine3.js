@@ -28,7 +28,7 @@
       const k = Math.min(1, t / 700), out = Math.max(0, (t - (ms - 600)) / 600), a = k * (1 - out);
       ctx.fillStyle = `rgba(5,4,10,${1 - out})`; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
       C.caText(ctx, n.toUpperCase(), W / 2, H * 0.42, 34, '#c9a96a', { font: 'Cinzel', weight: 700, spread: 0, alpha: a });
-      C.caText(ctx, title.toUpperCase(), W / 2, H * 0.42 + 92, 88, '#f4f0ff', { spread: 8 * (1 - k) + 3, alpha: a, glow: '#ffc04a' });
+      C.caText(ctx, title.toUpperCase(), W / 2, H * 0.42 + 92, Math.min(88, Math.floor(1900 / Math.max(1, title.length))), '#f4f0ff', { spread: 8 * (1 - k) + 3, alpha: a, glow: '#ffc04a' });
     }, ms);
   }
   // a spoken line beside the speaker's head: a thin bar in their colour, their name above it
@@ -52,7 +52,7 @@
   const foes = G => G.st.enemies.map(id => S.actors[id]).filter(Boolean);
 
   async function walkIn(as, dx, ms) {
-    for (const a of as) { a.x -= dx; a.play('dash', { loop: true, fps: 10 }); }
+    for (const a of as) { a.x -= dx; a.play(a.unit && a.unit.clips.run ? 'run' : 'dash', { loop: true, fps: 11 }); }
     await Promise.all(as.map((a, i) => T(a, { x: a.x + dx }, ms + i * 120, 'out')));
     for (const a of as) a.stopClip();
   }
@@ -151,6 +151,89 @@
       await wait(1400); C.drop(pc);
     },
   };
+  // ---- Chapters Two to Twelve -------------------------------------------------------------------
+  // Silent as Chapter One: the chapter's card (the plan's chapter names), then a place card with the
+  // mission's title over the land, the party walking in. The mission titles are PROPOSALS taken from
+  // the plan's chapter summaries (docs/HORIZON.md); a few missions stage what the plan says happens
+  // there (the waters receding, the future self, the frozen legion, Varric's return).
+  const NUM = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+  const TITLES = {
+    ruins: ['The Flooded Kingdom', 'Voices Beneath the Water', 'The Bell in the Deep', 'The Secret Routes', 'The Waters Recede', 'The Palace Beneath'],
+    archive: ['Quill', 'The Altered Records', 'The Index', 'The Original Documents', 'The Erased Knight', 'The Archivist'],
+    emberfall: ['The Foundry City', 'The Uprising', 'Beneath the Foundries', 'The Royal Levy', 'The Siege', 'The Last Forge'],
+    marsh: ['The Thin Boundary', 'Those Who Died Before', 'The Other Self', 'The Settlement', 'The Reflection', 'Beyond the Reflection'],
+    abbey: ['The Abbey That Never Fell', 'The Order', 'Beneath the Abbey', 'The Frozen Legion', 'The Abbot', 'The Thaw'],
+    vesper: ['The Blockade', 'The Fleet Assembles', 'The Breakthrough', 'Ships Beneath the Sea', 'The Journals', 'The Last Voyage'],
+    steppe: ['The Armies Return', 'Two Sides', 'The Massacre', 'An Old Sword Returns', 'The Marshal', 'The Starless War'],
+    crown: ['The Hidden Kingdom', 'The Captured', 'The Crownless', 'The Executioner', 'The First Returner', 'King Malrec'],
+    isles: ['The Erased Isles', 'Earning Trust', 'The Wingless Seraph', 'The Old Knowledge', 'What the Unreturned Is', 'The Ivory Dragon'],
+    throne: ['The Capital Burns', 'The Thief', 'The Tithe-Taker', 'The Moth Queen', 'Everyone Converges', 'The Fall of the Moon-Throne'],
+    moon: ['Beyond the Final Gateway', 'Lives Without the Sun', 'The First Returner', 'Two Worlds', 'The Returner', 'The Unreturned'],
+  };
+  const HEX = { ruins: '#8fffe8', archive: '#ffd27a', emberfall: '#ff9a4a', marsh: '#8fe6ff', abbey: '#e6f0ff', vesper: '#ffc04a', steppe: '#ff6b7a', crown: '#d8b46a', isles: '#9ff2e6', throne: '#ff5f97', moon: '#e6d2ff' };
+  // what a few missions stage after the walk-in
+  const MOMENT = {
+    async ruins_5(G) {           // a rare celestial event: the water draws back
+      if (C.skip) return;
+      S.flash('#8fffe8', 0.35, 600); snd('wind', { vol: 0.5, rate: 0.7 });
+      for (let i = 0; i < 6; i++) S.play('motes_cyan', 300 + i * 220, 620, { scale: 1.8, light: { c: 'cyan', r: 260, i: 0.6 } });
+      await T(S.cam, { cx: 900, cy: 380, z: 1.05 }, 1800, 'inout');
+    },
+    async marsh_3(G) {           // the starter meets a version of themselves that never existed
+      const me = party(G)[0]; if (!me || !me.unit) return;
+      const o = S.addActor('other_self_npc', { unit: me.unitName, home: [me.x + 360, me.y], mir: -1, baseSc: me.baseSc || 1 });
+      o.alpha = 0; o.glowColor = '#8a70ff'; o.glow = 0.55;
+      await T(S.cam, { cx: me.x + 180, cy: me.y - 150, z: 1.55 }, 900, 'inout');
+      snd('magic', { rate: 0.6, vol: 0.6 });
+      await T(o, { alpha: 0.85 }, 900);
+      await wait(1300);
+      await T(o, { alpha: 0 }, 700);
+      delete S.actors.other_self_npc;
+    },
+    async abbey_4(G) {           // the imprisoned army beneath the abbey, frozen and awake
+      if (C.skip) return;
+      S.flash('#e6f0ff', 0.4, 700); snd('crack', { vol: 0.6, rate: 0.7 });
+      for (let i = 0; i < 8; i++) S.play('motes_cyan', 200 + i * 180, 560 + (i % 2) * 40, { scale: 1.4 });
+      await T(S.cam, { cx: 1050, cy: 450, z: 1.3 }, 1500, 'inout');
+    },
+    async steppe_4(G) {          // Varric returns
+      const lead = party(G)[0]; if (!lead || !E.units.varric) return;
+      const v = S.addActor('varric_npc', { unit: 'varric', home: [lead.x + 260, lead.y + 30], mir: 1, baseSc: 0.95 });
+      v.alpha = 0;
+      await T(S.cam, { cx: v.x, cy: v.y - 160, z: 1.5 }, 900, 'inout');
+      if (!C.skip) { S.flash('#ffc04a', 0.5, 300); snd('boom', { vol: 0.6 }); S.play('pillar_gold', v.x, v.y + 6, { ay: 1, scale: 1.2, light: { c: 'gold', r: 360, i: 1, floor: v.y } }); }
+      await T(v, { alpha: 1 }, 600);
+      v.play('swing', { fps: 9 }); snd('whoosh');
+      const pc = placeCard(root.Battle.PARTY.varric.name, 'The Returner', '#ffc04a', 2400);
+      await wait(2400); C.drop(pc);
+      await T(v, { alpha: 0 }, 600);
+      delete S.actors.varric_npc;
+    },
+  };
+  EXTRA.steppe_4 = ['varric'];
+  for (const rid in TITLES) {
+    const R = root.World && root.World.REGION[rid]; if (!R) continue;
+    const titles = TITLES[rid], hex = HEX[rid] || '#d9cfe2';
+    R.missions.forEach((mid, i) => {
+      if (BEATS[mid]) return;
+      BEATS[mid] = async function (G) {
+        const first = i === 0 && R.chapter;
+        if (first) {
+          const card = chapterCard('Chapter ' + NUM[R.chapter], root.World.CHAPTERS[R.chapter], 3000);
+          await wait(2600);
+          Object.assign(S.cam, { cx: 1100, cy: 330, z: 1.3 });
+          await wait(400); C.drop(card);
+        } else Object.assign(S.cam, { cx: 980, cy: 400, z: 1.25 });
+        snd('bell', { vol: 0.35 });
+        const pc = placeCard(titles[i] || R.name, R.name, hex, first ? 3200 : 2600);
+        const pan = T(S.cam, { cx: 700, cy: 470, z: 1.12 }, first ? 2800 : 2000, 'inout');
+        await walkIn(party(G), 220, 1100);
+        await pan; C.drop(pc);
+        if (MOMENT[mid]) await MOMENT[mid](G);
+      };
+    });
+  }
+
   C.hasBeat = id => !!BEATS[id];
   // plays mission id's beat (quick: straight to its end state)
   C.storyBeat = async function (G, id, quick) {
@@ -162,7 +245,7 @@
     // a tap hurries the beat to its end
     const off = E.input.on(type => { if (type === 'down' || type === 'key') { C.skip = true; return true; } });
     try { await f(G); } finally { off(); }
-    for (const id2 of ['veteran_npc', 'wounded_knight_npc']) delete S.actors[id2];
+    for (const id2 of ['veteran_npc', 'wounded_knight_npc', 'other_self_npc', 'varric_npc']) delete S.actors[id2];
     for (const a of party(G)) { a.stopClip(); const h = a.home(); a.x = h.x; a.y = h.y; a.alpha = 1; }
     if (S.actors.varric) S.actors.varric.alpha = 1;
     Object.assign(S.cam, { cx: W / 2, cy: H / 2, z: 1 });

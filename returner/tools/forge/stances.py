@@ -182,3 +182,34 @@ def idle_cycle(S, n=8, k=1.38, bob=0.75):
         P['sway'] = 0.12 * math.sin(a + 1); P['glow'] = 105 + 25 * math.sin(a)
         out.append((P, a))
     return out
+
+# ---- motion clips (the animation pass): a run cycle, a two-step fall, a victory pose, a recovery ---
+# Built from a stance's own poses, so every character (humanoid or beast) gets them without new art.
+def _shift(P, key, dx=0, dy=0):
+    if P.get(key) is not None: P[key] = (P[key][0] + dx, P[key][1] + dy)
+
+def run_cycle(S, n=6):
+    g, d = S['guard'], S['dash']; out = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        P = mix(g, d, 0.55, ease=False)
+        lift = 4.5 * abs(math.sin(a))                           # the body rises between steps
+        _shift(P, 'hip', 0, -lift + 2); _shift(P, 'grip', 0, -lift * 0.8 + 2); _shift(P, 'off', 0, -lift * 0.8 + 2)
+        st = 15 * math.cos(a)                                   # the stride: the feet pass each other
+        if P.get('footF') is not None:
+            fF, fB = P['footF'], P['footB']; mid = (fF[0] + fB[0]) / 2
+            P['footF'] = (mid + st, F - max(0.0, 9 * math.sin(a)))
+            P['footB'] = (mid - st, F - max(0.0, -9 * math.sin(a)))
+        for kf, sgn in (('fF', 1), ('fF2', -1), ('fB', -1), ('fB2', 1), ('fN', 1)):    # beasts: paws in a gallop
+            if P.get(kf) is not None and P[kf][1] > -12: P[kf] = (P[kf][0] + sgn * st * 0.8, P[kf][1] - max(0.0, sgn * 7 * math.sin(a)))
+        P['sway'] = -0.9 + 0.5 * math.sin(a * 2)
+        out.append(('run', P, 3.0 + i * 0.5))
+    return out
+
+def motion_clips(S):
+    g = S['guard']; out = run_cycle(S)
+    out += [('fall', mix(S['hurt'], S['kneel'], 0.5), 2.4), ('fall', mix(S['kneel'], S['down'], 0.5), 1.0)]
+    cast = S['cast']
+    out += [('win', dict(mix(g, cast, 0.5), glow=140), 1.2), ('win', dict(cast, glow=200, sway=0.5), 2.0), ('win', dict(cast, glow=235, sway=1.0), 2.8)]
+    out += [('recover', mix(S['hurt'], g, 0.5), 1.4)]
+    return out

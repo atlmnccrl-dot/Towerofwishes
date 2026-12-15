@@ -72,8 +72,18 @@
       if (i < fr.length || cl.hold == null || E.t - cl.t0 < fr.length / cl.fps * 1000 + cl.hold) return fr[Math.min(fr.length - 1, i)];
       this.clip = null;
     }
-    if (this.down && c.down) return this.down >= 1 ? c.down[0] : (c.kneel || c.down)[0];
+    if (this.down && c.down) {
+      // the fall, a step at a time: hurt, half-kneel, kneel (a kneel stops there), half-down, down
+      if (c.ko && this.downT) {
+        const i = Math.floor((E.t - this.downT) / 95), stop = this.down >= 1 ? c.ko.length - 1 : 2;
+        return c.ko[Math.min(stop, i)];
+      }
+      return this.down >= 1 ? c.down[0] : (c.kneel || c.down)[0];
+    }
     if (this.hurt > 0.35 && c.hurt) return c.hurt[0];
+    if (this.hurt > 0.1 && c.recover) return c.recover[0];
+    // on the move: a run cycle paced by the ground covered (a dash with its trail keeps the dash pose)
+    if (c.run && Math.abs(this.speed || 0) > 90 && this.air < 2 && !(this.trail && this.stx > 0.05)) return c.run[Math.floor(this.stride / 26) % c.run.length];
     if (c.hold && u.holdRot) {
       const w = this.wRot;
       if (c.swing && E.t - this.smearT < 80) return w < -0.3 ? c.swing[0] : c.swing[c.swing.length - 1];
@@ -226,6 +236,12 @@
       const dt = Math.max(1, E.dt);
       this.wVel = (this.wRot - this.wPrev) / dt * 1000; this.wPrev = this.wRot;
       if (this.wVel > 4) this.smearT = E.t;
+      // ground speed (px a second, smoothed) and the stride walked, for the run cycle
+      const px = this.x + this.ox, vx = this.lastPx == null ? 0 : (px - this.lastPx) / dt * 1000;
+      this.lastPx = px; this.speed = (this.speed || 0) * 0.6 + vx * 0.4; this.stride = (this.stride || 0) + Math.abs(vx) * dt / 1000;
+      if (this.down && !this.wasDown) this.downT = E.t;
+      if (!this.down) this.downT = 0;
+      this.wasDown = !!this.down;
     }
     if (this.depth !== false) this.sc = (this.baseSc || 1) * (1 + (this.y - this.home().y) * 0.0009);
     if (this.trail && E.t - this.lastGhost > 34) {
@@ -588,10 +604,27 @@
     if (S.rubble.some(r => r.a <= 0)) S.rubble = S.rubble.filter(r => r.a > 0);
     const c = S.cam;
     if (c.shake > 0) c.shake = Math.max(0, c.shake - dt / 260);
+    if (c.punch > 0) c.punch = Math.max(0, c.punch - dt / 1000 * 0.35);
     if (S.scr.flash > 0) S.scr.flash = Math.max(0, S.scr.flash - dt / (S.scr.flashDecay || 160));
     if (S.scr.impact > 0) S.scr.impact = Math.max(0, S.scr.impact - dt);
   };
 
+  // a shockwave ring on the floor where a heavy blow lands (drawn flat, with the floor light)
+  S.rings = [];
+  S.ring = function (x, y, color, size) { if (S.rings.length < 10) S.rings.push({ x, y, c: color || '255,230,190', t: E.t, r: size || 1 }); };
+  S.punch = function (amt) { S.cam.punch = Math.max(S.cam.punch || 0, amt); };
+  function drawRings(ctx) {
+    for (let i = S.rings.length - 1; i >= 0; i--) {
+      const g = S.rings[i], k = (E.t - g.t) / 520; if (k >= 1) { S.rings.splice(i, 1); continue; }
+      const e = 1 - (1 - k) * (1 - k), rx = (30 + 230 * e) * g.r;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = `rgba(${g.c},${0.55 * (1 - k)})`; ctx.lineWidth = 6 * (1 - k) + 1;
+      ctx.beginPath(); ctx.ellipse(g.x, g.y, rx, rx * 0.26, 0, 0, 6.29); ctx.stroke();
+      ctx.strokeStyle = `rgba(${g.c},${0.25 * (1 - k)})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(g.x, g.y, rx * 0.62, rx * 0.16, 0, 0, 6.29); ctx.stroke();
+      ctx.restore();
+    }
+  }
   S.shake = function (amt) { S.cam.shake = Math.max(S.cam.shake, amt * S.settings.shake); };
   S.flash = function (color, amt, decay) {
     if (!S.settings.flashes) { amt *= 0.25; }
@@ -613,7 +646,7 @@
     // camera (clamped to the plate)
     // S.baseZoom brings the camera closer on phones (the large interface); S.baseDy lowers it
     // a little so the fighters, not the sky, fill the frame
-    const z = Math.max(1, c.z) * (S.baseZoom || 1);
+    const z = Math.max(1, c.z) * (S.baseZoom || 1) * (1 + (c.punch || 0));
     // clamp to the widened plate: the view reaches E.OX past the reference on each side
     const hw = (W / 2 + E.OX) / z, hh = H / 2 / z, px = plate ? E.PAD : E.OX;
     const cx = Math.min(W + px - hw, Math.max(hw - px, c.cx + (S.baseDx || 0))), cy = Math.min(H - hh, Math.max(hh, c.cy + (S.baseDy || 0)));
@@ -629,6 +662,7 @@
       ctx.save(); if (S.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
       if (plate) ctx.drawImage(plate, -E.PAD, 0); else if (plateN) ctx.drawImage(plateN, 0, 0);
       drawAmbienceBack(ctx, dt);
+      if (root.Weather) root.Weather.back(ctx, dt);
       ctx.restore();
       for (const r of S.rubble) drawRubble(ctx, r);
     } else {
@@ -639,6 +673,7 @@
     const sorted = Object.values(S.actors).sort((a, b) => a.y - b.y);
     if (!impact) {
       drawFloorLight(ctx);
+      drawRings(ctx);
       for (const a of sorted) a.draw(ctx, 'reflect');
       for (const a of sorted) drawShadow(ctx, a);
     }
@@ -657,6 +692,7 @@
       for (const inst of S.fx) if (inst.layer === 'top') drawFx(ctx, inst);
       drawMotes(ctx);
       drawLeaves(ctx, dt);
+      if (root.Weather) { ctx.save(); if (S.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); } root.Weather.front(ctx, dt); ctx.restore(); }
     }
     drawPops(ctx);
     S.fx = S.fx.filter(f => !f.done);
@@ -672,6 +708,7 @@
     }
     if (scr.mono > 0) { ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = scr.mono; ctx.fillStyle = '#000'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H); ctx.restore(); }
     if (scr.dark > 0) { ctx.fillStyle = scr.darkColor; ctx.globalAlpha = scr.dark; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H); ctx.globalAlpha = 1; }
+    if (root.Weather) root.Weather.screen(ctx);
     if (scr.speed > 0) drawSpeedLines(ctx, scr);
     if (scr.letterbox > 0) {
       const h = Math.round(scr.letterbox * 92);

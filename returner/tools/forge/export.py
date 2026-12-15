@@ -29,7 +29,7 @@ def clips_for(spec):
             ('swing', dict(S['hit'], smear=S['smear_hit'], glow=170) if S.get('smear_hit') else dict(S['hit'], glow=170), 3.0)]
     out += [('cast', dict(stances.mix(g, S['cast'], 0.6), glow=150), 0.8), ('cast', dict(S['cast'], glow=200), 1.6), ('cast', dict(S['cast'], glow=235, sway=0.8), 2.6)]
     out += [('hurt', S['hurt'], 2.0), ('dash', S['dash'], 3.0), ('block', S['block'], 0.4), ('kneel', S['kneel'], 1.0), ('down', S['down'], 0.0)]
-    return out
+    return out + stances.motion_clips(S)
 
 def glowhex(spec):
     if spec.get('glowhex'): return spec['glowhex']
@@ -66,6 +66,9 @@ def bake(name, spec, out=OUT, verbose=True):
         sheet.paste(im, pos[i]); m = metas[i]; tip = m['pts'].get('tip', (0, 0))
         frames.append([pos[i][0], pos[i][1], im.width, im.height, m['dx'], m['dy'], round(tip[0]), round(tip[1])])
         clips.setdefault(m['clip'], []).append(i)
+    # the fall as one clip: hurt, half-kneel, kneel, half-down, down
+    if 'fall' in clips and 'kneel' in clips and 'down' in clips and 'hurt' in clips:
+        clips['ko'] = [clips['hurt'][0], clips['fall'][0], clips['kneel'][0], clips['fall'][1], clips['down'][0]]
     g = metas[0]['pts']                                    # body points from the first idle frame
     # the body's box: the idle frame without its cape and weapon is not known, so measure from points
     head = g.get('head', (0, -100)); chest = g.get('chest', (0, -60))
@@ -129,7 +132,7 @@ if __name__ == '__main__':
     names = sys.argv[1:] or list(cast.CAST)
     for n in names: bake(n, cast.CAST[n])
     # the index: everyone who has a sheet
-    have = sorted(f[:-5] for f in os.listdir(OUT) if f.endswith('.json') and f not in ('index.json', 'all.json'))
+    have = sorted(f[:-5] for f in os.listdir(OUT) if f.endswith('.json') and f not in ('index.json', 'all.json', 'portraits.json'))
     json.dump(have, open(os.path.join(OUT, 'index.json'), 'w'))
     # every manifest in one file, so a page loads (and a host stores) one file instead of a hundred
     allm = {n: json.load(open(os.path.join(OUT, n + '.json'))) for n in have}
