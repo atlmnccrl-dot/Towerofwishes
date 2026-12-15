@@ -234,17 +234,19 @@
     });
   }
 
-  C.hasBeat = id => !!BEATS[id];
+  C.hasBeat = id => !!BEATS[id] || !!(root.Lore && root.Lore.GOAL[id]);
   // plays mission id's beat (quick: straight to its end state)
   C.storyBeat = async function (G, id, quick) {
-    const f = BEATS[id]; if (!f) return;
+    const f = BEATS[id], goal = root.Lore && root.Lore.GOAL[id]; if (!f && !goal) return;
     C.skip = !!quick;
     HUD.show.top = 0; HUD.show.turn = 0; HUD.show.cards = 0;
     hideFoes(G);
     S.scr.letterbox = 1;
     // a tap hurries the beat to its end
     const off = E.input.on(type => { if (type === 'down' || type === 'key') { C.skip = true; return true; } });
-    try { await f(G); } finally { off(); }
+    try { if (f) await f(G); } finally { off(); }
+    // what the story asks now (the author's words): stays until a tap
+    if (goal && !quick) { C.skip = false; await root.Lore.goal(goal); }
     for (const id2 of ['veteran_npc', 'wounded_knight_npc', 'other_self_npc', 'varric_npc']) delete S.actors[id2];
     for (const a of party(G)) { a.stopClip(); const h = a.home(); a.x = h.x; a.y = h.y; a.alpha = 1; }
     if (S.actors.varric) S.actors.varric.alpha = 1;

@@ -80,6 +80,7 @@
         return { label: R.name, region: R.id, ok: open, cost: !open ? 'Sealed' : n >= R.missions.length ? 'Cleared' : n + ' / ' + R.missions.length, costCol: !open ? '#6f6680' : n >= R.missions.length ? '#8fe6ff' : '#ff5f97' }; });
       const dOpen = P.depthOpen(p);
       items.push({ label: 'Moonwell Depths', go: 'depths', ok: dOpen, cost: dOpen ? 'Floor ' + p.depth.floor : 'Sealed', costCol: dOpen ? '#8fffe8' : '#6f6680' });
+      items.push({ label: 'The story so far', go: 'story' });
       items.push({ label: 'Team', go: 'team', cost: P.team(p).length + ' / ' + P.TEAM_MAX, costCol: '#d9cfe2' });
       items.push({ label: 'Party', go: 'party', cost: pts ? pts + ' point' + (pts > 1 ? 's' : '') : '', costCol: '#ffd27a' });
       items.push({ label: 'Gear', go: 'gear', cost: p.bag.length + ' / ' + P.BAG_MAX, costCol: '#d9cfe2' });
@@ -206,7 +207,10 @@
     if (J.view === 'starter') {
       E.audio.play('ui_ok', { vol: 0.6 });
       const keep = p.train; J.G.save.prog = P.fresh(it.starter); J.G.save.prog.train = keep;
-      J.view = 'map'; J.sel = {}; save(); build(); return;
+      J.view = 'map'; J.sel = {}; save();
+      // who you are and what you want (the author's words), then the map
+      root.Lore.whoYouAre(J.G, it.starter, WHY[it.starter]).then(() => { J.G.screen = 'journey'; build(); });
+      return;
     }
     if (J.view === 'map') {
       if (it.region) {
@@ -219,6 +223,7 @@
       if (it.ok === false) { E.audio.play('ui_back', { vol: 0.5 }); return; }
       E.audio.play('ui_ok', { vol: 0.6 });
       if (it.go === 'title') { E.tween(U.show, { menu: 0 }, 200); return J.G.toTitle(); }
+      if (it.go === 'story') { root.Lore.prologue(J.G).then(() => { J.G.screen = 'journey'; build(); }); return; }
       J.view = it.go; build(); return;
     }
     if (J.view === 'region') {
@@ -361,6 +366,7 @@
     ctx.fillRect(x + c, y, w - 2 * c, c); ctx.fillRect(x + c, y + h - c, w - 2 * c, c); ctx.fillRect(x, y + c, c, h - 2 * c); ctx.fillRect(x + w - c, y + c, c, h - 2 * c);
   }
   const ICONS = {
+    story: ['##.....##', '####.####', '####.####', '####.####', '####.####', '####.####', '.###.###.'],
     check: ['.......#', '......##', '#....##.', '##..##..', '.####...', '..##....'],
     lock: ['..###..', '.#...#.', '.#...#.', '#######', '###.###', '###.###', '#######'],
     team: ['..##...##..', '.####.####.', '.####.####.', '..##...##..', '.####.####.', '###########', '###########'],
@@ -375,7 +381,7 @@
     const rows = ICONS[name]; if (!rows) return; ctx.fillStyle = col;
     rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === '#') ctx.fillRect(Math.round(x + i * k), Math.round(y + j * k), Math.ceil(k), Math.ceil(k)); });
   }
-  const BAR = { team: ['Team', 'team'], party: ['Party', 'party'], gear: ['Gear', 'gear'], shop: ['Merchant', 'shop'], depths: ['Depths', 'depths'], newmoon: ['New Moon', 'newmoon'] };
+  const BAR = { story: ['Story', 'story'], team: ['Team', 'team'], party: ['Party', 'party'], gear: ['Gear', 'gear'], shop: ['Merchant', 'shop'], depths: ['Depths', 'depths'], newmoon: ['New Moon', 'newmoon'] };
 
   // where everything on the map screen sits (logical coordinates; larger on phones)
   function mapLayout() {
