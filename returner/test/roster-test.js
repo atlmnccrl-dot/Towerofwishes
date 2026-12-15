@@ -7,9 +7,9 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) { fails
 
 // ---- the tables ------------------------------------------------------------------------------
 ok(Object.keys(B.PARTY).filter(id => !B.PARTY[id].guest).length === 40, '40 units');
-ok(Object.keys(B.BOSSES).length === 30, '30 bosses');
-ok(Object.keys(B.FOES).length === 33, '33 kinds of regular enemy (five for Chapter One)');
-ok(W.ORDER.length === 63 && W.REGIONS.length === 11 && W.REGION.frontier.missions.length === 3, '11 regions, 63 missions (the Frontier has three)');
+ok(Object.keys(B.BOSSES).length === 32, '32 bosses (the Jungle adds two)');
+ok(Object.keys(B.FOES).length === 37, '37 kinds of regular enemy (five for Chapter One, four in the Jungle)');
+ok(W.ORDER.length === 69 && W.REGIONS.length === 12 && W.REGION.frontier.missions.length === 3, '12 regions, 69 missions (the Frontier has three)');
 {
   let bad = [];
   for (const id of W.ORDER) for (const st of W.MISSIONS[id].stages) { if (st.boss && !B.BOSSES[st.boss]) bad.push(st.boss); for (const k of st.foes || []) if (!B.FOES[k]) bad.push(k); }
@@ -152,7 +152,10 @@ function fight(opts, seed, skill) {
   ok(P.missionParty(p, 'courtyard_4').includes('varric') && !P.missionParty(p, 'courtyard_5').includes('varric'), 'Varric fights beside the party in the escape only');
   ok(W.MISSIONS.courtyard_3.boss === 'gatekeeper' && W.MISSIONS.courtyard_5.boss === 'crimson_stag' && W.MISSIONS.courtyard_6.boss === 'guardian', 'the Courtyard\'s bosses: Gatekeeper, Crimson Stag, Ancient Guardian');
   for (const id of W.REGION.courtyard.missions.slice(1)) P.grantMission(p, id, { ko: [], turns: 1 }, rand);
-  ok(W.regionOpen(p, 'ruins') && p.joined.includes('selene'), 'the Courtyard cleared: the Ruins open');
+  ok(W.regionOpen(p, 'jungle') && !W.regionOpen(p, 'ruins'), 'the Courtyard cleared: the Jungle opens, the Ruins wait behind it');
+  for (const id of W.REGION.jungle.missions) P.grantMission(p, id, { ko: [], turns: 1 }, rand);
+  ok(W.regionOpen(p, 'ruins') && p.joined.includes('selene'), 'the Jungle cleared: the Ruins open');
+  ok(W.MISSIONS.jungle_3.boss === 'fire_lion' && W.MISSIONS.jungle_6.boss === 'demon_gorilla', 'the Jungle\'s bosses: the Fire Lion, the Demon Gorilla');
   ok(p.joined.includes('odile') && p.joined.includes('isolde') && p.heroes.odile.lv >= 13, 'the Courtyard\'s units joined on the way');
   P.setTeam(p, ['lys', 'isolde', 'fenn', 'odile']);
   P.grantMission(p, 'ruins_1', { ko: [], turns: 1 }, rand);
@@ -167,7 +170,7 @@ function fight(opts, seed, skill) {
   ok(q.heroes.odile.lv * 1e6 + q.heroes.odile.xp > i0 && (q.heroes.fenn.xp - f0 === o4.xp / 2 || q.heroes.fenn.lv > fl0), 'the bench learns half as much');
   // an older save
   const old = P.normalize({ heroes: { ronan: { lv: 19, xp: 0, points: 0, nodes: [] } }, joined: ['ronan', 'lys', 'baird', 'selene'], cleared: { varric: 1, guardian: 2, archive_1: 1 }, gold: 50 });
-  ok(old.cleared.courtyard_6 === 1 && old.cleared.ruins_6 === 2 && W.regionOpen(old, 'archive') && W.missionOpen(old, 'courtyard_1') && W.regionCleared(old, 'frontier') && old.team.length === 4, 'an older save: its rulers count, the regions behind them open, their missions wait to be played');
+  ok(old.cleared.courtyard_6 === 1 && old.cleared.ruins_6 === 2 && W.regionOpen(old, 'archive') && W.regionCleared(old, 'jungle') && W.missionOpen(old, 'courtyard_1') && W.regionCleared(old, 'frontier') && old.team.length === 4, 'an older save: its rulers count, the regions behind them open, their missions wait to be played');
   ok(Object.keys(old.heroes).length === 40 && !old.joined.includes('isolde'), 'and nobody joins who has not been met');
   // carry-over
   const s = B.create({ seed: 1, foes: ['ashen_squire'], partyIds: ['ronan', 'lys', 'baird'] });

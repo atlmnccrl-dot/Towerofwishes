@@ -107,6 +107,9 @@
     for (const [boss, mid] of Object.entries(LEGACY)) if (p.cleared[boss] && !p.cleared[mid]) p.cleared[mid] = p.cleared[boss];
     // a save from before the Frontier (Chapter One's first region): anything already cleared walked it
     if (!p.starter && Object.keys(p.cleared).some(id => !/^frontier_/.test(id) && p.cleared[id])) for (const id of W.REGION.frontier.missions) p.cleared[id] = p.cleared[id] || 1;
+    // a save from before the Jungle: a road already walked past it counts it as walked
+    const ji = W.REGIONS.findIndex(R => R.id === 'jungle');
+    if (ji >= 0 && W.REGIONS.some((R, i) => i > ji && R.missions.some(m => p.cleared[m]))) for (const id of W.REGION.jungle.missions) p.cleared[id] = p.cleared[id] || 1;
     p.stars = Object.assign({}, p.stars);
     p.memories = p.memories | 0; p.bonds = Object.assign({}, p.bonds);
     for (const id of HEROES) { p.heroes[id].uses = Object.assign({}, p.heroes[id].uses); p.heroes[id].awake = Math.max(0, Math.min(awakeMax(id), p.heroes[id].awake | 0)); }

@@ -68,7 +68,7 @@
     const list = [];
     const add = (key, src) => list.push([key, src]);
     // the places: every plate is painted in code (tools/make_plate7.py, make_plate8a.py, make_plate8b.py)
-    for (const n of ['ruins', 'archive', 'throne', 'moon', 'depths', 'emberfall', 'marsh', 'abbey', 'vesper', 'steppe', 'frontier']) { add('bg_' + n, 'assets/bg/' + n + '.png'); add('bg_' + n + '_wide', 'assets/bg/' + n + '_wide.png'); }
+    for (const n of ['ruins', 'archive', 'throne', 'moon', 'depths', 'emberfall', 'marsh', 'abbey', 'vesper', 'steppe', 'frontier', 'jungle']) { add('bg_' + n, 'assets/bg/' + n + '.png'); add('bg_' + n + '_wide', 'assets/bg/' + n + '_wide.png'); }
     add('bg', 'assets/bg/courtyard.png'); add('bg_wide', 'assets/bg/courtyard_wide.png');
     // loose props (tools/forge/props.py): swords set down or thrown, halos, the throne, the book, rubble.
     // The characters themselves are the forge's units (assets/units), loaded below

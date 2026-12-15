@@ -82,6 +82,28 @@
     ['writ_lance', late('Lance of the Writ', 1.0), 2.6], ['verdict', cast('Verdict', 0.5, { seal: 2, sealName: 'SILENCED' }), 1.8], ['royal_order', mend('Royal Order', 0.2), 1.4], ['inquisitor_focus', focus('Judgement'), 1.2]]);
 
   // =====================================================================================
+  // The Jungle (the author's ask, 2026-12-15: nature monsters, a bear, a fire lion, a demonic
+  // gorilla, cave tribes with rope swings). Names of moves, numbers and the Bone Shaman: PROPOSALS
+  // =====================================================================================
+  foe('jungle_bear', 'Jungle Bear', 14, 'gold', { hp: 1900, atk: 122, def: 22, spd: 8.6, brkMax: 48 }, [
+    ['bear_maul', strikes('Maul', [0.7, 0.8], [760, 520]), 3], ['bear_crush', slam('Crushing Paw', 1.35), 2], ['bear_roar', focus('Roar'), 1]]);
+  foe('vine_swinger', 'Vine Swinger', 14, 'gold', { hp: 1250, atk: 116, def: 10, spd: 13.0, brkMax: 28 }, [
+    ['vine_swing', hard(strikes('Rope Swing', [0.95], [950])), 3], ['spear_drop', late('Spear Drop', 1.0), 2]]);
+  foe('cave_brute', 'Cave Brute', 14, 'crimson', { hp: 2100, atk: 128, def: 26, spd: 7.8, brkMax: 56 }, [
+    ['club_smash', must(slam('Club Smash', 1.4)), 2.6], ['boulder_toss', late('Boulder Toss', 1.1), 2], ['brute_sweep', sweep('Wide Swing', 0.6), 2]]);
+  foe('bone_shaman', 'Bone Shaman', 14, 'violet', { hp: 1150, atk: 110, def: 12, spd: 10.6, brkMax: 30 }, [
+    ['bone_hex', cast('Bone Hex', 0.45, { slow: 16, slowName: 'HEXED' }), 2.4], ['spirit_mend', mend('Spirit Mend', 0.2), 1.6], ['war_paint', focus('War Paint'), 1.2]]);
+  boss('fire_lion', 'The Fire Lion', null, 'jungle', 3, 'crimson', { spd: 11.2 }, [
+    ['lion_claws', strikes('Burning Claws', [0.6, 0.7, 0.8], [700, 450, 450], { fast: true }), 3], ['lion_pounce', hard(slam('Fire Pounce', 1.6)), 2.4],
+    ['ember_mane', cast('Ember Mane', 0.55, { ink: 2, inkName: 'BURNING' }), 2.2],
+    ['lion_gather', charge('Sun Roar', 'sun_roar')], ['sun_roar', hard(blast('Sun Roar', 1.7))]], [
+    ['lion_fury', focus('Fury'), 1.4]]);
+  boss('demon_gorilla', 'The Demon Gorilla', 'The Jungle’s King', 'jungle', 6, 'violet', { spd: 9.4, def: 40 }, [
+    ['hammer_fists', strikes('Hammer Fists', [0.7, 0.8, 1.0], [800, 500, 420]), 3], ['ground_pound', must(sweep('Ground Pound', 0.8)), 2.6],
+    ['tree_hurl', late('Tree Hurl', 1.4), 2.2], ['chest_beat', charge('Demon Roar', 'demon_roar')], ['demon_roar', blast('Demon Roar', 2.0)]], [
+    ['blood_rage', focus('Blood Rage'), 1.6], ['vine_lash', hard(rain('Vine Lash', [0.5, 0.5, 0.5, 0.5], [700, 420, 700, 420])), 2.4]]);
+
+  // =====================================================================================
   // The Courtyard
   // =====================================================================================
   foe('ashen_squire', 'Ashen Squire', 12, 'crimson', { hp: 1150, atk: 92, def: 16, spd: 10.2, brkMax: 34 }, [

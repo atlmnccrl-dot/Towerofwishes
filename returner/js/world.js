@@ -38,9 +38,22 @@
         { stages: [['royal_soldier', 'royal_inquisitor'], ['ashen_squire', 'banner_shade', 'royal_soldier']], boss: 'crimson_stag', ease: 0.85 },
         { stages: [['ashen_squire', 'banner_shade', 'fallen_adventurer'], ['royal_inquisitor', 'royal_soldier', 'royal_soldier']], boss: 'guardian', ease: 0.85 },
       ] },
+    // the Jungle (the author's ask, 2026-12-15): a required stop between the Courtyard and the Ruins.
+    // Stages, levels and the name are PROPOSALS
+    { id: 'jungle', name: 'The Jungle', lv: [14, 16], next: 16, act: 1, plate: 'jungle',
+      foes: ['vine_swinger', 'jungle_bear', 'cave_brute', 'bone_shaman'], bosses: ['fire_lion', 'demon_gorilla'], bossEase: [1.05, 0.92],
+      joins: {}, needs: ['courtyard'],
+      plan: [
+        { stages: [['vine_swinger', 'vine_swinger'], ['vine_swinger', 'jungle_bear']], ease: 1.1 },
+        { stages: [['cave_brute', 'vine_swinger'], ['bone_shaman', 'cave_brute', 'vine_swinger']], ease: 1.1 },
+        { stages: [['jungle_bear', 'vine_swinger'], ['cave_brute', 'bone_shaman', 'vine_swinger']], boss: 'fire_lion', ease: 1.1 },
+        { stages: [['jungle_bear', 'jungle_bear'], ['vine_swinger', 'bone_shaman', 'vine_swinger'], ['cave_brute', 'jungle_bear', 'bone_shaman']], ease: 1.05 },
+        { stages: [['vine_swinger', 'cave_brute', 'vine_swinger'], ['jungle_bear', 'bone_shaman', 'cave_brute']], ease: 1.05 },
+        { stages: [['bone_shaman', 'jungle_bear', 'cave_brute'], ['vine_swinger', 'vine_swinger', 'bone_shaman']], boss: 'demon_gorilla', ease: 1.05 },
+      ] },
     { id: 'ruins', name: 'The Drowned Ruins', lv: [15, 17], next: 17, act: 2, plate: 'ruins',
       foes: ['drowned_sentry', 'tide_leech'], bosses: ['bell_diver', 'tide_mother'], bossAt: { 3: 0, 6: 1 }, bossEase: [1, 1.45],
-      joins: { 1: 'corin', 2: 'wren', 4: 'sable' }, needs: ['courtyard'], arrives: ['selene'] },
+      joins: { 1: 'corin', 2: 'wren', 4: 'sable' }, needs: ['jungle'], arrives: ['selene'] },
     { id: 'archive', name: 'The Hollow Archive', lv: [17, 20], next: 20, act: 3, plate: 'archive', ease: 0.8,
       foes: ['ink_hound', 'page_wraith', 'chained_reader', 'bookbound_sentinel'], bosses: ['the_index', 'erased_knight', 'archivist'],
       joins: { 1: 'quill', 2: 'thessaly', 4: 'bram' }, needs: ['ruins'], story: STORY },
