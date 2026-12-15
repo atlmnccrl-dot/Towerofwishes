@@ -455,6 +455,23 @@ const QUEST_EVENTS = [
     { label: 'SING IT WITH HER', risk: 'A FIGHT', do: O('THE CHOIR COMES TO STOP YOU. THE VERSE IS SUNG. "WHEN THE WHEEL TURNS," SHE SAYS, "I WILL SING AGAINST IT."', { fight: { foes: ['bonecaster', 'cryptspider', 'chanter'], element: 'void' }, quest: 'wren', memory: 'wren' }) },
     { label: 'TELL HER IT IS HERS TO SING', do: O('SHE SINGS IT ALONE. HER VOICE CRACKS ON THE LAST NOTE. IT HOLDS.', { quest: 'wren' }) },
   ]),
+  // Odran and Isolde (docs/lore/CHARACTERS.md)
+  Q('q_odran_1', 'odran', 'THE LEDGER OF THE RITE', art('letter', 'void'), 'ODRAN KNEELS BY THE BLOCK, TURNING THE LEDGER\'S PAGES. "I SIGNED EVERY ONE. I THOUGHT I WAS FREEING THEM."', [
+    { label: 'READ THE NAMES WITH HIM', do: O('YOU READ UNTIL THE LAMP GUTTERS. HE DOES NOT ASK YOU TO STOP. "THE REEF," HE SAYS. "THEY SENT THEM ALL TO THE REEF."', { quest: 'odran', lore: 'lore.rite' }) },
+    { label: 'TAKE THE LEDGER FROM HIM', cost: { hp: 10 }, do: O('HE LETS YOU. "CARRY IT, THEN. I WILL CARRY THEM." HE WALKS TOWARD THE SEA.', { quest: 'odran', freed: 1 }) },
+  ]),
+  Q('q_odran_2', 'odran', 'THE REEF REMEMBERS', art('pier', 'sea'), 'ODRAN STANDS IN THE SURF WITH HIS CENSER. OUT ON THE REEF, A DROWNED BELL RINGS ONCE FOR EVERY NAME HE SAYS.', [
+    { label: 'SAY THE NAMES WITH HIM', do: O('THREE HUNDRED NAMES, THREE HUNDRED NOTES. "I DO NOT ASK TO BE FORGIVEN," HE SAYS. "BUT I WILL COME WHEN IT TURNS."', { quest: 'odran', memory: 'penitent' }) },
+    { label: 'SWING THE CENSER FOR THEM', risk: 'A FIGHT', do: O('THE DROWNED COME UP TO LISTEN, AND NOT ALL OF THEM ARE KIND. AFTER, ODRAN NODS. "WHEN IT TURNS, I WILL BE THERE."', { fight: { foes: ['ringer', 'crab', 'crab'], element: 'frost' }, quest: 'odran', freed: 2 }) },
+  ]),
+  Q('q_isolde_1', 'isolde', 'THE VESSEL\'S RECORD', art('letter', 'gild'), 'ISOLDE HAS FOUND HER OWN FILE. FORTY-ONE VOICES MURMUR IN HER HANDBELL. "IT SAYS I DIED."', [
+    { label: 'READ IT TO HER', do: O('"THE RITE-MASTER STAYED THE BLOW. ESCORT: BROTHER ODRAN." SHE IS QUIET A LONG TIME. "HE NEVER KNEW I LIVED."', { quest: 'isolde', lore: 'lore.testament' }) },
+    { label: 'BURN IT', do: O('THE VOICES IN HER BELL GO QUIET TO WATCH IT BURN. "ONE OF THEM IS MINE," SHE SAYS. "SOMEWHERE IN THE GLASS."', { quest: 'isolde', freed: 1 }) },
+  ]),
+  Q('q_isolde_2', 'isolde', 'THE NAME THAT WAS MINE', art('heaven', 'heaven'), 'IN THE GLASS, A GIRL OF FIFTEEN SINGS A COUNTING SONG. ISOLDE LISTENS. "THAT ONE," SHE SAYS. "THAT ONE IS ME."', [
+    { label: 'RING HER BELL WITH HER', do: O('THE SONG COMES HOME: FORTY-ONE VOICES IN THE BELL, AND ONE IN HER. "I KNOW WHICH THOUGHTS ARE MINE NOW. I WILL COME WHEN IT TURNS."', { quest: 'isolde', memory: 'bellchoir' }) },
+    { label: 'BREAK THE GLASS', risk: 'A FIGHT', do: O('THE ORCHARD\'S HOUNDS WAKE. WHEN THE SHARDS SETTLE, ISOLDE IS SINGING, ALONE, AND SURE OF IT.', { fight: { foes: ['glasshound', 'glasshound', 'shardswarm'], element: 'holy' }, quest: 'isolde', freed: 2 }) },
+  ]),
 ];
 
 export const EVENTS = Object.fromEntries([...DECK, ...QUEST_EVENTS].map((e) => [e.id, { kind: 'event', weight: 1, acts: [1, 2, 3], tags: [], ...e }]));

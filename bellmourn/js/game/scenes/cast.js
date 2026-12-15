@@ -11,6 +11,8 @@ export const SPEAKERS = {
   kestrel: { name: 'KESTREL', color: '#f080b0' },
   hollis: { name: 'HOLLIS', color: '#88bcf0' },
   wren: { name: 'MOTHER WREN', color: '#c8a8f8' },
+  penitent: { name: 'ODRAN', color: '#d8a070' },
+  bellchoir: { name: 'ISOLDE', color: '#a8d8f0' },
   crow: { name: 'THE CROW-MASKED WARDEN', color: '#b4bac4' },
   tam: { name: 'TAM', color: '#d8d0c0' },
   voice: { name: 'THE VOICE IN THE BELL', color: '#ffe8a8' },
@@ -59,6 +61,6 @@ export const FALLBACK_LOOKS = {
 };
 
 // the wardens in their usual order (the new ones may not be registered in heroes.js yet)
-export const WARDENS = ['warden', 'huntress', 'bellbreaker', 'lamplighter', 'kestrel', 'hollis', 'wren'];
+export const WARDENS = ['warden', 'huntress', 'bellbreaker', 'lamplighter', 'kestrel', 'hollis', 'wren', 'penitent', 'bellchoir'];
 // who brings each warden in (the boss whose fall frees them) and where
 export const JOINS = { kestrel: 'gate', lamplighter: 'market', hollis: 'docks', wren: 'nave' };

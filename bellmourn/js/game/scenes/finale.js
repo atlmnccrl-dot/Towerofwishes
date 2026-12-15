@@ -166,6 +166,8 @@ export const endSong = {
     by(S, ['hollis'], 'THE BELLS. ALL HUNDRED OF THEM.'),
     say('voice', 'I AM NOT BOUND. I AM NOT DYING. I AM THE DAWN.', { actor: null }),
     by(S, ['huntress'], 'TAM. SING WITH ME.'),
+    friend(S, 'penitent') ? by(S, ['penitent'], 'THE REEF IS QUIET. THEY CAN REST NOW.') : null, // PROPOSAL: their quests done
+    friend(S, 'bellchoir') ? by(S, ['bellchoir'], 'FORTY-ONE VOICES GOING HOME. AND ONE STAYING.') : null,
     say('lead', 'WE RANG IT. AND IT SANG BACK.'),
     call((cs) => { BELLS.slice().reverse().forEach((f, i) => cs.g.sound.play('toll', { f, delay: i * 0.3, vol: 0.6 })); }),
     cam((SS) => ({ x: cs0(SS).x, y: 1.5, z: cs0(SS).z }), { zoom: 0.85, dur: 4.5, wait: false }),
@@ -175,6 +177,7 @@ export const endSong = {
   ],
 };
 const cs0 = (SS) => ({ x: SS.def.start.x, z: SS.def.start.z - 6 });
+const friend = (S, id) => ((S.g && S.g.meta && S.g.meta.friends) || []).includes(id);
 const by = (S, ids, text, o = {}) => { const id = ids.find((x) => has(S, x)); if (!id) return null; return say(id === S.lead ? 'lead' : id, text, o); };
 // Gallows Gate at sunrise: the seven wardens in the courtyard, the freed Hushed round them
 function songStage(S) {

@@ -67,6 +67,21 @@ export const QUESTS = {
       { hint: 'q.wren.2', node: { act: 2, label: 'THE LAST VERSE', event: 'q_wren_2', encounter: { foes: ['bonecaster', 'cryptspider', 'cryptspider', 'chanter'], element: 'void' } } },
     ],
   },
+  // the two wardens added in December 2026 (docs/lore/CHARACTERS.md)
+  odran: {
+    id: 'odran', hero: 'penitent', name: "THE CENSER'S ASHES", desc: 'ODRAN CONDEMNED THREE HUNDRED PEOPLE TO THE LAST RITE. HE MEANS TO SAY EVERY NAME.',
+    steps: [
+      { hint: 'q.odran.1', node: { act: 1, label: 'THE LEDGER OF THE RITE', event: 'q_odran_1', encounter: { foes: ['brute', 'brute', 'hushed', 'hushed'], element: 'blood' } } },
+      { hint: 'q.odran.2', node: { act: 2, label: 'THE REEF REMEMBERS', event: 'q_odran_2' } },
+    ],
+  },
+  isolde: {
+    id: 'isolde', hero: 'bellchoir', name: 'FORTY-ONE NAMES', desc: 'ISOLDE CARRIES FORTY-ONE STOLEN VOICES. ONE MORE OF THEM IS HER OWN.',
+    steps: [
+      { hint: 'q.isolde.1', node: { act: 1, label: "THE VESSEL'S RECORD", event: 'q_isolde_1' } },
+      { hint: 'q.isolde.2', node: { act: 4, label: 'THE NAME THAT WAS MINE', event: 'q_isolde_2', encounter: { foes: ['glasshound', 'glasshound', 'shardswarm'], element: 'holy' } } },
+    ],
+  },
 };
 export const QUEST_ORDER = Object.keys(QUESTS);
 
@@ -103,6 +118,14 @@ export const HINTS = {
     near: 'SOMEONE IS SINGING A HYMN BACKWARDS.', text: 'MOTHER WREN\'S OLD HYMN, SUNG BACKWARDS. IT IS A MAP.' },
   'q.wren.2': { quest: 'wren', step: 1, kind: 'voice', in: ['catacombs.flooded', 'abyss.eclipse', 'frostmarch.bloodmoon'],
     near: 'THE BACKWARDS HYMN AGAIN, CLOSER NOW.', text: 'THE LAST VERSE IS SUNG FROM BELOW. THE SINGER IS WAITING.' },
+  'q.odran.1': { quest: 'odran', step: 0, kind: 'note', in: ['gate.fog', 'undercroft.plague'],
+    near: 'A LEDGER LIES OPEN ON A HEADSMAN\'S BLOCK.', text: 'A LEDGER OF THE LAST RITE. ODRAN\'S MARK STANDS BESIDE THREE HUNDRED NAMES.' },
+  'q.odran.2': { quest: 'odran', step: 1, kind: 'voice', in: ['docks.fog', 'docks.flooded'],
+    near: 'FAR OUT ON THE WATER, A REEF BELL RINGS A NAME.', text: 'THE REEF IS RINGING THE NAMES OF THE RITE\'S DEAD, ONE BY ONE.' },
+  'q.isolde.1': { quest: 'isolde', step: 0, kind: 'note', in: ['heights.frozen', 'nave.eclipse'],
+    near: 'A FILE IN BLACK RIBBON, STAMPED WITH A CLOSED EYE.', text: 'A TESTAMENT RECORD: "VESSEL FORTY-TWO. AGE FIFTEEN. SURVIVED."' },
+  'q.isolde.2': { quest: 'isolde', step: 1, kind: 'voice', in: ['orchard.fog', 'echoes.hallowed', 'choir.hallowed'],
+    near: 'A GIRL IS SINGING A COUNTING SONG INSIDE THE GLASS.', text: 'ONE VOICE IN THE GLASS SINGS ALONE. IT SOUNDS LIKE ISOLDE.' },
 };
 
 const stepOf = (meta, qid) => (meta && meta.quests && meta.quests[qid]) || 0;
