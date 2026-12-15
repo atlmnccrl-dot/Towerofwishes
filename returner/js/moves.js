@@ -51,6 +51,8 @@
     const st = G.st, h = plan.hits[i], v = (h && h.target && A(h.target)) || BOSS();
     const res = B.applyPlayerHit(st, plan, i);
     if (res.wasted) return res;          // the target already fell: the blow cuts air
+    const vid = (h && h.target) || st.boss;
+    if (res.ko) G.voice(vid, 'ko'); else G.voice(vid, 'hurt', { chance: 0.3 });
     const p = hitPoint(v);
     const crit = res.dmg > 260;
     S.pop(res.dmg, p.x + (Math.random() - 0.5) * 60, p.y - 40, { size: crit ? 54 : 42, color: crit ? '#ffd27a' : '#fff4f8', shake: crit ? 12 : 0 });
@@ -131,7 +133,7 @@
     S.pop('INKED', c.x, a.top() - 30, { size: 22, color: '#b49cff' });
     if (HUD.cards[id]) HUD.cards[id].flash = 1;
     snd('impact', { vol: 0.5, rate: 0.7 });
-    if (info.ko) { snd('thud'); M.fall(a); }
+    if (info.ko) { snd('thud'); M.fall(a); G.voice(id, 'ko'); }
     await wait(600);
     a.flashColor = '#ffffff';
   };
@@ -180,6 +182,10 @@
     // a unit raises its weapon to cast while a spell or a support action plays
     const a = A(plan.actor), casts = a && a.unit && (plan.act.kind === 'mag' || plan.act.kind === 'support') && !plan.act.guard;
     if (casts) a.casting = E.t;
+    // the hero calls out as they act: the big techniques always, the rest now and then
+    const act = plan.act || {};
+    const cue = act.ult ? 'ult' : act.heal || act.healParty || act.reviveAll ? 'heal' : act.kind === 'support' ? 'guard' : act.menu === 'attack' ? 'attack' : 'skill';
+    if (!G.voice(plan.actor, cue, { chance: act.ult ? 1 : cue === 'attack' ? 0.5 : 0.8 }) && cue === 'heal') G.voice(plan.actor, 'skill', { chance: 0.6 });
     try { await fn(plan); } finally { if (a) a.casting = 0; }
   };
 
@@ -632,6 +638,7 @@
     const c = t.center();
     if (res.result === 'parry') {
       snd('parry'); snd('clang', { vol: 0.7 });
+      G.voice(h.target, 'guard', { chance: 0.3 });
       if (t.unit) t.play('block', { hold: 240 });
       const tp = (t.weapon || t.unit) ? t.weaponTip() : { x: c.x + 50, y: c.y - 20 };
       S.play('parry_star', tp.x + 20, tp.y, { scale: 1.8, light: { c: 'gold', r: 320, i: 1 } });
@@ -642,6 +649,7 @@
       if (res.broke) M.breakFx();
     } else if (res.result === 'dodge') {
       snd('whoosh', { vary: 0.2, vol: 0.7 });
+      G.voice(h.target, 'dodge', { chance: 0.4 });
       t.trail = true;
       S.pop(res.moonstep ? 'MOONSTEP' : 'DODGE', c.x, t.top() - 10, { size: res.moonstep ? 34 : 30, color: res.moonstep ? '#e6d2ff' : '#8fe6ff', font: res.moonstep ? 'Playfair Display' : undefined, weight: res.moonstep ? 900 : undefined });
       if (res.moonstep) { S.play('motes_cyan', c.x, c.y, { scale: 1.6 }); if (!B.foeOf(G.st, plan.actor).ko) G.queueCounter = h.target; }
@@ -651,6 +659,7 @@
       if (res.winded) S.pop('WINDED', c.x, t.top() - 50, { size: 26, color: '#c9b8d8' });
       else if (h.sure && hi === plan.hits.findIndex(x => x.target === h.target)) S.pop('SURE STRIKE', c.x, t.top() - 50, { size: 26, color: '#ff8a8a' });
       t.flash = 1; t.hurt = 1;
+      if (res.ko) G.voice(h.target, 'ko'); else if (res.dmg) G.voice(h.target, 'hurt', { chance: 0.6 });
       HUD.cards[h.target] && (HUD.cards[h.target].flash = 1);
       S.play(opt.spark || 'spark_gold', c.x, c.y, { scale: 1.2, light: { c: 'gold', r: 260, i: 0.8 } });
       if (res.absorbed) S.play('barrier_cyan', t.x, t.y - 40, { scale: 1.3 * t.sc, ay: 1, life: 400, alpha: 0.9 });
@@ -687,6 +696,7 @@
     const sub = D ? (G.st.phase >= 3 && D.title3 ? D.title3 : G.st.phase >= 2 ? D.title2 : D.name) : G.st.actors[plan.actor].name;
     G.setContext({ icon: plan.move.unblockable ? 'skybreaker' : 'attack', title: plan.move.name, sub, lines: [plan.move.tell || ''], lineColor: '#d9cfe2' }, 2600);
     HUD.show.defense = plan.hits.length ? 1 : 0;
+    G.voice(plan.actor || G.st.boss, plan.move.ult ? 'ult' : 'attack', { chance: plan.move.ult ? 1 : 0.55 });
     await fn(plan);
     HUD.show.defense = 0;
     // a full parried chain earns a counter

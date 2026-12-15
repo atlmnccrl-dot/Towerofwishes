@@ -214,32 +214,95 @@
   const SFX = ['slash', 'slash_heavy', 'clang', 'parry', 'impact', 'impact_big', 'whoosh', 'dash', 'magic', 'charge', 'shatter', 'crack',
     'heal', 'ward', 'ui_move', 'ui_ok', 'ui_back', 'thud', 'boom', 'rumble', 'ting', 'drone_hit', 'bell', 'wind', 'riser', 'blade_hum'];
   const LOOPS = ['amb_wind', 'music_p1', 'music_p2'];
+  // every effect sits in one file (assets/sfx/pack.mp3) and every battle voice in another: both are cut
+  // into separate buffers on load, so a name plays as before. The single files stay as a fallback.
+  const slice = (buf, start, dur) => {
+    const a = Math.max(0, Math.floor((start - 0.02) * buf.sampleRate)), n = Math.min(buf.length - a, Math.ceil((dur + 0.05) * buf.sampleRate));
+    const out = A.ctx.createBuffer(buf.numberOfChannels, n, buf.sampleRate);
+    for (let c = 0; c < buf.numberOfChannels; c++) out.copyToChannel(buf.getChannelData(c).subarray(a, a + n), c);
+    return out;
+  };
+  const getBuf = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url); return A.ctx.decodeAudioData(await r.arrayBuffer()); };
+  const getJson = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url); return r.json(); };
+  async function sprite(base, into) {
+    const [map, buf] = await Promise.all([getJson(base + '.json'), getBuf(base + '.mp3')]);
+    for (const [name, takes] of Object.entries(map)) into(name, takes.map(t => slice(buf, t[0], t[1])));
+  }
+  A.voices = {};
   A.load = async function () {
     try { A.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     A.master = A.ctx.createGain(); A.master.connect(A.ctx.destination);
     A.mus = A.ctx.createGain(); A.mus.connect(A.master);
     A.fxg = A.ctx.createGain(); A.fxg.connect(A.master);
+    A.vog = A.ctx.createGain(); A.vog.connect(A.master);
     A.setVol();
-    await Promise.all(SFX.concat(LOOPS).map(async n => {
+    let packed = false;
+    try { await sprite('assets/sfx/pack', (n, bs) => { A.buf[n] = bs[0]; if (bs.length > 1) A.alts[n] = bs; }); packed = true; } catch (e) {}
+    sprite('assets/voice/voice', (n, bs) => { A.voices[n] = bs; }).catch(() => {});
+    await Promise.all((packed ? LOOPS : SFX.concat(LOOPS)).map(async n => {
       try {
         // mp3 first: every browser plays it (the published build carries only the mp3s)
-        const r = await fetch('assets/sfx/' + n + '.mp3');
-        if (!r.ok) throw new Error(n);
-        A.buf[n] = await A.ctx.decodeAudioData(await r.arrayBuffer());
+        A.buf[n] = await getBuf('assets/sfx/' + n + '.mp3');
       } catch (e) {
-        try { const r = await fetch('assets/sfx/' + n + '.ogg'); if (r.ok) A.buf[n] = await A.ctx.decodeAudioData(await r.arrayBuffer()); } catch (e2) {}
+        try { A.buf[n] = await getBuf('assets/sfx/' + n + '.ogg'); } catch (e2) {}
       }
     }));
+  };
+  A.alts = {};
+  // the long music tracks stream from their files (decoded, each would hold ~70 MB on a phone)
+  A.TRACKS = { awakening: 'assets/music/awakening.mp3', warfare: 'assets/music/warfare.mp3', commander: 'assets/music/commander.mp3', deep: 'assets/music/deep.mp3' };
+  A.els = {};
+  function stream(name) {
+    let e = A.els[name];
+    if (!e) {
+      const el = new Audio(A.TRACKS[name]); el.loop = true; el.preload = 'auto';
+      let node = null; try { node = A.ctx.createMediaElementSource(el); } catch (x) {}
+      e = A.els[name] = { el, node };
+    }
+    const g = A.ctx.createGain(); g.gain.value = 0;
+    if (e.node) { try { e.node.disconnect(); } catch (x) {} e.node.connect(g); g.connect(A.mus); }
+    else e.el.volume = Math.min(1, A.vol.music * A.vol.master);
+    e.el.currentTime = 0;
+    const p = e.el.play(); if (p && p.catch) p.catch(() => {});
+    const h = { g, el: e.el, src: { stop() { if (e.cur === h) e.el.pause(); } } };
+    return (e.cur = h);
+  }
+  // a battle voice: one actor per character. A character never talks over themself, and a line is
+  // skipped while two others are already speaking.
+  A.speaking = {};
+  A.voice = function (who, cue, opt) {
+    opt = opt || {};
+    const takes = A.voices[who + '.' + cue];
+    if (!A.ctx || !takes || !takes.length) return false;
+    const now = A.ctx.currentTime;
+    if (A.speaking[who] > now) return false;
+    if (Object.values(A.speaking).filter(t => t > now).length >= 2) return false;
+    if (opt.chance != null && Math.random() > opt.chance) return false;
+    let i = Math.floor(Math.random() * takes.length);
+    const last = A.speaking[who + ':' + cue];
+    if (takes.length > 1 && i === last) i = (i + 1) % takes.length;
+    A.speaking[who + ':' + cue] = i;
+    const src = A.ctx.createBufferSource(); src.buffer = takes[i];
+    const g = A.ctx.createGain(); g.gain.value = opt.vol == null ? 0.9 : opt.vol;
+    src.connect(g); g.connect(A.vog); src.start(0);
+    A.speaking[who] = now + takes[i].duration - 0.08;
+    return true;
   };
   A.setVol = function () {
     if (!A.ctx) return;
     A.master.gain.value = A.vol.master; A.mus.gain.value = A.vol.music; A.fxg.gain.value = A.vol.sfx;
+    if (A.vog) A.vog.gain.value = A.vol.voice == null ? A.vol.sfx : A.vol.voice;
   };
-  A.unlock = function () { if (A.ctx && A.ctx.state === 'suspended') A.ctx.resume(); };
+  A.unlock = function () {
+    if (A.ctx && A.ctx.state === 'suspended') A.ctx.resume();
+    // a streamed track the browser held back until the first touch
+    if (A.music && A.music.h.el && A.music.h.el.paused) { const p = A.music.h.el.play(); if (p && p.catch) p.catch(() => {}); }
+  };
   A.play = function (name, opt) {
     opt = opt || {};
     if (!A.ctx || !A.buf[name]) return null;
-    const src = A.ctx.createBufferSource(); src.buffer = A.buf[name];
+    const alts = !opt.loop && A.alts[name];
+    const src = A.ctx.createBufferSource(); src.buffer = alts ? alts[Math.floor(Math.random() * alts.length)] : A.buf[name];
     src.playbackRate.value = (opt.rate || 1) * (opt.vary ? 1 + (Math.random() - 0.5) * opt.vary : 1);
     const g = A.ctx.createGain(); g.gain.value = opt.vol == null ? 1 : opt.vol;
     let node = g;
@@ -252,7 +315,7 @@
     if (!A.ctx) return;
     if (A.music && A.music.name === name) return;
     A.stopMusic(fade || 800);
-    const h = A.play(name, { loop: true, music: true, vol: 0 });
+    const h = A.TRACKS[name] ? stream(name) : A.play(name, { loop: true, music: true, vol: 0 });
     if (!h) return;
     h.g.gain.linearRampToValueAtTime(0, A.ctx.currentTime);
     h.g.gain.linearRampToValueAtTime(1, A.ctx.currentTime + (fade || 800) / 1000);

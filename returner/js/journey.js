@@ -46,6 +46,7 @@
     }
     if (G.endCard) { C.drop(G.endCard); G.endCard = null; }
     G.screen = 'journey'; G.st = null; U.info = null; U.setContext(null);
+    E.audio.playMusic('awakening', 1500);
     U.show.top = 0; U.show.turn = 0; U.show.cards = 0;
     // training while away (optional): the party trained while the game was closed
     const tr = P.trainAway(prog(), Date.now());
@@ -259,7 +260,7 @@
       if (it.ok === false && !it.wear) { E.audio.play('ui_back', { vol: 0.5 }); return; }
       if (it.up) { if (P.upgrade(p, it.up)) { E.audio.play('ting', { vol: 0.7 }); E.audio.play('heal', { vol: 0.5 }); J.flash = { up: it.up, t: E.realT }; save(); } else E.audio.play('ui_back', { vol: 0.5 }); build(); return; }
       if (it.off) { P.equip(p, J.hero, J.slot, null); save(); E.audio.play('ui_ok', { vol: 0.6 }); build(); return; }
-      if (it.wear) { P.equip(p, J.hero, J.slot, it.wear); save(); E.audio.play('clang', { vol: 0.5 }); E.audio.play('ui_ok', { vol: 0.6 }); J.view = 'kit'; J.slot = null; build(); return; }
+      if (it.wear) { P.equip(p, J.hero, J.slot, it.wear); save(); E.audio.play('equip', { vol: 0.7 }); E.audio.play('ui_ok', { vol: 0.4 }); J.view = 'kit'; J.slot = null; build(); return; }
     }
     if (J.view === 'newmoon') {
       if (it.ok === false) { E.audio.play('ui_back', { vol: 0.5 }); return; }
@@ -283,7 +284,7 @@
       build(); return;
     }
     if (J.view === 'shop') {
-      if (P.buy(p, it.item, 1)) { E.audio.play('ting', { vol: 0.7 }); J.flash = { item: it.item, t: E.realT }; save(); }
+      if (P.buy(p, it.item, 1)) { E.audio.play('buy', { vol: 0.8 }); J.flash = { item: it.item, t: E.realT }; save(); }
       else E.audio.play('ui_back', { vol: 0.5 });
       build();
     }
