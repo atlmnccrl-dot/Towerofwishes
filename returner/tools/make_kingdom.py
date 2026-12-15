@@ -18,6 +18,9 @@ Geography, west to east (the road the party walks, in story order):
   5 Emberfall (forge city, smoke, volcano)      12 the Moon-Throne (the capital, the moon above)
   6 the Mirror Marsh (still pools, wisps)       13 Where the World Ends (a gate on the last cliff)
   7 the Winter Abbey (snow peaks)
+Optional side region: the Jungle, west of the Courtyard on a branch road from the Courtyard's stop:
+a lush rainforest of great canopy trees and vines, a cliff with firelit cave mouths, the western river
+falling into a gorge, tree huts on stilts joined by rope bridges, mist.
 Secret lands are only fog with a hint inside: dragon bones in a desert (north-west), a garden
 kingdom in flower, an endless spire on the north coast, a field of eternal war (south-east).
 
@@ -25,7 +28,7 @@ No text, letters, numbers or emblems are drawn: the game draws the labels. Each 
 clear ground around it for the UI's marker.
 
 Writes assets/bg/kingdom.png (3300 x 1860) and assets/bg/kingdom.json (region centres, the road
-stop of each region, and the road as points, all in kingdom.png pixels).
+stop of each region, the road as points and per leg, the jungle's branch road, all in kingdom.png pixels).
 Run: python3 tools/make_kingdom.py
 """
 import os, sys, math, json
@@ -218,6 +221,7 @@ REG = {
     'isles':      ((914, 568), (902, 550), (70, 32)),
     'throne':     ((958, 296), (958, 346), (64, 52)),
     'worldsend':  ((1046, 228), (1030, 246), (32, 46)),
+    'jungle':     ((118, 320), (168, 364), (64, 46)),     # optional side region
 }
 ORDER = ['frontier', 'courtyard', 'ruins', 'archive', 'emberfall', 'marsh', 'abbey', 'vesper',
          'steppe', 'blackcrown', 'isles', 'throne', 'worldsend']
@@ -236,12 +240,14 @@ LEGS = [
     [('sea', 926, 524), (940, 490), (950, 430), (956, 380)],
     [(992, 312), (1014, 270)],
 ]
+# the jungle's branch road, from the courtyard's stop on the main road
+BRANCHES = {'jungle': ('courtyard', [(222, 402), (200, 410), (180, 396), (168, 364)])}
 SIDEROADS = [  # tracks between hamlets, towers and the main road
     [(66, 392), (84, 420), (110, 448)], [(120, 520), (112, 490)], [(176, 436), (160, 414), (148, 398)],
     [(220, 520), (246, 484), (282, 452)], [(432, 352), (444, 320), (446, 300)], [(520, 456), (548, 430), (560, 420)],
     [(670, 330), (646, 310), (630, 300)], [(752, 420), (734, 398), (720, 382)], [(880, 452), (910, 428), (934, 410), (950, 380)],
     [(1004, 270), (992, 300)], [(444, 556), (468, 530), (490, 500), (500, 470)], [(860, 416), (856, 380), (852, 342)],
-    [(236, 276), (262, 320), (290, 360), (300, 388)], [(176, 436), (214, 440), (250, 474)], [(66, 392), (60, 330), (76, 270)],
+    [(236, 276), (262, 320), (290, 360), (300, 388)], [(176, 436), (214, 440), (250, 474)],
     [(560, 420), (604, 392)], [(776, 470), (752, 452)], [(990, 414), (968, 400), (952, 380)],
 ]
 SECRET = {'bones': (126, 150), 'garden': (290, 168), 'spire': (722, 66), 'war': (1006, 444)}
@@ -274,7 +280,6 @@ RIDGES = [  # polyline, width, height, snow
     ([(300, 240), (340, 226), (424, 234)], 13, 0.6, 0.0),
     ([(500, 334), (530, 318), (566, 324)], 11, 0.6, 0.0),
     ([(1044, 104), (1052, 200), (1046, 300), (1052, 400)], 12, 0.8, 0.0),
-    ([(66, 342), (96, 330)], 8, 0.4, 0.0),
     ([(470, 140), (456, 104)], 9, 0.8, 0.6), ([(520, 124), (546, 98)], 9, 0.8, 0.6), ([(500, 132), (490, 180)], 8, 0.6, 0.4),
     ([(680, 114), (700, 86)], 9, 0.8, 0.6), ([(726, 132), (744, 98)], 9, 0.8, 0.6), ([(650, 140), (626, 112)], 8, 0.7, 0.5),
     ([(838, 122), (830, 92)], 9, 0.8, 0.5), ([(980, 142), (992, 104)], 9, 0.8, 0.5), ([(890, 134), (876, 172)], 8, 0.6, 0.3),
@@ -290,12 +295,12 @@ RIVERS = [  # polylines from source to mouth
     [(290, 514), (282, 546), (290, 574), (282, 600)],
     [(664, 152), (652, 210), (640, 262), (634, 320), (610, 384), (588, 440), (580, 476), (594, 540), (606, 576)],
     [(892, 162), (902, 222), (920, 262), (912, 340), (900, 400), (890, 450), (884, 500)],
-    [(172, 236), (162, 292), (142, 352), (116, 404), (80, 434), (46, 444)],
+    [(176, 236), (158, 270), (146, 290), (142, 304), (140, 320), (132, 342), (118, 374), (100, 408), (76, 434), (46, 444)],
     [(764, 226), (750, 292), (746, 360), (730, 430), (718, 488)],
 ]
 FORESTS = [  # centre, radii, kind, density
     ((176, 470), (30, 18), 'pine', 0.6), ((272, 330), (44, 26), 'pine', 0.6),
-    ((92, 324), (38, 40), 'round', 0.55), ((150, 278), (34, 18), 'pine', 0.55),
+    ((40, 400), (16, 20), 'round', 0.5),
     ((424, 452), (30, 30), 'round', 0.5), ((300, 380), (26, 18), 'round', 0.5),
     ((390, 548), (52, 24), 'round', 0.5), ((476, 256), (40, 28), 'snowpine', 0.45),
     ((680, 232), (44, 22), 'snowpine', 0.5), ((648, 420), (22, 32), 'round', 0.5),
@@ -307,7 +312,7 @@ FORESTS = [  # centre, radii, kind, density
     ((470, 528), (30, 20), 'round', 0.45), ((836, 452), (16, 12), 'pine', 0.4),
     ((520, 200), (26, 18), 'snowpine', 0.45), ((744, 352), (18, 24), 'round', 0.45),
     ((60, 410), (14, 16), 'pine', 0.5), ((990, 400), (24, 20), 'dark', 0.45),
-    ((560, 300), (30, 20), 'pine', 0.5), ((700, 300), (24, 22), 'round', 0.5), ((150, 372), (18, 14), 'round', 0.5),
+    ((560, 300), (30, 20), 'pine', 0.5), ((700, 300), (24, 22), 'round', 0.5),
     ((280, 250), (24, 12), 'pine', 0.5), ((640, 360), (16, 14), 'pine', 0.45), ((920, 440), (18, 12), 'round', 0.45),
     ((70, 160), (24, 18), 'pine', 0.5), ((440, 196), (22, 16), 'snowpine', 0.45), ((780, 220), (16, 12), 'snowpine', 0.4),
 ]
@@ -383,11 +388,13 @@ def biome_weights(E_snow, E_all):
     W['garden'] = blob(290, 168, 40, 26, 1.05)
     W['war'] = blob(1006, 444, 34, 22, 1.05)
     W['moon'] = blob(958, 300, 74, 54, 0.95)
+    W['jungle'] = blob(118, 320, 66, 48, 1.3)
     W['rock'] = np.clip(E_all * 1.4 - 0.25, 0, None) * (1 - np.clip(E_snow * 3, 0, 1))
     return W
 
 GROUND = {
     'grass': GRASS, 'meadow': MEAD, 'steppe': STEP, 'snow': SNOW, 'ash': ASH, 'marsh': MARSH,
+    'jungle': hexs('#050e08', '#08150b', '#0b1c0e', '#102512', '#152e15', '#1b3818', '#22441c'),
     'blight': BLIGHT, 'dune': DUNE, 'tundra': hexs('#0d1218', '#11171e', '#161d24', '#1b232b', '#212a32', '#283239', '#303a42', '#38434b'), 'garden': MEAD, 'rock': ROCK,
     'war': hexs('#16131a', '#1d1920', '#252028', '#2e2830', '#383038', '#423840'),
     'moon': hexs('#100e18', '#15121e', '#1b1724', '#211c2a', '#282131', '#302738', '#382d40', '#42344a'),
@@ -1464,6 +1471,180 @@ def worldsend(cv):
             for i in range(int(-hw - 0.5), int(hw + 0.5) + 1):
                 cv.px(x + i, y - h + j + 1, R[6] if i < 0 else (R[3] if i == 0 else R[1]))
 
+# ---- side region: the Jungle -------------------------------------------------------------------------
+JG = hexs('#040c07', '#07130a', '#0a1b0d', '#0f2511', '#143015', '#1b3e19', '#234f1d', '#2c6222', '#387829', '#4c9232', '#6cb040')
+THATCH = hexs('#2a1c10', '#3e2a16', '#58401e', '#745628', '#907034', '#ac8a44')
+ROPE = hx('#8a6a40')
+
+def jtree(cv, x, by, r, seed):
+    """A great canopy tree: a short buttressed trunk, a crown of lumps lit from the north-west, vines."""
+    rng = np.random.default_rng(seed)
+    x, by = int(x), int(by)
+    th = int(r * 0.7) + 2
+    cv.vl(x, by - th, by, WD[5]); cv.vl(x + 1, by - th, by, WD[2]); cv.px(x - 1, by, WD[4]); cv.px(x + 2, by, WD[2])
+    for i in range(-1, int(r) + 2): cv.mul(x + i, by + 1, 0.55)
+    cy0 = by - th - r * 0.55
+    lobes = [(x + 0.5, cy0, r * 0.8)] + [(x + rng.uniform(-r * 0.7, r * 0.7), cy0 + rng.uniform(-r * 0.45, r * 0.3), r * rng.uniform(0.5, 0.75)) for _ in range(4)]
+    x0, x1 = int(x - r * 1.6) - 1, int(x + r * 1.6) + 2
+    y0, y1 = int(cy0 - r * 1.3) - 1, int(cy0 + r * 1.1) + 1
+    inside = {}
+    for yy in range(y0, y1 + 1):
+        for xx in range(x0, x1 + 1):
+            best = None
+            for (lx, ly, lr) in lobes:
+                d = math.hypot(xx - lx, (yy - ly) * 1.15) / lr
+                if d <= 1 and (best is None or d < best[0]): best = (d, lx, ly, lr)
+            if best: inside[(xx, yy)] = best
+    for (xx, yy), (d, lx, ly, lr) in inside.items():
+        nx, ny = (xx - lx) / lr, (yy - ly) / lr
+        t = 0.55 - (nx * 0.55 + ny * 0.75) * 0.45 - d * 0.12
+        if (xx + 1, yy) not in inside or (xx, yy + 1) not in inside: t = 0.08
+        elif (xx, yy - 1) not in inside: t += 0.12
+        t += (hash2(xx, yy, seed % 97) - 0.5) * 0.14
+        cv.px(xx, yy, shade_px(JG, t, xx, yy))
+        if 0 <= yy < AH and 0 <= xx < AW: cv.solid[yy, xx] = True
+    bottoms = [(xx, yy) for (xx, yy) in inside if (xx, yy + 1) not in inside]
+    for (xx, yy) in bottoms:                                             # hanging vines and a few blooms
+        if hash2(xx, yy, seed % 89) > 0.55:
+            L = 2 + int(hash2(xx, 3, seed % 83) * 5)
+            for j in range(1, L + 1): cv.px(xx, yy + j, JG[3] if j % 2 else JG[5])
+            if hash2(xx, 5, seed % 79) > 0.8: cv.px(xx, yy + L + 1, hexs('#e05a8a', '#f0a040', '#d0e060')[int(hash2(xx, 6, 1) * 3)])
+
+def palm(cv, x, by, h, seed):
+    x, by = int(x), int(by)
+    lean = 1 if seed % 2 else -1
+    tx = x
+    for j in range(h):
+        tx = x + lean * int(j * j / (h * 3.0))
+        cv.px(tx, by - j, WD[6] if j % 2 else WD[4])
+    top = by - h
+    for (dx, dy) in ((-1, 0), (1, 0), (-1, -1), (1, -1), (0, -1)):
+        for k in range(1, 6):
+            xx = tx + dx * k; yy = top + dy * (2 - k * 0.6 if dy else -k * 0.35 + k * k * 0.12) if dy else top + int(k * k * 0.15)
+            cv.px(xx, yy, JG[8] if k < 3 else JG[6])
+            cv.px(xx, yy + 1, JG[4])
+    cv.px(tx, top, JG[9]); cv.px(tx, top + 1, hexs('#6a4a20')[0])
+
+def stilt_hut(cv, x, by, hs, seed, lit=True):
+    """A hut of reeds and thatch on a platform up in the trees, on stilts."""
+    x, by = int(x), int(by)
+    py = by - hs
+    for sx in (x - 4, x + 4): cv.vl(sx, py, by, WD[4] if sx < x else WD[2])
+    cv.px(x - 3, py + 3, WD[3]); cv.px(x + 3, py + 3, WD[3])
+    cv.hl(x - 5, x + 5, py, WD[7]); cv.hl(x - 5, x + 5, py + 1, WD[2])
+    for j in range(3):
+        cv.hl(x - 3, x + 3, py - 1 - j, hexs('#6a4a2a')[0] if j % 2 else hexs('#7e5a34')[0]); cv.px(x + 3, py - 1 - j, hexs('#4a321c')[0])
+    if lit:
+        cv.vl(x, py - 2, py - 1, FI[5]); cv.glow(x, py - 2, 2.5, 2.5, FI[4], 0.25)
+    for j in range(5):
+        hw = 1 + j
+        for i in range(-hw, hw + 1):
+            cv.px(x + i, py - 8 + j, THATCH[5 - (j > 2) - (i > hw // 2) * 2] if j < 4 else THATCH[1])
+    cv.px(x, py - 9, THATCH[3])
+    for i in range(-5, 6): cv.mul(x + i, by + 1, 0.6)
+    return (x - 5, py), (x + 5, py)
+
+def rope_bridge(cv, p, q, sag=3):
+    (x0, y0), (x1, y1) = p, q
+    n = int(abs(x1 - x0)) + 1
+    for i in range(n):
+        t = i / max(1, n - 1)
+        x = x0 + (x1 - x0) * t; y = y0 + (y1 - y0) * t + sag * 4 * t * (1 - t)
+        cv.px(x, y, WD[6] if i % 2 else WD[3]); cv.px(x, y - 2, ROPE * 0.8)
+        if i % 3 == 0: cv.px(x, y - 1, ROPE * 0.6)
+
+def jungle(cv, land, rivm):
+    cx, cy = REG['jungle'][0]
+    rng = np.random.default_rng(171)
+    inj = lambda x, y: ((x - cx) / 62.0) ** 2 + ((y - cy) / 44.0) ** 2 < 1
+    ctop = lambda x: int(round(300 + 3 * math.sin((x - 60) / 14.0) + 2 * math.sin((x - 60) / 5.0)))
+    FH = 12
+    # the waterfall's column: where the river crosses the cliff
+    xs = [xx for xx in range(60, 180) if rivm[ctop(xx) - 1, xx]]
+    wx = int(round(np.mean(xs))) if xs else 140
+    # the jungle floor: a deep wet green, a clearing for the village with a fire pit
+    fl = np.zeros((AH, AW), bool)
+    for yy in range(cy - 46, cy + 46):
+        for xx in range(cx - 64, cx + 64):
+            if inj(xx + (hash2(xx // 3, yy // 3, 3) - 0.5) * 8, yy) and land[yy, xx] and not rivm[yy, xx]: fl[yy, xx] = True
+    cv.a[fl] = pick(JG[1:6], 0.4 + (fbm(172, 6, 2)[fl] - 0.5) * 0.6, d=DITH[fl])
+    clr = M(); ell(clr, 96, 344, 16, 6); clb = clr.astype(bool) & fl
+    cv.a[clb] = pick(hexs('#1a1610', '#241e14', '#2e2618', '#38301c'), 0.5 + (hash2(XX, YY, 7)[clb] - 0.5) * 0.5, d=DITH[clb])
+    # the gorge below the falls: dark rock walls either side of the river
+    for yy in range(ctop(wx) + FH, min(AH, cy + 40)):
+        for xx in range(wx - 14, wx + 15):
+            if rivm[yy, xx]:
+                for k in (1, 2):
+                    if not rivm[yy, xx - k] and fl[yy, xx - k]: cv.px(xx - k, yy, ROCK[5 - k])
+                    if not rivm[yy, xx + k] and fl[yy, xx + k]: cv.px(xx + k, yy, ROCK[2 - k + 1])
+    # what stands, in depth order: trees, palms, huts, the cliff, the falls
+    items = []
+    for yy in range(cy - 46, cy + 46, 5):
+        for xx in range(cx - 64, cx + 64, 7):
+            x = xx + rng.uniform(-2.5, 2.5) + (yy // 5 % 2) * 3; y = yy + rng.uniform(-1.5, 1.5)
+            xi, yi = int(x), int(y)
+            if not (0 <= yi < AH and 0 <= xi < AW) or not fl[yi, xi] or not inj(x, y): continue
+            if abs(x - wx) < 7 and y > ctop(xi) - 6: continue                       # the falls and the gorge stay open
+            if abs(y - ctop(xi)) < 3 or (ctop(xi) <= y < ctop(xi) + FH + 11): continue   # the cliff face stays seen
+            if not inj(x + (hash2(xi // 4, yi // 4, 5) - 0.5) * 16, y + (hash2(xi // 4, yi // 4, 6) - 0.5) * 10): continue
+            if ((x - 96) / 20.0) ** 2 + ((y - 344) / 9.0) ** 2 < 1: continue            # the clearing
+            if rng.random() < 0.12: items.append((y, 'palm', (x, y, int(rng.integers(7, 11)), int(rng.integers(1e6)))))
+            else: items.append((y, 'tree', (x, y, rng.uniform(4.0, 7.5), int(rng.integers(1e6)))))
+    huts = [(78, 340, 9), (92, 332, 11), (112, 338, 10), (86, 356, 8), (106, 356, 9), (160, 336, 10), (168, 350, 8)]
+    for (x, y, hs) in huts: items.append((y + 0.5, 'hut', (x, y, hs)))
+    items.append((ctop(cx) + FH - 0.5, 'cliff', None))
+    plat = {}
+    for y, kind, a in sorted(items, key=lambda o: o[0]):
+        if kind == 'tree':
+            jtree(cv, a[0], a[1], a[2], a[3])
+        elif kind == 'palm':
+            palm(cv, a[0], a[1], a[2], a[3])
+        elif kind == 'hut':
+            plat[(a[0], a[1])] = stilt_hut(cv, a[0], a[1], a[2], a[0])
+        elif kind == 'cliff':
+            for xx in range(62, 178):
+                top = ctop(xx)
+                if not inj(xx, top + 4): continue
+                if abs(xx - wx) <= 2: continue
+                for j in range(FH):
+                    t = 0.62 - 0.4 * j / FH + (0.15 if hash2(xx, 0, 9) > 0.7 else 0) - (0.2 if hash2(xx // 2, j // 3, 8) > 0.8 else 0)
+                    cv.px(xx, top + j, shade_px(ROCK, t, xx, top + j))
+                cv.px(xx, top - 1, JG[8]); cv.px(xx, top, JG[6])                           # the lip, grown over
+                if hash2(xx, 1, 11) > 0.45:
+                    L = 1 + int(hash2(xx, 2, 11) * 7)
+                    for j in range(L): cv.px(xx, top + 1 + j, JG[4] if j % 2 else JG[6])
+                cv.mul(xx, top + FH, 0.5); cv.mul(xx, top + FH + 1, 0.7)
+            for (kx, kw) in ((80, 6), (100, 5), (166, 6)):                                # cave mouths with firelight
+                kt = ctop(kx) + 3
+                for j in range(FH - 3):
+                    hw = kw // 2 if j > 1 else kw // 2 - 1
+                    for i in range(-hw, hw + 1): cv.px(kx + i, kt + j, hexs('#050308')[0])
+                cv.px(kx, kt + FH - 5, FI[5]); cv.px(kx - 1, kt + FH - 4, FI[3]); cv.px(kx + 1, kt + FH - 4, FI[4])
+                cv.px(kx, kt + FH - 4, FI[6])
+                cv.glow(kx, kt + FH - 5, 3, 3, FI[4], 0.4); cv.glow(kx, kt + FH - 3, 10, 6, FI[3], 0.12)
+            for j in range(FH + 1):                                                        # the falls
+                for i in (-2, -1, 0, 1, 2):
+                    cv.px(wx + i, ctop(wx) - 1 + j, FOAM[2] if (j + i * 2 + 7) % 4 else FOAM[1])
+            ty = ctop(wx) + FH
+            for i in range(-4, 5):
+                cv.px(wx + i, ty + 1, FOAM[1] if abs(i) > 1 else FOAM[2]); cv.px(wx + i, ty + 2, FOAM[0] if (i % 2) else FOAM[1])
+            cv.glow(wx, ty, 6, 4, FOAM[2], 0.3); cv.glow(wx, ty - 4, 4, 9, FOAM[1], 0.12)
+    for (a, b) in (((78, 340), (92, 332)), ((92, 332), (112, 338)), ((86, 356), (106, 356)), ((112, 338), (160, 336)), ((160, 336), (168, 350))):
+        rope_bridge(cv, plat[a][1], plat[b][0], sag=3 if abs(a[0] - b[0]) < 20 else 6)
+    # the fire pit, totems, folk
+    fire(cv, 96, 345, 0.45, big=True)
+    for tx in (84, 108):
+        for j in range(6): cv.px(tx, 346 - j, hexs('#7a4a2a', '#a05a30', '#c08040')[j % 3]); cv.px(tx + 1, 346 - j, WD[2])
+        cv.px(tx, 340, hexs('#e0c060')[0])
+    for _ in range(9):
+        a = rng.uniform(0, 6.28); r_ = rng.uniform(4, 10)
+        x, y = 96 + r_ * math.cos(a), 345 + r_ * 0.4 * math.sin(a)
+        cv.px(x, y - 1, hexs('#a86a4a', '#c88a5a', '#e0c060')[int(rng.integers(3))]); cv.px(x, y, WD[1])
+    cv.glow(96, 344, 20, 9, FI[3], 0.1)
+    # mist in the canopy and over the falls
+    fogbank(cv.a, wx + 4, ctop(wx) + 4, 22, 10, 173, hx('#3a5a4a'), 0.45, lit=hx('#6a8a78'))
+    fogbank(cv.a, 76, 318, 22, 7, 174, hx('#2e4a3c'), 0.35, lit=hx('#5a7a68'))
+
 # ---- the secret lands, barely there ------------------------------------------------------------------
 def secrets(cv):
     bx, by = SECRET['bones']                                # dragon bones in the desert
@@ -1689,6 +1870,12 @@ def build():
             else:
                 m = M(); line(m, c[j][0], c[j][1], c[j + 1][0], c[j + 1][1], 1)
                 roadm |= m.astype(bool)
+    branch_png = {}
+    for bid, (frm, pts) in BRANCHES.items():
+        c = catmull(pts, 0.5)
+        branch_png[bid] = [[round(float(p[0]) * PX + 1, 1), round(float(p[1]) * PX + 1, 1)] for p in c[::6]] + [[pts[-1][0] * PX + 1, pts[-1][1] * PX + 1]]
+        for j in range(len(c) - 1):
+            m = M(); line(m, c[j][0], c[j][1], c[j + 1][0], c[j + 1][1], 1); roadm |= m.astype(bool)
     road2 = (roadm | np.roll(roadm, 1, 1)) & ~water
     edge_r = cv2.dilate(road2.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & ~road2 & land & ~allwater
     art[edge_r] = art[edge_r] * 0.7
@@ -1781,7 +1968,7 @@ def build():
                                   (220, 520, 4, 13, RT, False), (444, 556, 4, 14, RF, False), (236, 276, 3, 15, RF, False),
                                   (860, 416, 3, 16, RT, False), (120, 520, 3, 17, RT, False), (560, 420, 3, 18, RF, False),
                                   (300, 388, 3, 19, RT, False), (500, 470, 3, 20, RT, False), (604, 392, 3, 21, RF, False),
-                                  (950, 380, 4, 22, RF, False), (110, 448, 2, 23, RT, False), (76, 300, 3, 24, RF, False),
+                                  (950, 380, 4, 22, RF, False), (110, 448, 2, 23, RT, False),
                                   (690, 560, 0, 25, RT, False), (330, 560, 3, 26, RT, False), (812, 470, 3, 27, RT, False)):
         objs.append((y, 'village', (x, y, n, sd, rf, sn)))
     for (x, y, kind, sd) in ((148, 398, 'tower', 1), (290, 414, 'ruin', 2), (446, 300, 'tower', 3), (560, 400, 'ruin', 4),
@@ -1793,7 +1980,7 @@ def build():
     for (c, rx, ry) in ISLES[1:]:
         if c[0] > 820 and c[1] > 540: continue
         objs.append((c[1], 'tree' if c[0] % 2 else 'rock', (c[0], c[1], 'dark', c[0] * 31 + c[1])))
-    for k in ORDER:
+    for k in ORDER + ['jungle']:
         objs.append((REG[k][0][1] + 6, 'landmark', k))
     objs.append((SECRET['bones'][1], 'secrets', None))
 
@@ -1801,7 +1988,7 @@ def build():
                    'archive': lambda: archive(cv), 'emberfall': lambda: emberfall(cv), 'marsh': lambda: marsh(cv, land),
                    'abbey': lambda: abbey(cv), 'vesper': lambda: vesper(cv, land, sea), 'steppe': lambda: steppe(cv),
                    'blackcrown': lambda: blackcrown(cv), 'isles': lambda: isles(cv, land), 'throne': lambda: throne(cv),
-                   'worldsend': lambda: worldsend(cv)}
+                   'worldsend': lambda: worldsend(cv), 'jungle': lambda: jungle(cv, land, rivm)}
     HILL = {'snow': SNOW[1:8], 'steppe': STEP[1:8], 'ash': ASH[1:8], 'blight': BLIGHT[1:7], 'rock': ROCK[1:8],
             'meadow': hexs('#141a17', '#1a221b', '#212a1f', '#283223', '#303a27', '#39432b'),
             'moon': hexs('#120f19', '#18141f', '#1e1925', '#251e2c', '#2c2433', '#342a3a')}
@@ -1897,7 +2084,10 @@ def build():
         'size': [AW * PX, AH * PX], 'artPixel': PX,
         'note': 'Pixel coordinates in kingdom.png. center = the landmark, stop = where the road reaches it.',
         'regions': [{'id': k, 'center': [REG[k][0][0] * PX + 1, REG[k][0][1] * PX + 1],
-                     'stop': [REG[k][1][0] * PX + 1, REG[k][1][1] * PX + 1]} for k in ORDER],
+                     'stop': [REG[k][1][0] * PX + 1, REG[k][1][1] * PX + 1]} for k in ORDER]
+                   + [{'id': 'jungle', 'optional': True, 'center': [REG['jungle'][0][0] * PX + 1, REG['jungle'][0][1] * PX + 1],
+                       'stop': [REG['jungle'][1][0] * PX + 1, REG['jungle'][1][1] * PX + 1]}],
+        'branches': [{'id': bid, 'from': frm, 'points': branch_png[bid]} for bid, (frm, _p) in BRANCHES.items()],
         'road': road_all,
         'legs': [{'from': ORDER[i], 'to': ORDER[i + 1], 'sea': any(isinstance(b[0], str) for b in LEGS[i]),
                   'points': legs_png[i]} for i in range(len(ORDER) - 1)],
