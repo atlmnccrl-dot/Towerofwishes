@@ -754,7 +754,15 @@
     E.audio.play('ui_ok', { vol: 0.6 });
     const label = U.menu.items[pick].label;
     if (G.screen === 'title') {
-      if (label === 'Begin') J.open(G, J.needsStarter(G.save.prog) ? 'starter' : 'map');
+      if (label === 'Begin' || label === 'Continue') J.open(G, J.needsStarter(G.save.prog) ? 'starter' : 'map');
+      else if (label === 'New Journey') { U.menu.items[pick].label = 'Start over? Tap again'; }
+      else if (label === 'Start over? Tap again') {
+        // everything starts again from one hero; settings and the skip-scenes memory of fights stay
+        const train = G.save.prog && G.save.prog.train;
+        G.save.prog = P.fresh(); if (train) G.save.prog.train = train;
+        G.save.seen = {}; G.save.skybreakerOwner = null; store(SAVE_KEY, G.save);
+        J.open(G, 'starter');
+      }
       else if (label === 'Settings') openSettings();
     } else if (G.screen === 'merchant') {
       E.tween(U.show, { menu: 0 }, 200);
@@ -777,7 +785,10 @@
   function toTitle() {
     G.screen = 'title'; G.st = null;
     setupTitleScene();
-    U.setMenu([{ label: 'Begin', icon: 'attack' }, { label: 'Settings', icon: 'techniques' }], 'root', 0);
+    // a save with progress continues; a new journey starts over at the Adventurer's Gathering (one starter)
+    const fresh = J.needsStarter(G.save.prog);
+    U.setMenu(fresh ? [{ label: 'Begin', icon: 'attack' }, { label: 'Settings', icon: 'techniques' }]
+      : [{ label: 'Continue', icon: 'attack' }, { label: 'New Journey', icon: 'skills' }, { label: 'Settings', icon: 'techniques' }], 'root', 0);
     E.tween(U.show, { menu: 1, top: 0, turn: 0, cards: 0 }, 400, 'out');
     E.audio.stopMusic(800);
   }
