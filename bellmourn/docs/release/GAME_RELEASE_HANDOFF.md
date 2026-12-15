@@ -256,13 +256,15 @@ The ids are permanent: create them exactly as written.
 | `regalia_kestrel` | Kestrel: Gaol-Breaker | 0.99 | Kestrel's Regalia: violet cloak, ghost-violet blades and trail | In both bundles | Ready |
 | `regalia_hollis` | Hollis: The Drowned Choir | 0.99 | Hollis's Regalia: abyss teal, glowing eyes and barnacles | In both bundles | Ready |
 | `regalia_wren` | Mother Wren: Hollow Hymn | 0.99 | Mother Wren's Regalia: crimson choir robes, red orb and trail | In both bundles | Ready |
-| `regalia_collection` | The Full Wardrobe | 3.99 | All seven Regalia | Contains all `regalia_*` | Ready |
-| `bellmourn_supporter` | Keeper of the Bell | 5.99 | Remove ads + all seven Regalia | Contains everything above | Ready |
+| `regalia_odran` | Odran: Sackcloth and Ember | 0.99 | Odran's Regalia: ash sackcloth, ember censer, eyes and trail | In both bundles | **New: create in Play Console** |
+| `regalia_isolde` | Isolde: Midnight Office | 0.99 | Isolde's Regalia: midnight blue robes, silver bell and trail | In both bundles | **New: create in Play Console** |
+| `regalia_collection` | The Full Wardrobe | 3.99 | All nine Regalia | Contains all `regalia_*` | Ready |
+| `bellmourn_supporter` | Keeper of the Bell | 5.99 | Remove ads + all nine Regalia | Contains everything above | Ready |
 
 Unlocking/use: a bought Regalia is worn at once and can be chosen any time on the warden select screen (the swatch
 strip) or in the shop (WEAR IT). Free colours (16) are earned by challenges and shown in the same strip.
 Overlaps: entitlements are the union of everything owned; a product whose every part is already owned shows OWNED and
-cannot be bought again; a bundle stays buyable when part of it is owned and says "YOU OWN n OF 7" (Play cannot
+cannot be bought again; a bundle stays buyable when part of it is owned and says "YOU OWN n OF 9" (Play cannot
 discount it automatically). Nothing is pay-to-win: Regalia are cosmetic only (verified: looks never touch stats).
 
 ## K. Purchase implementation and entitlement behaviour

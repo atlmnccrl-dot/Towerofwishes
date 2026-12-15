@@ -8,7 +8,7 @@ import { BOSSES2 } from './bosses2.js';
 import { thinkFoe, thinkBoss } from './ai.js';
 import { HEROES, ABILITIES, ULTS, AFFIXES, rankDmg, rankCd, heroStats, applyBoonStats } from './heroes.js';
 import { installBoons } from './sim_boons.js';
-import { installTraits } from './sim_traits.js';
+import { installTraits, traitSet } from './sim_traits.js';
 import { makeBot } from './bot.js';
 
 const TAU = Math.PI * 2;
@@ -88,7 +88,7 @@ export class World {
     e.stats = s; e.kit = kit; e.tonics = s.tonics ?? s.maxTonics; e.combo = 0; e.comboT = 0; e.buf = {}; e.face = stats.face ?? Math.PI;
     e.cds = [0, 0]; e.cdMax = [1, 1]; e.autoT = 0; e.dashCharges = s.dashCharges; e.dashT = 0; e.revives = s.revives; e.buffs = {}; e.shotT = 0;
     e.echo = s.echo || {}; e.boneWard = 0; e.boneT = 0; e.hookT = 0; e.castN = 0; e.shotN = 0;
-    e.T = s.traits && s.traits.length ? new Set(s.traits) : null; e.tr = null; // the warden's traits (sim_traits.js)
+    if (s.traits && s.traits.length) { const ts = traitSet(s.traits); e.T = ts.T; e.trBack = ts.back; } else e.T = null; e.tr = null; // the warden's traits (sim_traits.js)
     e.B = s.boons || null; e.aegis = 0; e.aegisMax = e.B ? e.B.shieldMax : 0; e.lastHurt = -99; e.meter = 0;
     return e;
   }
@@ -373,6 +373,7 @@ export class World {
     let d = base * e.stats.dmgMul * rankDmg(rank);
     if (e.stats.relics.includes('wick') && e.hp < e.maxHp * 0.4) d *= 1.25;
     if (e.buffs && e.buffs.hush > 0) d *= e.echo.silence > 1 ? 1.7 : 1.5; // the Stilled Hand: after a perfect dodge
+    if (e.buffs && e.buffs.penance > 0) d *= e.penMul || 1.45; // Odran's penance
     return d;
   }
 
@@ -521,6 +522,9 @@ export class World {
       case 'shatter': return pick(11);
       case 'lullaby': return nearest(A.radius - 0.2);
       case 'echo': return nearest(9);
+      // Odran and Isolde (PROPOSAL)
+      case 'penance': return e.hp > e.maxHp * 0.35 ? nearest(3.5) : null; // never when it would leave him near death
+      case 'chime': return pick(A.range);
     }
     return null;
   }
@@ -680,6 +684,15 @@ export class World {
         break;
       }
       case 'lullaby': { cast('chant', 0.42, 0.2); this.addZone({ shape: 'circle', x: e.x, z: e.z, r: A.radius, life: 0.2, dmg: this.heroDmg(e, A.dmg, r), stun: A.stun, resonate: 1, kind: 'lull' }); break; }
+      // ---- Odran: penance (a share of his health, never the last of it, for harder blows a while)
+      case 'penance': { cast('roar', 0.4); const cost = Math.min(Math.round(e.maxHp * A.cost), Math.max(0, e.hp - 1)); e.hp -= cost; e.buffs.penance = A.dur; e.penMul = A.mul; this.emit('penance', { e, cost }); this.emit('shake', { amt: 0.3 }); break; }
+      // ---- Isolde: a chime set down by the foe, tolling on its own (a pulse that hurts whatever stands in its ring)
+      case 'chime': {
+        const t = aim(A.range); cast('chant', 0.3, 0.3);
+        const p = this._lastClear(e.x, e.z, t ? t.x : e.x + fx * 4, t ? t.z : e.z + fz * 4, 0.3);
+        this.addZone({ shape: 'circle', x: p.x, z: p.z, r: A.radius, life: A.life, dmg: this.heroDmg(e, A.dmg, r), tick: A.tick, kb: 1.5, poise: 10, kind: 'chime' });
+        break;
+      }
       case 'echo': { cast('chant', 0.3, 0.4); e.buffs.echo = A.dur; e.echoT = 0.25; e.echoRate = A.rate; e.echoDmg = this.heroDmg(e, A.dmg, r); e.echoSide = 1; break; }
     }
   }

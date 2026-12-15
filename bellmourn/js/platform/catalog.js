@@ -11,8 +11,10 @@ import { LOOKS, REGALIA, lookEntitlement } from '../game/looks.js';
 
 export const ENT = { NO_ADS: 'noAds' };
 
-const REGALIA_IDS = { warden: 'regalia_carmine', huntress: 'regalia_vesper', bellbreaker: 'regalia_bram', lamplighter: 'regalia_ash', kestrel: 'regalia_kestrel', hollis: 'regalia_hollis', wren: 'regalia_wren' };
+const REGALIA_IDS = { warden: 'regalia_carmine', huntress: 'regalia_vesper', bellbreaker: 'regalia_bram', lamplighter: 'regalia_ash', kestrel: 'regalia_kestrel', hollis: 'regalia_hollis', wren: 'regalia_wren', penitent: 'regalia_odran', bellchoir: 'regalia_isolde' };
 export const regaliaProduct = (heroId) => REGALIA_IDS[heroId] || null;
+const NUM = ['NO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'ELEVEN', 'TWELVE'];
+const nRegalia = () => NUM[HERO_ORDER.filter((h) => REGALIA_IDS[h] && LOOKS[h] && LOOKS[h][REGALIA]).length] || 'THE';
 const allRegalia = () => HERO_ORDER.filter((h) => LOOKS[h] && LOOKS[h][REGALIA]).map((h) => lookEntitlement(h, REGALIA));
 
 // PROPOSAL: every product's name, text and suggested price
@@ -25,9 +27,9 @@ export const PRODUCTS = [
     desc: 'A REGALIA FOR ' + HEROES[h].name + ': NEW COLOURS, A GLOW ABOUT THEM AND A TRAIL OF THEIR OWN LIGHT. LOOKS ONLY.',
     grants: [lookEntitlement(h, REGALIA)], live: true })),
   { id: 'regalia_collection', kind: 'permanent', usd: 3.99, group: 'bundle', name: 'THE FULL WARDROBE',
-    desc: 'ALL SEVEN REGALIA, ONE FOR EVERY WARDEN.', grants: allRegalia(), live: true },
+    desc: 'ALL ' + nRegalia() + ' REGALIA, ONE FOR EVERY WARDEN.', grants: allRegalia(), live: true },
   { id: 'bellmourn_supporter', kind: 'permanent', usd: 5.99, group: 'bundle', name: 'KEEPER OF THE BELL',
-    desc: 'NO MORE ADS AND ALL SEVEN REGALIA. THANK YOU FOR KEEPING THE BELL RINGING.', grants: [ENT.NO_ADS, ...allRegalia()], live: true },
+    desc: 'NO MORE ADS AND ALL ' + nRegalia() + ' REGALIA. THANK YOU FOR KEEPING THE BELL RINGING.', grants: [ENT.NO_ADS, ...allRegalia()], live: true },
 ];
 export const productById = (id) => PRODUCTS.find((p) => p.id === id) || null;
 export const liveProducts = () => PRODUCTS.filter((p) => p.live);

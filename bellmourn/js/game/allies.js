@@ -38,6 +38,8 @@ export const ALLY_STYLE = {
   kestrel: { keep: 1.5, leash: 8.5, rest: [4.5, 1.1], ult: 30, cadence: 0.24, flank: true },
   hollis: { keep: 2.6, leash: 7, rest: [6.0, 1.4], ult: 36, cadence: 0.44 },
   wren: { keep: 5.0, ranged: true, leash: 6.5, rest: [5.0, 1.5], ult: 40, cadence: 0.42, near: 3.6 },
+  penitent: { keep: 2.2, leash: 7, rest: [5.5, 1.3], ult: 34, cadence: 0.36 },
+  bellchoir: { keep: 5.2, ranged: true, leash: 7.5, rest: [5.0, 1.4], ult: 38, cadence: 0.4, near: 4 },
 };
 const NONE = () => ({ mx: 0, mz: 0 });
 
@@ -104,6 +106,8 @@ export const ALLY_LINES = { // PROPOSAL: what each one says arriving (two lines 
   kestrel: 'MY FATHER KEPT THE KEYS. I KEEP MY PROMISES.',
   hollis: 'THE TIDE BROUGHT ME BACK. IT BRINGS ME HERE.',
   wren: 'SING WITH ME, CHILD. LOUDER.',
+  penitent: 'EVERY BLOW I TAKE IS ONE I OWE.',
+  bellchoir: 'ONE MORE VOICE. THE CHOIR IS NEVER FULL.',
 };
 const ENTR = {
   // Kestrel drops from the rafters, lands crouched on her knives, rises
@@ -178,6 +182,25 @@ const ENTR = {
     st.anim(t < 1.7 ? 'slash3' : 'idle', t < 1.7 ? (t - 1.0) * 0.9 : t);
   } },
 };
+// Odran walks in slow through a haze of censer smoke, the flail dragging, and drives it down
+ENTR.penitent = { kind: 'censer', dur: 2.8, script(w, a, t, F, st) {
+  const from = st.at(-4);
+  if (st.every(0.06)) F((fx) => fx.mist(a.x, 0.6, a.z, 3, [0.36, 0.32, 0.28]));
+  const k = ease(clamp01(t / 1.9)); st.put(lerp(from.x, st.home.x, k), lerp(from.z, st.home.z, k));
+  if (t < 1.9) { st.anim('walk', t * 0.7); return; }
+  once(st, 'slam', () => { w.emit('shake', { amt: 0.6 }); w.emit('allyArrive', { e: a, heroId: 'penitent', kind: 'censer' }); F((fx) => { fx.shockRing(st.home.x, st.home.z, 3.2, [2.8, 1.2, 0.4], 0.5); fx.embers(st.home.x, 0.6, st.home.z, 30, [3.0, 1.3, 0.4]); fx.dust(st.home.x, st.home.z, 18); }); });
+  st.anim('aslam', Math.min(0.8, (t - 1.9) * 1.2));
+} };
+// Isolde: three bells ring out of the dark before she steps into their light
+ENTR.bellchoir = { kind: 'chimes', dur: 2.6, script(w, a, t, F, st) {
+  st.put(st.home.x, st.home.z); a.hidden = t < 1.1;
+  for (const [key, at, ang] of [['c1', 0.15, 0], ['c2', 0.45, TAU / 3], ['c3', 0.75, 2 * TAU / 3]]) if (t >= at) once(st, key, () => {
+    w.emit('choir', { e: a }); F((fx) => { const x = st.home.x + S(ang) * 1.8, z = st.home.z + C(ang) * 1.8; fx.shockRing(x, z, 1.4, [2.6, 2.2, 1.2], 0.4); fx.emit(x, 1.2, z, { n: 10, speed: 1.2, life: 0.8, grav: -0.4, color: [3, 2.6, 1.4], size: 1 }); });
+  });
+  if (t < 1.1) return;
+  once(st, 'out', () => { w.emit('allyArrive', { e: a, heroId: 'bellchoir', kind: 'chimes' }); F((fx) => fx.shockRing(st.home.x, st.home.z, 3.6, [3.0, 2.6, 1.4], 0.55)); });
+  st.anim('chant', t - 1.1);
+} };
 export function allyEntrance(heroId) {
   const E = ENTR[heroId]; if (!E) return null;
   return {

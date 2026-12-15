@@ -99,11 +99,38 @@ export const HEROES = {
     look: { weapon: 'fork', orb: 0xb070ff, scale: 1.08, skirt: 0x4a3462, longHair: true, ruff: 0xb8b0a6,
       colors: { skin: 0xd8c0b0, hair: 0x8e8894, tunic: 0x5c5866, pants: 0x3a3442, boots: 0x18141c, sleeve: 0x4a3462, glove: 0x3a3442, belt: 0x6a4a8a, trim: 0x8a5ab8 } },
   },
+  // ---- two who come later (PROPOSAL: names, titles, blurbs, abilities, weapons and looks)
+  penitent: {
+    id: 'penitent', name: 'ODRAN', title: 'THE PENITENT', weapon: 'flail', hp: 120, speed: 5.8, armor: 0.05,
+    blurb: 'A CENSER-BELL ON A CHAIN. WIDE CRUEL SWINGS THAT BLEED, AND PENANCE: HE PAYS IN BLOOD FOR POWER.', // PROPOSAL
+    rating: { power: 4, range: 3, speed: 2, guard: 3 },
+    attack: {
+      kind: 'combo', trait: { bleed: 0.22 },
+      combo: [
+        { name: 'P1', anim: 'asweep1', dur: 0.5, windup: 0.13, active: 0.25, cancel: 0.3, range: 2.9, arc: deg(200), dmg: 15, poise: 16, kb: 2.5, lunge: 2.2 },
+        { name: 'P2', anim: 'asweep2', dur: 0.5, windup: 0.13, active: 0.25, cancel: 0.3, range: 2.9, arc: deg(200), dmg: 15, poise: 16, kb: 2.5, lunge: 2.2 },
+        { name: 'P3', anim: 'aslam', dur: 0.78, windup: 0.28, active: 0.4, cancel: 0.5, range: 3.3, shape: 'line', width: 1.4, dmg: 28, poise: 36, kb: 6, lunge: 2.4, heavy: true, quake: 1.7, quakeAt: 2.6 },
+      ],
+      dashAttack: { name: 'PDA', anim: 'asweep1', dur: 0.56, windup: 0.14, active: 0.28, cancel: 0.38, range: 2.9, arc: deg(220), dmg: 19, poise: 26, kb: 5, lunge: 9, heavy: true },
+    },
+    abilities: ['scourge', 'chainlash', 'penance'], ult: 'longpenance', unlock: 'carillon',
+    look: { weapon: 'flail', hood: true, skirt: 0x3a3228, bulk: 1.12, eyes: 0xe8d8b0, blade: 0x6a6258,
+      colors: { skin: 0xc8a08a, hair: 0x2a2018, tunic: 0x4a4034, pants: 0x2e2820, boots: 0x18140e, hood: 0x3a3228, glove: 0x8a6a58, belt: 0x6a6258, shoulder: 0x4a4034, sleeve: 0xc8a08a } },
+  },
+  bellchoir: {
+    id: 'bellchoir', name: 'ISOLDE', title: 'THE BELL-CHOIR', weapon: 'handbell', hp: 92, speed: 6.0,
+    blurb: 'A HANDBELL THAT CALLS THE CHOIR. SHE SETS DOWN CHIMES THAT TOLL ON THEIR OWN, AND SUMMONS SINGERS.', // PROPOSAL
+    rating: { power: 3, range: 4, speed: 3, guard: 1 },
+    attack: { kind: 'shoot', anim: 'chant', rate: 0.34, proj: { kind: 'note', speed: 16, r: 0.28, life: 0.75, dmg: 8, poise: 6 } },
+    abilities: ['chime', 'choirsong', 'chimes'], ult: 'greatpeal', unlock: 'tolling',
+    look: { weapon: 'handbell', skirt: 0xe8e0cc, longHair: true, ruff: 0xf0ead8, blade: 0xc8a050,
+      colors: { skin: 0xe0c4b0, hair: 0x8a5a3a, tunic: 0xd8d0bc, pants: 0x8a8070, boots: 0x3a3028, sleeve: 0xd8d0bc, glove: 0xc8b8a0, belt: 0xb08a44, trim: 0xb08a44 } },
+  },
 };
-export const HERO_ORDER = ['warden', 'huntress', 'bellbreaker', 'lamplighter', 'kestrel', 'hollis', 'wren'];
+export const HERO_ORDER = ['warden', 'huntress', 'bellbreaker', 'lamplighter', 'kestrel', 'hollis', 'wren', 'penitent', 'bellchoir'];
 // who walks with you from the first night, and where the others join (the district whose boss frees them)
 export const START_HEROES = ['warden', 'huntress', 'bellbreaker'];
-export const JOINS = { lamplighter: 'LANTERN ROW', kestrel: 'GALLOWS GATE', hollis: 'MIREWATER DOCKS', wren: 'THE DROWNED NAVE' };
+export const JOINS = { lamplighter: 'LANTERN ROW', kestrel: 'GALLOWS GATE', hollis: 'MIREWATER DOCKS', wren: 'THE DROWNED NAVE', penitent: 'THE DROWNED CARILLON', bellchoir: 'THE TOLLING' };
 
 // ------------------------------------------------------------------ abilities (two slots, the third unlocks at level 4)
 // move: true marks an ability that carries the hero somewhere (a rush, a charge, a leap, a blink). Those never go
@@ -132,6 +159,14 @@ export const ABILITIES = {
   // Mother Wren
   shatter: { name: 'HYMN OF SHATTERING', short: 'HYM', kind: 'shatter', cd: 5, dmg: 22, radius: 2.3, delay: 0.35, per: 10, desc: 'A HIGH NOTE BREAKS OVER THE NEAREST FOE. RESONATING FOES SHATTER FOR MORE.' },
   lullaby: { name: 'LULLABY', short: 'LUL', kind: 'lullaby', cd: 11, dmg: 8, radius: 3.3, stun: 1.6, desc: 'A SOFT SONG: THE FOES AROUND HER FALL STILL, AND RESONATE.' },
+  // Odran (PROPOSAL)
+  scourge: { name: 'SCOURGE', short: 'SCG', kind: 'whirl', cd: 7, dmg: 13, hits: 4, radius: 3.3, status: { bleed: 1 }, desc: 'THE CHAIN SWINGS ROUND FOUR TIMES. EVERY FOE IT CATCHES BLEEDS.' },
+  chainlash: { name: 'CHAIN LASH', short: 'LSH', kind: 'undertow', cd: 7, dmg: 22, range: 8.5, radius: 2.4, desc: 'THE CENSER FLIES OUT AND DRAGS EVERY FOE AROUND IT BACK TO HIM.' },
+  penance: { name: 'PENANCE', short: 'PEN', kind: 'penance', cd: 14, dur: 6, cost: 0.12, mul: 1.45, level: 4, desc: 'HE PAYS A TENTH OF HIS BLOOD: EVERY BLOW HITS FAR HARDER FOR A WHILE.' },
+  // Isolde (PROPOSAL)
+  chime: { name: 'WARDING CHIME', short: 'CHM', kind: 'chime', cd: 9, dmg: 6, radius: 2.6, life: 6, tick: 0.9, range: 9, desc: 'SET A BELL DOWN BY THE NEAREST FOE: IT TOLLS ON ITS OWN, AGAIN AND AGAIN.' },
+  choirsong: { name: 'THE CHOIR COMES', short: 'CHR', kind: 'echo', cd: 12, dur: 5, dmg: 9, rate: 0.5, desc: 'TWO SINGERS STAND BESIDE HER, AND THEIR NOTES HUNT.' },
+  chimes: { name: 'HUNTING CHIMES', short: 'HNT', kind: 'wisps', cd: 12, dmg: 22, n: 3, level: 4, desc: 'THREE SMALL BELLS FLY OUT AND HUNT THE NEAREST FOES.' },
   echo: { name: 'ECHO CHOIR', short: 'ECH', kind: 'echo', cd: 13, dur: 5, dmg: 10, rate: 0.5, level: 4, desc: 'TWO ECHOES SING BESIDE HER, AND THEIR NOTES HUNT.' },
 };
 
@@ -142,6 +177,8 @@ export const ULTS = {
   sunburst: { name: 'SUNBURST', kind: 'sunburst', dur: 1.0, radius: 7.5, dmg: 80, heal: 0.3, status: { burn: 1 } },
   cutstorm: { name: 'STORM OF CUTS', kind: 'cutstorm', dur: 1.7, radius: 6.5, hits: 10, dmg: 13, status: { bleed: 1 } }, // PROPOSAL
   floodbell: { name: 'THE FLOOD BELL', kind: 'flood', dur: 2.1, radius: 8, rings: 3, dmg: 30, status: { frost: 1 } }, // PROPOSAL
+  longpenance: { name: 'THE LONG PENANCE', kind: 'cutstorm', dur: 1.8, radius: 7, hits: 9, dmg: 16, status: { bleed: 1 } }, // PROPOSAL
+  greatpeal: { name: 'THE GREAT PEAL', kind: 'choir', dur: 2.4, radius: 8, rate: 0.18, dmg: 13, r: 1.5, finale: 55 }, // PROPOSAL
   lastchoir: { name: 'THE LAST CHOIR', kind: 'choir', dur: 2.3, radius: 8, rate: 0.2, dmg: 14, r: 1.5, finale: 60 }, // PROPOSAL
 };
 
@@ -188,8 +225,19 @@ export const WEAPONS = {
   requiemFork: { type: 'hymn', name: 'REQUIEM FORK', tier: 2, dmg: 1.2, trait: { rate: 0.85 }, look: { orb: 0xff70c0 }, desc: 'IT SINGS FASTER.' },
   bellFork: { type: 'hymn', name: 'BELL-TONGUE FORK', tier: 3, dmg: 1.38, trait: { pierce: true }, look: { orb: 0xffd080 }, desc: 'NOTES RING ON THROUGH FOES.' },
   lastHymn: { type: 'hymn', name: 'THE LAST HYMN', tier: 4, dmg: 1.58, trait: { crit: 0.15, shock: 0.2 }, look: { orb: 0xffffff }, desc: 'THE CHOIR\'S LAST SONG: CRITS AND LIGHTNING.' },
+  // PROPOSAL: Odran's and Isolde's
+  penitentFlail: { type: 'flail', name: 'PENITENT\'S CENSER', tier: 0, dmg: 1.0, desc: 'A CENSER-BELL ON A CHAIN. IT HAS NEVER BEEN LIT.' },
+  thornFlail: { type: 'flail', name: 'THORN CHAIN', tier: 1, dmg: 1.14, trait: { bleed: 0.25 }, look: { blade: 0x5a4a3a }, desc: 'BARBED LINKS: CUTS BLEED MORE OFTEN.' },
+  emberCenser: { type: 'flail', name: 'EMBER CENSER', tier: 2, dmg: 1.24, trait: { burn: 0.3 }, look: { blade: 0xc87040, bladeGlow: 0x401808 }, desc: 'LIT AT LAST: HITS MAY BURN.' },
+  saltChain: { type: 'flail', name: 'SALT CHAIN', tier: 3, dmg: 1.4, trait: { leech: 0.03 }, look: { blade: 0xd8d8c8 }, desc: 'IT TAKES BACK WHAT IT SPILLS: HITS HEAL YOU A LITTLE.' },
+  absolution: { type: 'flail', name: 'ABSOLUTION', tier: 4, dmg: 1.58, trait: { crit: 0.12, shock: 0.2 }, look: { blade: 0xf0e0b0, bladeGlow: 0x504018 }, desc: 'FORGIVEN AT LAST: CRITS AND LIGHTNING.' },
+  choirBell: { type: 'handbell', name: 'CHOIR HANDBELL', tier: 0, dmg: 1.0, desc: 'THE SMALLEST BELL OF THE OLD CHOIR.' },
+  frostBell: { type: 'handbell', name: 'FROST CHIME', tier: 1, dmg: 1.14, trait: { frost: 0.25 }, look: { blade: 0x9ad8f0 }, desc: 'A WINTER NOTE: HITS MAY SLOW.' },
+  swiftBell: { type: 'handbell', name: 'QUICKSILVER BELL', tier: 2, dmg: 1.2, trait: { rate: 0.85 }, look: { blade: 0xd8dce8 }, desc: 'IT RINGS FASTER.' },
+  longBell: { type: 'handbell', name: 'THE LONG NOTE', tier: 3, dmg: 1.38, trait: { pierce: true }, look: { blade: 0xe8c070 }, desc: 'NOTES RING ON THROUGH FOES.' },
+  vesperBell: { type: 'handbell', name: 'VESPER BELL', tier: 4, dmg: 1.58, trait: { crit: 0.15, shock: 0.2 }, look: { blade: 0xfff0c0, bladeGlow: 0x504020 }, desc: 'THE EVENING BELL: CRITS AND LIGHTNING.' },
 };
-export const START_WEAPON = { blade: 'wardenBlade', bow: 'nightCrossbow', hammer: 'ironMaul', focus: 'lampStaff', knives: 'cellKnives', chain: 'harbourAnchor', hymn: 'choirFork' };
+export const START_WEAPON = { blade: 'wardenBlade', bow: 'nightCrossbow', hammer: 'ironMaul', focus: 'lampStaff', knives: 'cellKnives', chain: 'harbourAnchor', hymn: 'choirFork', flail: 'penitentFlail', handbell: 'choirBell' };
 export const weaponsOfType = (type) => Object.entries(WEAPONS).filter(([, w]) => w.type === type).map(([id]) => id);
 export const upgradeMul = (plus) => 1 + 0.05 * (plus || 0);
 export const upgradeCost = (id, plus) => Math.round(40 * Math.pow((plus || 0) + 1, 1.5) * (1 + (WEAPONS[id]?.tier || 0) * 0.4));

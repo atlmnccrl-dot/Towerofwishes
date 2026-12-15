@@ -68,7 +68,7 @@ export class DevScreen extends Screen {
         'LAST STORE ERROR: ' + (S.lastError ? S.lastError.where + ' ' + S.lastError.code + ' ' + (S.lastError.message || '') : 'none'),
         'INTERSTITIAL AT RUN END: ' + (due.due ? 'YES' : 'NO') + ' (' + due.why + ')  RUNS SINCE ' + (A.counters.runsSince | 0) + '  SHOWN ' + (A.counters.shown | 0),
         'PRETEND OFFLINE ' + P.dev.pretendOffline + '  IGNORE CAPS ' + P.dev.ignoreCaps + '  NO-ADS OWNED ' + S.owns('noAds'),
-        'RUNS ' + (g.meta.runs | 0) + '  WARDENS ' + (g.meta.unlocked || []).length + '/7  ALL ACTS ' + !!g.meta.allActs + '  FPS ' + Math.round((globalThis.BM && BM.fps) || 0),
+        'RUNS ' + (g.meta.runs | 0) + '  WARDENS ' + (g.meta.unlocked || []).length + '/' + HERO_ORDER.length + '  ALL ACTS ' + !!g.meta.allActs + '  FPS ' + Math.round((globalThis.BM && BM.fps) || 0),
       ]; let row = 0; for (const s0 of L) for (const l of lines(ui, s0, W - B.L * 2 - 4, 2)) { ui.text(l, B.L, y0 + row * 9, { color: PAL.soft, shadow: false }); row++; }
     }
     if (pg === 'ADS') { const yb = btns([['ads.loadR', 'LOAD REWARD'], ['ads.showR', 'SHOW REWARD'], ['ads.due', 'AD DUE?'], ['ads.loadI', 'LOAD INTER.'], ['ads.showI', 'SHOW INTER.'], ['ads.caps', 'CAPS OFF: ' + (P.dev.ignoreCaps ? 'ON' : 'OFF')], ['ads.reset', 'RESET COUNTS'], ['ads.offline', 'OFFLINE: ' + (P.dev.pretendOffline ? 'ON' : 'OFF')], ['ads.privacy', 'PRIVACY FORM']]);

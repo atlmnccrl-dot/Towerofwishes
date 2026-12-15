@@ -35,6 +35,10 @@ export const CHALLENGES = [
   C('wren_three', 'ONE VOICE', 'HOLD 3 BOONS OF ONE RESONANCE. (MOTHER WREN, 2 OF 2)', 1, { hero: 'wren' }),
   C('ash_shrines', 'THE PILGRIM', 'REST AT 10 SHRINES. (SISTER ASH, 1 OF 2)', 10, { hero: 'lamplighter' }),
   C('ash_tallow', 'SNUFFED', 'DEFEAT MOTHER TALLOW. (SISTER ASH, 2 OF 2)', 1, { hero: 'lamplighter' }),
+  C('odran_silence', 'THE SILENT BELL', 'DEFEAT SAINT SILENCE IN THE BELFRY. (ODRAN, 1 OF 2)', 1, { hero: 'penitent' }), // PROPOSAL
+  C('odran_carillon', 'THE LAST NOTE', 'DEFEAT THE CARILLONNEUR. (ODRAN, 2 OF 2)', 1, { hero: 'penitent' }),
+  C('isolde_tolling', 'THE DAILY BELL', 'FINISH A RUN OF THE TOLLING. (ISOLDE, 1 OF 2)', 1, { hero: 'bellchoir' }),
+  C('isolde_rush', 'A PEAL OF BOSSES', 'DEFEAT 3 BOSSES IN ONE BOSS RUSH. (ISOLDE, 2 OF 2)', 1, { hero: 'bellchoir' }),
   // ---------------------------------------------------------------- the hunt: kill X of a kind
   C('kill_hushed', 'QUIET STREETS', 'FREE 500 HUSHED.', 500, { colour: { hero: 'warden', id: 'ashen' } }),
   C('kill_ghoul', 'GRAVE WORK', 'FELL 60 GHOULS.', 60, { boon: 'duo_sepsis' }),
@@ -86,10 +90,10 @@ export const CHALLENGES = [
 export const CHALLENGE_MAP = Object.fromEntries(CHALLENGES.map((c) => [c.id, c]));
 
 // warden pairs: a warden opens when both of their challenges are done
-const HERO_PAIRS = { kestrel: ['kestrel_gaoler', 'kestrel_free'], hollis: ['hollis_crab', 'hollis_vesper'], wren: ['wren_noheal', 'wren_three'], lamplighter: ['ash_shrines', 'ash_tallow'] };
+const HERO_PAIRS = { kestrel: ['kestrel_gaoler', 'kestrel_free'], hollis: ['hollis_crab', 'hollis_vesper'], wren: ['wren_noheal', 'wren_three'], lamplighter: ['ash_shrines', 'ash_tallow'], penitent: ['odran_silence', 'odran_carillon'], bellchoir: ['isolde_tolling', 'isolde_rush'] };
 // a boss defeated with a given warden
 const WITH = { boss_crab_kestrel: ['kingcrab', 'kestrel'], boss_ronin_carmine: ['ronin', 'warden'], boss_gaoler_bram: ['gaoler', 'bellbreaker'], boss_tallow_ash: ['tallow', 'lamplighter'], boss_saint_hollis: ['pyresaint', 'hollis'], boss_mother_vesper: ['hollowmother', 'huntress'], boss_guest_wren: ['smiling', 'wren'] };
-const BOSS_ONE = { hollis_crab: 'kingcrab', ash_tallow: 'tallow', boss_ronin: 'ronin', boss_smiling: 'smiling', boss_mother: 'hollowmother', boss_saint: 'pyresaint', boss_silence: 'silence', boss_archon: 'archon' };
+const BOSS_ONE = { odran_silence: 'silence', odran_carillon: 'carillonneur', hollis_crab: 'kingcrab', ash_tallow: 'tallow', boss_ronin: 'ronin', boss_smiling: 'smiling', boss_mother: 'hollowmother', boss_saint: 'pyresaint', boss_silence: 'silence', boss_archon: 'archon' };
 const KILLS = { kill_ghoul: 'ghoul', kill_crab: 'crab', kill_brute: 'brute', kill_hound: 'hound', kill_bat: 'bat' };
 
 function ensure(meta) {
@@ -158,6 +162,7 @@ export function trackChallenges(meta, run, ev = {}) {
     case 'ally': set('allies', 1); break;
     case 'runStart': add('runs_ten'); break;
     case 'runEnd': {
+      if (run && run.daily && ev.outcome !== 'quit') set('isolde_tolling', 1);
       if (ev.ending) { const seen = meta.challengeSeen.endings || (meta.challengeSeen.endings = []); if (!seen.includes(ev.ending)) seen.push(ev.ending); set('ending_any', 1); set('ending_all', seen.length); }
       break;
     }
@@ -166,7 +171,8 @@ export function trackChallenges(meta, run, ev = {}) {
 
   // facts read from the run with every event
   if (run) {
-    const act = run.act || 1; const st = run.stats || {};
+    const act = run.expedition ? 1 : (run.act || 1); const st = run.stats || {}; // an expedition is no step on the road
+    if (run.rush && (st.bosses || []).length >= 3) set('isolde_rush', 1);
     if (act > (T.act || 1)) { // a new act: was the last one finished dry?
       if (T.actTonics === 0) set('notonic_act', 1); T.actTonics = 0; T.act = act;
     }

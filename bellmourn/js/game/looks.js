@@ -59,6 +59,14 @@ export const LOOKS = {
     regalia: L('HOLLOW HYMN', { tunic: 0x5a0e16, sleeve: 0x3a0a10, trim: 0xff4050, belt: 0x1a0a0c, pants: 0x1a0a0e, hair: 0x2a2228 },
       { skirt: 0x2a0a0e, ruff: 0x1a1414, orb: 0xff3048, aura: 0xff2040, motes: 0xff6070, trail: [3.2, 0.8, 0.9] }),
   },
+  penitent: {
+    regalia: L('SACKCLOTH AND EMBER', { tunic: 0x1e1a16, pants: 0x14120e, hood: 0x2a2018, shoulder: 0x3a1a0c, belt: 0xc85a18, glove: 0x2a1a12, hair: 0x14100c },
+      { skirt: 0x241c14, eyes: 0xff8a30, blade: 0xff7a28, cloakGlow: 0x401404, aura: 0xff5a18, motes: 0xff9a48, trail: [3.2, 1.2, 0.3] }),
+  },
+  bellchoir: {
+    regalia: L('MIDNIGHT OFFICE', { tunic: 0x1a2240, sleeve: 0x141a32, pants: 0x10142a, trim: 0xc8d8ff, belt: 0x8a9ac8, hair: 0xe8e8f0 },
+      { skirt: 0x161c38, ruff: 0xdce4ff, blade: 0xd8e4ff, orb: 0xa8c0ff, aura: 0x8aa8ff, motes: 0xc0d0ff, trail: [2.0, 2.4, 3.2] }),
+  },
 };
 
 // the entitlement a premium look needs (js/platform/catalog.js grants it)

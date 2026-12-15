@@ -281,6 +281,10 @@ export function buildWeapon(rig, d) {
 const F = (trail, swing, aura, hit) => ({ trail, swing, aura, hit: hit || swing || trail });
 const FIRE = [3, 1.4, 0.35], FROST = [0.9, 2.2, 2.8], STORM = [2.4, 2.6, 3], BLOOD = [2.6, 0.35, 0.3], GOLDL = [3, 2.5, 1.2], GREEN = [0.7, 2.6, 0.8], ROSE = [2.8, 0.9, 2.0], WHITE = [2.8, 2.8, 2.8], VIOLET = [1.7, 0.9, 2.8];
 export const WEAPON_FX = {
+  penitentFlail: F([2.0, 1.8, 1.6]), thornFlail: F([2.6, 1.1, 1.0], BLOOD, null), emberCenser: F([3, 1.5, 0.5], FIRE, { c: FIRE, rate: 8, grav: -1.2, size: 1 }),
+  saltChain: F([2.6, 2.6, 2.4], WHITE), absolution: F([2.9, 2.7, 2.0], STORM, { c: STORM, rate: 5, grav: 0, size: 1 }, STORM),
+  choirBell: F([2.8, 2.4, 1.4]), frostBell: F([1.2, 2.4, 2.8], FROST, { c: [1.4, 2.2, 2.6], rate: 5, grav: 0.4, size: 1 }), swiftBell: F([2.6, 2.6, 2.8], WHITE),
+  longBell: F([3, 2.5, 1.2], GOLDL), vesperBell: F([2.9, 2.7, 2.0], STORM, { c: STORM, rate: 5, grav: 0, size: 1 }, STORM),
   wardenBlade: F([2.4, 2.3, 2.5]),
   gallowsSaber: F([2.6, 1.1, 1.0], BLOOD, null),
   candleEdge: F([3, 1.6, 0.5], FIRE, { c: FIRE, rate: 10, grav: -1.2, size: 1 }),
@@ -330,6 +334,8 @@ export const ARMOR_STYLE = {
   kestrel: { metal: 0x4a4a50, dark: 0x1a1a1e, trim: 0x8a2020, cloth: 0x2a2a30, glow: 0xff5050, heavy: 0, helm: 'mask' },
   hollis: { metal: 0x5a6a6a, dark: 0x2a3434, trim: 0x3e7a62, cloth: 0x2a4a52, glow: 0x60e0c0, heavy: 1, helm: 'diver' },
   wren: { metal: 0xb8b0c8, dark: 0x3a3048, trim: 0xd8c890, cloth: 0xe8e0f0, glow: 0xc090ff, heavy: 0, helm: 'mitre' },
+  penitent: { metal: 0x6a6258, dark: 0x2a2620, trim: 0x8a6a4a, cloth: 0x4a4034, glow: 0xff7040, heavy: 1, helm: 'cowl' }, // PROPOSAL
+  bellchoir: { metal: 0xc8b890, dark: 0x4a4038, trim: 0xb08a44, cloth: 0xe8e0cc, glow: 0xffe0a0, heavy: 0, helm: 'veil' }, // PROPOSAL
 };
 export function dressArmor(rig, d) {
   const A = d.armor; if (!A || !A.tier) return; const S = A.style || ARMOR_STYLE.warden; const t = A.tier; const bulk = d.bulk || 1;

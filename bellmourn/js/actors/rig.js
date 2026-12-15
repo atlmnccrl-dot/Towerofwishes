@@ -138,6 +138,19 @@ export class Rig {
       for (const sx of [-1, 1]) this.weapon.add(this._part('haR', box(0.05, 0.05, 0.42), metal, sx * 0.13, -0.05, 1.34));
       const orb = this._part('haR', box(0.12, 0.12, 0.12), d.orb || 0xb070ff, 0, -0.05, 1.34, { glow: 3 }); this.weapon.add(orb);
       this.tip.position.set(0, -0.05, 1.4); this.orb = orb;
+    } else if (w === 'flail') { // Odran (PROPOSAL): a short haft, a chain, a censer-bell with spikes at its end
+      const iron = 0x5a5a58; const col = d.blade || 0x6a6258;
+      this.weapon.add(this._part('haR', box(0.06, 0.06, 0.34), 0x3a2a1c, 0, 0, 0.1));
+      for (let i = 0; i < 5; i++) this.weapon.add(this._part('haR', box(i % 2 ? 0.03 : 0.06, i % 2 ? 0.06 : 0.03, 0.11), iron, 0, 0, 0.3 + i * 0.12));
+      const z0 = 0.92; const head = this._part('haR', box(0.26, 0.26, 0.3), col, 0, 0, z0 + 0.14, { emissive: d.bladeGlow || 0, ei: d.bladeGlow ? 2 : 1 }); this.weapon.add(head);
+      this.weapon.add(this._part('haR', box(0.34, 0.06, 0.34), col, 0, 0, z0 + 0.3)); // the bell's lip
+      for (const [x, y] of [[0.17, 0], [-0.17, 0], [0, 0.17], [0, -0.17]]) this.weapon.add(this._part('haR', box(0.06, 0.06, 0.06), 0xb8b0a0, x, y, z0 + 0.14));
+      this.tip.position.set(0, 0, z0 + 0.32); this.blade = head; this.bladeLen = z0 + 0.32;
+    } else if (w === 'handbell') { // Isolde (PROPOSAL): a turned wooden handle, a small bright bell
+      this.weapon.add(this._part('haR', box(0.05, 0.05, 0.3), 0x5a3a24, 0, 0, 0.08));
+      const bellG = new THREE.CylinderGeometry(0.08, 0.17, 0.22, 8); bellG.rotateX(Math.PI / 2);
+      const bell = new THREE.Mesh(bellG, mat(d.blade || 0xc8a050, d.bladeGlow || 0x201406)); bell.position.set(0, 0, 0.34); this.weapon.add(bell); this.parts.push(bell);
+      this.tip.position.set(0, 0, 0.46); this.bladeLen = 0.46; this.orb = bell;
     } else if (w === 'bell') {
       const shaft = this._part('haR', box(0.06, 0.06, 1.8), 0x2a2018, 0, -0.05, 0.55); this.weapon.add(shaft);
       const bellG = new THREE.CylinderGeometry(0.22, 0.42, 0.6, 8);

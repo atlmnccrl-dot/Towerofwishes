@@ -282,6 +282,21 @@ const TRAIT_LIST = {
     { id: 'sanctus', name: 'SANCTUS', desc: 'STRIKING A FOE AT FULL RESONANCE HEALS YOU.', level: 6 },
     { id: 'amen', name: 'AMEN', desc: 'WHEN YOUR ULTIMATE ENDS, EVERY RESONATING FOE TAKES A BLOW PER NOTE.', level: 9 },
   ],
+  // PROPOSAL: Odran's and Isolde's (the same traits at work as other wardens', named for them)
+  penitent: [
+    { id: 'painanswered', name: 'PAIN ANSWERED', desc: 'WHEN YOU ARE STRUCK, YOUR NEXT BLOW HITS TWICE AS HARD.', level: 1 },
+    { id: 'censerflung', name: 'THE CENSER FLUNG', desc: 'A FOE KILLED BY YOUR LAST SWING IS FLUNG APART, SMASHING THOSE NEAR IT.', level: 2 },
+    { id: 'censerfalls', name: 'THE CENSER FALLS', desc: 'YOUR LAST SWING CRACKS THE GROUND, AND IT ERUPTS AGAIN A MOMENT LATER.', level: 4 },
+    { id: 'notforgiven', name: 'NOT YET FORGIVEN', desc: 'ONCE AN AREA, A BLOW THAT WOULD FELL YOU LEAVES YOU STANDING, UNTOUCHABLE.', level: 6 },
+    { id: 'penitentbell', name: 'THE PENITENT BELL', desc: 'EVERY FOURTH HEAVY BLOW TOLLS A BELL THAT STUNS EVERYTHING AROUND YOU.', level: 9 },
+  ],
+  bellchoir: [
+    { id: 'choirround', name: 'ROUND', desc: 'A NOTE THAT KILLS FLIES ON TO THE NEXT FOE.', level: 1 },
+    { id: 'fifthbell', name: 'THE FIFTH BELL', desc: 'EVERY FIFTH NOTE IN THE SAME FOE BURSTS FOR HEAVY DAMAGE.', level: 2 },
+    { id: 'evensong', name: 'EVENSONG', desc: 'A PERFECT DODGE SINGS THE FOES AROUND YOU TO SLEEP.', level: 4 },
+    { id: 'brightnote', name: 'THE BRIGHT NOTE', desc: 'EVERY SIXTH NOTE BURSTS WHERE IT STRIKES.', level: 6 },
+    { id: 'fullpeal', name: 'FULL PEAL', desc: 'AFTER YOUR ULTIMATE, FOR FIVE SECONDS EVERY NOTE SPLITS IN THREE.', level: 9 },
+  ],
 };
 export const TALENTS = Object.fromEntries(HERO_ORDER.map((id) => [id, (TRAIT_LIST[id] || TRAIT_LIST.warden).map((t) => ({ ...t, trait: t.id }))]));
 export const talentsOf = (heroId) => TALENTS[heroId] || TALENTS.warden;

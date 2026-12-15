@@ -42,6 +42,7 @@ import { wornLook, looksFor } from './looks.js';
 import { productById, regaliaProduct } from '../platform/catalog.js';
 import { challengeUnlocks, CHALLENGES } from './challenges.js';
 import { masteryLevel } from './run.js';
+import { TRAIT_ALIAS } from './sim_traits.js';
 import { CoopSession } from '../net/session.js';
 import { dailyKey, dailySeed, dailyCurse, dailyScore, dailyInfo, recordDaily } from './daily.js';
 import { CURSES } from './events.js';
@@ -1677,7 +1678,8 @@ export class Game {
           const c = ev.col || [2.6, 2.6, 2.6];
           if (ev.r > 0) fx.shockRing(ev.x, ev.z, ev.r, c, 0.45); fx.emit(ev.x, 1.0, ev.z, { n: ev.r > 2 ? 26 : 12, speed: 2, life: 0.45, grav: -0.5, color: c, size: 1 });
           if (/From$/.test(ev.id)) { fx.mist(ev.x, 0.8, ev.z, 14, [0.2, 0.18, 0.22]); break; }
-          if (['laststand', 'lasttoll', 'bellringer', 'aftershock', 'amen'].includes(ev.id)) { r.shake(ev.id === 'laststand' || ev.id === 'lasttoll' ? 0.7 : 0.35, 0.4); snd.play(ev.id === 'bellringer' || ev.id === 'lasttoll' ? 'bigBell' : 'boom', { vol: 0.6 }); }
+          const kind = TRAIT_ALIAS[ev.id] || ev.id; // a warden's own name for a shared trait looks and sounds the same
+          if (['laststand', 'lasttoll', 'bellringer', 'aftershock', 'amen'].includes(kind)) { r.shake(kind === 'laststand' || kind === 'lasttoll' ? 0.7 : 0.35, 0.4); snd.play(kind === 'bellringer' || kind === 'lasttoll' ? 'bigBell' : 'boom', { vol: 0.6 }); }
           else if (ev.id === 'riposte' || ev.id === 'shadowstep' || ev.id === 'backstab') snd.play('perfect', { vol: 0.7 });
           const base = ev.id.replace(/(Ready|On|From)$/, ''); const T = this.run && talentsOf(this.run.hero).find((t) => t.id === base);
           const seen = this.traitSeen || (this.traitSeen = {}); seen[base] = (seen[base] || 0) + 1;
@@ -1735,7 +1737,9 @@ export class Game {
           break;
         }
         case 'ability': {
-          const k = ev.kind; snd.play({ wave: 'swingHeavy', rush: 'dash', whirl: 'swingHeavy', volley: 'bolt', smoke: 'vanish', trap: 'gate', shock: 'boom', charge: 'dash', ward: 'toll', pillar: 'fire', lantern: 'heal', wisps: 'orb', fan: 'slashA', shadow: 'vanish', noose: 'clang', undertow: 'splash', tide: 'splash', barnacle: 'clang', shatter: 'hitHeavy', lullaby: 'heal', echo: 'toll' }[k] || 'swing');
+          const k = ev.kind; snd.play({ wave: 'swingHeavy', rush: 'dash', whirl: 'swingHeavy', volley: 'bolt', smoke: 'vanish', trap: 'gate', shock: 'boom', charge: 'dash', ward: 'toll', pillar: 'fire', lantern: 'heal', wisps: 'orb', fan: 'slashA', shadow: 'vanish', noose: 'clang', undertow: 'splash', tide: 'splash', barnacle: 'clang', shatter: 'hitHeavy', lullaby: 'heal', echo: 'toll', penance: 'roar', chime: 'toll' }[k] || 'swing');
+          if (k === 'penance') { fx.shockRing(ev.e.x, ev.e.z, 2.2, [2.8, 0.4, 0.3], 0.45); this.r.shake(0.25, 0.2); }
+          if (k === 'chime') snd.play('bigBell', { vol: 0.35 });
           if (k === 'shadow') { this.dashGhosts = 4; this.ghostT = 0; }
           if (k === 'ward') fx.shockRing(ev.e.x, ev.e.z, 2.7, [2.4, 2, 1], 0.5);
           if (k === 'rush' || k === 'charge') { this.dashGhosts = 4; this.ghostT = 0; }

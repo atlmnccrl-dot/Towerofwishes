@@ -20,13 +20,28 @@ const dist = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
 const behind = (a, b) => { const g = Math.atan2(a.x - b.x, a.z - b.z); let d = g - (b.face || 0); d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.abs(d) > 1.9; };
 const COL = { steel: [2.8, 0.5, 0.45], gold: [3, 2.4, 1.0], fire: [3, 1.4, 0.35], frost: [1.0, 2.2, 2.8], storm: [2.4, 2.6, 3], blood: [2.6, 0.3, 0.3], tide: [0.6, 2.2, 2.0], hymn: [1.9, 1.0, 2.8], white: [2.8, 2.8, 2.8] };
 
+// a warden's own name for a trait another warden also has: the same work in the fight, counted and shown under its own id
+// PROPOSAL: Odran's and Isolde's traits.
+export const TRAIT_ALIAS = {
+  painanswered: 'revenge', censerflung: 'scatter', censerfalls: 'aftershock', notforgiven: 'laststand', penitentbell: 'bellringer',
+  choirround: 'ricochet', fifthbell: 'markedprey', evensong: 'lullgrace', brightnote: 'sunspot', fullpeal: 'dawnbreak',
+};
+// the ids a hero carries in the fight (its own and what they stand for) and the way back (base id -> its own)
+export function traitSet(ids) {
+  const T = new Set(ids); let back = null;
+  for (const id of ids) { const b = TRAIT_ALIAS[id]; if (b) { T.add(b); (back || (back = {}))[b] = id; } }
+  return { T, back };
+}
+const SUFFIX = /(Ready|On|From)$/;
+const own = (e, id) => { if (!e || !e.trBack) return id; const m = id.match(SUFFIX), sfx = m ? m[1] : '', b = sfx ? id.slice(0, -sfx.length) : id; return e.trBack[b] ? e.trBack[b] + sfx : id; };
+
 export function installTraits(World) {
   const P = World.prototype;
   const has = (e, id) => !!(e && e.T && e.T.has(id));
   const tr = (e) => e.tr || (e.tr = { pend: [] });
 
-  P._trCount = function (id) { const s = this.stats.trait || (this.stats.trait = {}); s[id] = (s[id] || 0) + 1; }; // counted, no look (it shows by itself)
-  P._trFire = function (e, id, x, z, r = 0, col = COL.white) { this.emit('trait', { e, id, x, z, r, col }); const s = this.stats.trait || (this.stats.trait = {}); s[id] = (s[id] || 0) + 1; };
+  P._trCount = function (id, e) { id = own(e, id); const s = this.stats.trait || (this.stats.trait = {}); s[id] = (s[id] || 0) + 1; }; // counted, no look (it shows by itself)
+  P._trFire = function (e, id, x, z, r = 0, col = COL.white) { id = own(e, id); this.emit('trait', { e, id, x, z, r, col }); const s = this.stats.trait || (this.stats.trait = {}); s[id] = (s[id] || 0) + 1; };
   // a blow from the warden's side that ignores the traits (no echoes of echoes)
   P._trHurt = function (e, f, dmg, o = {}) { if (!f || f.dead) return; this._damage(e, f, Math.round(dmg), { special: true, kb: o.kb ?? 2, poise: o.poise ?? 20, kind: o.kind || 'trait', trait: true, stun: o.stun, status: o.status }); };
   P._trBlast = function (e, x, z, r, dmg, kind, o = {}) { return this._blast(e, x, z, r, Math.round(dmg), kind, { warn: o.warn ?? 0.06, life: o.life ?? 0.14, kb: o.kb ?? 4, poise: o.poise ?? 24, status: o.status, tick: o.tick, special: true, onHit: o.onHit }); };
@@ -150,7 +165,7 @@ export function installTraits(World) {
     const T = tr(e);
     if (has(e, 'stillhand') && T.still > 0) { T.still--; p.pierce = true; p.dmg = Math.round(p.dmg * 1.8); p.still = true; }
     if (has(e, 'sunspot')) { T.shots = (T.shots || 0) + 1; if (T.shots % 6 === 0) { p.sunspot = true; p.r *= 1.8; p.dmg = Math.round(p.dmg * 1.6); } }
-    if (has(e, 'dawnbreak') && T.dawnUntil > this.t && (this._trCount('dawnbreak'), true)) for (const s of [-1, 1]) this._trBolt(e, p.kind, p.face + s * 0.26, p.dmg * 0.7, { speed: Math.hypot(p.vx, p.vz), r: p.r, life: p.life, status: p.status });
+    if (has(e, 'dawnbreak') && T.dawnUntil > this.t && (this._trCount('dawnbreak', e), true)) for (const s of [-1, 1]) this._trBolt(e, p.kind, p.face + s * 0.26, p.dmg * 0.7, { speed: Math.hypot(p.vx, p.vz), r: p.r, life: p.life, status: p.status });
   };
 
   P._trDot = function (f, amt, kind) {
