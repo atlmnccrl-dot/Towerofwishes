@@ -325,7 +325,7 @@
     };
     sig.alpha = 0;
     S.scr.moon = 0; S.scr.grade = 0; S.scr.mono = 0; S.scr.dark = 0; S.scr.letterbox = 0;
-    U.boss.name = 'Varric — The Returner';
+    U.boss.name = B.VARRIC.name + ' — The Returner';
     U.boss.wields = owner === 'player' ? 'Grave-Iron' : 'Skybreaker';
     U.boss.sub = null;
   }
@@ -346,7 +346,7 @@
     return new Promise(res => {
       G.endingChoice = res;
       E.tween(U.show, { top: 0, turn: 0, cards: 0 }, 300);
-      U.setMenu([{ label: 'Ronan', icon: 'attack' }, { label: 'Selene', icon: 'techniques' }], 'root', 0);
+      U.setMenu([{ label: B.PARTY.ronan.name, icon: 'attack' }, { label: B.PARTY.selene.name, icon: 'techniques' }], 'root', 0);
       E.tween(U.show, { menu: 1 }, 300, 'out');
     });
   }
@@ -411,10 +411,10 @@
     else if (depth) G.setContext({ icon: 'attack', title: 'Floor ' + F.depth, sub: G.fightId === 'depths_farm' ? 'Farming the deepest floor' : 'The Moonwell Depths', lines: ['Each floor pays Echoes and a piece of gear.', 'Losing costs nothing.'] }, 6000);
     else if (!MS && G.fightId === 'archive_1') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Pick a target for each blow', lines: ['A Hound’s bite leaves ink in the wound:', 'Mend washes it out.'] }, 7000);
     else if (!MS && G.fightId === 'archive_2') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Pick a target for each blow', lines: ['A guarded foe takes half: break the', 'Sentinel, or Thread Cut its guard.'] }, 7000);
-    else if (!MS && G.fightId === 'throne_1') G.setContext({ icon: 'attack', title: 'Varric fights with you', sub: 'Two heroes, one blow', lines: ['A Bearer’s lantern takes your pips;', 'Moth dust slows the one it falls on.'] }, 7000);
+    else if (!MS && G.fightId === 'throne_1') G.setContext({ icon: 'attack', title: B.PARTY.varric.name + ' fights with you', sub: 'Two heroes, one blow', lines: ['A Bearer’s lantern takes your pips;', 'Moth dust slows the one it falls on.'] }, 7000);
     else if (!MS && G.fightId === 'throne_2') G.setContext({ icon: 'attack', title: 'The Moon-Throne', sub: 'The hollow come back', lines: ['A Hollow Knight rises once more;', 'a Mask mends the others: cut it first.'] }, 7000);
-    else if (F.boss === 'unreturned') G.setContext({ icon: 'skybreaker', title: 'The Unreturned', sub: 'Inside the Moon', lines: ['It fights with everything you lost.', 'Three phases: hold on to the last.'] }, 6500);
-    else if (F.boss === 'collector') G.setContext({ icon: 'attack', title: 'The Collector', sub: 'Warded by his lanterns', lines: ['Only Varric and the combos', 'cut through his ward.'] }, 6500);
+    else if (F.boss === 'unreturned') G.setContext({ icon: 'skybreaker', title: B.BOSSES.unreturned.name, sub: 'Inside the Moon', lines: ['It fights with everything you lost.', 'Three phases: hold on to the last.'] }, 6500);
+    else if (F.boss === 'collector') G.setContext({ icon: 'attack', title: B.BOSSES.collector.name, sub: 'Warded by his lanterns', lines: ['Only ' + B.PARTY.varric.name + ' and the', 'combos cut through his ward.'] }, 6500);
     else if (F.boss === 'guardian') G.setContext({ icon: 'attack', title: 'Ancient Guardian', sub: G.stageName(), lines: ['Watch the red eye:', 'break or sever it.'] }, 6000);
     else if (F.boss === 'archivist') G.setContext({ icon: 'attack', title: 'The Hollow Archive', sub: 'Every forgotten thing', lines: ['When the book opens, dodge', 'late or lose your skills.'] }, 6000);
     else if (owner === 'varric') G.setContext({ icon: 'skybreaker', title: 'Skybreaker', sub: '(Previously at Merchant)', lines: ['You didn’t buy it…', 'now he has it.'] }, 6000);
@@ -775,7 +775,7 @@
     } else if (G.screen === 'ending') {
       E.tween(U.show, { menu: 0 }, 200);
       G.screen = 'battle-wait';
-      G.endingChoice(label === 'Selene' ? 'remembered' : 'unreturned');
+      G.endingChoice(label === B.PARTY.selene.name ? 'remembered' : 'unreturned');
     } else if (G.screen === 'end') {
       if (G.endCard) C.drop(G.endCard);
       E.tween(U.show, { menu: 0 }, 200);
@@ -822,7 +822,7 @@
       ${opt('Intro', 'skipIntro', [[false, 'Always play'], [true, 'Skip if seen']])}
       ${opt('Music', 'music', [[0, 'Off'], [0.3, 'Low'], [0.55, 'Mid'], [0.8, 'High']])}
       ${opt('Sound', 'sfx', [[0, 'Off'], [0.5, 'Low'], [0.9, 'High']])}
-      <div class="row"><span>Progress</span><div class="seg"><span class="note">Skybreaker: ${G.save.skybreakerOwner === 'player' ? 'yours' : G.save.skybreakerOwner === 'varric' ? 'Varric’s' : 'at the merchant'}</span><button id="resetWorld">Reset</button></div></div>
+      <div class="row"><span>Progress</span><div class="seg"><span class="note">Skybreaker: ${G.save.skybreakerOwner === 'player' ? 'yours' : G.save.skybreakerOwner === 'varric' ? B.PARTY.varric.name + '’s' : 'at the merchant'}</span><button id="resetWorld">Reset</button></div></div>
       <p class="keys">Menus: arrows + Enter, Esc back · Defence: J / Space parry, K / Shift dodge · P pause · F full screen</p>
       <p class="credits">Art: the author's own reference, cut and animated in tools/. Fonts: Chakra Petch, Pixelify Sans, Playfair Display, Cinzel (SIL OFL). Effects and sounds generated by tools/bake_fx.py and tools/make_sfx.py.</p>
       <div class="foot">${G.screen === 'battle' ? '<button id="restart">Restart fight</button><button id="quit">Title</button>' : ''}<button id="close">Close</button></div></div>`;

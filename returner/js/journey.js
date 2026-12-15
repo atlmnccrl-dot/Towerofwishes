@@ -9,7 +9,7 @@
   const COL = U.COL;
 
   const ACTS = [
-    { id: 'varric', num: 'I', name: 'The Courtyard', short: 'The Courtyard', sub: 'Varric — The Returner', ready: true },
+    { id: 'varric', num: 'I', name: 'The Courtyard', short: 'The Courtyard', sub: B.VARRIC.name + ' — The Returner', ready: true },
     { id: 'guardian', num: 'II', name: 'The Drowned Ruins', short: 'Drowned Ruins', sub: 'Ancient Guardian Ω · Selene joins', ready: true, needs: 'varric' },
     { id: 'archivist', num: 'III', name: 'The Hollow Archive', short: 'Hollow Archive', sub: 'The Archivist', ready: true, needs: 'guardian',
       steps: ['archive_1', 'archive_2', 'archivist'] },
@@ -306,6 +306,8 @@
       return true;
     }
     if (type === 'move' && root.matchMedia && root.matchMedia('(hover: hover)').matches) { const i = U.hitMenu(p); if (i >= 0) U.menu.sel = i; }
+    if (type === 'key' && (p === 'i' || p === 'I')) { J.info = !J.info; return true; }
+    if (type === 'down' && J.infoHit && Math.hypot(p.x - J.infoHit.x, p.y - J.infoHit.y) < J.infoHit.r + 10) { J.info = !J.info; E.audio.play('ui_move', { vol: 0.35 }); return true; }
     if (type === 'down') {
       const i = U.hitMenu(p);
       if (i >= 0) { if (i === U.menu.sel) confirm(); else { U.menu.sel = i; E.audio.play('ui_move', { vol: 0.35 }); } }
@@ -655,12 +657,41 @@
     drawParty(ctx, x0, 726, w, P.missionParty(p, id).filter(h => p.heroes[h]));
   }
 
+  // ---- the info button: who a hero really is (their name, what they are, where they come from) ----
+  function infoBtn(ctx, x, y) {
+    const r = 18; J.infoHit = { x, y, r };
+    ctx.save(); ctx.fillStyle = J.info ? '#ffd27a' : 'rgba(20,14,34,0.92)'; ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+    txt(ctx, 'i', x, y + 1, 20, J.info ? '#2a1830' : '#ffd27a', { align: 'center', weight: 800, font: 'Cinzel', shadow: false });
+  }
+  function homeOf(id) {
+    if (P.STARTERS.includes(id)) return 'The Frontier';
+    for (const R of WD.REGIONS) { if ((R.arrives || []).includes(id)) return R.name; for (const m of R.missions) if ([].concat(WD.MISSIONS[m].joins || []).includes(id)) return R.name; }
+    return '';
+  }
+  function heroInfo(ctx, id, x, y, w) {
+    const D = B.PARTY[id], rows = [];
+    rows.push(['Name', D.trueName || D.name]);
+    const home = homeOf(id);
+    if (D.role) rows.push(['Class', D.role.replace(/ — .*/, '') + (D.role.includes(' — ') ? '  ·  signature: ' + D.role.replace(/.* — /, '') : '') + (home ? '  ·  from ' + home : '')]);
+    if (B.EVOLVE && B.EVOLVE[id]) rows.push(['Titles', B.EVOLVE[id].join('  →  ')]);
+    if (WHY[id]) rows.push(['Why', WHY[id]]);
+    let yy = y;
+    for (const [k, v] of rows) {
+      txt(ctx, k.toUpperCase(), x, yy, 18, COL.dim, { weight: 700 });
+      const lines = U.fitLines(ctx, v, w - 120, 21);
+      lines.slice(0, 2).forEach((l, i) => txt(ctx, l, x + 110, yy + i * 25, 21, k === 'Name' ? '#ffd27a' : '#e6dcef', { weight: k === 'Name' ? 700 : 500 }));
+      yy += 25 * Math.min(2, lines.length) + 8;
+    }
+  }
+
   // ---- the team: four of everyone who has joined; the one under the cursor shows who they are ----
   function heroPage(ctx, id, x0, y, w) {
     const p = prog(), D = B.PARTY[id], st = P.heroStats(p, id);
     frame(ctx, x0, y, w, 330);
     const por = E.img['por_' + id + '_card']; if (por) ctx.drawImage(por, x0 + 20, y + 18, 110, 110);
-    txt(ctx, D.name, x0 + 150, y + 50, 36, COL.text, { weight: 700 });
+    txt(ctx, D.name, x0 + 150, y + 50, 36, COL.text, { weight: 700, maxW: w - 540 });
+    infoBtn(ctx, x0 + 122, y + 26);
     txt(ctx, roleName(id) + '   ·   Lv ' + p.heroes[id].lv, x0 + 150, y + 88, 24, '#ffd6e4', { weight: 600 });
     const rule = D.pipOn && RO.PIP_RULE[D.pipOn];
     if (D.pipName) txt(ctx, D.pipName + ' ◆◆◆: from the basic attack' + (rule ? ' and ' + rule : ''), x0 + 150, y + 120, 20, '#d9cfe2');
@@ -669,11 +700,12 @@
     if (near.length) txt(ctx, 'Bonds: ' + near.map(([o, n]) => B.PARTY[o].name + (P.bonded(p, id, o) ? ' \u2726' : ' ' + Math.min(n, B.GROWTH.bond.at) + '/' + B.GROWTH.bond.at)).join('   '), x0 + 150, y + 146, 19, '#e6d2ff');
     const stats = [['HP', st.hp], ['SP', st.maxSp], ['ATK', st.atk], ['MAG', st.mag], ['DEF', st.def], ['SPD', st.spd]];
     stats.forEach(([k, v], i) => { const x = x0 + w - 330 + (i % 3) * 108, yy = y + 44 + Math.floor(i / 3) * 46; txt(ctx, k, x, yy, 18, COL.dim, { weight: 600 }); txt(ctx, String(v), x + 46, yy, 24, COL.text, { weight: 600 }); });
+    if (J.info) { heroInfo(ctx, id, x0 + 30, y + 176, w - 60); return; }
     // what they can do
     (B.OWN[id] || []).slice(0, 5).forEach((k, i) => {
       const a = B.ACTIONS[k], yy = y + 166 + i * 32;
       const rk = P.rankOf((p.heroes[id].uses || {})[k]);
-      txt(ctx, a.name + (rk ? ' ' + P.RANK[rk] : ''), x0 + 30, yy, 23, a.pipCost ? COL.gold : rk ? '#e6d2ff' : COL.text, { weight: 600 });
+      txt(ctx, a.name + (rk ? ' ' + P.RANK[rk] : ''), x0 + 30, yy, 23, a.pipCost ? COL.gold : rk ? '#e6d2ff' : COL.text, { weight: 600, maxW: 260 });
       txt(ctx, a.pipCost ? '◆◆◆' : a.sp ? a.sp + ' SP' : '', x0 + 300, yy, 20, a.pipCost ? COL.gold : '#8fe6ff');
       U.rich(ctx, (a.desc || [])[0] || '', x0 + 380, yy, 20, '#d9cfe2', COL.pink);
     });
@@ -705,7 +737,11 @@
       frame(ctx, x, y, cw, 150);
       const por = E.img['por_' + id + '_card'];
       if (por) ctx.drawImage(por, x + 16, y + 20 + (110 - ps) / 2, ps, ps);
-      txt(ctx, B.PARTY[id].name, x + tx, y + 44, 28, COL.text, { weight: 600 });
+      // a long title takes two smaller lines rather than running out of the card
+      { const nm = B.PARTY[id].name, room = cw - tx - 14; ctx.font = '600 28px ' + U.FONT;
+        if (ctx.measureText(nm).width <= room) txt(ctx, nm, x + tx, y + 44, 28, COL.text, { weight: 600 });
+        else { let fs = 20, ls = U.fitLines(ctx, nm, room, fs); if (ls.length > 2) { fs = 17; ls = U.fitLines(ctx, nm, room, fs); if (ls.length > 2) ls = [ls[0], ls.slice(1).join(' ')]; }
+          ls.slice(0, 2).forEach((l, k) => txt(ctx, l, x + tx, y + (ls.length > 1 ? 30 : 44) + k * (fs + 4), fs, COL.text, { weight: 600, maxW: room })); } }
       txt(ctx, 'Lv ' + h.lv, x + tx, y + 80, 26, '#ffd6e4');
       // experience bar
       const k = h.xp / P.xpToNext(h.lv), bw = cw - tx - 18;
@@ -917,14 +953,17 @@
       if (u && fr) { const k = Math.min(u.scale * 1.3, (ch - 140) / fr[3]) * (lit ? 1 : 0.92);
         ctx.imageSmoothingEnabled = false; ctx.drawImage(E.img['unit_' + id], fr[0], fr[1], fr[2], fr[3], x + cw / 2 + fr[4] * k, y + ch - 110 + fr[5] * k, fr[2] * k, fr[3] * k); }
       else { const por = E.img['por_' + id + '_card']; if (por) ctx.drawImage(por, x + cw / 2 - 80, y + 40, 160, 160); }
-      txt(ctx, B.PARTY[id].name, x + cw / 2, y + ch - 76, 34, COL.text, { align: 'center', weight: 600 });
+      txt(ctx, B.PARTY[id].name, x + cw / 2, y + ch - 76, 34, COL.text, { align: 'center', weight: 600, maxW: cw - 24 });
+      if (lit) infoBtn(ctx, x + cw - 30, y + 30);
       txt(ctx, stars(P.baseStars(id)) + '   ' + roleName(id), x + cw / 2, y + ch - 36, 24, '#ffd27a', { align: 'center' });
       ctx.restore();
     });
-    if (on) { const lines = U.fitLines(ctx, WHY[on], w - 40, 28); lines.forEach((l, i) => txt(ctx, l, x0 + 20, y + ch + 50 + i * 36, 28, '#e6dcef')); }
+    if (on && J.info) heroInfo(ctx, on, x0 + 20, y + ch + 40, w - 40);
+    else if (on) { const lines = U.fitLines(ctx, WHY[on], w - 40, 28); lines.forEach((l, i) => txt(ctx, l, x0 + 20, y + ch + 50 + i * 36, 28, '#e6dcef')); }
   }
 
   J.draw = function (ctx) {
+    J.infoHit = null;
     ctx.save();
     // the kingdom under every journey screen; the map screen shows it clear, the others dim it
     const mapUp = J.view === 'map';

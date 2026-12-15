@@ -10,7 +10,7 @@
     show: { top: 1, menu: 0, info: 0, cards: 1, context: 0, defense: 0, turn: 1 },
     menu: { items: [], sel: 0, title: null, mode: 'root' },
     info: null, context: null, contextQueue: [], cards: {}, active: null, targetPick: null,
-    turnSlots: [], defense: { cue: 0, label: '', btn: null }, hover: null, boss: { name: 'Varric — The Returner', wields: 'Skybreaker', tags: [] },
+    turnSlots: [], defense: { cue: 0, label: '', btn: null }, hover: null, boss: { name: ((root.Battle && root.Battle.VARRIC.name) || 'Varric') + ' — The Returner', wields: 'Skybreaker', tags: [] },
   };
 
   function img(k) { return E.img['ui_' + k]; }
@@ -70,6 +70,8 @@
   function txt(ctx, s, x, y, size, color, opt) {
     opt = opt || {};
     ctx.font = `${opt.weight || 500} ${size}px ${opt.font || FONT}`;
+    // a long name shrinks to fit its room (down to two thirds), rather than running out of it
+    if (opt.maxW) { const w0 = ctx.measureText(s).width; if (w0 > opt.maxW) { size = Math.max(size * 0.66, size * opt.maxW / w0); ctx.font = `${opt.weight || 500} ${size}px ${opt.font || FONT}`; } }
     ctx.textAlign = opt.align || 'left'; ctx.textBaseline = opt.base || 'middle';
     if (opt.shadow !== false) { ctx.fillStyle = 'rgba(10,6,20,0.85)'; ctx.fillText(s, x + 2, y + 2); }
     ctx.fillStyle = color; ctx.fillText(s, x, y);
@@ -97,7 +99,7 @@
       x += ctx.measureText(t).width;
     }
   }
-  U.txt = txt; U.rich = rich; U.COL = COL; U.fitLines = fitLines;
+  U.txt = txt; U.rich = rich; U.COL = COL; U.fitLines = fitLines; U.FONT = FONT;
 
   // Stretch a frame cut from the reference without smearing it: corners stay at an even
   // scale, edges and centre stretch from a thin strip in the middle of each side.
@@ -783,14 +785,15 @@
         ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.25 * Math.sin(E.realT / 260); ctx.drawImage(ic, 1314, 778); ctx.restore();
       } else ctx.drawImage(ic, 1340, 812, 40, 40);
     }
-    txt(ctx, c.title, 1414, 793, 24, COL.text);
-    if (c.sub) txt(ctx, c.sub, 1414, 820, 18, COL.dim);
+    txt(ctx, c.title, 1414, 793, 24, COL.text, { maxW: 1296 + 366 - 22 - 1414 });
+    if (c.sub) txt(ctx, c.sub, 1414, 820, 18, COL.dim, { maxW: 1296 + 366 - 22 - 1414 });
     // the lines are re-wrapped to the panel's real width; a long hint drops to a smaller size and a third line
     const maxW = 1296 + 366 - 16 - 1420;
     let size = 22, lines = fitLines(ctx, (c.lines || []).join(' '), maxW, size);
-    if (lines.length > 2) { size = 19; lines = fitLines(ctx, (c.lines || []).join(' '), maxW, size).slice(0, 3); }
-    const step = size === 22 ? 25 : 21;
-    let y = (c.sub ? 857 : 840) - (lines.length > 2 ? 6 : 0);
+    if (lines.length > 2) { size = 19; lines = fitLines(ctx, (c.lines || []).join(' '), maxW, size); }
+    if (lines.length > 3) { size = 16; lines = fitLines(ctx, (c.lines || []).join(' '), maxW, size).slice(0, 4); }
+    const step = size === 22 ? 25 : size === 19 ? 21 : 18;
+    let y = (c.sub ? 857 : 840) - (lines.length > 3 ? 14 : lines.length > 2 ? 6 : 0);
     for (const l of lines) { txt(ctx, l, 1420, y, size, c.lineColor || COL.crimson); y += step; }
     ctx.restore();
   }

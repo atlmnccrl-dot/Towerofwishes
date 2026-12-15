@@ -1135,6 +1135,15 @@
   for (const id in BOSSES) retitle(BOSSES[id], BOSS_TITLES[id] || TITLES[id]);
   for (const [D, id] of [[GUARDIAN, 'guardian'], [ARCHIVIST, 'archivist'], [COLLECTOR, 'collector'], [UNRETURNED, 'unreturned']]) retitle(D, TITLES[id]);
   retitle(VARRIC, BOSS_TITLES.varric);
+  // descriptions and tells that name a hero read the name they go by now
+  const NAMED = /\b(Ronan|Lys|Baird|Selene|Varric)\b/g, BY = { Ronan: 'ronan', Lys: 'lys', Baird: 'baird', Selene: 'selene', Varric: 'varric' };
+  const shown = t => typeof t === 'string' ? t.replace(NAMED, n => PARTY[BY[n]].name) : t;
+  for (const T of [ACTIONS, MOVES]) for (const k in T) for (const f of ['desc', 'tell']) {
+    const raw = T[k][f];
+    if (!raw || !(Array.isArray(raw) ? raw.some(l => NAMED.test(l) || (NAMED.lastIndex = 0)) : (NAMED.lastIndex = 0, NAMED.test(raw)))) { NAMED.lastIndex = 0; continue; }
+    NAMED.lastIndex = 0;
+    Object.defineProperty(T[k], f, { get: () => Array.isArray(raw) ? raw.map(shown) : shown(raw), set: v => { delete T[k][f]; T[k][f] = v; }, enumerable: true, configurable: true });
+  }
   // a hero's shown name at a rank (stars 1–5)
   const titleAt = (id, stars) => EVOLVE[id] ? EVOLVE[id][Math.max(1, Math.min(5, stars | 0 || 1)) - 1] : (PARTY[id] && PARTY[id].name);
   function setRank(id, stars) { if (EVOLVE[id] && PARTY[id]) PARTY[id].name = titleAt(id, stars); }
