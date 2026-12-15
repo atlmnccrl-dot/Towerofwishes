@@ -676,4 +676,217 @@ DEMON_GORILLA = dict(stance='custom', glowc=MOLTENC, glowhex='#ff4828', pal=P(gl
                      body_box=dict(top=168, w=150, cx=12, cy=84),
                      bg=((64, 18, 20), (20, 8, 10)), edge=(230, 80, 60))
 
-CAST = dict(jungle_bear=JUNGLE_BEAR, fire_lion=FIRE_LION, demon_gorilla=DEMON_GORILLA)
+
+# =====================================================================================
+# The tribe: bare-skinned people of the canopy, drawn on the kit's skeleton with their own bare body, legs and gear
+# =====================================================================================
+LEAF = ramp('#081408', '#0f2410', '#183818', '#224e20', '#30682a', '#468636', '#62a446', '#88c060')
+VINE = ramp('#0e1208', '#1a200e', '#283216', '#3a461e', '#4e5c28', '#687434')
+LOIN = ramp('#1a0e0a', '#2c1810', '#422618', '#5a3622', '#74482e', '#90603e', '#ac7c54')                # tanned hide
+BONEC = ramp('#3a3028', '#5e5246', '#8a7c68', '#b4a68c', '#d6caae', '#efe6d0', '#fffaee')
+PAINTW = [(214, 206, 188), (236, 230, 214)]
+PAINTO = [(168, 74, 34), (196, 98, 44)]
+FEATHR = ramp('#2a0808', '#4c0e0c', '#781a12', '#a42a18', '#cc4422', '#e8703a')
+FEATHT = ramp('#04141a', '#082630', '#0e3c48', '#145a64', '#1e7a80', '#3aa09c')
+STONEC = ramp('#16161a', '#26262c', '#3a3a42', '#52525a', '#6e6e76', '#8e8e94')
+SPIRIT = ramp('#3ce08a', '#a2ffcc', '#eefff4'); SPIRITC = (80, 236, 150)
+DULLW = ramp('#cbbfa6', '#eee4cc', '#fffaee'); DULLWC = (226, 214, 190)
+
+def leaf(cv, o, a, L, W, rmp, rib=True):
+    """a pointed leaf from o along angle a"""
+    def q(x, y): return rot((x, y), a, o)
+    m = cv.um([spline([q(0, 0), q(L * 0.3, -W), q(L * 0.75, -W * 0.7), q(L, 0), q(L * 0.75, W * 0.7), q(L * 0.3, W)], 4)])
+    cv.add(m, rmp, round=2, bias=-0.02, noise=0.08, nscale=1.6, frame=cv.fr(o, a))
+    if rib: cv.add(path(cv, [q(0.5, 0), q(L * 0.85, 0)], 0.3) & m, [rmp[1]], line=False)
+    return m
+
+def bare_leg(f, near):
+    cv = f.cv; hp, kn, an = (f.hpF, f.knF, f.ftF) if near else (f.hpB, f.knB, f.ftB); bk = f.bk
+    S = f.pal('skin', not near)
+    ta, sa = _ang(hp, kn), _ang(kn, an)
+    cv.add(cv.ulimb(hp, kn, 5.9 * bk, 4.5 * bk), S, round=5, bias=-0.06, frame=cv.fr(hp, ta), noise=0.04)
+    cv.add(cv.ulimb(kn, an, 4.4 * bk, 2.8 * bk), S, round=4, bias=-0.08, frame=cv.fr(kn, sa), noise=0.04)
+    cv.add(cv.um(circles=[(*rot((6, -2.2 * bk), sa, kn), 3.6 * bk)]), S, round=4, bias=-0.06, noise=0.03, line=False)       # the calf
+    cv.add(cv.um(circles=[(*rot((0.6, 1.2), sa, kn), 1.6 * bk)]), [S[1]], line=False) if near else None
+    # a cord wound about the ankle
+    cv.add(cv.ulimb(rot((15, 0), sa, kn), rot((17.4, 0), sa, kn), 3.1 * bk, 3.0 * bk), f.pal('leather', not near), round=2, bias=0.06, noise=0)
+    ft = cv.um([spline([(an[0] - 3.4, an[1] - 2.6), (an[0] + 3.0, an[1] - 2.4), (an[0] + 7.6, an[1] + 0.6), (an[0] + 10.4, an[1] + 2.4), (an[0] + 10.6, an[1] + 4.0), (an[0] - 4.2, an[1] + 4.0), (an[0] - 4.6, an[1] + 0.4)], 5)])
+    cv.add(ft, S, round=3, bias=-0.1, noise=0.03)
+    cv.add(cv.um([[(an[0] + 7.6, an[1] + 2.4), (an[0] + 8.0, an[1] + 2.4), (an[0] + 8.0, an[1] + 4.0), (an[0] + 7.6, an[1] + 4.0)]]) & ft, [S[1]], line=False)
+
+def bare_torso(f):
+    cv, tor = f.cv, f.tor; bk = f.bk; TL = f.TL; S = f.pal('skin')
+    cv.add(cv.um([spline([tor(-6.5 * bk, -5), tor(7 * bk, -5), tor(7.5 * bk, 2.5), tor(0.5, 5.5), tor(-7 * bk, 3)], 6)]), S, round=4, bias=-0.1)
+    pts = [tor(-6 * bk, -5), tor(-7.2 * bk, -14), tor(-7.8 * bk, -TL + 6), tor(-4, -TL), tor(3.6, -TL), tor(8.8 * bk, -TL + 5), tor(10.0 * bk, -TL + 11), tor(8.2 * bk, -TL + 15),
+           tor(6.6 * bk, -9), tor(5.8 * bk, -4), tor(-5 * bk, -3.6)]
+    chest = cv.um([spline(pts, 7)])
+    cv.add(chest, S, round=7, contrast=1.15, bias=-0.06, frame=f.TF, noise=0.04)
+    inner = ndi.binary_erosion(chest, iterations=_it(cv))
+    # the pectoral's lower edge, the line of the abdomen, the navel
+    cv.add(path(cv, [tor(9.6 * bk, -TL + 14), tor(5.4 * bk, -TL + 16.2), tor(0.6, -TL + 14.6)], 0.55, 0.35) & inner, [S[1]], line=False)
+    cv.add(path(cv, [tor(5.6 * bk, -TL + 17.5), tor(5.0 * bk, -6.5)], 0.4, 0.3) & inner, [S[2]], line=False)
+    for y in (-TL + 20.5, -TL + 23.5): cv.add(path(cv, [tor(3.0 * bk, y), tor(6.4 * bk, y + 0.2)], 0.35) & inner, [S[2]], line=False)
+    cv.add(cv.um(circles=[(*tor(5.2 * bk, -6.0), 0.7)]) & inner, [S[1]], line=False)
+    cv.add(cv.um([spline([tor(-6.6 * bk, -TL + 8), tor(-4, -TL + 4), tor(-1, -TL + 9), tor(-3.4, -16), tor(-6.6 * bk, -13)], 4)]) & inner, [S[2]], line=False)   # the lat's shade
+    f.chest = chest
+    return chest
+
+def tribal(cv, spec, Pz, ph=0.0):
+    """the kit's skeleton dressed for the jungle: bare skin, a hide loincloth; spec lists of parts by layer:
+    back (behind all), behind (behind the far arm), between (between the legs), waist (over the body), mid, collar, headgear, front"""
+    f = Fig(cv, spec, Pz, ph); sp = spec
+    for fn in sp.get('back', []): fn(f)
+    hb = sp.get('hair', 'short'); back = dict(mane='mane', long='long', tail='tail', spiky='wisp').get(hb)
+    if back: hair_back(f, back, 'hair')
+    for fn in sp.get('behind', []): fn(f)
+    Sf = f.pal('skin', True); bk = f.bk
+    cv.add(cv.ulimb(f.shF, f.elF, 4.2 * bk, 3.5 * bk), Sf, round=4, bias=-0.1, noise=0.03)
+    cv.add(cv.ulimb(f.elF, f.g2, 3.6 * bk, 3.0 * bk), Sf, round=4, bias=-0.12, noise=0.03)
+    if Pz.get('lead') is None: cv.add(cv.um(circles=[(*f.g2, 3.0 * bk)]), Sf, round=2, bias=-0.04, noise=0)
+    bare_leg(f, False)
+    for fn in sp.get('between', []): fn(f)
+    bare_leg(f, True)
+    bare_torso(f)
+    for fn in sp.get('waist', []): fn(f)
+    wn, wo = sp.get('weapon', (None, {}))
+    if wn and not sp.get('weapon_front'): wn(f, **wo)
+    if Pz.get('lead') is not None: cv.add(cv.um(circles=[(*f.g2, 3.0 * bk)]), Sf, round=2, bias=-0.04, noise=0)
+    for fn in sp.get('mid', []): fn(f)
+    for fn in sp.get('collar', []): fn(f)
+    face(f, **sp.get('face', {}))
+    if Pz.get('cry', 0) > 0.3:                                       # the mouth thrown open
+        cv.add(cv.um([spline([f.hd(5.6, 3.6), f.hd(8.8, 3.4), f.hd(9.0, 6.6), f.hd(6.6, 7.6), f.hd(5.2, 6.0)], 4)]), [(46, 12, 16), (90, 26, 30)], line=False, cast=False)
+        cv.add(cv.um([[f.hd(6.2, 3.7), f.hd(8.6, 3.5), f.hd(8.6, 4.3), f.hd(6.2, 4.5)]]), [(226, 218, 200)], line=False, cast=False)
+    if not sp.get('mask'): hair_top(f, hb, 'hair')
+    for fn in sp.get('headgear', []): fn(f)
+    if wn and sp.get('weapon_front'): wn(f, **wo)
+    arm_near(f, 'bare', None, 'bare')
+    for fn in sp.get('front', []): fn(f)
+    if Pz.get('smear'): smear(f, Pz['smear'])
+    amt = Pz.get('cry', 0.0) * _clamp((Pz.get('glow', 115) - 120) / 115.0)
+    if amt > 0.05:
+        for i in range(1 + int(2.6 * amt)): crescent(cv, f.hd(10, 5), 7 + 7 * i, math.degrees(f.ha) - 10, 80, 2.6 - 0.4 * i, f.pal('glow'))
+    cv.glowc = sp.get('glowc', (255, 255, 255)); cv.glowa = Pz.get('glow', 115)
+    f.points.setdefault('tip', f.g1); f.points['hand'] = f.g1; f.points['head'] = f.hc; f.points['chest'] = f.tor(2, -f.TL * 0.6); f.points['eye'] = f.hd(6, -1.4)
+    if Pz.get('dead', 0) > 0.5: lights_out(cv); cv.glowa = 0
+    return f
+
+def tribe_bust(spec, k, W, H):
+    sp = dict(spec); sp['weapon'] = (None, {}); sp['front'] = [fn for fn in spec.get('front', []) if not getattr(fn, 'held', False)]
+    Pz = dict(hip=(0, -41), lean=5, footF=(14, -4), footB=(-14, -4), head=0, grip=(2, -20), wang=90, lead=None, off=(4, -18), sway=0.25, bust=1, glow=140)
+    cv = Cv(W, H); cv.ps = k / 1.38
+    b = spec.get('build', {}); neck_y = -41 - b.get('torso', 28)
+    cv.frame(W * 0.46, H * 0.66 - neck_y * k, k)
+    f = tribal(cv, sp, Pz, 0.9)
+    return render(cv, scale=1), cv.T(f.points['eye'])
+
+def held(fn): fn.held = True; return fn
+
+def scaled_build(k, **kw):
+    b = dict(torso=28 * k, thigh=23 * k, shin=23 * k, uarm=14.5 * k, farm=13.5 * k); b.update(kw); return b
+
+def loincloth(L=1.0, leaves=True, seed=3, fur=False):
+    """a hide flap before and behind (the back one drawn between the legs), a cord belt, leaves tucked into it"""
+    def back(f):
+        cv, tor, w = f.cv, f.tor, f.w; Lh = f.pal('cloth', True)
+        a, b = tor(-7 * f.bk, -3), tor(-1, -2.6)
+        pts = [a, b, (b[0] - 2 + w * 3, b[1] + 12 * L)] + ragged((b[0] - 3 + w * 4 + 0.8 * f.sn(1), b[1] + 15 * L), (a[0] - 4 + w * 5 + 0.8 * f.sn(2), a[1] + 14 * L), 3, 2.5, seed, (0, -1))
+        m = cv.um([pts]); cv.add(shag(cv, m, a, seed, out=1.2) if fur else m, Lh, round=4, bias=-0.1, noise=0.12, nscale=2.0, frame=cv.fr(a, 0))
+    def front(f):
+        cv, tor, w = f.cv, f.tor, f.w; Lh = f.pal('cloth')
+        a, b = tor(0.5, -3.4), tor(8 * f.bk, -3)
+        mid = ((a[0] + b[0]) / 2 + w * 4 + 1.0 * f.sn(1.2), b[1] + 17 * L)
+        pts = [a, b, (b[0] + 2.4 + w * 3, b[1] + 10 * L)] + ragged((b[0] + 1.6 + w * 4 + 0.8 * f.sn(.4), b[1] + 16 * L), (a[0] - 1.4 + w * 4 + f.sn(1.6), a[1] + 15 * L), 3, 2.6, seed + 4, (0, -1)) + [(a[0] - 1.6, a[1] + 6 * L)]
+        m = cv.um([pts]); m = shag(cv, m, a, seed + 4, out=1.2) if fur else m
+        cv.add(m, Lh, round=4, bias=-0.06, noise=0.12, nscale=2.0, frame=cv.fr(a, 0), folds=[(0.1, 0.9, 0.08, f.ph)])
+        if leaves:
+            for i, (x, ang, ln) in enumerate([(-6.2, 100, 10), (-3, 92, 12), (1.4, 84, 13), (5.4, 78, 11), (8.6, 70, 9)]):
+                leaf(cv, tor(x * f.bk, -3.2), math.radians(ang + 10 * f.w + 3 * f.sn(i)), ln * L, 2.4, LEAF if i % 2 else dark(LEAF, 8, 0.85))
+        cv.add(cv.ulimb(tor(-7 * f.bk, -4.4), tor(7.4 * f.bk, -4.0), 1.5, 1.5), f.pal('leather'), round=2, bias=0.04, noise=0)
+        k0 = tor(6.6 * f.bk, -4.0)
+        cv.add(cv.um([ribbon([k0, (k0[0] + 1 + w * 2, k0[1] + 4), (k0[0] + w * 3, k0[1] + 8)], [0.9, 0.7, 0.2])]), f.pal('leather'), round=1, bias=0.0, noise=0)
+    return back, front
+
+# ---- Vine Swinger ------------------------------------------------------------------------------------
+def war_paint_face(f):
+    cv, hd = f.cv, f.hd; face_m = cv.um([spline([hd(2, -8.4), hd(5.6, -6.6), hd(7.8, -3.4), hd(8.2, -0.8), hd(9.9, 1.5), hd(8.4, 2.7), hd(8.6, 4.5), hd(6.8, 8.1), hd(2, 8.5), hd(-2.6, 5.6), hd(-4.2, 0), hd(-2.2, -6)], 6)])
+    cv.add(cv.um([[hd(2.6, 0.6), hd(8.2, 0.4), hd(8.0, 1.5), hd(2.8, 1.8)], [hd(3.0, 2.6), hd(7.4, 2.6), hd(7.0, 3.4), hd(3.2, 3.6)]]) & face_m, PAINTW, line=False)
+    cv.add(cv.um([[hd(3.0, -5.6), hd(4.2, -6.0), hd(4.6, -2.8), hd(3.4, -2.6)]]) & face_m, PAINTO, line=False)
+
+def war_paint_body(f):
+    cv, tor = f.cv, f.tor; bk = f.bk; TL = f.TL; m = ndi.binary_erosion(f.chest, iterations=_it(cv))
+    for i in range(3):
+        y = -TL + 6 + i * 3.4
+        cv.add(path(cv, [tor(1.0, y), tor(4.6 * bk, y + 1.2), tor(8.6 * bk, y + 0.2)], 0.65, 0.45) & m, PAINTW, line=False)
+    for (x, y) in [(-2.6, -12), (0.4, -10.6), (-1.2, -7.6)]: cv.add(cv.um(circles=[(*tor(x, y), 0.9)]) & m, PAINTO, line=False)
+
+def feathers(f):
+    cv, hd, w = f.cv, f.hd, f.w
+    for i, (bx, by, dx, dy, L, rmp) in enumerate([(-5, -9, -0.6, -1.0, 15, FEATHR), (-7.6, -6, -1.0, -0.6, 13, FEATHT), (-8.4, -2, -1.0, -0.15, 11, FEATHR)]):
+        b = hd(bx, by); t = (b[0] + dx * L + w * 4, b[1] + dy * L + 1.0 * f.sn(i))
+        mdl = (b[0] + dx * L * 0.5 + w * 2 - dy * 1.4, b[1] + dy * L * 0.5 + dx * 1.4)
+        m = cv.um([ribbon([b, mdl, t], [0.7, 2.0, 0.4])])
+        cv.add(m, rmp, round=2, bias=0.02, noise=0.06, frame=cv.fr(b, _ang(b, t)), folds=[(math.pi / 2, 2.2, 0.1, 0)])
+        cv.add(m & cv.um(circles=[(t[0], t[1], L * 0.25)]), [rmp[0], rmp[1]], line=False)                    # the dark tip
+        cv.add(path(cv, [b, mdl, t], 0.3) & m, [rmp[-1]], line=False)
+    cv.add(cv.ulimb(hd(-3.8, -8.4), hd(-5.6, -3.4), 1.0, 1.0), [(196, 64, 40), (232, 120, 70)], line=False, cast=False)   # a band of red cord
+
+def bone_knife(f, L=19, wide=2.3):
+    cv, wp = f.cv, f.wp
+    cv.add(cv.ulimb(wp(-7), wp(2), 1.5, 1.4), f.pal('leather'), round=2, bias=0.04, noise=0.1)
+    for x in (-5.5, -3.2, -0.9): cv.add(cv.ulimb(wp(x), wp(x + 0.6), 1.7, 1.7), [f.pal('leather')[1]], line=False)
+    cv.add(cv.um(circles=[(*wp(-8.2, 0), 2.0)]), BONEC, round=2, noise=0)
+    m = cv.um([spline([wp(2, -wide), wp(L * 0.55, -wide * 1.05), wp(L, -wide * 0.3), wp(L + 2.5, wide * 0.9), wp(L * 0.6, wide * 0.9), wp(2, wide)], 5)])
+    cv.add(m, BONEC, round=3, contrast=1.2, bias=-0.04, frame=f.WF, noise=0.12, nscale=1.6)
+    for x in (5, 8, 11, 14): cv.add(cv.um([[wp(x, -wide * 1.05), wp(x + 1.2, -wide * 1.6), wp(x + 2.2, -wide * 1.0)]]), BONEC, round=1, noise=0)  # serrations on the spine
+    cv.add(path(cv, [wp(3, 0.2), wp(L * 0.8, 0.0)], 0.35) & m, [BONEC[2]], line=False)
+    f.points['tip'] = wp(L + 2, 0.4); f.reach = L + 3
+
+def vine_coil(f):
+    """a coiled vine rope hung on the near hip"""
+    cv, tor = f.cv, f.tor; c = tor(-5.2 * f.bk, 3.0); rmp = VINE
+    for i, (dx, dy, rx) in enumerate([(-0.8, 0.4, 6.2), (0, 0, 5.8), (0.8, -0.4, 5.4)]):
+        cc = (c[0] + dx, c[1] + dy)
+        cv.add(cv.um([ell_band(cc, rx, rx * 1.15, 1.7)]), rmp, round=2, bias=-0.04 + 0.04 * i, noise=0.14, nscale=1.4)
+    tail = [(c[0] + 1, c[1] + 6.4), (c[0] + 2 + f.w * 3, c[1] + 11), (c[0] + 1 + f.w * 5, c[1] + 15 + f.sn(1))]
+    cv.add(cv.um([ribbon(tail, [1.4, 1.3, 1.0])]), rmp, round=2, bias=-0.04, noise=0.1)
+    leaf(cv, tail[-1], math.radians(100 + 20 * f.w), 5.5, 1.8, LEAF)
+    leaf(cv, (c[0] - 5, c[1] - 3), math.radians(200), 5, 1.7, dark(LEAF, 8, 0.85))
+
+def swing_vine(f):
+    """the rope swing: a vine that comes down from the canopy to the hands"""
+    if f.P.get('vine', 0) < 0.5: return
+    cv = f.cv; h = _l(f.g1, f.g2, 0.5); top = (h[0] - 58, -238)
+    mid = (_l(h, top, 0.5)[0] + 6, _l(h, top, 0.5)[1])
+    cs = [(h[0] + 1, h[1] + 12), (h[0], h[1] + 4), h, _l(h, mid, 0.5), mid, _l(mid, top, 0.5), top]
+    m = cv.um([ribbon(cs, [0.8, 1.3, 1.5, 1.6, 1.7, 1.8, 1.9])])
+    cv.add(m, VINE, round=2, bias=0.0, noise=0.16, nscale=1.2)
+    for t, sd in [(0.18, 1), (0.36, -1), (0.55, 1), (0.72, -1), (0.86, 1)]:
+        p = _l(h, top, t); p = (p[0] + 3 * math.sin(t * 9), p[1])
+        leaf(cv, p, math.radians(-90 + 60 * sd), 6.5, 2.2, LEAF if sd > 0 else dark(LEAF, 8, 0.82))
+    # the branch it hangs from, at the top
+    br = [(top[0] - 34, top[1] + 4), (top[0] - 8, top[1] - 1), (top[0] + 22, top[1] - 6)]
+    cv.add(cv.um([ribbon(br, [3.4, 3.0, 1.6])]), f.pal('wood'), round=3, bias=-0.04, noise=0.14)
+    for i, (dx, ang) in enumerate([(-30, 140), (-20, 70), (-10, 120), (2, 60), (12, 100), (20, 40), (-26, 200), (16, -20)]):
+        leaf(cv, (top[0] + dx, top[1] + (2 if i % 2 else -1)), math.radians(ang), 9, 3.0, LEAF if i % 2 else dark(LEAF, 8, 0.82))
+    # a rush of air behind the swing
+    streaks(cv, [((f.hip[0] - 14, f.hip[1] + o), (f.hip[0] - 14 - ln, f.hip[1] + o + 10), wd) for (o, ln, wd) in [(-10, 30, 1.3), (2, 42, 1.7), (12, 28, 1.2)]], f.pal('glow'))
+
+_SW = stances.scaled(stances.TWIN, 0.98)
+SWINGER_POSES = dict(_SW,
+    guard=dict(_SW['guard'], lean=22, head=-4, grip=(18, -32), wang=-24, off=(-8, -30)),
+    cast=dict(hip=(-2, -39), lean=-10, footF=(20, F), footB=(-22, F), head=-28, grip=(18, -66), wang=-70, lead=None, off=(-16, -62), sway=0.5, cry=1.0, bendN=1),
+    dash=dict(hip=(8, -70), lean=-34, footF=(46, -62), footB=(38, -52), head=-6, grip=(-6, -112), wang=-95, lead=None, off=(-2, -110), sway=-1.6, vine=1, bendN=1, bendF=-1),
+    down=dict(_SW['down'], dead=1))
+LB, LF = loincloth(L=1.0, leaves=True, seed=7)
+
+VINE_SWINGER = dict(stance='twin', poses=SWINGER_POSES, builder=tribal, glowc=DULLWC, glowhex='#e2d6be',
+    pal=P(skin=ramp('#2a1410', '#4a2418', '#6e3a24', '#925432', '#b47044', '#d0905c'), hair=ramp('#0a0808', '#151010', '#221816', '#30221e', '#423028', '#584034'),
+          cloth=LOIN, leather=ramp('#140c08', '#24160e', '#382214', '#4e301c', '#664026'), wood=ramp('#140c08', '#24160e', '#382416', '#4e3420', '#68462c'),
+          eye='hbrown', glow=DULLW, armor=LOIN),
+    hair='spiky', back=[swing_vine], between=[LB], waist=[war_paint_body, LF, vine_coil], weapon=(bone_knife, {}),
+    face=P(eye='eye', skin='skin'), headgear=[war_paint_face, feathers], portrait=tribe_bust,
+    build=scaled_build(0.98, bulk=0.9, shoulders=0.95, head=1.28), canvas=dict(W=520, H=400, ox=240, gy=348, k=1.38),
+    bg=((34, 56, 30), (12, 22, 12)), edge=(150, 196, 110))
+
+CAST = dict(jungle_bear=JUNGLE_BEAR, fire_lion=FIRE_LION, demon_gorilla=DEMON_GORILLA, vine_swinger=VINE_SWINGER)

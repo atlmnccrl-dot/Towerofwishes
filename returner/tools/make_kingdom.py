@@ -18,7 +18,7 @@ Geography, west to east (the road the party walks, in story order):
   5 Emberfall (forge city, smoke, volcano)      12 the Moon-Throne (the capital, the moon above)
   6 the Mirror Marsh (still pools, wisps)       13 Where the World Ends (a gate on the last cliff)
   7 the Winter Abbey (snow peaks)
-Optional side region: the Jungle, west of the Courtyard on a branch road from the Courtyard's stop:
+The Jungle, west of the Courtyard, on the road between the Courtyard and the Drowned Ruins:
 a lush rainforest of great canopy trees and vines, a cliff with firelit cave mouths, the western river
 falling into a gorge, tree huts on stilts joined by rope bridges, mist.
 Secret lands are only fog with a hint inside: dragon bones in a desert (north-west), a garden
@@ -221,14 +221,15 @@ REG = {
     'isles':      ((914, 568), (902, 550), (70, 32)),
     'throne':     ((958, 296), (958, 346), (64, 52)),
     'worldsend':  ((1046, 228), (1030, 246), (32, 46)),
-    'jungle':     ((118, 320), (168, 364), (64, 46)),     # optional side region
+    'jungle':     ((118, 320), (168, 364), (64, 46)),
 }
-ORDER = ['frontier', 'courtyard', 'ruins', 'archive', 'emberfall', 'marsh', 'abbey', 'vesper',
+ORDER = ['frontier', 'courtyard', 'jungle', 'ruins', 'archive', 'emberfall', 'marsh', 'abbey', 'vesper',
          'steppe', 'blackcrown', 'isles', 'throne', 'worldsend']
 # the road between consecutive stops (inner bends only); ('sea', x, y) bends are sailed
 LEGS = [
     [(182, 430), (204, 414)],
-    [(250, 420), (282, 440)],
+    [(200, 410), (180, 396)],                              # into the jungle
+    [(186, 340), (214, 324), (252, 328), (284, 356), (300, 400)],   # out of it, north of the fortress, down to the lake
     [(336, 426), (352, 380), (368, 340)],
     [(410, 340), (440, 386)],
     [(492, 440), (522, 474)],
@@ -240,14 +241,14 @@ LEGS = [
     [('sea', 926, 524), (940, 490), (950, 430), (956, 380)],
     [(992, 312), (1014, 270)],
 ]
-# the jungle's branch road, from the courtyard's stop on the main road
-BRANCHES = {'jungle': ('courtyard', [(222, 402), (200, 410), (180, 396), (168, 364)])}
+# side branches off the main road (none: the jungle lies on the road between the courtyard and the ruins)
+BRANCHES = {}
 SIDEROADS = [  # tracks between hamlets, towers and the main road
     [(66, 392), (84, 420), (110, 448)], [(120, 520), (112, 490)], [(176, 436), (160, 414), (148, 398)],
     [(220, 520), (246, 484), (282, 452)], [(432, 352), (444, 320), (446, 300)], [(520, 456), (548, 430), (560, 420)],
     [(670, 330), (646, 310), (630, 300)], [(752, 420), (734, 398), (720, 382)], [(880, 452), (910, 428), (934, 410), (950, 380)],
     [(1004, 270), (992, 300)], [(444, 556), (468, 530), (490, 500), (500, 470)], [(860, 416), (856, 380), (852, 342)],
-    [(236, 276), (262, 320), (290, 360), (300, 388)], [(176, 436), (214, 440), (250, 474)],
+    [(236, 276), (262, 320), (290, 360), (300, 388)], [(222, 402), (250, 420), (282, 440), (306, 450)], [(176, 436), (214, 440), (250, 474)],
     [(560, 420), (604, 392)], [(776, 470), (752, 452)], [(990, 414), (968, 400), (952, 380)],
 ]
 SECRET = {'bones': (126, 150), 'garden': (290, 168), 'spire': (722, 66), 'war': (1006, 444)}
@@ -1980,7 +1981,7 @@ def build():
     for (c, rx, ry) in ISLES[1:]:
         if c[0] > 820 and c[1] > 540: continue
         objs.append((c[1], 'tree' if c[0] % 2 else 'rock', (c[0], c[1], 'dark', c[0] * 31 + c[1])))
-    for k in ORDER + ['jungle']:
+    for k in ORDER:
         objs.append((REG[k][0][1] + 6, 'landmark', k))
     objs.append((SECRET['bones'][1], 'secrets', None))
 
@@ -2084,9 +2085,7 @@ def build():
         'size': [AW * PX, AH * PX], 'artPixel': PX,
         'note': 'Pixel coordinates in kingdom.png. center = the landmark, stop = where the road reaches it.',
         'regions': [{'id': k, 'center': [REG[k][0][0] * PX + 1, REG[k][0][1] * PX + 1],
-                     'stop': [REG[k][1][0] * PX + 1, REG[k][1][1] * PX + 1]} for k in ORDER]
-                   + [{'id': 'jungle', 'optional': True, 'center': [REG['jungle'][0][0] * PX + 1, REG['jungle'][0][1] * PX + 1],
-                       'stop': [REG['jungle'][1][0] * PX + 1, REG['jungle'][1][1] * PX + 1]}],
+                     'stop': [REG[k][1][0] * PX + 1, REG[k][1][1] * PX + 1]} for k in ORDER],
         'branches': [{'id': bid, 'from': frm, 'points': branch_png[bid]} for bid, (frm, _p) in BRANCHES.items()],
         'road': road_all,
         'legs': [{'from': ORDER[i], 'to': ORDER[i + 1], 'sea': any(isinstance(b[0], str) for b in LEGS[i]),
