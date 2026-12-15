@@ -562,7 +562,8 @@
     meta.push(act.kind === 'phys' ? 'Physical' : act.kind === 'mag' ? 'Magic' : 'Support');
     if (act.brk) meta.push('Break ' + (act.brk >= 28 ? '+++' : act.brk >= 15 ? '++' : '+'));
     return { key, name: act.name + (act.rank ? ' ' + P.RANK[act.rank] : ''), desc: act.desc, meta: meta.join('  ·  '), icon: act.menu === 'attack' ? 'attack' : act.menu === 'defend' ? 'defend' : act.menu === 'skills' ? 'skills' : 'techniques',
-      owner: act.combo ? act.owner : id, fx: ACT_FX[key], color: COLOR[act.owner === 'any' ? id : act.owner || id] || [200, 160, 255] };
+      owner: act.combo ? act.owner : id, fx: ACT_FX[key], color: COLOR[act.owner === 'any' ? id : act.owner || id] || [200, 160, 255],
+      si: act.menu === 'skills' || act.menu === 'techniques' ? U.skillIcon(act, COLOR[act.owner === 'any' ? id : act.owner || id]) : null };
   }
 
   function rootInfo(id, sel) {
@@ -584,7 +585,8 @@
     return list.map(([k, a]) => {
       const ok = B.canUse(st, id, k) === true;
       const cost = a.pipCost ? a.pipCost + '◆' : a.combo ? 'Combo' : a.sp ? a.sp + ' SP' : '';
-      return { label: a.name, cost, ok, why: ok ? null : B.canUse(st, id, k), key: k, costCol: a.pipCost ? '#fff4f8' : a.combo ? '#ffd27a' : '#8fe6ff' };
+      return { label: a.name, cost, ok, why: ok ? null : B.canUse(st, id, k), key: k, costCol: a.pipCost ? '#fff4f8' : a.combo ? '#ffd27a' : '#8fe6ff',
+        si: U.skillIcon(B.actOf(st, k), COLOR[a.owner === 'any' ? id : a.owner || id]) };
     }).concat([{ label: 'Back', back: true }]);
   }
 

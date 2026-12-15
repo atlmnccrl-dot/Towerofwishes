@@ -14,6 +14,59 @@
   };
 
   function img(k) { return E.img['ui_' + k]; }
+
+  /* A skill's icon (assets/icons/skills.png, tools/pack_vfx.py): which of the packs' icons fits what the
+   * action does (heals, guards, hides, a shot, a sweep, a blow, fire or frost by its name...), drawn in
+   * its owner's colour family. U.skillIcon(act, rgb) -> { row, col } in the atlas, or null. */
+  const ICON_FAMS = { gold: 0, crimson: 1, cyan: 2, violet: 3, silver: 4 };
+  function iconFam(rgb) {
+    if (!rgb) return 'silver';
+    const [r, g, b] = rgb, mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    if (mx - mn < 50) return 'silver';
+    if (r === mx) return g > 150 ? 'gold' : 'crimson';
+    if (b === mx) return r > 140 ? 'violet' : 'cyan';
+    return 'cyan';
+  }
+  function iconName(act) {
+    const n = act.name.toLowerCase(), el = root.Hints && root.Hints.elementOf(act.name, act);
+    if (act.combo) return 'warrior_7';
+    if (act.kind === 'support' || act.target !== 'enemy') {
+      if (act.heal || act.healParty || act.healSelf || act.revive || act.reviveAll) return 'warlock_4';
+      if (act.buff || act.haste) return 'psi_10';
+      if (act.moonstep || /veil|vanish|mist|smoke|step|slip|rigging|sea legs|squat/.test(n)) return 'rogue_8';
+      if (act.barrier || act.guard || act.intercept || act.bulwark || act.barrierSelf || /guard|shield|line|hide|sanctuary|place|fast|lee|reflect|riposte/.test(n)) return act.barrier ? 'warlock_1' : 'warrior_3';
+      return act.ult ? 'psi_5' : 'psi_8';
+    }
+    if (el === 'fire') return act.kind === 'mag' ? 'warlock_2' : 'warrior_2';
+    if (el === 'frost') return 'psi_2';
+    if (act.kind === 'mag') {
+      if (/tide|sea|riptide|drown|pearl|undertow|flood/.test(n)) return 'warlock_3';
+      if (act.delay || act.weaken || /hex|curse|draught|redact|blot/.test(n)) return 'warlock_6';
+      if (/glass|mirror|shatter|face|read|note|draft|eye/.test(n)) return 'psi_3';
+      if (/coil|spark|gear|clock/.test(n)) return 'psi_1';
+      return act.ult ? 'psi_5' : 'psi_4';
+    }
+    if (act.ranged) return act.sweep || /volley|hail|grapeshot|broadside|string|box|nine/.test(n) ? 'rogue_6' : 'warrior_10';
+    if (/\bnet\b|chain|snare|reel|trip|gaff|pull|undertow|\blash|whirl|line/.test(n)) return 'warlock_5';
+    if (act.sweep || /sweep|whirl|arc|wind|devil|circling|moonfall/.test(n)) return 'warrior_5';
+    if (/slam|smash|crush|break|leap|flop|fall|bash|hammer|anvil|weight|ride down|hooves|push/.test(n)) return 'warrior_4';
+    if (act.pierces || /thrust|pierc|lunge|spear|point|stab|mark|shot|head/.test(n)) return 'warrior_6';
+    if (/seams|cross|twin|moons|feint|pick|trick|tails|echo/.test(n)) return 'rogue_5';
+    if (/cut|thread|edge|slash|verdict/.test(n)) return 'rogue_3';
+    return act.ult ? 'warrior_9' : 'warrior_8';
+  }
+  U.skillIcon = function (act, rgb) {
+    const m = E.iconm; if (!m || !act || !E.img.icons_skills) return null;
+    const row = m.icons.indexOf(iconName(act)), col = ICON_FAMS[iconFam(rgb)];
+    return row < 0 ? null : { row, col, name: iconName(act) };
+  };
+  function drawSkillIcon(ctx, si, x, y, size, dim) {
+    const im = E.img.icons_skills, s = (E.iconm && E.iconm.size) || 32; if (!im || !si) return;
+    ctx.save(); ctx.imageSmoothingEnabled = false; if (dim) ctx.globalAlpha *= 0.45;
+    ctx.drawImage(im, si.col * s, si.row * s, s, s, Math.round(x), Math.round(y), size, size);
+    ctx.strokeStyle = 'rgba(20,12,32,0.9)'; ctx.lineWidth = 2; ctx.strokeRect(Math.round(x) + 1, Math.round(y) + 1, size - 2, size - 2);
+    ctx.restore();
+  }
   function txt(ctx, s, x, y, size, color, opt) {
     opt = opt || {};
     ctx.font = `${opt.weight || 500} ${size}px ${opt.font || FONT}`;
@@ -210,7 +263,8 @@
         const ic = img('icon_' + it.icon); if (ic) ctx.drawImage(ic, 68, y - 16);
         txt(ctx, it.label, 115, y, 24, col);
       } else {
-        txt(ctx, it.label, 72, y, it.label.length > 20 ? 17 : 20, col);
+        if (it.si) drawSkillIcon(ctx, it.si, 64, y - 14, 28, it.ok === false);
+        txt(ctx, it.label, it.si ? 98 : 72, y, it.label.length > 20 || (it.si && it.label.length > 16) ? 17 : 20, col);
         if (it.cost) txt(ctx, it.cost, 282, y, 16, it.ok === false ? '#6f6680' : (it.costCol || COL.cyan), { align: 'right' });
       }
     }
@@ -243,7 +297,8 @@
         const ic = img('icon_' + it.icon); if (ic) ctx.drawImage(ic, L.x + 40 * f, cy - 24 * f, 51 * f, 48 * f);
         txt(ctx, it.label, L.x + 112 * f, cy + 1, 36 * f, col, { weight: 600 });
       } else {
-        txt(ctx, it.label, L.x + 40 * f, cy + 1, (it.label.length > 22 ? 26 : it.label.length > 18 ? 28 : 31) * f, col, { weight: 600 });
+        if (it.si) drawSkillIcon(ctx, it.si, L.x + 34 * f, cy - 20 * f, Math.round(40 * f), it.ok === false);
+        txt(ctx, it.label, L.x + (it.si ? 84 : 40) * f, cy + 1, (it.label.length > 22 ? 26 : it.label.length > 18 ? 28 : 31) * f * (it.si && it.label.length > 16 ? 0.9 : 1), col, { weight: 600 });
         if (it.cost) txt(ctx, it.cost, L.x + L.w - 46 * f, cy + 1, 25 * f, it.ok === false && !it.costCol ? '#6f6680' : (it.costCol || COL.cyan), { align: 'right', weight: 600 });
       }
     }
@@ -338,7 +393,9 @@
         ctx.strokeRect(x + ctx.lineWidth / 2, r.y + ctx.lineWidth / 2, L.cw - ctx.lineWidth, r.h - ctx.lineWidth);
         const ty = r.y + L.ch / 2, tc = off ? '#6f6680' : on ? '#fff4dc' : COL.text;
         const label = it.back ? '‹  Back' : it.label;
-        txt(ctx, label, x + 16 * f, ty, Math.round((label.length > 20 ? 17 : 20) * f), tc, { weight: 600 });
+        const si = it.si || (it.info && U.info && U.info.si), isz = Math.round(36 * f);
+        if (si) drawSkillIcon(ctx, si, x + 10 * f, ty - isz / 2, isz, off);
+        txt(ctx, label, x + (si ? 54 : 16) * f, ty, Math.round((label.length > 20 ? 17 : 20) * f * (si && label.length > 18 ? 0.9 : 1)), tc, { weight: 600 });
         if (it.cost) txt(ctx, it.cost, x + L.cw - 16 * f, ty, Math.round(17 * f), off && !it.costCol ? '#6f6680' : (it.costCol || COL.cyan), { align: 'right', weight: 600 });
         if (on && (desc.length || (U.info && U.info.meta))) {
           let y = r.y + L.ch - 4 * f;
@@ -455,7 +512,8 @@
     const inf = U.info;
     ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.3); ctx.translate(0, (1 - k) * 200);
     ctx.drawImage(img('info_panel'), 868, 584);
-    const ic = img('icon_' + (inf.icon || 'attack')); if (ic) ctx.drawImage(ic, 898, 612);
+    const ic = img('icon_' + (inf.icon || 'attack'));
+    if (inf.si) drawSkillIcon(ctx, inf.si, 898, 610, 34); else if (ic) ctx.drawImage(ic, 898, 612);
     txt(ctx, inf.name, 944, 627, inf.name.length > 18 ? 20 : 24, COL.text);
     // a thin rule under the name, as in the reference
     ctx.fillStyle = 'rgba(200,180,220,0.35)'; ctx.fillRect(904, 646, 250, 2);
