@@ -128,7 +128,10 @@
   const PARTY_TRAIL = { ronan: '#c32f63', lys: '#59d4ff', baird: '#ffd27a', selene: '#a98cff' };
   // adds every hero that has a sheet; returns the ids it could not draw (the old puppets draw those)
   function addUnitParty(layout, skip) {
-    const L = PARTY_SLOTS[layout] || PARTY_SLOTS.field, free = L.free.slice(), left = [];
+    const L = PARTY_SLOTS[layout] || PARTY_SLOTS.field, left = [];
+    // a smaller party stands further back, so the open floor between the sides stays wide
+    const back = layout === 'field' ? Math.max(0, 4 - G.st.party.length) * 70 : 0;
+    const free = L.free.map(([x, y]) => [x - back, y]);
     for (const id of G.st.party) {
       if (skip && skip.includes(id)) continue;
       const u = G.unitOf(id); if (!u) { left.push(id); continue; }
@@ -146,7 +149,7 @@
   // Act III group fights: the Archive's own, spread over the floor where the Archivist will stand
   // (logical places: the field is mirrored, so a larger x is further left on screen; a larger y is nearer)
   // on the heroes' floor band (screen y 600–710), the first slot nearest the party
-  const GROUP_SLOTS = { 1: [[1200, 660]], 2: [[1180, 664], [1410, 612]], 3: [[1170, 664], [1335, 604], [1490, 720]] };
+  const GROUP_SLOTS = { 1: [[1330, 664]], 2: [[1250, 664], [1460, 612]], 3: [[1190, 664], [1335, 604], [1455, 722]] };
   const FOE_LOOK = {
     page_wraith:        { fps: 6, baseSc: 0.62, trailColor: '#e8dcc0', shadow: 0.7 },
     ink_hound:          { fps: 8, baseSc: 0.72, trailColor: '#7a67a8', shadow: 1.3 },
