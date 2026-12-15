@@ -5,6 +5,7 @@
 // dodges a lot meets a rival who waits out the dodge, one who parries meets one who feints (rivalStyle; the
 // game applies it to his timing). Pure: no DOM.
 
+import { RIVAL_LINES, RIVAL_PAGE } from './lore.js';
 export const RIVAL = { type: 'ronin', name: 'THE HOLLOW WARDEN', tint: 0x8a50ff, maxRank: 9 };
 
 export function rivalOf(meta) {
@@ -35,12 +36,12 @@ export function rivalLine(meta) {
   if (!R.met) return 'A WARDEN WITH NO BELL BARS THE WAY';
   if (R.kills > R.falls + 1) return 'THE HOLLOW WARDEN: YOU AGAIN. YOU STILL RING SO QUIETLY';
   if (R.falls > R.kills + 1) return 'THE HOLLOW WARDEN: I HAVE BEEN PRACTISING';
-  return ['THE HOLLOW WARDEN RETURNS', 'HE KNOWS YOUR SWING NOW', 'HIS SILENCE HAS GROWN HEAVIER'][r % 3];
+  return 'THE HOLLOW WARDEN: ' + RIVAL_LINES[Math.min(RIVAL_LINES.length - 1, r)]; // by rank (lore.js)
 }
 // he struck the last blow: a rank up
 export function rivalWon(meta) { const R = rivalOf(meta); R.kills++; R.rank = Math.min(RIVAL.maxRank, (R.rank | 0) + 1); return R; }
 // he fell: counted; his rank holds (he will be back)
-export function rivalFell(meta) { const R = rivalOf(meta); R.falls++; return R; }
+export function rivalFell(meta) { const R = rivalOf(meta); R.falls++; const C = meta.codex = meta.codex || {}; C.lore = C.lore || {}; C.lore[RIVAL_PAGE] = true; return R; }
 export function rivalMet(meta) { const R = rivalOf(meta); R.met++; return R; }
 // the run's habits, folded into what he remembers (old runs weigh less)
 export function rivalLearn(meta, { dashes = 0, parries = 0 } = {}) {

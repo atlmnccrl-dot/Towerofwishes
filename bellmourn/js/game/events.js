@@ -18,6 +18,7 @@
 // applyChanges(run, meta, changes) is the helper game.js may use to apply them (the boon pick, relic choice and
 // fights it cannot do itself are returned in `pending`).
 import { advanceQuest, findHint, HINTS, QUESTS } from './quests.js';
+import { PAGES, MEMORIES_MORE, EVENT_LORE } from './lore.js';
 
 export const ACT_K = { 1: 1, 2: 2.2, 3: 3.6 };
 export const ART_SCENES = ['alley', 'canal', 'pier', 'ship', 'nave', 'crypt', 'forge', 'ballroom', 'roof', 'gibbet', 'well', 'lamp', 'shrine', 'bell',
@@ -69,6 +70,8 @@ export const MEMORIES = {
   hollis: 'HOLLIS RINGING THE HARBOUR BELL FOR A SHIP THAT CAME HOME. EVERYONE CHEERED.',
   wren: 'WREN\'S FIRST HYMN. THE DEACON WEPT. SHE THOUGHT IT WAS FROM JOY.',
 };
+// the history of docs/lore/: the original twelve pages follow it, the new pages and the two new memories join
+Object.assign(LORE, PAGES); Object.assign(MEMORIES, MEMORIES_MORE);
 
 // ------------------------------------------------------------------ builders
 const O = (line, changes = {}) => ({ lines: [].concat(line), changes });
@@ -548,6 +551,7 @@ export function applyChanges(run, meta, ch = {}) {
     meta.codex = meta.codex || {}; meta.codex.lore = meta.codex.lore || {};
     if (ch.lore) meta.codex.lore[ch.lore] = true;
     if (ch.memory) meta.codex.lore['memory.' + ch.memory] = true;
+    const page = EVENT_LORE[eventId]; if (page && !meta.codex.lore[page]) { meta.codex.lore[page] = true; lines.push('A NEW PAGE FOR THE CODEX: ' + LORE[page].title); } // PROPOSAL
   }
   if (ch.hint) lines.push(...findHint(meta, run, ch.hint));
   if (ch.quest) { const r = advanceQuest(meta, run, ch.quest); lines.push(...r.lines); if (r.friend) pending.friend = r.friend; }

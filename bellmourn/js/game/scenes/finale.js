@@ -46,7 +46,7 @@ export const finalChoice = {
       say('voice', 'OR BIND ME AGAIN, AND THE TOLL GOES ON, AS IT ALWAYS HAS.'),
       song ? say('voice', 'OR... SO MANY VOICES WALK WITH YOU. IF THEY SANG WITH ME, I MIGHT CHANGE.') : null,
       call((cs) => { cs.g.sound.play('roar'); if (cs.g.settings.shake) cs.g.r.shake(0.6, 1); cs.g.atmos.flash(0.8); }),
-      say('voice', 'CHOOSE QUICKLY. THE WHEEL WILL NOT LET YOU CHOOSE IN PEACE.'),
+      say('voice', 'CHOOSE QUICKLY. THE BELL IS CRACKING, AND YOUR CITY WITH IT.'),
       choice('final', [
         { id: 'ring', label: 'RING', sub: 'BIND IT AGAIN: THE DAWN AS IT WAS' },
         { id: 'silence', label: 'SILENCE', sub: 'LET IT DIE: AN ENDLESS NIGHT', color: '#b8b4c8' },
@@ -105,7 +105,7 @@ export const endDawn = {
     title('THE DAWN', '', 2.6),
     call((cs) => { const b = bellOf(cs.S); if (b && b.ring) b.ring(0.6); cs.g.sound.play('bigBell'); }),
     dawn(0.75, 6),
-    say('lead', 'HE SLEEPS IN THE BRONZE AGAIN. THE TOLL GOES ON.'),
+    say('lead', 'IT SLEEPS IN THE BRONZE AGAIN. THE TOLL GOES ON.'),
     say(has(S, 'lamplighter') && S.lead !== 'lamplighter' ? 'lamplighter' : 'bellbreaker', 'SOMEONE MUST KEEP IT NOW. EVERY DAWN. FOREVER.'),
     say('lead', 'THEN WE KEEP IT.'),
     call((cs) => { for (const [id, e] of cs.actors) if (e.heroId) { e.anim = 'kneel'; e.animT = 0; } }),

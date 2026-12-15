@@ -47,7 +47,7 @@ export const archon = {
       cam({ mid: ['lead', 'boss'] }, { zoom: 1.6, dur: 1.4 }),
       anim('boss', 'rest'),
       say('boss', 'YOU THINK YOUR BELL IS A BELL? IT IS A CAGE OF BRONZE.', { soft: true }),
-      say('boss', 'THE FIRST FOUNDER CAUGHT A DYING GOD\'S VOICE IN IT. THE WORLD IS ITS BREATH.'),
+      say('boss', 'THE FOUNDER CHAINED A LIVING GOD UNDER IT. YOUR CITY HAS LIVED ON ITS BREATH.'),
       say('boss', 'THE WHEEL IS ITS JAILER. LET IT FINISH DYING, AND THE PRISON ENDS.'),
       say('boss', 'EVERY SOUL GOES FREE. IS THAT NOT WHAT A WARDEN WANTS?'),
       say('lead', 'NOT LIKE THIS.'),

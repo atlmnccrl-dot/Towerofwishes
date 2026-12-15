@@ -9,7 +9,9 @@ import { buildLevel, K } from '../world/level.js';
 import { CREDITS, ACT_OF, ROAD_GOES_ON } from './story.js';
 import { Cutscene, drawLineBox, drawNameCard } from './cutscene.js';
 import { SCENES, AFTER_BOSS, BEFORE_BOSS, ON_ENTER, STAGE } from './scenes/index.js';
+const RECRUIT_OF = { 'recruit.kestrel': 'kestrel', 'recruit.hollis': 'hollis', 'recruit.wren': 'wren' }; // a meeting is skipped when its warden is the lead
 import { BOSS_LINES } from './scenes/lines.js';
+import { RETURN_LINES } from './lore.js';
 import { SPEAKERS, WARDENS } from './scenes/cast.js';
 import * as B4 from './bosses4.js'; // bossEntrance(type): the bosses' entrances
 import { shared } from '../engine/materials.js';
@@ -89,6 +91,8 @@ async function loadOptional() {
   await Promise.all(Object.entries(OPTIONAL).map(async ([k, p]) => { try { OPT[k] = await import(p); } catch (e) { OPT[k] = null; if (!/Failed to fetch|Importing a module script failed|find module/i.test(String(e && e.message))) console.error('bellmourn: ' + p + ' failed to load', e); } }));
 }
 const bossLines = (t) => BOSS_LINES[t] || (OPT.bosses5 && OPT.bosses5.BOSS_LINES5 && OPT.bosses5.BOSS_LINES5[t]) || null;
+// a boss tied to the Bell or the Wheel, felled in an earlier run of this save, half-remembers it (lore.js)
+const introLine = (t, meta) => { const BL = bossLines(t); const back = RETURN_LINES[t] && meta && meta.codex && meta.codex.bosses && (meta.codex.bosses[t] | 0) > 0; return back ? { ...(BL || {}), intro: RETURN_LINES[t] } : BL; };
 const speaker = (t) => SPEAKERS[t] || (OPT.bosses5 && OPT.bosses5.SPEAKERS5 && OPT.bosses5.SPEAKERS5[t]) || {};
 const lockedOf = (meta) => { const f = OPT.challenges && OPT.challenges.lockedBoons; try { return f ? f(meta) || [] : []; } catch (e) { return []; } };
 const opt = (mod, name) => (OPT[mod] && typeof OPT[mod][name] === 'function' ? OPT[mod][name] : null);
@@ -1257,7 +1261,7 @@ export class Game {
     this.atmos.setLevel(L.def.ambience, L.lights); this.groundAt = L.roofAt; this.atmos.heroLight.intensity = 1.2;
     this.sound.setRain(0.6); this.r.post.dawn = 0;
     const act = n.act || (this.run && this.run.act) || 1;
-    const open = 'act' + act + '.open'; const sid = opts.noScene ? null : (n.start && act >= 2 && SCENES[open] && !this.seen(open) ? open : null);
+    const open = 'act' + act + '.open'; const sid = opts.noScene ? null : (n.start && act >= 2 && SCENES[open] && !this.seen(open) ? open : (SCENES['haven.ash'] && !this.seen('haven.ash') && !(this.run && (this.run.rush || this.run.coop)) ? 'haven.ash' : null)); // Sister Ash at the first Haven
     const w = this.world = new World({ solids: L.solids, bounds: L.def.bounds, seed: 5, abilityMode: this.settings.abilityMode }); w.abilityMode = this.settings.abilityMode;
     this.encs = []; this.boss = null; this.bossState = 'idle'; this.hints = []; this.qhints = []; this.tutorial = null; this.prompt = null; this.leaving = false; this.card = null; this.flares = [];
     this.inHaven = true; this.shrineUsed = false; this.shrineAuto = 0;
@@ -1586,7 +1590,7 @@ export class Game {
     this.track({ type: 'bossDown', boss: type, area: this.levelId, tonicsUsed: run ? run.stats.tonics - (this.bossTonics0 | 0) : 0, hp: w.hero ? w.hero.hp / w.hero.maxHp : 1 });
     // the boss's last words, then the scene this fall opens (a revelation, the bell, an ending)
     const BL = bossLines(type); if (BL && BL.fall) this.bark = { name: speaker(type).name || this.boss.def.name.toUpperCase(), color: speaker(type).color || COL.gold, text: BL.fall, t: 0, life: 3.6 };
-    const after = AFTER_BOSS[type]; const sid = this.finalBoss(type) ? 'end' : (after && !after.startsWith('recruit.') && !this.seen(after) ? after : null);
+    const after = AFTER_BOSS[type]; const sid = this.finalBoss(type) ? 'end' : (after && !this.seen(after) && !(after.startsWith('recruit.') && RECRUIT_OF[after] === (run && run.hero)) ? after : null); // the meetings play once a save (docs/lore/CAMPAIGN.md)
     this.pendingScene = 'boss';
     this.after(3.4, () => {
       if (this.state === 'dead') { this.pendingScene = null; return; }
@@ -1963,7 +1967,7 @@ export class Game {
       // its name slams in on the lower third, as in the opening (cutscene.js drawNameCard): a bell, a jolt
       if (ik > 0) { if (!(this.introNameT > 0)) { this.introNameT = 0.0001; this.sound.play('bigBell', { vol: 0.7 }); if (this.settings.shake !== false) this.r.shake(0.6, 0.4); this.r.post.flash = 0.35; this.flashT = 0.08; } else this.introNameT += dt; drawNameCard(ui, this.boss.def.name.toUpperCase(), (this.boss.def.title || '').toUpperCase(), this.introNameT, 99); }
       // its line, in the top bar, in its own colour
-      const BL = bossLines(this.boss.type); const la = Math.max(0, ik - 0.35) / 0.65 * k;
+      const BL = this.boss.rival ? bossLines(this.boss.type) : introLine(this.boss.type, this.meta); const la = Math.max(0, ik - 0.35) / 0.65 * k;
       if (BL && BL.intro && la > 0) { const sp = speaker(this.boss.type); const tw = Math.min(W - 24, 252); const ls = ui.wrap('"' + BL.intro + '"', tw).slice(0, 2); ls.forEach((l, i) => ui.text(l, W / 2, Math.max(3, Math.round(bh / 2) - ls.length * 5) + i * 10, { align: 'center', color: sp.color || COL.text, alpha: la, shadow: false })); }
       if (this.entranceOf(this.boss) && !this.entDoneT && this.stateT > 0.3 && !this.autoFilm) ui.text('TAP TO SKIP', W - Math.round(ui.safe.r) - 6, H - bh + 3, { align: 'right', color: '#6a6252', shadow: false });
     }

@@ -11,6 +11,9 @@ import { FOES, BOSSES } from '../game/defs.js';
 import { UNITS } from '../game/units.js';
 import { BOSSES2 } from '../game/bosses2.js';
 import { HOME, BESTIARY_TEXT } from '../game/units2.js';
+import { ORIGINS, TIPS_MORE, BOSS_LORE, PAGES } from '../game/lore.js';
+// a foe's entry: how to fight it, then what it is (docs/lore/WORLD.md)
+const foeText = (k) => { const O = ORIGINS[k]; return [BESTIARY_TEXT[k] || TIPS_MORE[k] || '', O ? O.group + '. ' + O.text : ''].filter(Boolean).join('  '); };
 
 const ROW_ICON = {
   hushed: 'man', ghoul: 'man', crossbow: 'man', acolyte: 'caster', brute: 'brute', warden: 'man', hound: 'hound', rat: 'rat', gargoyle: 'winged',
@@ -53,11 +56,11 @@ export class CodexScreen extends Screen {
     if (tab === 'foes') {
       const def = (k) => FOES[k] || UNITS[k];
       E = Object.keys(HOME).filter((k) => def(k) && !def(k).summon).sort((a, b) => HOME[a] - HOME[b]).map((k) => { const D = def(k); const n = (C.foes || {})[k]; const known = n !== undefined;
-        return { id: k, known, name: String(D.name || k).toUpperCase(), sub: TIER_NAME[HOME[k]] || '', desc: BESTIARY_TEXT[k] || '', count: n ? 'FELLED ' + n : 'MET', draw: (ui, x, y, sc) => silhouette(ui, ROW_ICON[k] || 'man', x, y, known ? hex(mix2(bodyColour(D.look), 0.35)) : '#2c2822', known ? hex((D.look && D.look.eyes) || 0xff4030) : '#2c2822', sc) }; });
+        return { id: k, known, name: String(D.name || k).toUpperCase(), sub: TIER_NAME[HOME[k]] || '', desc: foeText(k), count: n ? 'FELLED ' + n : 'MET', draw: (ui, x, y, sc) => silhouette(ui, ROW_ICON[k] || 'man', x, y, known ? hex(mix2(bodyColour(D.look), 0.35)) : '#2c2822', known ? hex((D.look && D.look.eyes) || 0xff4030) : '#2c2822', sc) }; });
     } else if (tab === 'bosses') {
       const all = { ...BOSSES, ...BOSSES2 };
       E = Object.keys(all).map((k) => { const D = all[k]; const n = (C.bosses || {})[k]; const known = n !== undefined;
-        return { id: k, known, name: String(D.name || k).toUpperCase(), sub: String(D.title || '').toUpperCase(), desc: String(D.title || '').toUpperCase(), count: n ? 'FELLED ' + n : 'FACED', draw: (ui, x, y, sc) => silhouette(ui, 'crown', x, y, known ? hex(mix2(bodyColour(D.look), 0.35)) : '#2c2822', known ? hex((D.look && D.look.eyes) || 0xffd060) : '#2c2822', sc) }; });
+        return { id: k, known, name: String(D.name || k).toUpperCase(), sub: String(D.title || '').toUpperCase(), desc: BOSS_LORE[k] || String(D.title || '').toUpperCase(), count: n ? 'FELLED ' + n : 'FACED', draw: (ui, x, y, sc) => silhouette(ui, 'crown', x, y, known ? hex(mix2(bodyColour(D.look), 0.35)) : '#2c2822', known ? hex((D.look && D.look.eyes) || 0xffd060) : '#2c2822', sc) }; });
     } else if (tab === 'boons') {
       E = boonList().map((d) => { const known = !!(C.boons || {})[d.id]; const R = resOf(d.res);
         return { id: d.id, known, name: String(d.name).toUpperCase(), sub: R.name + '  ' + (SLOT[d.slot] || '') + (d.kind === 'duo' ? '  DUO' : d.kind === 'crown' ? '  CROWN' : ''), subCol: R.col, desc: boonText(d, 'common'), count: 'TIER ' + (d.tier || 1), res: d.res, draw: (ui, x, y, sc) => sigil(ui, known ? d.res : 'ember', x + 1 + (sc > 1 ? 3 : 0), y + 1 + (sc > 1 ? 3 : 0), { scale: sc, col: known ? undefined : '#2c2822' }) }; });
@@ -65,7 +68,7 @@ export class CodexScreen extends Screen {
       E = ECHO_ORDER.map((k) => { const D = ECHOES[k]; const known = !!(C.echoes || {})[k];
         return { id: k, known, name: D.name, sub: 'FROM ' + D.from, desc: D.desc + ' ' + D.up, count: known ? 'OWNED' : '', draw: (ui, x, y, sc) => icon(ui, 'bell', x + 2 * sc, y + 2 * sc, known ? PAL.gold : '#2c2822', { scale: sc }) }; });
     } else if (tab === 'lore') {
-      E = loreList().map((l) => { const known = !!(C.lore || {})[l.id]; return { id: l.id, known, name: String(l.title || l.id).toUpperCase(), sub: 'A LORE PAGE', desc: String(l.text || '').toUpperCase(), count: '', draw: (ui, x, y, sc) => icon(ui, 'scroll', x + 2 * sc, y + 2 * sc, known ? PAL.parch : '#2c2822', { scale: sc }) }; }); // PROPOSAL
+      E = loreList().map((l) => { const known = !!(C.lore || {})[l.id]; return { id: l.id, known, name: String(l.title || l.id).toUpperCase(), sub: (PAGES[l.id] && PAGES[l.id].cat) || 'A LORE PAGE', desc: String(l.text || '').toUpperCase(), count: '', draw: (ui, x, y, sc) => icon(ui, 'scroll', x + 2 * sc, y + 2 * sc, known ? PAL.parch : '#2c2822', { scale: sc }) }; }); // PROPOSAL
     } else if (tab === 'endings') {
       E = endingList().map((l) => { const known = (C.endings || []).includes(l.id); return { id: l.id, known, name: String(l.title || l.id).toUpperCase(), sub: 'AN ENDING', desc: known ? 'SEEN.' : 'NOT YET SEEN.', count: '', draw: (ui, x, y, sc) => icon(ui, l.id === 'silence' ? 'eclipse' : l.id === 'song' ? 'star' : 'bell', x + 2 * sc, y + 2 * sc, known ? PAL.goldHi : '#2c2822', { scale: sc }) }; }); // PROPOSAL
     }

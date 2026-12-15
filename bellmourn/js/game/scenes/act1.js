@@ -15,7 +15,8 @@ function overBoss(S, o = {}) {
   const side = inZone(S, scr(stand, o.sideR ?? 1.9, 0.5)); // where the recruit stands to talk, beside the lead
   return { b, h, stand, fromR, to, side };
 }
-const joinCard = (id) => title(nameOf(id) + ' JOINS', 'CHANGE WARDEN AT THE HAVEN', 2.4);
+// the meeting plays the first time the boss falls; the warden joins the roster when their challenge is met (PROPOSAL)
+const joinCard = (S, id) => (has(S, id) ? title(nameOf(id) + ' JOINS', 'CHANGE WARDEN AT THE HAVEN', 2.4) : title(nameOf(id) + ' WILL REMEMBER YOU', 'MEET THEIR CHALLENGE TO FIGHT AS THEM', 2.4));
 
 // ------------------------------------------------------------------ Kestrel, after the Gaoler
 export const kestrel = {
@@ -36,7 +37,7 @@ export const kestrel = {
       say('k', 'HE WAS MY FATHER. HE LOCKED ME UP FOR OPENING THE CELLS.'),
       say('lead', 'COME WITH US. IT ENDS AT THE BELL.'),
       say('k', 'EVERY DOOR HE LOCKED, I OPEN. LEAD ON.'),
-      joinCard('kestrel'), flag('metKestrel'),
+      joinCard(S, 'kestrel'), flag('metKestrel'),
     ];
   },
 };
@@ -60,7 +61,7 @@ export const ash = {
       fx('embers', P.b, 24, [3, 2.2, 1.0], 0.6), sound('heal', { vol: 0.5 }), wait(0.6),
       say('lamplighter', 'REST NOW. I WILL CARRY WHAT YOU DROPPED.', { actor: ashIsLead ? 'lead' : 'ash', soft: true }),
       anim(ashIsLead ? 'lead' : 'ash', 'rise', { then: 'idle', after: 0.7 }),
-      ...(ashIsLead ? [] : [walk('ash', P.side, { face: 'lead' }), face('lead', 'ash'), cam({ mid: ['lead', 'ash'] }, { zoom: 1.9, dur: 0.8, wait: false }), say('lead', 'THE HAVEN NEEDS ITS KEEPER.'), say('ash', 'THE FIRE WILL KEEP. YOU NEED ME MORE.'), joinCard('lamplighter')]),
+      ...(ashIsLead ? [] : [walk('ash', P.side, { face: 'lead' }), face('lead', 'ash'), cam({ mid: ['lead', 'ash'] }, { zoom: 1.9, dur: 0.8, wait: false }), say('lead', 'THE HAVEN NEEDS ITS KEEPER.'), say('ash', 'THE FIRE WILL KEEP. YOU NEED ME MORE.'), joinCard(S, 'lamplighter')]),
       flag('metAsh'),
     ];
   },
@@ -87,7 +88,7 @@ export const hollis = {
       say('ho', 'I RANG THAT BELL FORTY YEARS. THEN THE WATER TOOK MY VOICE.'),
       say('ho', 'IT GAVE IT BACK. SO THEY CAN ALL COME BACK.'),
       say('ho', 'LET ME CARRY THE ANCHOR. HALF OF ME IS STILL UNDER.'),
-      joinCard('hollis'), flag('metHollis'),
+      joinCard(S, 'hollis'), flag('metHollis'),
     ];
   },
 };
@@ -108,11 +109,11 @@ export const wren = {
       anim('w', 'idle'), walk('w', P.side, { face: 'lead' }), face('lead', 'w'), cam({ mid: ['lead', 'w'] }, { zoom: 1.9, dur: 0.8, wait: false }),
       say('w', 'I WAS HIS CHOIRMISTRESS. MY SONGS HELPED STILL YOUR CITY.'),
       say('lead', 'THEN TELL ME WHO STILLED THE BELL.'),
-      say('w', 'ORRIN, ITS FIRST KEEPER. NOW HE CALLS HIMSELF SAINT SILENCE.'),
-      say('w', 'THE HOLLOW CHOIR TOLD HIM THE WORLD IS A PRISON. HE BELIEVED.'),
+      say('w', 'ORRIN, ITS KEEPER. NOW HE CALLS HIMSELF SAINT SILENCE.'),
+      say('w', 'THE CHOIR TOLD HIM WHAT THE BELL WAS FOR. HE WENT AND LOOKED.'),
       S.lead === 'warden' ? say('lead', '...HE WAS MY MASTER.', { soft: true }) : null,
       say('w', 'LET ME SING FOR YOU INSTEAD. MY OLD HYMNS STILL ANSWER ME.'),
-      joinCard('wren'), flag('metWren'),
+      joinCard(S, 'wren'), flag('metWren'),
     ];
   },
 };
@@ -166,8 +167,8 @@ export const regent = {
       cam({ mid: ['lead', 'boss'] }, { zoom: 1.75, dur: 1.4 }),
       anim('boss', 'rest'),
       say('boss', 'YOU THINK SILENCE DID THIS ALONE? HE ONLY HELD THE BELL STILL.', { soft: true }),
-      say('boss', 'THE HOLLOW CHOIR ASKED. I SOLD THEM THE DAWN FOR AN ENDLESS BALL.'),
-      say('boss', 'AND BEHIND THE CHOIR, A WHEEL. IT HAS ALWAYS TURNED AGAINST THE TOLL.'),
+      say('boss', 'UP HERE WE BOUGHT THE NIGHT. WITH YEARS. THE CHANCELLOR SELLS THEM.'),
+      say('boss', 'AND UNDER THE BELL, A WHEEL. IT DECIDES WHO PAYS FOR OUR DAWNS.'),
       say('lead', 'AND SILENCE? WHAT DID THEY PROMISE HIM?'),
       say('boss', 'NOTHING. HE DID IT OUT OF LOVE, FOR ALL OF YOU. ISN\'T THAT FUNNY?'),
       anim('boss', 'die'), wait(1.0),
@@ -186,10 +187,16 @@ export const silencePre = {
       cam({ mid: ['lead', 'boss'] }, { zoom: 1.35, dur: 1.6 }),
       face('boss', 'lead'),
       say('boss', carmine ? 'YOU CAME BACK. I PRAYED YOU WOULD NOT.' : 'ANOTHER WARDEN. I PRAYED NONE WOULD COME.'),
-      say('lead', carmine ? 'MASTER. YOU TAUGHT ME TO RING IT EVERY DAWN.' : 'YOU WERE ITS KEEPER. WHY?'),
-      say('boss', 'EVERY TOLL WINDS THE WORLD ONE MORE DAY. ONE MORE DAY OF PRISON.'),
-      say('boss', 'IN THE SILENCE THEY SUFFER NOTHING. THEY ONLY SLEEP.'),
-      say('lead', 'THEY ARE NOT SLEEPING. THEY ARE DROWNING.', { shout: true }),
+      ...(carmine ? [ // docs/lore/CHARACTERS.md (the master direction's exchange)
+        say('lead', 'YOU SWORE TO PROTECT THESE PEOPLE.'), say('boss', 'I DID.'),
+        say('lead', 'THEN LOOK AT WHAT YOU\'VE DONE.'), say('boss', 'I HAVE. EVERY NIGHT.', { soft: true }),
+        say('lead', 'WHY?'), say('boss', 'BECAUSE I FINALLY LOOKED AT WHAT WE WERE PROTECTING.'),
+      ] : [
+        say('lead', 'YOU WERE ITS KEEPER. WHY?'), say('boss', 'BECAUSE I FINALLY LOOKED AT WHAT WE WERE PROTECTING.'),
+        say('boss', 'EVERY DAWN WAS PAID FOR BY SOMEONE WHO NEVER AGREED TO PAY.'),
+      ]),
+      say('lead', 'AND NOW THE CITY PAYS INSTEAD. THEY ARE DROWNING.', { shout: true }),
+      say('boss', 'I KNOW.', { soft: true }),
       flag('silencePre'),
     ];
   },

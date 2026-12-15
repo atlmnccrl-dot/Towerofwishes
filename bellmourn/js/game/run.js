@@ -7,6 +7,7 @@
 // variants.js) and the challenges (D, challenges.js) are imported when present; each use is guarded, so this
 // file runs (and its test passes) without them. setProviders() can also hand them in.
 import { HEROES, HERO_ORDER, START_HEROES, WEAPONS, RELICS, START_WEAPON, weaponsOfType, ECHOES, MAX_LEVEL, MAX_ARMOR, armorName, ARMOR_DESC } from './heroes.js';
+import { BOSS_PAGES } from './lore.js';
 
 const P = {}; // optional providers: { quests, variants, challenges }
 async function tryImport(key, path) {
@@ -701,6 +702,7 @@ export function endRun(meta, run, outcome = 'death') {
   if (run.expedition) { const X = meta.expedition = meta.expedition || {}; const R = X[run.expedition] = X[run.expedition] || { tries: 0, cleared: 0 }; R.tries++; if (outcome === 'victory') R.cleared++; }
   const cx = meta.codex;
   for (const b of S.bosses) cx.bosses[b] = (cx.bosses[b] | 0) + 1;
+  cx.lore = cx.lore || {}; let pages = 0; for (const b of S.bosses) for (const pg of BOSS_PAGES[b] || []) if (!cx.lore[pg]) { cx.lore[pg] = true; pages++; } // the codex pages a fallen boss leaves (lore.js)
   for (const b of run.boons || []) cx.boons[b.id] = true;
   for (const e of run.echoes || []) cx.echoes[e] = true;
   if (ending && !cx.endings.includes(ending)) cx.endings.push(ending);
@@ -726,6 +728,7 @@ export function endRun(meta, run, outcome = 'death') {
     'AREAS CLEARED: ' + areas + '   BOSSES: ' + bosses, 'VOICES FREED: ' + S.kills + '   BOONS: ' + (run.boons || []).length,
     ...(TOWER_ON ? ['+' + shards + ' BELL SHARDS'] : []), '+' + masteryXp + ' MASTERY' + (lvUp ? '   MASTERY ' + m.level + '!' : ''),
     ...challengesDone.map((id) => 'CHALLENGE: ' + chTitle(id)), ...unlocks.map((id) => (HEROES[id] ? HEROES[id].name : id) + ' UNLOCKED'),
+    ...(pages ? [pages + ' NEW PAGE' + (pages > 1 ? 'S' : '') + ' IN THE CODEX'] : []),
     ...actsOpened.map((a) => 'ACT ' + actRoman(a) + ' OPENS: ' + ACTS[a].name), ...(tollUp ? ['TOLL ' + tollUp + ' OPENS: ' + TOLLS[tollUp].name] : []),
   ];
   const mastery = { level: before.level, levelAfter: m.level, xp: m.xp, xpBefore: m.xp - masteryXp, prev: masteryNeed(m.level), next: m.level >= MASTERY_MAX ? null : masteryNeed(m.level + 1) };

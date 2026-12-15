@@ -164,8 +164,10 @@ export class Duel {
   }
   end() {
     if (this.done) return; this.done = true; const g = this.g;
-    g.markSeen('tutorial'); g.leaving = true; g.fadeOut = 0;
-    g.after(0.7, () => { g.leaving = false; g.duelOn = false; g.tutorial = null; g.openMap(); });
+    g.markSeen('tutorial');
+    const go = () => { g.leaving = true; g.fadeOut = 0; g.after(0.7, () => { g.leaving = false; g.duelOn = false; g.tutorial = null; g.openMap(); }); };
+    // the first time: the three wardens meet at the gate (prologue.meet), then the map (docs/lore/CAMPAIGN.md)
+    if (g.playScene && !g.seen('prologue.meet')) { g.pendingScene = 'meet'; g.after(1.2, () => g.playScene('prologue.meet', {}, () => { g.pendingScene = null; g.go('play'); go(); })); } else go();
   }
 
   // the camera: low cinematic angles in the intro, the finish and the title (view: [yaw, pitch] in degrees; snap: a
