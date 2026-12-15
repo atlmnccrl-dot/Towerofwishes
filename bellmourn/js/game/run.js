@@ -472,12 +472,12 @@ export function boonChoices(run, meta) { return 3 + towerLevel(meta, 'choice') +
 // From Act II on an area may field a returning boss: one stage, about 45% of its health, an ECHO OF THE <NAME>
 // banner. The pools by act; a level def's `minibosses: [{ from }]` names a pool or a boss type.
 export const MINI_POOLS = {
-  act1: ['gaoler', 'tallow', 'harbormaster', 'deacon', 'ossuary', 'founder', 'regent', 'silence', 'kingcrab', 'hollowmother', 'ronin', 'smiling', 'pyresaint'],
+  act1: ['gaoler', 'tallow', 'harbormaster', 'deacon', 'ossuary', 'founder', 'regent', 'silence', 'kingcrab', 'hollowmother', 'ronin', 'smiling', 'pyresaint', 'chancellor'],
   act2: ['frostgiant', 'sandwyrm', 'lich', 'archon'],
   act3: ['bogmother', 'clockmaster'],
 };
 // the tier each returning boss was made for (its own area's), so an echo is scaled to the area it returns in
-export const MINI_TIER = { gaoler: 0, tallow: 1, harbormaster: 2, deacon: 3, ossuary: 4, founder: 5, regent: 6, silence: 7, kingcrab: 2, hollowmother: 4, ronin: 6, smiling: 1, pyresaint: 5,
+export const MINI_TIER = { gaoler: 0, tallow: 1, harbormaster: 2, deacon: 3, ossuary: 4, founder: 5, regent: 6, silence: 7, kingcrab: 2, hollowmother: 4, ronin: 6, smiling: 1, pyresaint: 5, chancellor: 6,
   frostgiant: 8, sandwyrm: 9, lich: 10, archon: 11, bogmother: 12, clockmaster: 13 };
 // the pool of echoes for an area of this act: everything from the acts before it
 export const miniPoolFor = (act) => (act <= 2 ? MINI_POOLS.act1 : (act === 3 ? [...MINI_POOLS.act1, ...MINI_POOLS.act2] : [...MINI_POOLS.act1, ...MINI_POOLS.act2, ...MINI_POOLS.act3]));

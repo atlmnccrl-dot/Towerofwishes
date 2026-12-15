@@ -15,8 +15,8 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | kestrel | KESTREL, THE GAOLER'S DAUGHTER | HER FATHER'S LAST CELL | yes | yes | kept, story added |
 | hollis | HOLLIS, THE DROWNED BELLMAN | THE HARBOUR CLAPPER | yes | yes | kept, story added |
 | wren | MOTHER WREN, THE CHOIR-WITCH | THE BACKWARDS HYMN | yes | yes | kept, story added |
-| penitent | ODRAN, THE PENITENT | - | yes | - | kept, story added |
-| bellchoir | ISOLDE, THE BELL-CHOIR | - | yes | - | kept, story added |
+| penitent | ODRAN, THE PENITENT | THE CENSER'S ASHES | yes | yes | kept, story added |
+| bellchoir | ISOLDE, THE BELL-CHOIR | FORTY-ONE NAMES | yes | yes | kept, story added |
 
 ## Foes (65)
 
@@ -88,13 +88,14 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | wisp | Will-o'-Wisp | THE UNMARKED LANDS | marsh | kept, story added |
 | yeti | Yeti | VAELGARD | frostmarch | kept, story added |
 
-## Bosses (24)
+## Bosses (25)
 
 | Id | Name | Fought at | Story role | Status |
 |---|---|---|---|---|
 | archon | The Hollow Archon | abyss, miniboss:act2 | AN AZARETHI SCHOLAR WHO READ THE BURIED RECORDS: THE REWRITTEN HISTORY, THE WHEEL, AND WRI | kept, story added |
 | bogmother | The Bog Mother | marsh, miniboss:act3 | AN OLD BEING OF THE UNMARKED LANDS. SHE KEEPS DROWNED BELLS BECAUSE THE VOICES IN THEM TAL | kept, story added |
 | carillonneur | The Carillonneur | carillon | VEYR'S LAST BELL-PLAYER. HE PLAYED AS THE SEA TOOK HIS CITY, AND FOR EVERY BODY THAT HAS S | kept, story added |
+| chancellor | The Gilded Chancellor | miniboss:act1 | GREED. HE SOLD YEARS OF LIFE. THE RICH BOUGHT; THE POOR SOLD. HE KEPT COUNTING LONG AFTER  | new |
 | clockmaster | The Clockmaster | spire, miniboss:act3 | ENVY. AN ORTHEON SCHOLAR WHO WANTED TO FREE MORTALS FROM THE GODS, AND NOW WANTS TO REPLAC | kept, story added |
 | deacon | The Drowned Deacon | nave, miniboss:act1 | LEADER OF THE CHOIR'S STILLNESS. HE FOUND THE TRUTH AND DECIDED NOTHING SHOULD EVER SOUND  | kept, story added |
 | firstfounder | The First Founder | cradle | PRIDE. HE OPENED HIS GATES TO EVERYONE. THEN HE CHAINED A GOD SO THE WORLD WOULD NEVER FOR | kept, story added |
@@ -150,7 +151,7 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | undercroft | The Undercroft | 1 | plague, flooded, eclipse | kept |
 | wake | The Waking City | 5 | - | kept |
 
-## Events (61)
+## Events (65)
 
 | Id | Title | Codex page it can add | Status |
 |---|---|---|---|
@@ -193,8 +194,12 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | q_carmine_2 | THE LAST PAGE | - | kept |
 | q_hollis_1 | THE BELL UNDER THE WATER | - | kept |
 | q_hollis_2 | THE TONGUE IN THE ICE | - | kept |
+| q_isolde_1 | THE VESSEL'S RECORD | - | new |
+| q_isolde_2 | THE NAME THAT WAS MINE | - | new |
 | q_kestrel_1 | NINE HUNDRED AND ONE | - | kept |
 | q_kestrel_2 | THE FILED KEY | - | kept |
+| q_odran_1 | THE LEDGER OF THE RITE | - | new |
+| q_odran_2 | THE REEF REMEMBERS | - | new |
 | q_vesper_1 | THE HUMMING IN THE FOG | - | kept |
 | q_vesper_2 | A RED RIBBON ON THE ROOFS | - | kept |
 | q_wren_1 | THE SINGER IN THE DARK | - | kept |
@@ -216,7 +221,7 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | world_edge_well | THE WELL AT THE EDGE | lore.tyrant | kept, story added |
 | wounded_warden | A WOUNDED OATH-SWORN | - | kept |
 
-## Quests (7, 15 steps)
+## Quests (9, 19 steps)
 
 | Quest | Warden | Steps | Status |
 |---|---|---|---|
@@ -227,6 +232,8 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | THE SEVEN LAMPS | lamplighter | THE FIRST LAMP / THE LAMP AMONG THE DEAD / THE LAMP IN THE MARSH | kept |
 | THE HARBOUR CLAPPER | hollis | THE BELL UNDER THE WATER / THE TONGUE IN THE ICE | kept |
 | THE BACKWARDS HYMN | wren | THE SINGER IN THE DARK / THE LAST VERSE | kept |
+| THE CENSER'S ASHES | penitent | THE LEDGER OF THE RITE / THE REEF REMEMBERS | new |
+| FORTY-ONE NAMES | bellchoir | THE VESSEL'S RECORD / THE NAME THAT WAS MINE | new |
 
 ## Everything else, by count
 

@@ -756,7 +756,7 @@ export const SPEAKERS5 = {
 // bossPool (variants.js) wins where it names known bosses; the favourite is first.
 export const BOSS_POOLS = {
   gate: ['gaoler'], market: ['tallow', 'smiling'], docks: ['harbormaster', 'kingcrab'], nave: ['deacon', 'smiling'],
-  undercroft: ['ossuary', 'hollowmother'], foundry: ['founder', 'pyresaint'], heights: ['regent', 'ronin'],
+  undercroft: ['ossuary', 'hollowmother'], foundry: ['founder', 'pyresaint'], heights: ['regent', 'ronin', 'chancellor'],
   belfry: ['silence'], frostmarch: ['frostgiant'], ashdunes: ['sandwyrm'], catacombs: ['lich'], abyss: ['archon'],
   marsh: ['bogmother'], spire: ['clockmaster'], empyrean: ['wheel'], carillon: ['carillonneur'],
 };
@@ -764,14 +764,14 @@ const FINALES = { belfry: 'silence', abyss: 'archon', empyrean: 'wheel' };
 const knownBoss = (t) => !!(BOSSES2[t] || BOSSES5[t] || ['gaoler', 'tallow', 'deacon', 'silence'].includes(t));
 export function bossPool(levelId, variant) {
   if (FINALES[levelId]) return [FINALES[levelId]];
-  const own = (BOSS_POOLS[levelId] || []).slice();
+  const all = BOSS_POOLS[levelId] || []; const known = all.filter(knownBoss); const own = known.length ? known : all.slice(); // a boss whose module is not loaded (chancellor.js) is left out
   const v = variant && Array.isArray(variant.bossPool) ? variant.bossPool.filter((t) => knownBoss(t) && (!own.length || own.includes(t) || BOSSES5[t])) : [];
   return v.length ? v : own;
 }
 // The tier each boss was built for, and what a level should pass to spawnBoss (hpMul, dmgMul) when a boss
 // fights at another tier (the Smiling Guest is built for tier 2 and offered at the market, tier 1, and at
 // the nave, tier 3). Every other pairing is the boss's own tier: {}.
-export const BOSS_TIER = { gaoler: 0, tallow: 1, harbormaster: 2, deacon: 3, ossuary: 4, founder: 5, regent: 6, silence: 7, kingcrab: 2, hollowmother: 4, ronin: 6, smiling: 2, pyresaint: 5 };
+export const BOSS_TIER = { gaoler: 0, tallow: 1, harbormaster: 2, deacon: 3, ossuary: 4, founder: 5, regent: 6, silence: 7, kingcrab: 2, hollowmother: 4, ronin: 6, smiling: 2, pyresaint: 5, chancellor: 6 };
 const AREA_TIER = { gate: 0, market: 1, docks: 2, nave: 3, undercroft: 4, foundry: 5, heights: 6, belfry: 7 };
 export function bossOpts(type, levelId) {
   const bt = BOSS_TIER[type], at = AREA_TIER[levelId]; if (bt === undefined || at === undefined || bt === at) return {};

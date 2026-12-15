@@ -60,7 +60,8 @@ const fs = require('fs');
   if (await p.evaluate(() => BM.game.screenName === 'EventScreen')) { await p.evaluate(() => BM.game.autoScreen()); await p.waitForTimeout(800); }
   // a shrine: the Haven, alone at the great lantern
   await p.evaluate(() => { const g = BM.game; g.closeScreen(); g.run.hp = Math.round(g.run.maxHp * 0.5); g.runNode({ id: 'test-shrine', kind: 'shrine', act: 1 }); });
-  await until(() => BM.game.state === 'haven'); await p.waitForTimeout(2600); await shot('shrine-arrive');
+  await until(() => BM.game.state === 'haven' || BM.game.state === 'cutscene'); await p.waitForTimeout(2600); await shot('shrine-arrive');
+  if (await p.evaluate(() => !!BM.game.cut)) { await shot('shrine-ash'); await p.evaluate(() => BM.game.cut.skip()); await until(() => BM.game.state === 'haven'); } // Sister Ash at the first Haven
   await until(() => BM.game.haven && BM.game.haven.ready(), 30000); await p.waitForTimeout(800); await shot('shrine-panel');
   const hp0 = await p.evaluate(() => BM.game.run.hp); await p.evaluate(() => BM.game.screenH.heal()); await p.waitForTimeout(600);
   check(await p.evaluate((h) => BM.game.run.hp > h, hp0), 'the shrine heals'); await shot('shrine-healed');

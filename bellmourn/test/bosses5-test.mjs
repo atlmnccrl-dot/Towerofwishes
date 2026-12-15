@@ -16,6 +16,7 @@ import { BOSSES5, BOSS_AI5, BOSS_LINES5, ASCENDED5, ENTRANCES5, bossPool, bossOp
 import { UNITS } from '../js/game/units.js';
 import { ALLY_AI, allyEntrance, ALLY_STYLE } from '../js/game/allies.js';
 import { CHALLENGES, trackChallenges, challengeUnlocks } from '../js/game/challenges.js';
+import '../js/game/chancellor.js'; // the Gilded Chancellor (part: chancellor)
 
 const N = +(process.argv[2] || 6);
 const PART = process.argv[3] || 'all';
@@ -227,6 +228,7 @@ if (on('bosses')) {
   // the Guest is offered at the market (tier 1) and the nave (tier 3) too
   for (const [lvl, tier] of [['market', 1], ['nave', 3]]) bossSeries(`smiling (${lvl})`, 'smiling', tier, bossOpts('smiling', lvl), process.env.HERO ? HERO_LIST : ['warden', 'huntress', 'bellbreaker']);
 }
+if (on('bosses') || PART === 'chancellor') bossSeries('chancellor', 'chancellor', 6, {});
 if (on('reworked')) { bossSeries('gaoler (reworked)', 'gaoler', 0, {}); bossSeries('tallow (reworked)', 'tallow', 1, {}); }
 if (on('ascended')) for (const [type] of NEW) bossSeries(type + ' ASC', type, 14, { ascended: true, hpMul: 1.5 }, process.env.HERO ? HERO_LIST : ['warden', 'huntress'], [1]);
 if (on('allies')) allies();

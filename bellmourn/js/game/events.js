@@ -462,7 +462,7 @@ const QUEST_EVENTS = [
   ]),
   Q('q_odran_2', 'odran', 'THE REEF REMEMBERS', art('pier', 'sea'), 'ODRAN STANDS IN THE SURF WITH HIS CENSER. OUT ON THE REEF, A DROWNED BELL RINGS ONCE FOR EVERY NAME HE SAYS.', [
     { label: 'SAY THE NAMES WITH HIM', do: O('THREE HUNDRED NAMES, THREE HUNDRED NOTES. "I DO NOT ASK TO BE FORGIVEN," HE SAYS. "BUT I WILL COME WHEN IT TURNS."', { quest: 'odran', memory: 'penitent' }) },
-    { label: 'SWING THE CENSER FOR THEM', risk: 'A FIGHT', do: O('THE DROWNED COME UP TO LISTEN, AND NOT ALL OF THEM ARE KIND. AFTER, ODRAN NODS. "WHEN IT TURNS, I WILL BE THERE."', { fight: { foes: ['ringer', 'crab', 'crab'], element: 'frost' }, quest: 'odran', freed: 2 }) },
+    { label: 'SWING THE CENSER FOR THEM', risk: 'A FIGHT', do: O('THE DROWNED COME UP TO LISTEN, AND NOT ALL OF THEM ARE KIND. AFTER, ODRAN NODS. "WHEN IT TURNS, I WILL BE THERE."', { fight: { foes: ['drowned', 'crab', 'crab'], element: 'frost' }, quest: 'odran', freed: 2 }) },
   ]),
   Q('q_isolde_1', 'isolde', 'THE VESSEL\'S RECORD', art('letter', 'gild'), 'ISOLDE HAS FOUND HER OWN FILE. FORTY-ONE VOICES MURMUR IN HER HANDBELL. "IT SAYS I DIED."', [
     { label: 'READ IT TO HER', do: O('"THE RITE-MASTER STAYED THE BLOW. ESCORT: BROTHER ODRAN." SHE IS QUIET A LONG TIME. "HE NEVER KNEW I LIVED."', { quest: 'isolde', lore: 'lore.testament' }) },
@@ -539,6 +539,7 @@ export function resolveEvent(run, meta, eventId, choiceIndex, rng) {
   if (ch.memory === 'random') { const ids = Object.keys(MEMORIES); const notMine = ids.filter((h) => !(run && run.hero === h)); ch.memory = notMine[Math.floor(R() * notMine.length)]; }
   if (ch.lore === 'random') { const ids = Object.keys(LORE).filter((l) => !(meta && meta.codex && meta.codex.lore && meta.codex.lore[l])); const all = ids.length ? ids : Object.keys(LORE); ch.lore = all[Math.floor(R() * all.length)]; }
   if (ch.curse && run && run.curses && run.curses.includes(ch.curse)) { const free = Object.keys(CURSES).filter((k) => !run.curses.includes(k)); ch.curse = free.length ? free[Math.floor(R() * free.length)] : null; if (!ch.curse) delete ch.curse; }
+  if (EVENT_LORE[eventId]) ch.page = EVENT_LORE[eventId]; // the event's codex page, granted in applyChanges
   const lines = [...(out ? out.lines : [])];
   if (ch.curse) lines.push('CURSE: ' + CURSES[ch.curse].name + ' (' + CURSES[ch.curse].down + ', ' + CURSES[ch.curse].up + ')');
   if (ch.memory) lines.push(MEMORIES[ch.memory]);
@@ -568,7 +569,7 @@ export function applyChanges(run, meta, ch = {}) {
     meta.codex = meta.codex || {}; meta.codex.lore = meta.codex.lore || {};
     if (ch.lore) meta.codex.lore[ch.lore] = true;
     if (ch.memory) meta.codex.lore['memory.' + ch.memory] = true;
-    const page = EVENT_LORE[eventId]; if (page && !meta.codex.lore[page]) { meta.codex.lore[page] = true; lines.push('A NEW PAGE FOR THE CODEX: ' + LORE[page].title); } // PROPOSAL
+    const page = ch.page; if (page && LORE[page] && !meta.codex.lore[page]) { meta.codex.lore[page] = true; lines.push('A NEW PAGE FOR THE CODEX: ' + LORE[page].title); } // PROPOSAL
   }
   if (ch.hint) lines.push(...findHint(meta, run, ch.hint));
   if (ch.quest) { const r = advanceQuest(meta, run, ch.quest); lines.push(...r.lines); if (r.friend) pending.friend = r.friend; }

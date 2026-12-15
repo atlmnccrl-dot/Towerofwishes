@@ -18,6 +18,7 @@ export const SPEAKERS = {
   voice: { name: 'THE VOICE IN THE BELL', color: '#ffe8a8' },
   // bosses (BOSS_LINES and the scenes): the key is the boss type
   gaoler: { name: 'THE GAOLER', color: '#e8a050' },
+  chancellor: { name: 'THE GILDED CHANCELLOR', color: '#f0c850' }, // PROPOSAL
   tallow: { name: 'MOTHER TALLOW', color: '#f0d8a0' },
   harbormaster: { name: 'THE HARBORMASTER', color: '#70c8c0' },
   deacon: { name: 'THE DROWNED DEACON', color: '#60e0d0' },

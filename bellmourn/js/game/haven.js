@@ -100,7 +100,7 @@ export class Haven {
       case 'kneel': if (this.phaseT >= KNEEL + 0.25) this.setPhase('rest'); break;
       case 'rest': {
         this.menuK = Math.min(1, this.menuK + dt * 2.6); this.closeT += dt;
-        if (!this.panel && this.menuK > 0.3) this.openPanel();
+        if (!this.panel && this.menuK > 0.3 && this.g.state === 'haven') this.openPanel(); // not under a scene (Sister Ash)
         if (this.panel && this.menuK > 0.5) { try { this.panel.update(dt, inp); } catch (err) { console.error('bellmourn: shrine screen', err); } }
         break;
       }

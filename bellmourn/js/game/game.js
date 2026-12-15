@@ -1269,8 +1269,11 @@ export class Game {
     this.camFocus.set(w.hero.x, 0, w.hero.z); this.r.focus.copy(this.camFocus);
     this.loading = false; this.go('haven'); this.fadeIn = 0;
     this.track({ type: 'shrine' });
+    const hp0 = this.run ? this.run.hp : null; // the scene's save must not change the run's health (as before the scene)
     if (sid) this.playScene(sid, {}, () => {
+      if (this.run && hp0 != null) this.run.hp = hp0;
       const h = this.world.hero, D = L.def; if (h && this.haven) { h.x = D.kneel.x; h.z = D.kneel.z; h.face = Math.atan2(D.fire.x - h.x, D.fire.z - h.z); this.haven.pose(h, 'rest'); }
+      if (this.haven && this.haven.panel && !this.screenH) { try { this.haven.panel.close && this.haven.panel.close(); } catch (e) { /* already gone */ } this.haven.panel = null; } // the scene closed the shrine's screen: open it again
       this.go('haven'); this.fadeIn = 1;
     });
   }
@@ -1785,6 +1788,7 @@ export class Game {
         case 'ally': snd.play(ev.what === 'ult' ? 'special' : (ev.what === 'dash' ? 'dash' : 'swing'), { vol: 0.5 }); break;
         case 'allyDown': snd.play('foeDie', { vol: 0.6 }); if (ev.e) { fx.mist(ev.e.x, 0.8, ev.e.z, 16, [0.4, 0.4, 0.45]); if (HEROES[ev.e.heroId]) this.ui.toast(HEROES[ev.e.heroId].name + ' FALLS BACK', { color: COL.dim, life: 2 }); } break; // PROPOSAL
         case 'shake': if (this.settings.shake) r.shake(ev.amt * 0.5, 0.22); break;
+        case 'bark': if (ev.e && ev.text) { const sp = speaker(ev.e.type); this.bark = { name: sp.name || (ev.e.name || '').toUpperCase(), color: sp.color || COL.gold, text: ev.text, t: 0, life: 3.2 }; } break; // a boss's line mid-fight (chancellor.js)
         case 'heroDeath': snd.play('death'); this.go('dead'); break;
         case 'wardenDown': snd.play('death', { vol: 0.7 }); this.ui.toast(ev.e === hero ? 'YOU ARE DOWN: YOUR PARTNER CAN RAISE YOU' : 'YOUR PARTNER IS DOWN: STAND BESIDE THEM', { color: COL.red, big: true, life: 3 }); break; // PROPOSAL
         case 'wardenRaised': snd.play('bigBell', { vol: 0.6 }); fx.embers(ev.e.x, 1, ev.e.z, 40, [3, 2.6, 1.6]); this.ui.toast(ev.e === hero ? 'YOU RISE' : 'YOUR PARTNER RISES', { color: COL.gold, big: true, life: 2 }); break; // PROPOSAL

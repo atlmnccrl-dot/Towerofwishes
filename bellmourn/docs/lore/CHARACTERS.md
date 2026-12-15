@@ -73,9 +73,17 @@ None introduces an eighth sin.
   anything, and he kept collecting anyway. He has bought about six hundred years for himself.
 - **Look.** Ceremonial gold over a starved body, a coat of stitched contracts, chains of coin, a ledger chained to his
   wrist. His coinage is stamped with the Golden Hand.
-- **Fight (implemented in this pass).** A treasury vault under Crown Heights. He spends his own stolen years as health
-  to make his attacks stronger (a mechanic he states out loud: "EVERYTHING HAS A PRICE. EVEN THIS."), throws coin-volleys,
-  and summons collectors.
+- **Fight (implemented in this pass; `js/game/chancellor.js`).** He fights on the frozen Crown Heights (the Gilded
+  Frost variant), drawn half the time instead of the Stilled Ronin. He also returns as an Echo from Act II on. The
+  treasury vault under the Heights is **documented only**: it has no map of its own yet.
+  - Part one, a clerk with a gilded cane: a cane cut, a fan of coins thrown at marked spots, the ledger's chain whipped
+    forward in a line, and Pale Knights called as debt-collectors.
+  - At half health he pays with his own years. He loses 4% of his health on the spot and moves faster, and says
+    "EVERYTHING HAS A PRICE. EVEN THIS." Gold then rains on marked spots near you, and the audit rolls out from him in
+    rings with a gap to step through.
+  - Every blow is marked first.
+  - Simulated (6 seeds, tier 6): the skilled bot wins 67-100% with every warden. The button-masher wins rarely with most
+    wardens, but often with Hollis, the tank.
 - **Lines.**
   - Intro: "EVERYTHING HAS A PRICE, WARDEN. LET US DISCUSS YOURS."
   - Fall: "I CAN PAY... I CAN STILL PAY..."

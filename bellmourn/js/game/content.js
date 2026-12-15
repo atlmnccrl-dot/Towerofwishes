@@ -9,4 +9,5 @@ import './act45.js'; // Acts IV and V: the drowned foes, the Last Seraph, the Fi
 import './stages_more.js'; // Act I's and the run's five bosses' stages
 import './bosses8.js'; // Act VI: God and His two bells
 import './carillon.js';
+import './chancellor.js';
 import './lore.js'; // the world's history: codex pages, origins, the lines bosses say (docs/lore/) // the Drowned Carillon (an expedition): the ringers and the Carillonneur

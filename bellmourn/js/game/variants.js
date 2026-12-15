@@ -220,7 +220,7 @@ const AREAS = {
         bossPool: ['regent', 'ronin'], events: ['elite'] },
       { id: 'heights.frozen', name: 'THE GILDED FROST', condition: 'frozen', tagline: 'ICE ON EVERY GILT RAIL. THE FOUNTAINS STOPPED MID-AIR.',
         layout: { gatesOpen: ['gardenExit'], blocks: [[3.6, 9.6, 1.4, 1.4, 'ice']] },
-        bossPool: ['ronin'], events: ['survivor', 'hint'] },
+        bossPool: ['chancellor', 'ronin'], events: ['survivor', 'hint'] },
     ],
   },
   belfry: {
