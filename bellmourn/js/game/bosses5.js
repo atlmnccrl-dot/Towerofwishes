@@ -758,7 +758,7 @@ export const BOSS_POOLS = {
   gate: ['gaoler'], market: ['tallow', 'smiling'], docks: ['harbormaster', 'kingcrab'], nave: ['deacon', 'smiling'],
   undercroft: ['ossuary', 'hollowmother'], foundry: ['founder', 'pyresaint'], heights: ['regent', 'ronin'],
   belfry: ['silence'], frostmarch: ['frostgiant'], ashdunes: ['sandwyrm'], catacombs: ['lich'], abyss: ['archon'],
-  marsh: ['bogmother'], spire: ['clockmaster'], empyrean: ['wheel'],
+  marsh: ['bogmother'], spire: ['clockmaster'], empyrean: ['wheel'], carillon: ['carillonneur'],
 };
 const FINALES = { belfry: 'silence', abyss: 'archon', empyrean: 'wheel' };
 const knownBoss = (t) => !!(BOSSES2[t] || BOSSES5[t] || ['gaoler', 'tallow', 'deacon', 'silence'].includes(t));

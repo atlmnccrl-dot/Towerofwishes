@@ -22,9 +22,11 @@ export const DISTRICTS = [...ACT1, ...ACT2, ...ACT3];
 export const ACT4 = ['choir', 'orchard', 'echoes', 'halo'];
 export const ACT5 = ['ribs', 'unborn', 'wake', 'cradle'];
 export const ACT6 = ['throne'];
+// the Drowned Carillon (PROPOSAL): an expedition from the title, act 7 in run.js
+export const ACT7 = ['tidestair', 'bellreef', 'carillon'];
 // the card over a place as it is entered: which act, which region
-export const ACT_OF = (id) => (ACT6.includes(id) ? 6 : (ACT5.includes(id) ? 5 : (ACT4.includes(id) ? 4 : (ACT3.includes(id) ? 3 : (ACT2.includes(id) ? 2 : (ACT1.includes(id) ? 1 : 0))))));
-export const ACT_NAMES = { 1: 'THE CITY', 2: 'BEYOND THE WALLS', 3: 'THE WHEEL', 4: 'THE DROWNED HEAVEN', 5: "THE GOD'S DREAM", 6: 'THE THRONE' }; // PROPOSAL
+export const ACT_OF = (id) => (ACT7.includes(id) ? 7 : ACT6.includes(id) ? 6 : (ACT5.includes(id) ? 5 : (ACT4.includes(id) ? 4 : (ACT3.includes(id) ? 3 : (ACT2.includes(id) ? 2 : (ACT1.includes(id) ? 1 : 0))))));
+export const ACT_NAMES = { 1: 'THE CITY', 2: 'BEYOND THE WALLS', 3: 'THE WHEEL', 4: 'THE DROWNED HEAVEN', 5: "THE GOD'S DREAM", 6: 'THE THRONE', 7: 'THE DROWNED CARILLON' }; // PROPOSAL
 // the card when a run stops at the last act this save has opened (PROPOSAL)
 export const ROAD_GOES_ON = {
   locked: ['THE ROAD GOES ON.', 'BEYOND THIS, SOMETHING STIRS THAT YOU ARE NOT YET READY TO MEET.', 'COME BACK STRONGER, WARDEN.'],

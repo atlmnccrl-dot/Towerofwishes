@@ -11,6 +11,7 @@ const PALETTES = {
   4: { shift: -5, bell: 0.75, bellEvery: 40, tempo: -6, lead: 1 },                            // the drowned deep: A minor, low and slow
   5: { shift: 1, bell: 1.25, bellEvery: 20, tempo: 6, glass: true, lead: 2 },                 // the machine heaven: Eb minor, restless
   6: { shift: -1, bell: 0.5, bellEvery: 48, tempo: -2, lead: 1, prog: [[146.8, 174.6, 207.7], [138.6, 164.8, 207.7], [116.5, 146.8, 174.6], [110, 138.6, 164.8]] }, // the unmade: Phrygian, the lowest bell
+  7: { shift: -3, bell: 1.25, bellEvery: 12, tempo: 2, glass: true, lead: 2 },                 // the drowned carillon: B minor, bells everywhere
 };
 // the Bellmourn theme: degrees of the chord (0-2 low, 3-5 an octave up), null a rest; a bell figure that falls
 const THEME = [5, 4, 3, null, 4, 2, 1, null, 3, 2, 0, null, 1, null, 0, null];

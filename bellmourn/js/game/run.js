@@ -46,7 +46,10 @@ export const ACTS = {
   4: { name: 'THE DROWNED HEAVEN', pool: ['choir', 'orchard', 'echoes'], rows: 'split', boss: 'halo', tiers: { rows: [15.5, 17], boss: 18.5 } },
   5: { name: "THE GOD'S DREAM", pool: ['ribs', 'unborn', 'wake'], rows: 'split', boss: 'cradle', tiers: { rows: [20, 21.5], boss: 23 } },
   6: { name: 'THE THRONE', pool: [], rows: [], boss: 'throne', noRest: true, tiers: { rows: [], boss: 26 } },
+  // the Drowned Carillon: an expedition from the title, never on the main road (past LAST_ACT; run.expedition)
+  7: { name: 'THE DROWNED CARILLON', first: 'tidestair', pool: ['bellreef'], rows: [1], boss: 'carillon', tiers: { first: 8, rows: [9.5], boss: 11 } },
 };
+export const EXPEDITION_ACT = 7;
 export const LAST_ACT = 6;
 export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 export const actRoman = (a) => ROMAN[a] || String(a);
@@ -56,14 +59,15 @@ export const AREA_NAMES = {
   catacombs: 'THE CATACOMBS', abyss: 'THE ABYSS', marsh: 'THE WEEPING MARSH', spire: 'THE CLOCKWORK SPIRE', empyrean: 'THE EMPYREAN',
   choir: 'THE SUNKEN CHOIR', orchard: 'THE GLASS ORCHARD', echoes: 'THE HALL OF ECHOES', halo: 'THE BROKEN HALO',
   ribs: 'THE RIBCAGE CATHEDRAL', unborn: 'THE SEA OF UNBORN DAYS', wake: 'THE WAKING CITY', cradle: 'THE CRADLE OF BRONZE', throne: 'THE THRONE OF THE TOLL',
+  tidestair: 'THE TIDE STAIR', bellreef: 'THE BELL REEF', carillon: 'THE DROWNED CARILLON',
 };
 // the level's own boss (an area variant may draw another from its pool: game.js asks D's bossPool). The new
 // acts' middle areas name no boss of their own here: their level defs carry it.
 export const AREA_BOSS = { gate: 'gaoler', market: 'tallow', docks: 'harbormaster', nave: 'deacon', undercroft: 'ossuary', foundry: 'founder', heights: 'regent', belfry: 'silence',
   frostmarch: 'frostgiant', ashdunes: 'sandwyrm', catacombs: 'lich', abyss: 'archon', marsh: 'bogmother', spire: 'clockmaster', empyrean: 'wheel',
-  halo: 'seraph', cradle: 'firstfounder', throne: 'god' };
+  halo: 'seraph', cradle: 'firstfounder', throne: 'god', carillon: 'carillonneur' };
 export const AREA_TIER = { gate: 0, market: 1, docks: 2, nave: 3, undercroft: 4, foundry: 5, heights: 6, belfry: 7, frostmarch: 8, ashdunes: 9, catacombs: 10, abyss: 11, marsh: 12, spire: 13, empyrean: 14,
-  choir: 15.5, orchard: 16, echoes: 17, halo: 18.5, ribs: 20, unborn: 20.5, wake: 21.5, cradle: 23, throne: 26 };
+  choir: 15.5, orchard: 16, echoes: 17, halo: 18.5, ribs: 20, unborn: 20.5, wake: 21.5, cradle: 23, throne: 26, tidestair: 8, bellreef: 9.5, carillon: 11 };
 // the act of an area (0: none)
 export const actOfArea = (id) => { for (const [a, A] of Object.entries(ACTS)) if (A.first === id || A.boss === id || A.pool.includes(id)) return +a; return 0; };
 // The boss that closes each act, and which act's gate its first fall opens (meta.codex.bosses): Act IV after the
@@ -545,7 +549,7 @@ export function completeNode(run, extra = {}) {
 // After an act's boss: the next act's map (true), or the end of the road (false: the ending)
 // (an act still locked for this save, or not built yet, ends the run there: the road goes on, another time)
 export function advanceAct(run, meta) {
-  const next = (run.act | 0) + 1;
+  const next = (run.act | 0) + 1; if (run.expedition) return false;
   if (next > LAST_ACT || !actUnlocked(meta, next) || !actPlayable(next)) return false;
   run.act = next; run.map = buildMap(run.seed, run.act, meta, run); run.at = null;
   return true;
@@ -661,7 +665,7 @@ export function healRun(run, frac) { if (run.hp === null || run.maxHp === null) 
 // Bell Shards by depth: every area and boss pays, deeper acts more, so every failed run buys something in the
 // tower; an ending or the end of the open road pays a bonus; the Toll and SHARD SENSE raise it all.
 export function shardsFor(run, meta, outcome) {
-  const S = run.stats; const ending = String(outcome).startsWith('ending:'); const act = run.act | 0 || 1;
+  const S = run.stats; const ending = String(outcome).startsWith('ending:'); const act = run.expedition ? 2 : (run.act | 0 || 1);
   const areaPay = (S.areas || []).reduce((s, a) => s + 6 + 2 * Math.max(0, (actOfArea(a) || act) - 1), 0);
   const bossPay = (S.bosses || []).length * (10 + 2 * (act - 1)) + ((S.minis | 0) * 4);
   const base = areaPay + bossPay + (act - 1) * 15 + Math.min(25, (S.kills | 0) / 20) + (outcome === 'victory' ? 40 : 0) + (ending ? 100 : 0);
@@ -678,7 +682,8 @@ export function endRun(meta, run, outcome = 'death') {
   const m = meta.mastery[run.hero] = meta.mastery[run.hero] || { xp: 0, level: 0, talents: [] };
   m.xp = (m.xp | 0) + masteryXp; m.level = masteryLevel(m.xp);
   meta.runs = (meta.runs | 0) + 1;
-  if (run.act > (meta.best.act | 0) || (run.act === (meta.best.act | 0) && run.depth > (meta.best.depth | 0))) meta.best = { act: run.act, depth: run.depth };
+  if (!run.expedition && (run.act > (meta.best.act | 0) || (run.act === (meta.best.act | 0) && run.depth > (meta.best.depth | 0)))) meta.best = { act: run.act, depth: run.depth };
+  if (run.expedition) { const X = meta.expedition = meta.expedition || {}; const R = X[run.expedition] = X[run.expedition] || { tries: 0, cleared: 0 }; R.tries++; if (outcome === 'victory') R.cleared++; }
   const cx = meta.codex;
   for (const b of S.bosses) cx.bosses[b] = (cx.bosses[b] | 0) + 1;
   for (const b of run.boons || []) cx.boons[b.id] = true;
@@ -701,7 +706,7 @@ export function endRun(meta, run, outcome = 'death') {
   run.over = outcome;
   // PROPOSAL: the summary's lines
   const lines = [
-    ending ? 'THE RUN ENDS IN ' + ({ dawn: 'DAWN', silence: 'SILENCE', song: 'THE NEW SONG' }[ending] || ending.toUpperCase()) : (outcome === 'quit' ? 'THE RUN WAS ABANDONED' : (outcome === 'victory' ? 'ACT ' + actRoman(run.act) + ' CLEARED. THE ROAD GOES ON' : 'FALLEN IN ACT ' + actRoman(run.act))),
+    ending ? 'THE RUN ENDS IN ' + ({ dawn: 'DAWN', silence: 'SILENCE', song: 'THE NEW SONG' }[ending] || ending.toUpperCase()) : (outcome === 'quit' ? 'THE RUN WAS ABANDONED' : (run.expedition ? (outcome === 'victory' ? 'THE EXPEDITION IS DONE' : 'FALLEN ON THE EXPEDITION') : (outcome === 'victory' ? 'ACT ' + actRoman(run.act) + ' CLEARED. THE ROAD GOES ON' : 'FALLEN IN ACT ' + actRoman(run.act)))),
     ...(toll ? ['TOLL ' + toll + ': ' + TOLLS[toll].name] : []),
     'AREAS CLEARED: ' + areas + '   BOSSES: ' + bosses, 'VOICES FREED: ' + S.kills + '   BOONS: ' + (run.boons || []).length,
     ...(TOWER_ON ? ['+' + shards + ' BELL SHARDS'] : []), '+' + masteryXp + ' MASTERY' + (lvUp ? '   MASTERY ' + m.level + '!' : ''),
