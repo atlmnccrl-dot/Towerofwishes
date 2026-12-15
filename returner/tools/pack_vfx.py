@@ -7,7 +7,7 @@ writes only what the game uses, recoloured into the game's palette:
                                          entries merged into assets/fx/fx.json  {w, h, frames, fps, loop,
                                          scale, el}  (el: the element the effect belongs to)
   assets/icons/skills.png + skills.json  the skill icons, 32x32, one row per icon, one column per colour
-  assets/ui/hints/<tag>.png              the mission hint symbols (32x32)
+  assets/ui/hints.png                    the mission hint symbols, one 32x32 square per tag in Hints.TAGS order
 
 Every frame is pixelized to the game's grid (art pixels drawn at 3 screen pixels): resampled to the
 size its effect needs, its alpha made hard (ordered dither where it fades) and its colours remapped
@@ -25,7 +25,7 @@ import cv2
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FX = os.path.join(ROOT, 'assets', 'fx')
 ICONS = os.path.join(ROOT, 'assets', 'icons')
-HINTS = os.path.join(ROOT, 'assets', 'ui', 'hints')
+HINTS = os.path.join(ROOT, 'assets', 'ui', 'hints.png')
 DEFAULT_PACKS = '/tmp/claude-0/-home-user/b864627f-e1c7-567b-a690-27bb820137e6/scratchpad/packs'
 PACKS = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_PACKS
 
@@ -303,7 +303,9 @@ def tile(ramp):
 
 
 def hints():
-    os.makedirs(HINTS, exist_ok=True)
+    import json, subprocess
+    order = json.loads(subprocess.check_output(['node', '-e', "console.log(JSON.stringify(require('./js/hints.js').TAGS))"], cwd=ROOT))
+    made = {}
     for tag, src, ramp in HINT:
         if src.startswith('icon:'):
             out = recolour_icon(load_icon(src[5:]), ramp)
@@ -328,7 +330,10 @@ def hints():
             oy, ox = (32 - mh) // 2, (32 - mw) // 2
             on = mark[..., 3] > 0
             out[oy:oy + mh, ox:ox + mw][on] = mark[on]
-        Image.fromarray(out).save(os.path.join(HINTS, tag + '.png'), optimize=True)
+        made[tag] = Image.fromarray(out)
+    atlas = Image.new('RGBA', (32 * len(order), 32))
+    for i, t in enumerate(order): atlas.paste(made[t], (32 * i, 0))
+    atlas.save(HINTS, optimize=True)
     print('hints', len(HINT))
 
 

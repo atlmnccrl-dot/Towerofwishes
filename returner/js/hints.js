@@ -1,6 +1,6 @@
 /* What a mission holds, as a few symbols for its panel on the map: no pictures of the foes, only
  * what their moves do and the colour of their light. Pure (no DOM): reads the missions (world.js)
- * and the moves, foes and bosses (battle.js). The symbols are assets/ui/hints/<tag>.png
+ * and the moves, foes and bosses (battle.js). The symbols are assets/ui/hints.png (one square per tag, in TAGS order)
  * (tools/pack_vfx.py), loaded by the engine as E.img['hint_' + tag].
  *
  * Hints.forMission(id) -> [{ tag, label }], at most six, most important first: the boss, then the

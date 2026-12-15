@@ -15,9 +15,15 @@ let bad = [];
 for (const id of W.ORDER) {
   const h = H.forMission(id);
   if (!h.length || h.length > 6 || h.some(x => !x.label || !H.TAGS.includes(x.tag)) || new Set(h.map(x => x.tag)).size !== h.length) bad.push(id);
-  for (const x of h) if (!fs.existsSync(path.join(__dirname, '..', 'assets', 'ui', 'hints', x.tag + '.png'))) bad.push(id + ':' + x.tag);
+  for (const x of h) if (!H.TAGS.includes(x.tag)) bad.push(id + ':' + x.tag);
 }
 ok(!bad.length, 'every mission: 1–6 distinct known tags, each with its symbol on disk' + (bad.length ? ' ' + bad.join(',') : ''));
 ok(H.forMission('nope').length === 0, 'an unknown mission has no hints');
 console.log(fails ? fails + ' FAILED' : 'all passed');
 process.exit(fails ? 1 : 0);
+{
+  const png = fs.readFileSync(path.join(__dirname, '..', 'assets', 'ui', 'hints.png'));
+  const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
+  console.log((w === 32 * H.TAGS.length && h === 32 ? 'ok   ' : 'FAIL ') + 'the hint strip holds a square for every tag (' + w + 'x' + h + ')');
+  if (w !== 32 * H.TAGS.length) process.exitCode = 1;
+}

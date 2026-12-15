@@ -111,12 +111,18 @@
     // and the mission hints (assets/ui/hints, js/hints.js), drawn as E.img['hint_' + tag]
     add('icons_skills', 'assets/icons/skills.png');
     try { E.iconm = await json('assets/icons/skills.json'); } catch (e) { E.iconm = null; }
-    for (const t of (root.Hints && root.Hints.TAGS) || []) add('hint_' + t, 'assets/ui/hints/' + t + '.png');
+    // (the hints are one strip, assets/ui/hints.png, a 32 px square per tag in Hints.TAGS order)
+    add('hints_atlas', 'assets/ui/hints.png');
     let done = 0;
     await Promise.all(list.map(async ([k, src]) => {
       try { E.img[k] = await loadImage(src); } catch (e) { console.warn('missing asset', src); }
       done++; onProgress && onProgress(done / list.length);
     }));
+    const ha = E.img.hints_atlas;
+    if (ha) ((root.Hints && root.Hints.TAGS) || []).forEach((t, i) => {
+      const c = document.createElement('canvas'); c.width = c.height = ha.height;
+      c.getContext('2d').drawImage(ha, i * ha.height, 0, ha.height, ha.height, 0, 0, ha.height, ha.height); E.img['hint_' + t] = c;
+    });
     // the units' index (who exists), everyone's portraits, and the party's own sheets
     try { const all = await json('assets/units/all.json'); E.unitIndex = all.index; E.unitBundle = all.units; }
     catch (e) { try { E.unitIndex = await json('assets/units/index.json'); } catch (e2) { E.unitIndex = []; } }
@@ -213,11 +219,12 @@
     A.setVol();
     await Promise.all(SFX.concat(LOOPS).map(async n => {
       try {
-        const r = await fetch('assets/sfx/' + n + '.ogg');
-        if (!r.ok) return;
+        // mp3 first: every browser plays it (the published build carries only the mp3s)
+        const r = await fetch('assets/sfx/' + n + '.mp3');
+        if (!r.ok) throw new Error(n);
         A.buf[n] = await A.ctx.decodeAudioData(await r.arrayBuffer());
-      } catch (e) { /* Safari without ogg: try mp3 */
-        try { const r = await fetch('assets/sfx/' + n + '.mp3'); if (r.ok) A.buf[n] = await A.ctx.decodeAudioData(await r.arrayBuffer()); } catch (e2) {}
+      } catch (e) {
+        try { const r = await fetch('assets/sfx/' + n + '.ogg'); if (r.ok) A.buf[n] = await A.ctx.decodeAudioData(await r.arrayBuffer()); } catch (e2) {}
       }
     }));
   };
