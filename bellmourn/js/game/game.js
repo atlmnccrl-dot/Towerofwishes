@@ -541,7 +541,7 @@ export class Game {
     this.sound.setMusic('title');
     // PROPOSAL: the title's items
     this.titleItems = [this.run ? { label: 'CONTINUE RUN', id: 'cont' } : null, { label: 'NEW RUN', id: 'new' },  { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, this.coopOffered() ? { label: 'CO-OP', id: 'coop' } : null, Platform.mode !== 'none' ? { label: 'SHOP', id: 'shop' } : null, { label: 'CREDITS', id: 'credits' }, Platform.dev.on ? { label: 'DEVELOPER', id: 'dev' } : null].filter(Boolean);
-    const p = this.menuInput(inp, this.titleItems);
+    const s0 = this.sel; const p = this.menuInput(inp, this.titleItems); if (this.sel !== s0 || p >= 0) this.ui.logoKick(); // the bell under the name swings as the menu moves
     if (p >= 0) {
       const id = this.titleItems[p].id;
       if (id === 'shop') { this.openShop(); return; }

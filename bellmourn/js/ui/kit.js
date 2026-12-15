@@ -14,7 +14,22 @@ export const PAL = {
   gold: '#e8b860', goldHi: '#ffe4a0', goldLo: '#8a6232', blood: '#c8242a', bloodLo: '#5a1014', ok: '#7ad88a', bad: '#e0504a',
   parch: '#d8c398', parch2: '#c9b080', parchLo: '#a68a5a', parchEdge: '#6e5030', ink: '#2a1c10', inkSoft: '#5a4028', inkRed: '#8c2416',
   hp: '#d83a40', ember: '#ff9a40', shard: '#9adcf0', tonic: '#e05060',
+  // cast and candle (the 1.2 menus): bell bronze for the fittings, verdigris where it weathered, candlelight
+  // for what is chosen. Bronze is the frame's metal; candle only ever marks the focus.
+  bronze0: '#24180c', bronze1: '#5a3c1c', bronze2: '#8f6430', bronze3: '#c9924a', bronze4: '#f0c27a',
+  verd: '#5fa892', verdLo: '#21403a', candle: '#ffd27a', candleHi: '#fff1c8', soot: '#08070a',
 };
+const now = () => (typeof performance !== 'undefined' ? performance.now() / 1000 : 0);
+// a cast boss on a frame's corner: a small bronze quatrefoil with a lit top-left and a dark heart
+export function boss(ui, x, y) {
+  ui.rect(x, y - 1, 1, 3, PAL.bronze1); ui.rect(x - 1, y, 3, 1, PAL.bronze1);
+  ui.rect(x, y, 1, 1, PAL.bronze3); ui.rect(x - 1, y - 1, 1, 1, PAL.bronze2); ui.rect(x + 1, y + 1, 1, 1, PAL.bronze0);
+}
+// a tiny bell (7x7): the end of a header's rule, the toll of a transition
+export function bellGlyph(ui, x, y, col = PAL.bronze3, lo = PAL.bronze1) {
+  ui.rect(x + 3, y, 1, 1, lo); ui.rect(x + 2, y + 1, 3, 1, col); ui.rect(x + 1, y + 2, 5, 2, col); ui.rect(x + 1, y + 4, 5, 1, col); ui.rect(x, y + 5, 7, 1, col);
+  ui.rect(x + 2, y + 1, 1, 3, mix(col, '#ffffff', 0.35)); ui.rect(x + 1, y + 5, 7 - 2, 1, lo); ui.rect(x + 3, y + 6, 1, 1, lo);
+}
 
 export const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary'];
 export const RARITY = {
@@ -119,7 +134,9 @@ export function iron(ui, x, y, w, h, o = {}) {
   if (o.sheen !== false && h > 10) ui.rect(x + 3, y + 3, w - 6, 1, mix(fill, '#ffffff', 0.08));
   if (o.accent) { const a = o.accent; ui.outline(x + 3, y + 3, w - 6, h - 6, a); }
   const riv = o.rivets ?? (w > 30 && h > 24);
-  if (riv) for (const [rx, ry] of [[x + 4, y + 4], [x + w - 6, y + 4], [x + 4, y + h - 6], [x + w - 6, y + h - 6]]) { ui.rect(rx, ry, 2, 2, PAL.iron2); ui.rect(rx, ry, 1, 1, PAL.rivet); ui.rect(rx + 1, ry + 1, 1, 1, PAL.ironK); }
+  if (riv) for (const [rx, ry] of [[x + 1, y + 1], [x + w - 2, y + 1], [x + 1, y + h - 2], [x + w - 2, y + h - 2]]) boss(ui, rx, ry);
+  // the cast seam: a short run of bronze along the top bevel of a big frame, brighter at its middle
+  if (riv && w > 60 && o.seam !== false) { const sw = Math.round(w * 0.34), sx = x + Math.round((w - sw) / 2); ui.rect(sx, y + 1, sw, 1, PAL.bronze1); ui.rect(sx + Math.round(sw * 0.3), y + 1, Math.round(sw * 0.4), 1, PAL.bronze2); }
 }
 // gold corner brackets around a rect (focus, the selected card); they breathe out by `pulse` px
 export function brackets(ui, x, y, w, h, col = PAL.gold, len = 5, pulse = 0) {
@@ -141,10 +158,12 @@ export function plate(ui, x, y, w, label, o = {}) {
 }
 // a header: big title (scale 2) with a short subtitle line to its right or below
 export function header(ui, x, y, title, sub, o = {}) {
+  ui.text(title, x + 1, y + 1, { color: PAL.bronze0, scale: 2, shadow: false }); // cast: a bronze shadow under the black one
   ui.text(title, x, y, { color: o.color || PAL.text, scale: 2, shadow: '#000' });
   const tw = ui.measure(title, 2);
   if (sub && !(o.maxW && tw + 6 + ui.measure(sub) > o.maxW)) ui.text(sub, o.below ? x : x + tw + 6, o.below ? y + 17 : y + 7, { color: o.subCol || PAL.dim });
-  ui.rect(x, y + 16, Math.max(24, Math.min(tw, 60)), 1, o.rule || PAL.blood);
+  const rw = Math.max(24, Math.min(tw, 60)); ui.rect(x, y + 16, rw, 1, o.rule || PAL.blood); ui.rect(x, y + 17, Math.round(rw * 0.6), 1, mix(o.rule || PAL.blood, '#000000', 0.55));
+  bellGlyph(ui, x + rw + 1, y + 15, PAL.bronze3, PAL.bronze1); // the bell hangs off the end of the rope
   return tw;
 }
 
@@ -188,6 +207,15 @@ export function backdrop(ui, t, o = {}) {
   const cx = w * (o.cx ?? 0.5), cy = h * (o.cy ?? 0.55);
   for (let r = 5; r >= 1; r--) { g.globalAlpha = 0.05; g.fillStyle = tint; const rw = w * 0.16 * r, rh = h * 0.13 * r; g.fillRect(Math.round(cx - rw), Math.round(cy - rh), Math.round(rw * 2), Math.round(rh * 2)); }
   g.globalAlpha = 1;
+  // the bell in the dark: a great bronze bell, barely there, swinging slowly behind every menu (o.bell: false hides it)
+  if (o.bell !== false && !o.veil) {
+    const bh = h * 0.9, bx = w * (o.bellX ?? 0.5), by = -h * 0.08; g.save(); g.translate(Math.round(bx), Math.round(by)); g.rotate(Math.sin(t * 0.55) * 0.07);
+    g.globalAlpha = 0.07; g.fillStyle = PAL.bronze3; g.beginPath();
+    const W2 = bh * 0.36; g.moveTo(-W2 * 0.42, bh * 0.08); g.quadraticCurveTo(-W2 * 0.5, -bh * 0.02, 0, -bh * 0.02); g.quadraticCurveTo(W2 * 0.5, -bh * 0.02, W2 * 0.42, bh * 0.08);
+    g.quadraticCurveTo(W2 * 0.55, bh * 0.55, W2 * 1.0, bh * 0.78); g.lineTo(-W2 * 1.0, bh * 0.78); g.quadraticCurveTo(-W2 * 0.55, bh * 0.55, -W2 * 0.42, bh * 0.08); g.fill();
+    g.globalAlpha = 0.05; g.fillStyle = PAL.candle; g.fillRect(-W2 * 1.0, bh * 0.74, W2 * 2, 2); g.fillRect(-W2 * 0.3, bh * 0.12, 2, bh * 0.5);
+    g.restore(); g.globalAlpha = 1;
+  }
   // dithered corners
   g.fillStyle = '#000000';
   for (let yy = 0; yy < h; yy += 2) { const dy = Math.abs(yy - h / 2) / (h / 2); for (let xx = (yy >> 1) & 1; xx < w; xx += 2) { const dx = Math.abs(xx - w / 2) / (w / 2); const d = dx * dx * 0.7 + dy * dy * 0.6; if (d > 0.55 + hash(xx * 7 + yy * 131) * 0.4) g.fillRect(xx, yy, 1, 1); } }
@@ -206,14 +234,17 @@ export function button(ui, r, label, st = {}, o = {}) {
   if (down) y += 1; else if (hot) y -= 1;
   const prim = o.primary, dang = o.danger;
   const fill = dis ? '#101114' : prim ? (hot ? '#4a3018' : '#33210f') : dang ? (hot ? '#3a1416' : '#260d10') : (hot ? '#232833' : PAL.iron0);
-  const hi = dis ? '#25272c' : prim ? (hot ? PAL.goldHi : PAL.gold) : dang ? (hot ? '#ff7a70' : '#a8403a') : (hot ? PAL.iron4 : PAL.iron3);
+  const hi = dis ? '#25272c' : prim ? (hot ? PAL.goldHi : PAL.gold) : dang ? (hot ? '#ff7a70' : '#a8403a') : (hot ? PAL.verd : PAL.iron3);
   const lo = prim ? PAL.goldLo : dang ? '#5a1a1a' : PAL.iron1;
   ui.rect(x + 1, y, w - 2, h, PAL.ironK); ui.rect(x, y + 1, w, h - 2, PAL.ironK); // cut corners
   ui.rect(x + 1, y + 1, w - 2, h - 2, lo); ui.rect(x + 1, y + 1, w - 2, 1, hi); ui.rect(x + 1, y + 1, 1, h - 2, hi);
   ui.rect(x + 2, y + 2, w - 4, h - 4, fill);
   if (!dis && !down) ui.rect(x + 2, y + h - 1, w - 4, 1, '#000');
   if (hot && !dis) { ui.rect(x + 2, y + 2, w - 4, 1, mix(fill, '#ffffff', 0.12)); }
-  if (st.focus && !st.hover && !dis) brackets(ui, x - 2, y - 2, w + 4, h + 4, PAL.gold, 3);
+  // a hot primary catches the light: a glint runs across its face now and then
+  if (hot && prim && !dis && w > 20) { const T = (now() * 0.9) % 1.6; if (T < 1) { const gx = x + 2 + Math.round((w - 4 + h) * T) - h; alpha(ui, 0.22, () => { for (let i = 0; i < h - 4; i++) { const px = gx + i; if (px >= x + 2 && px < x + w - 3) ui.rect(px, y + h - 3 - i, 2, 1, PAL.candleHi); } }); } }
+  if (!prim && !dang && !dis && w > 24 && h > 12) { boss(ui, x + 1, y + 1); boss(ui, x + w - 2, y + 1); }
+  if (st.focus && !st.hover && !dis) brackets(ui, x - 2, y - 2, w + 4, h + 4, PAL.candle, 3, Math.sin(now() * 6) > 0.6 ? 1 : 0);
   const col = o.col || (dis ? '#55524c' : prim ? (hot ? '#fff2cc' : PAL.goldHi) : dang ? '#ffb0a8' : (hot ? '#ffffff' : PAL.text));
   let tx = x + 6; const ty = o.sub ? y + Math.round((h - 16) / 2) : y + Math.round((h - 7) / 2);
   const iw = o.icon ? 10 : 0; const cw = o.cost ? costW(ui, o.cost) + 6 : 0;
@@ -313,6 +344,13 @@ export class Screen {
     const g = ui.g; g.save();
     if (this.shakeT > 0) { const k = this.shakeT / this.shakeDur; g.translate(Math.round(Math.sin(this.t * 61) * this.shakeA * k), Math.round(Math.cos(this.t * 47) * this.shakeA * k * 0.5)); }
     try { this.render(ui); this.drawFx(ui); } finally { g.restore(); }
+    if (this.t < 0.3 && this.opening !== false && !(this.game && this.game.settings && this.game.settings.motion === false)) this.drawOpening(ui, this.t / 0.3);
+  }
+  // the screen opens like a pair of doors from a bronze seam across its middle (once, as it opens)
+  drawOpening(ui, k) {
+    const e = ease.out(k), H = ui.h, W = ui.w, half = Math.round(H / 2 * (1 - e));
+    if (half > 0) { ui.rect(0, 0, W, half, PAL.soot); ui.rect(0, H - half, W, half, PAL.soot); }
+    alpha(ui, 1 - k, () => { ui.rect(0, half - 1, W, 1, PAL.bronze3); ui.rect(0, H - half, W, 1, PAL.bronze3); const bw = Math.round(W * 0.3 * (1 - k)); ui.rect(Math.round(W / 2 - bw), Math.round(H / 2), bw * 2, 1, PAL.candleHi); });
   }
   // register a hit area; returns its state for drawing
   hit(id, x, y, w, h, o = {}) {

@@ -43,6 +43,28 @@ function glyphCanvas(text, color, shadow) {
   cache.set(k, c); return c;
 }
 
+// the wordmark's metal: the letters at scale sc, filled row by row from candlelight to dark bronze (cached)
+const castCache = new Map();
+const CAST = ['#fff1c8', '#ffd27a', '#f0c27a', '#c9924a', '#c9924a', '#8f6430', '#5a3c1c'];
+function castWord(text, sc) {
+  const k = text + '|' + sc; if (castCache.has(k)) return castCache.get(k);
+  const src = glyphCanvas(text, '#ffffff', null); const c = document.createElement('canvas'); c.width = src.width * sc; c.height = src.height * sc;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0, c.width, c.height); g.globalCompositeOperation = 'source-atop'; // atop: each row's fill keeps the rows before it
+  for (let r = 0; r < 7; r++) { g.fillStyle = CAST[r]; g.fillRect(0, r * sc, c.width, sc); }
+  // a lit lip: the top pixel row of each glyph row is a touch brighter
+  g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(0, 0, c.width, Math.max(1, sc >> 1));
+  castCache.set(k, c); return c;
+}
+// the glint: a slanted band of light across the cast letters at k (0..1 along the word)
+const glintC = document.createElement('canvas');
+function glintWord(text, sc, k) {
+  const base = castWord(text, sc); glintC.width = base.width; glintC.height = base.height; const g = glintC.getContext('2d');
+  g.clearRect(0, 0, base.width, base.height); g.globalCompositeOperation = 'source-over';
+  const bx = Math.round(-base.height + (base.width + base.height * 2) * k); g.fillStyle = 'rgba(255,248,220,0.85)';
+  for (let r = 0; r < base.height; r++) g.fillRect(bx + (base.height - r), r, Math.max(2, sc * 2), 1);
+  g.globalCompositeOperation = 'destination-in'; g.drawImage(base, 0, 0); g.globalCompositeOperation = 'source-over'; return glintC;
+}
+
 export class UI {
   constructor(canvas, renderer) {
     this.c = canvas; this.g = canvas.getContext('2d'); this.r = renderer; this.toasts = []; this.t = 0; this.safe = { l: 0, r: 0, b: 0 };
@@ -401,9 +423,14 @@ export class UI {
   button(x, y, w, h, label, o = {}) {
     x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
     const on = !!o.on, sel = !!o.sel, dis = !!o.disabled;
-    this.rect(x, y, w, h, o.fill || (on ? '#30231a' : (sel ? '#251b13' : 'rgba(14,12,11,0.9)')));
-    this.outline(x, y, w, h, o.edge || (sel ? COL.gold : (on ? '#8a6a3a' : '#40362a')));
+    // cast and candle (kit.js PAL): a dark plate in a bronze rim with cast bosses at the corners; the chosen one
+    // warms to candlelight, with a lit top edge and a bronze tongue on its left
+    this.rect(x, y, w, h, o.fill || (on ? '#30231a' : (sel ? '#2a1d12' : 'rgba(14,12,11,0.9)')));
+    this.outline(x, y, w, h, o.edge || (sel ? '#ffd27a' : (on ? '#8f6430' : '#40362a')));
+    if (sel && !o.edge) { this.rect(x + 1, y + 1, w - 2, 1, '#5a3c1c'); this.rect(x + 1, y + h - 2, w - 2, 1, '#1a120a'); this.rect(x - 1, y + 2, 1, h - 4, 'rgba(255,210,122,0.35)'); this.rect(x + w, y + 2, 1, h - 4, 'rgba(255,210,122,0.35)'); }
+    if (!o.edge && w > 24 && h > 10) for (const [bx, by] of [[x, y], [x + w - 1, y], [x, y + h - 1], [x + w - 1, y + h - 1]]) { this.rect(bx, by, 1, 1, sel ? '#f0c27a' : '#8f6430'); }
     if (on) { this.rect(x + 1, y + 1, 2, h - 2, COL.gold); this.rect(x + 3, y + 1, w - 4, 1, '#4a3a26'); }
+    if (sel && !on) this.rect(x + 1, y + 2, 1, h - 4, '#c9924a');
     const col = o.color || (dis ? '#5e5a52' : (on || sel ? COL.white : COL.text));
     const left = o.align === 'left'; const tx = left ? x + 8 : x + Math.round(w / 2);
     const ty = o.sub ? y + Math.round((h - 16) / 2) : y + Math.round((h - 7) / 2);
@@ -422,14 +449,25 @@ export class UI {
 
   letterbox(k) { const bh = Math.round(this.h * 0.12 * k); if (bh <= 0) return; this.rect(0, 0, this.w, bh, '#000'); this.rect(0, this.h - bh, this.w, bh, '#000'); }
 
+  // The wordmark, cast in bell bronze (1.2): letters poured from candlelight at the top to dark bronze at the
+  // foot, a black rim and a soot drop shadow, a glint that runs along them now and then, and the cracked bell
+  // under them swinging on its rope (it swings harder for a moment when the menu moves: logoKick()).
   logo(cx, cy, alpha = 1, sc = 3) {
     const g = this.g; const a0 = g.globalAlpha; g.globalAlpha = alpha; const u = Math.max(1, Math.round(sc / 3)); // u: the size of one pixel of the bell
-    this.text('BELLMOURN', cx + u, cy + u, { align: 'center', scale: sc, color: '#000000', shadow: false });
-    this.text('BELLMOURN', cx, cy, { align: 'center', scale: sc, color: '#e6dccb', shadow: '#2a0a0c' });
-    // a cracked bell between two lines
+    const T = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+    const c = castWord('BELLMOURN', sc); const x = Math.round(cx - c.width / 2), y0 = Math.round(cy);
+    const rim = glyphCanvas('BELLMOURN', '#000000', null); const rw = rim.width * sc, rh = rim.height * sc;
+    g.globalAlpha = alpha * 0.55; g.drawImage(glyphCanvas('BELLMOURN', '#1a0608', null), x + 2 * u, y0 + 2 * u, rw, rh); g.globalAlpha = alpha;
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.drawImage(rim, x + dx, y0 + dy, rw, rh);
+    g.drawImage(c, x, y0);
+    const gk = (T * 0.22) % 1; if (gk < 0.35) g.drawImage(glintWord('BELLMOURN', sc, gk / 0.35), x, y0);
+    // a cracked bell between two lines, swinging
     const y = cy + sc * 9; const L = Math.round(sc * 18.7); this.rect(cx - L - 4 * u, y, L, u, '#6a1418'); this.rect(cx + 4 * u, y, L, u, '#6a1418');
+    this.rect(cx - L - 4 * u, y + u, Math.round(L * 0.5), u, '#2a0a0c'); this.rect(cx + 4 * u + Math.round(L * 0.5), y + u, Math.round(L * 0.5), u, '#2a0a0c');
+    this.logoSwing = (this.logoSwing || 0) * 0.97; const sw = Math.sin(T * 2.1) * (0.35 + this.logoSwing);
     const bell = ['..###..', '.#####.', '.#####.', '.#####.', '#######', '...#...'];
-    bell.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === '#') this.rect(cx + (c - 3) * u, y + (r - 3) * u, u, u, r === 4 ? '#c8242a' : '#d8b860'); }));
+    bell.forEach((row, r) => { const off = Math.round(sw * r * 0.45) * u; [...row].forEach((ch, k) => { if (ch === '#') this.rect(cx + (k - 3) * u + off, y + (r - 3) * u, u, u, r === 4 ? '#c8242a' : (k < 3 && r < 4 ? '#f0c27a' : '#c9924a')); }); });
     g.globalAlpha = a0;
   }
+  logoKick() { this.logoSwing = Math.min(1.4, (this.logoSwing || 0) + 0.6); }
 }
