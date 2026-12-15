@@ -883,15 +883,32 @@
     ctx.fillStyle = g; ctx.fillRect(0, 0, W + 2 * E.OX, H);
     C.caText(ctx, 'SKYBREAKER', 70, 250, 118, '#f4f0ff', { spread: 3, glow: 'rgba(255,190,90,0.45)', align: 'left' });
     C.caText(ctx, 'VARRIC  \u2014  THE RETURNER', 76, 336, 30, '#ffd6e4', { font: 'Cinzel', weight: 700, spread: 0, align: 'left' });
-    ctx.fillStyle = 'rgba(195,47,99,0.9)'; ctx.fillRect(76, 368, 360, 2);
+    if (!U.kit(ctx, 'divider', 56, 344, 420, 48)) { ctx.fillStyle = 'rgba(195,47,99,0.9)'; ctx.fillRect(76, 368, 360, 2); }
     U.txt(ctx, 'The Last Horizon', 76, 394, 20, '#c9a96a');
     ctx.restore();
+    torches(ctx);
+  }
+  // the kit's torch bracket in the top corners (the right one mirrored), its flame breathing
+  function torches(ctx) {
+    const m = U.kitPiece && U.kitPiece('torch'); if (!m) return;
+    const k = 2, w = m.w * k, h = m.h * k, L = -E.OX, Rr = W + E.OX;
+    for (const side of [1, -1]) {
+      ctx.save();
+      if (side < 0) { ctx.translate(Rr, 0); ctx.scale(-1, 1); } else ctx.translate(L, 0);
+      U.kit(ctx, 'torch', 4, 4, w, h);
+      // the flame's light: a soft warm glow that rises and falls
+      const fx = 4 + 18 * k, fy = 4 + 7 * k, a = 0.22 + 0.1 * Math.sin(E.realT / 170) + 0.05 * Math.sin(E.realT / 53);
+      const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, 34 * k);
+      g.addColorStop(0, `rgba(255,170,80,${a})`); g.addColorStop(1, 'rgba(255,120,40,0)');
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(fx - 34 * k, fy - 34 * k, 68 * k, 68 * k);
+      ctx.restore();
+    }
   }
   function drawMerchant(ctx) {
     ctx.save();
     ctx.fillStyle = 'rgba(6,5,14,0.72)'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
     C.caText(ctx, 'THE MERCHANT', W / 2 + 150, 170, 64, '#f4f0ff', { spread: 2 });
-    ctx.save(); ctx.translate(W / 2 + 150 - 330, 260); ctx.scale(1.8, 1.8); ctx.drawImage(E.img.ui_context_panel, 0, 0); ctx.restore();
+    if (!U.kit(ctx, 'frame', W / 2 + 150 - 330, 260, 659, 266, { k: 3 })) { ctx.save(); ctx.translate(W / 2 + 150 - 330, 260); ctx.scale(1.8, 1.8); ctx.drawImage(E.img.ui_context_panel, 0, 0); ctx.restore(); }
     const ic = E.img.ui_icon_skybreaker;
     ctx.save(); ctx.translate(W / 2 + 150 - 300, 282); ctx.scale(1.8, 1.8); ctx.drawImage(ic, 0, 0);
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3 + 0.25 * Math.sin(E.realT / 300); ctx.drawImage(ic, 0, 0); ctx.restore();
@@ -907,7 +924,7 @@
     ctx.save();
     ctx.fillStyle = 'rgba(6,5,14,0.78)'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
     C.caText(ctx, 'SKYBREAKER BREAKS', W / 2 + 150, 170, 60, '#f4f0ff', { spread: 2 });
-    ctx.save(); ctx.translate(W / 2 + 150 - 330, 260); ctx.scale(1.8, 1.8); ctx.drawImage(E.img.ui_context_panel, 0, 0); ctx.restore();
+    if (!U.kit(ctx, 'frame', W / 2 + 150 - 330, 260, 659, 266, { k: 3 })) { ctx.save(); ctx.translate(W / 2 + 150 - 330, 260); ctx.scale(1.8, 1.8); ctx.drawImage(E.img.ui_context_panel, 0, 0); ctx.restore(); }
     const ic = E.img.ui_icon_skybreaker;
     ctx.save(); ctx.translate(W / 2 + 150 - 300, 282); ctx.scale(1.8, 1.8); ctx.drawImage(ic, 0, 0);
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3 + 0.25 * Math.sin(E.realT / 300); ctx.drawImage(ic, 0, 0); ctx.restore();
@@ -935,7 +952,7 @@
     // pause and full screen buttons (top centre), framed like the menu
     if ((G.screen === 'battle' && !G.cine) || G.screen === 'title' || G.screen === 'journey') {
       const tb = topBtns(), s = tb.pause.h / 40;
-      const frame = (b) => { ctx.globalAlpha = 0.85; U.nine(ctx, E.img.ui_menu_panel, b.x, b.y, b.w, b.h, 18, E.large ? 1 : 0.5); ctx.globalAlpha = 1; };
+      const frame = (b) => { ctx.globalAlpha = 0.9; if (!U.kit(ctx, 'slot', b.x, b.y, b.w, b.h, { k: E.large ? 3 : 2 })) U.nine(ctx, E.img.ui_menu_panel, b.x, b.y, b.w, b.h, 18, E.large ? 1 : 0.5); ctx.globalAlpha = 1; };
       ctx.save(); frame(tb.pause);
       const px = tb.pause.x + tb.pause.w / 2, py = tb.pause.y + tb.pause.h / 2;
       ctx.fillStyle = '#efe6ee'; ctx.fillRect(px - 9 * s, py - 10 * s, 6 * s, 20 * s); ctx.fillRect(px + 3 * s, py - 10 * s, 6 * s, 20 * s); ctx.restore();

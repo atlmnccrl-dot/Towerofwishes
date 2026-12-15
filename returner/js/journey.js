@@ -316,6 +316,10 @@
   // ---- drawing ------------------------------------------------------------------------------
   const txt = (...a) => U.txt(...a);
   function frame(ctx, x, y, w, h, lit) {
+    if (U.kit && U.kit(ctx, 'panel_orn', x, y, w, h, { k: 3 })) {
+      if (lit) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; U.kit(ctx, 'frame_sel', x - 8, y - 8, w + 16, h + 16, { k: 2, alpha: 0.55 }); ctx.restore(); }
+      return;
+    }
     U.nine(ctx, E.img.ui_menu_panel, x, y, w, h, 18, 2);
     if (lit) { ctx.save(); ctx.strokeStyle = '#ff5f97'; ctx.lineWidth = 3; ctx.shadowColor = '#ff5f97'; ctx.shadowBlur = 14; ctx.strokeRect(x + 10, y + 10, w - 20, h - 20); ctx.restore(); }
   }
@@ -477,7 +481,8 @@
     for (const S of list) {
       const b = S.box, on = S.R.id === selId;
       const edge = on ? '#ffffff' : S.state === 'current' ? GOLD : S.state === 'done' ? GOLD_D : S.state === 'locked' ? '#463e5a' : '#6e6482';
-      box(ctx, b.x, b.y, b.w, b.h, edge, 'rgba(14,10,22,0.86)', on ? 4 : 3);
+      if (!U.kit(ctx, on || S.state === 'current' ? 'pill_hi' : 'pill', b.x, b.y, b.w, b.h, { k: 2, alpha: S.state === 'locked' ? 0.8 : 1 }))
+        box(ctx, b.x, b.y, b.w, b.h, edge, 'rgba(14,10,22,0.86)', on ? 4 : 3);
       const tc = S.state === 'locked' ? DIMC : S.state === 'open' ? CREAM : GOLD;
       if (S.state === 'done') icon(ctx, 'check', b.x + S.pad, b.y + b.h / 2 - 3 * 2 * s, GOLD, 2 * s);
       if (S.state === 'locked') icon(ctx, 'lock', b.x + S.pad, b.y + b.h / 2 - 3.5 * 2 * s, DIMC, 2 * s);
@@ -486,16 +491,16 @@
     J.stopsCache = list;
     // the top: back to the title, the journey's count; the gold on the right
     const done = WD.ORDER.filter(id => p.cleared[id]).length, stars = Object.values(p.stars || {}).reduce((n, st) => n + st.filter(Boolean).length, 0);
-    const bk = L.back; box(ctx, bk.x, bk.y, bk.w, bk.h, '#463e5a', 'rgba(14,10,22,0.86)'); icon(ctx, 'back', bk.x + bk.w / 2 - 6 * s, bk.y + bk.h / 2 - 10 * s, CREAM, 3 * s);
+    const bk = L.back; if (!U.kit(ctx, 'slot', bk.x, bk.y, bk.w, bk.h, { k: 2 })) box(ctx, bk.x, bk.y, bk.w, bk.h, '#463e5a', 'rgba(14,10,22,0.86)'); icon(ctx, 'back', bk.x + bk.w / 2 - 6 * s, bk.y + bk.h / 2 - 10 * s, CREAM, 3 * s);
     ptxt(ctx, 'The Journey', bk.x + bk.w + 16 * s, bk.y + 18 * s, Math.round(32 * s), CREAM, { weight: 600 });
     ptxt(ctx, 'Gold ' + p.gold + '   ·   Missions ' + done + ' / ' + WD.ORDER.length + '   ·   Goals ' + stars + ' / ' + WD.ORDER.length * 3, bk.x + bk.w + 16 * s, bk.y + 50 * s, Math.round(20 * s), GOLD, {});
     if (sel) drawPanel(ctx, L, sel.region);
     // the bar
     ctx.fillStyle = 'rgba(14,10,22,0.9)'; ctx.fillRect(-E.OX, L.barY, W + 2 * E.OX, L.barH);
-    ctx.fillStyle = GOLD_D; ctx.fillRect(-E.OX, L.barY, W + 2 * E.OX, 3); ctx.fillStyle = '#2e2442'; ctx.fillRect(-E.OX, L.barY + 3, W + 2 * E.OX, 2);
+    if (!U.kit(ctx, 'bar_knobs', -E.OX, L.barY - Math.round(6 * s), W + 2 * E.OX, Math.round(12 * s))) { ctx.fillStyle = GOLD_D; ctx.fillRect(-E.OX, L.barY, W + 2 * E.OX, 3); ctx.fillStyle = '#2e2442'; ctx.fillRect(-E.OX, L.barY + 3, W + 2 * E.OX, 2); }
     for (const b of L.bar) {
       const [lab, ic] = BAR[b.it.go], hov = J.hover && inR(J.hover, b);
-      box(ctx, b.x, b.y, b.w, b.h, hov ? GOLD : '#463e5a', '#1a1428');
+      if (!U.kit(ctx, hov ? 'btn_gilt' : 'btn_dark', b.x, b.y, b.w, b.h, { k: 3, alpha: b.it.ok === false ? 0.7 : 1 })) box(ctx, b.x, b.y, b.w, b.h, hov ? GOLD : '#463e5a', '#1a1428');
       icon(ctx, ic, b.x + 16 * s, b.y + b.h / 2 - 4 * 2.2 * s, b.it.ok === false ? LOCKC : GOLD, 2.2 * s);
       ptxt(ctx, lab, b.x + 50 * s, b.y + b.h / 2 + 1, Math.round(24 * s), b.it.ok === false ? DIMC : CREAM, { shadow: false });
       // unspent skill points: a gold badge on the Party button
@@ -506,24 +511,26 @@
   }
   function drawPanel(ctx, L, rid) {
     const p = prog(), R = WD.REGION[rid], P0 = L.panel, s = L.s, pad = L.pad, open = WD.regionOpen(p, rid);
-    box(ctx, P0.x, P0.y, P0.w, P0.h, GOLD_D, 'rgba(14,10,22,0.93)');
-    ctx.fillStyle = '#2e2442'; ctx.fillRect(P0.x + 3, P0.y + 3, P0.w - 6, 2);
+    if (!U.kit(ctx, 'panel_orn', P0.x, P0.y, P0.w, P0.h, { k: 3 })) {
+      box(ctx, P0.x, P0.y, P0.w, P0.h, GOLD_D, 'rgba(14,10,22,0.93)');
+      ctx.fillStyle = '#2e2442'; ctx.fillRect(P0.x + 3, P0.y + 3, P0.w - 6, 2);
+    }
     const n = WD.regionProgress(p, rid), m = R.missions.length;
     const nm = R.name, ns = fitSize(ctx, nm, Math.round(36 * s), P0.w - 2 * pad, 700);
     ptxt(ctx, nm, P0.x + pad, P0.y + pad + 18 * s, ns, CREAM, { weight: 700 });
     ptxt(ctx, 'LV ' + R.lv[0] + '–' + R.lv[1] + '   ·   ' + n + ' / ' + m + ' CLEARED', P0.x + pad, P0.y + pad + 50 * s, Math.round(19 * s), GOLD, { weight: 600, shadow: false });
-    ctx.fillStyle = '#3c3054'; ctx.fillRect(P0.x + pad, P0.y + pad + 66 * s, P0.w - 2 * pad, 2);
+    if (!U.kit(ctx, 'bar_caps', P0.x + pad - 4 * s, P0.y + pad + 62 * s, P0.w - 2 * pad + 8 * s, Math.round(10 * s))) { ctx.fillStyle = '#3c3054'; ctx.fillRect(P0.x + pad, P0.y + pad + 66 * s, P0.w - 2 * pad, 2); }
     const G0 = panelRows(rid, ctx), pick = pickOf(rid), fs = Math.min(Math.round(24 * s), Math.round(G0.rh * 0.56));
     for (const r of G0.rows) {
       const it = missionItem(p, r.id), on = r.id === pick;
-      if (on) box(ctx, r.x, r.y + 2, r.w, r.h - 4, open && it.ok ? GOLD : '#6e6482', 'rgba(60,44,80,0.55)', 2);
+      if (on && !U.kitFrame(ctx, open && it.ok ? 'sel' : 'lock', r.x, r.y + 2, r.w, r.h - 4, { k: 1 })) box(ctx, r.x, r.y + 2, r.w, r.h - 4, open && it.ok ? GOLD : '#6e6482', 'rgba(60,44,80,0.55)', 2);
       ptxt(ctx, it.label, r.x + 12 * s, r.y + r.h / 2 + 1, fitSize(ctx, it.label, fs, r.w * 0.68, 600), it.ok ? CREAM : DIMC, { weight: 600, shadow: false });
       ptxt(ctx, it.cost, r.x + r.w - 12 * s, r.y + r.h / 2 + 1, fs, it.costCol, { align: 'right', weight: 600, shadow: false });
     }
     // what waits in the picked mission: small symbols, the name on a tap or under the pointer
     for (const ic of G0.icons) {
       const im = E.img['hint_' + ic.h.tag]; if (!im) continue;
-      box(ctx, ic.x, ic.y, ic.w, ic.h2, '#463e5a', '#1a1428', 2);
+      if (!U.kit(ctx, 'slot', ic.x, ic.y, ic.w, ic.h2, { k: 2 })) box(ctx, ic.x, ic.y, ic.w, ic.h2, '#463e5a', '#1a1428', 2);
       ctx.save(); ctx.imageSmoothingEnabled = false; const q = Math.round(ic.w * 0.12); ctx.drawImage(im, ic.x + q, ic.y + q, ic.w - 2 * q, ic.h2 - 2 * q); ctx.restore();
     }
     const tip = G0.tip;
@@ -532,11 +539,13 @@
     if (tip) { ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.strokeRect(Math.round(tip.x) - 1, Math.round(tip.y) - 1, tip.w + 2, tip.h2 + 2); }
     // Details (the region's own page) and SET OUT
     const d = L.details, go = L.setout, ok = open && WD.missionOpen(p, pick);
-    box(ctx, d.x, d.y, d.w, d.h, '#6e6482', '#1a1428');
+    if (!U.kit(ctx, 'btn_dark', d.x, d.y, d.w, d.h, { k: 3 })) box(ctx, d.x, d.y, d.w, d.h, '#6e6482', '#1a1428');
     ptxt(ctx, 'Details', d.x + d.w / 2, d.y + d.h / 2 + 1, Math.round(22 * s), CREAM, { align: 'center', shadow: false });
-    ctx.fillStyle = ok ? '#5a3414' : '#241c30'; ctx.fillRect(go.x, go.y + 4, go.w, go.h);
-    box(ctx, go.x, go.y, go.w, go.h, ok ? '#5a3414' : '#3c3054', ok ? '#e8a83c' : '#2a2238');
-    if (ok) { ctx.fillStyle = '#ffe28c'; ctx.fillRect(go.x + 4, go.y + 4, go.w - 8, 3); }
+    if (!U.kit(ctx, ok ? 'btn_gold' : 'btn_dark', go.x, go.y, go.w, go.h, { k: 3, alpha: ok ? 1 : 0.7 })) {
+      ctx.fillStyle = ok ? '#5a3414' : '#241c30'; ctx.fillRect(go.x, go.y + 4, go.w, go.h);
+      box(ctx, go.x, go.y, go.w, go.h, ok ? '#5a3414' : '#3c3054', ok ? '#e8a83c' : '#2a2238');
+      if (ok) { ctx.fillStyle = '#ffe28c'; ctx.fillRect(go.x + 4, go.y + 4, go.w - 8, 3); }
+    }
     ptxt(ctx, ok ? 'SET OUT' : 'SEALED', go.x + go.w / 2, go.y + go.h / 2 + 2, Math.round(32 * s), ok ? '#2a140a' : DIMC, { align: 'center', weight: 700, shadow: false });
   }
 
