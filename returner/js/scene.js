@@ -608,7 +608,7 @@
     ctx.save();
     ctx.fillStyle = '#0b0a16'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
     if (S.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
-    const PLATES = { courtyard: 'bg', ruins: 'bg_ruins', archive: 'bg_archive', throne: 'bg_throne', moon: 'bg_moon', depths: 'bg_depths', emberfall: 'bg_emberfall', marsh: 'bg_marsh', abbey: 'bg_abbey', vesper: 'bg_vesper', steppe: 'bg_steppe', frontier: 'bg_frontier', jungle: 'bg_jungle' }, pk = PLATES[S.stage] || 'bg';
+    const pk = S.stage && S.stage !== 'courtyard' && E.img['bg_' + S.stage + '_wide'] ? 'bg_' + S.stage : 'bg';
     const plate = E.img[pk + '_wide'], plateN = E.img[pk];
     // camera (clamped to the plate)
     // S.baseZoom brings the camera closer on phones (the large interface); S.baseDy lowers it

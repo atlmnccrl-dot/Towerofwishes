@@ -55,21 +55,29 @@
   };
   E.loadUnits = names => Promise.all(names.filter(Boolean).map(E.loadUnit));
   // a portrait strip holds the card (110x110), the turn-order face (92x75) and the panel face (81x72)
+  // (every strip sits in one atlas, assets/units/portraits.png, made by tools/pack_portraits.py; a unit
+  // missing from it falls back to its own file)
+  let porAtlas = null;
+  const atlas = () => porAtlas || (porAtlas = Promise.all([json('assets/units/portraits.json'), loadImage('assets/units/portraits.png')]).catch(() => [{}, null]));
   E.loadPortraits = async function (name, as) {
     try {
-      const img = await loadImage('assets/units/' + name + '_por.png');
-      const cut = (x, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, x, 0, w, h, 0, 0, w, h); return c; };
+      const [map, sheet] = await atlas();
+      let img = sheet, ox = 0, oy = 0;
+      if (sheet && map[name]) [ox, oy] = map[name]; else img = await loadImage('assets/units/' + name + '_por.png');
+      const cut = (x, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, ox + x, oy, w, h, 0, 0, w, h); return c; };
       const k = as || name;
       E.img['por_' + k + '_card'] = cut(0, 110, 110); E.img['por_' + k + '_turn'] = cut(110, 92, 75); E.img['por_' + k + '_panel'] = cut(202, 81, 72);
     } catch (e) { console.warn('missing portrait', name); }
   };
 
+  E.PLATES = ['ruins', 'archive', 'throne', 'moon', 'depths', 'emberfall', 'marsh', 'abbey', 'vesper', 'steppe', 'frontier', 'jungle'];
   E.load = async function (onProgress) {
     const list = [];
     const add = (key, src) => list.push([key, src]);
     // the places: every plate is painted in code (tools/make_plate7.py, make_plate8a.py, make_plate8b.py)
-    for (const n of ['ruins', 'archive', 'throne', 'moon', 'depths', 'emberfall', 'marsh', 'abbey', 'vesper', 'steppe', 'frontier', 'jungle']) { add('bg_' + n, 'assets/bg/' + n + '.png'); add('bg_' + n + '_wide', 'assets/bg/' + n + '_wide.png'); }
-    add('bg', 'assets/bg/courtyard.png'); add('bg_wide', 'assets/bg/courtyard_wide.png');
+    // (only the wide plates are drawn; the 1672-wide ones are their middles, kept in the repository)
+    for (const n of E.PLATES) add('bg_' + n + '_wide', 'assets/bg/' + n + '_wide.png');
+    add('bg_wide', 'assets/bg/courtyard_wide.png');
     // the kingdom map under the journey screen (tools/make_kingdom.py) and its places and road
     add('kingdom', 'assets/bg/kingdom.png');
     json('assets/bg/kingdom.json').then(k => { E.kingdom = k; }, () => console.warn('missing asset', 'assets/bg/kingdom.json'));
