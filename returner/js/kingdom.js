@@ -277,7 +277,9 @@
     // the Jungle: a canopy pushing up through the cloud; it shivers when something roars in it
     if (fogged(a, 'jungle')) { const [x, y] = at('jungle'), sh = K.roarAt && E.realT - K.roarAt < 900 ? Math.round(Math.sin(E.realT / 30)) : 0;
       const T = [[-40, 2, 9], [-26, -8, 11], [-10, -14, 12], [8, -10, 11], [24, -4, 10], [38, 4, 8], [-30, 10, 7], [0, 4, 9], [20, 10, 7]];
-      T.forEach(([dx, dy, r], i) => { blob(c, x + dx + (i % 2 ? sh : -sh), y + dy, r, '#0c1c10'); blob(c, x + dx - 2 + (i % 2 ? sh : -sh), y + dy - 3, Math.max(2, r - 5), '#163018'); });
+      c.globalAlpha = 0.8;
+      T.forEach(([dx, dy, r], i) => { blob(c, x + dx + (i % 2 ? sh : -sh), y + dy, r, '#0a140d'); blob(c, x + dx - 2 + (i % 2 ? sh : -sh), y + dy - 3, Math.max(2, r - 5), '#10200f'); });
+      c.globalAlpha = 1;
       if (sh) for (let i = 0; i < 5; i++) { const k = (E.realT - K.roarAt) / 900; px1(c, x - 10 + i * 6 + k * 14, y - 22 - k * 20 - (i % 2) * 3, 1, 1, '#0a120c'); } }
   }
 

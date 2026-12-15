@@ -387,6 +387,7 @@
     L.bar = go.map(([it, i], k) => ({ it, i, x: bx0 + k * (bw + gap), y: barY + Math.round(10 * s), w: bw, h: barH - Math.round(18 * s) }));
     return L;
   }
+  J.mapLayout = mapLayout;
   // the part of the screen the map shows through (left of the panel, above the bar)
   function mapArea() { const L = mapLayout(); KM.area = { x0: -E.OX, x1: L.panel.x - 10, y0: 0, y1: L.barY }; }
   const inR = (p, r, m) => r && p.x >= r.x - (m || 0) && p.x <= r.x + r.w + (m || 0) && p.y >= r.y - (m || 0) && p.y <= r.y + r.h + (m || 0);
