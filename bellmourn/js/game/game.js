@@ -43,6 +43,8 @@ import { productById, regaliaProduct } from '../platform/catalog.js';
 import { challengeUnlocks, CHALLENGES } from './challenges.js';
 import { masteryLevel } from './run.js';
 import { CoopSession } from '../net/session.js';
+import { dailyKey, dailySeed, dailyCurse, dailyScore, dailyInfo, recordDaily } from './daily.js';
+import { CURSES } from './events.js';
 import { makeTransport } from '../net/transport.js';
 import { apply as netApply, interp as netInterp } from '../net/codec.js';
 import { heroColour as heroColourOf } from '../ui/portraits.js';
@@ -540,14 +542,14 @@ export class Game {
   title(dt, inp) {
     this.sound.setMusic('title');
     // PROPOSAL: the title's items
-    this.titleItems = [this.run ? { label: 'CONTINUE RUN', id: 'cont' } : null, { label: 'NEW RUN', id: 'new' },  { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, this.coopOffered() ? { label: 'CO-OP', id: 'coop' } : null, Platform.mode !== 'none' ? { label: 'SHOP', id: 'shop' } : null, { label: 'CREDITS', id: 'credits' }, Platform.dev.on ? { label: 'DEVELOPER', id: 'dev' } : null].filter(Boolean);
+    this.titleItems = [this.run ? { label: 'CONTINUE RUN', id: 'cont' } : null, { label: 'NEW RUN', id: 'new' }, this.dailyItem(), { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, this.coopOffered() ? { label: 'CO-OP', id: 'coop' } : null, Platform.mode !== 'none' ? { label: 'SHOP', id: 'shop' } : null, { label: 'CREDITS', id: 'credits' }, Platform.dev.on ? { label: 'DEVELOPER', id: 'dev' } : null].filter(Boolean);
     const s0 = this.sel; const p = this.menuInput(inp, this.titleItems); if (this.sel !== s0 || p >= 0) this.ui.logoKick(); // the bell under the name swings as the menu moves
     if (p >= 0) {
       const id = this.titleItems[p].id;
       if (id === 'shop') { this.openShop(); return; }
       if (id === 'coop') { this.openCoop(); return; }
       if (id === 'dev') { this.openDev(); return; }
-      if (id === 'new') { if (this.run) { this.finishRun('quit', () => this.newRunFlow()); return; } this.newRunFlow(); }
+      if (id === 'new' || id === 'daily') { this.dailyNext = id === 'daily' ? dailyKey() : null; if (this.run) { this.finishRun('quit', () => this.newRunFlow()); return; } this.newRunFlow(); }
       else if (id === 'cont') this.resumeRun();
       else { this.back = 'title'; this.go(id); }
     }
@@ -729,9 +731,14 @@ export class Game {
       back: () => this.newRunFlow(),
     });
   }
+  // the title's Tolling item: today's best, or NEW when today has no run yet (PROPOSAL)
+  dailyItem() { const I = dailyInfo(this.meta, dailyKey()); return { label: 'THE TOLLING', id: 'daily', note: I.best !== null ? 'BEST ' + I.best : (I.streak > 0 ? I.streak + ' DAY' + (I.streak > 1 ? 'S' : '') : 'TODAY') }; }
   beginRun(heroId) {
     this.closeScreen();
-    this.run = newRun(this.meta, heroId, (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
+    const dk = this.dailyNext; this.dailyNext = null;
+    this.run = newRun(this.meta, heroId, dk ? dailySeed(dk) : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
+    // The Tolling: the day's seed (set above) and the day's curse on top of any the toll brings
+    if (dk) { this.run.daily = dk; const c = dailyCurse(dk, CURSES); if (c && !this.run.curses.includes(c)) this.run.curses.push(c); this.ui.toast('THE TOLLING  ' + dk + (c ? '  ' + CURSES[c].name : ''), { color: COL.gold, life: 3.2, big: true }); }
     this.syncSave(); const st = this.heroStats(); this.run.maxHp = st.maxHp; this.run.hp = st.maxHp; this.run.tonics = Math.max(1, st.maxTonics - (DIFF.baseTonics - DIFF.startTonics)); // the flask starts short of full
     this.embersShown = this.run.embers; this.persist();
     this.track({ type: 'runStart', hero: heroId });
@@ -1078,6 +1085,9 @@ export class Game {
     this.keepHero();
     if (String(outcome).startsWith('ending:')) { const n = currentNode(run); if (n && !run.cleared.includes(n.id)) completeNode(run, { boss: this.areaBoss || n.boss, echo: this.areaBoss || n.boss }); } // the last area counts
     let summary; try { summary = endRun(this.meta, run, outcome); } catch (err) { console.error('bellmourn: endRun', err); summary = { lines: ['THE RUN IS OVER.'], outcome }; }
+    // The Tolling: the run's score against the day's best (an abandoned run does not count)
+    if (run.daily && outcome !== 'quit') { try { const sc = dailyScore(summary, run); const R = recordDaily(this.meta, run.daily, sc); summary.title = 'THE TOLLING'; summary.daily = { score: sc, ...R, key: run.daily };
+      (summary.lines = summary.lines || []).unshift('SCORE ' + sc + (R.isBest ? (R.firstToday ? '' : '  A NEW BEST TODAY') : '  BEST TODAY ' + R.best) + '  ' + R.streak + ' DAY' + (R.streak > 1 ? 'S' : '') + ' IN A ROW'); } catch (err) { console.error('bellmourn: daily', err); } } // PROPOSAL
     this.meta.lastHero = run.hero; this.persistMeta(); this.clearRun();
     this.autoRunsDone = (this.autoRunsDone | 0) + 1; this.lastSummary = summary;
     if (outcome === 'quit' && then) { then(); return; }
