@@ -11,6 +11,8 @@ import { QUESTS, HINTS, hintsIn, questNodes, onHint, findHint, advanceQuest } fr
 import { FOES, BOSSES } from '../js/game/defs.js';
 import { UNITS } from '../js/game/units.js';
 import '../js/game/units4.js'; // Act IV foes (Isolde's quest fight)
+import '../js/game/veyr.js'; // the Reef Angler (a Veyr event's fight)
+import '../js/game/carillon.js'; // the Bell-Diver (the same fight)
 import { AFFIXES, HEROES, RELICS } from '../js/game/heroes.js';
 
 let fail = 0, checks = 0; const ok = (c, m) => { checks++; if (!c) { fail++; console.log('  FAIL', m); } };

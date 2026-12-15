@@ -10,5 +10,6 @@ import './stages_more.js'; // Act I's and the run's five bosses' stages
 import './bosses8.js'; // Act VI: God and His two bells
 import './carillon.js';
 import './chancellor.js';
+import './veyr.js'; // the Sunken Streets of Veyr: the Reef Angler
 import './vault.js'; // the Gilded Vault's keepers (the Debt-Collector, the Tally Clerk)
 import './lore.js'; // the world's history: codex pages, origins, the lines bosses say (docs/lore/) // the Drowned Carillon (an expedition): the ringers and the Carillonneur

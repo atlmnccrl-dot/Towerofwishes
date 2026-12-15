@@ -34,7 +34,8 @@ ok(LORE[L.RIVAL_PAGE], 'the rival page is missing');
 for (const b of Object.keys(L.RETURN_LINES)) ok(now.bosses.includes(b), `RETURN_LINES: no boss ${b}`);
 ok(L.RIVAL_LINES.length === I.RV.RIVAL.maxRank, 'one rival line per rank');
 // every page can be found somewhere (an event, a boss, the rival, or a random lore event)
-const reach = new Set([...Object.values(L.EVENT_LORE), ...Object.values(L.BOSS_PAGES).flat(), L.RIVAL_PAGE]);
+const fromChoices = Object.values(I.EV.EVENTS).flatMap((e) => e.choices.flatMap((c) => [c.do, ...(c.roll || [])].map((o) => o && o.changes && o.changes.lore))).filter((x) => x && x !== 'random');
+const reach = new Set([...Object.values(L.EVENT_LORE), ...Object.values(L.BOSS_PAGES).flat(), L.RIVAL_PAGE, ...fromChoices]);
 for (const pg of Object.keys(LORE)) ok(reach.has(pg) || base.lore.includes(pg), `page ${pg} cannot be found`);
 // 4. text fits the 5x7 font
 for (const [id, p] of Object.entries(LORE)) ok(String(p.text).length <= 200 && String(p.title).length <= 30, `page ${id} is too long`);

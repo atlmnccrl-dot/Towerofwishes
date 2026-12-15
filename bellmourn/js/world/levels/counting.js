@@ -33,12 +33,12 @@ export default {
     { zone: [0.6, -20, 3.6, -16], text: 'EACH LEDGER IS A STREET. EACH LINE IS SOMEONE WHO SOLD THEIR OLD AGE.' },
     { zone: [-1, -44, 5, -40], text: 'THE TREASURY DOOR. HE IS STILL COUNTING ON THE OTHER SIDE.' },
   ],
-  foes: [{ t: 'collector', x: 2.2, z: 2.8 }, { t: 'tallyclerk', x: 16.4, z: -8.4 }, { t: 'knight', x: 2.2, z: -36.6 }],
+  foes: [{ t: 'collector', x: 2.2, z: 2.8 }, { t: 'tallyclerk', x: 15.6, z: -4.6 }, { t: 'knight', x: 2.2, z: -36.6 }],
   encounters: [
-    { id: 'floor', zone: [-6, -13.4, 10, -0.6], gates: ['floorGate'], opens: ['galleryWay'], msg: 'THE CLERKS LOOK UP FROM THEIR BOOKS', done: 'THE PENS ARE STILL',
+    { id: 'floor', zone: [-6, -13.4, 10, -1.4], gates: ['floorGate'], opens: ['galleryWay'], msg: 'THE CLERKS LOOK UP FROM THEIR BOOKS', done: 'THE PENS ARE STILL',
       waves: [
         { pre: true, foes: [{ t: 'collector', x: -2.4, z: -8.6 }, { t: 'collector', x: 6.6, z: -9.4 }, { t: 'tallyclerk', x: 2, z: -12.4 }] },
-        { foes: [{ t: 'tallyclerk', x: 8.6, z: -3 }, { t: 'collector', x: -3.6, z: -4.4 }, { t: 'knight', x: 6.6, z: -11.4 }] },
+        { foes: [{ t: 'tallyclerk', x: 8.6, z: -3 }, { t: 'collector', x: -1.2, z: -3.4 }, { t: 'knight', x: 6.6, z: -11.4 }] },
       ] },
     { id: 'gallery', zone: [-5, -33.4, 9, -20.6], gates: ['galleryWay'], opens: ['doorGate'], msg: 'THE COLLECTORS CALL IN THE DEBT', done: 'THE ACCOUNT IS CLOSED',
       waves: [

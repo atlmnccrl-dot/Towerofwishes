@@ -18,11 +18,12 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | penitent | ODRAN, THE PENITENT | THE CENSER'S ASHES | yes | yes | kept, story added |
 | bellchoir | ISOLDE, THE BELL-CHOIR | FORTY-ONE NAMES | yes | yes | kept, story added |
 
-## Foes (67)
+## Foes (68)
 
 | Id | Name | Group | Placed in | Status |
 |---|---|---|---|---|
 | acolyte | Acolyte | THE HOLLOW CHOIR | belfry, heights, market, nave | kept, story added |
+| angler | Reef Angler | THE DEEP | veyr | new |
 | automaton | Brass Automaton | ORTHEON | spire | kept, story added |
 | bat | Belfry Bat | WILDLIFE | market | kept, story added |
 | belljelly | Bell Jelly | VEYR | choir, echoes, halo, orchard | kept, story added |
@@ -31,7 +32,7 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | bonecaster | Bonecaster | THE TESTAMENT | catacombs | kept, story added |
 | bronzecopy | Bronze Cast | THE TESTAMENT | cradle | kept, story added |
 | brute | Executioner | THE LAST RITE | belfry, docks, foundry, market, nave | kept, story added |
-| cantor | Tide Cantor | VEYR | bellreef, carillon, tidestair | kept, story added |
+| cantor | Tide Cantor | VEYR | bellreef, carillon, tidestair, veyr | kept, story added |
 | chanter | Chanter | THE HOLLOW CHOIR | foundry, undercroft | kept, story added |
 | choirmask | Choir Mask | THE HOLLOW CHOIR | empyrean, throne | kept, story added |
 | choirwraith | Choir Wraith | THE HOLLOW CHOIR | choir, echoes, halo, orchard | kept, story added |
@@ -44,7 +45,7 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | dawnbell | The Dawn Bell | THE VOICE | summoned / boss fights | kept, story added |
 | dawnling | Unrisen Dawn | THE DREAM | cradle, ribs, unborn, wake | kept, story added |
 | demon | Horned Demon | THE TYRANT'S BROOD | abyss | kept, story added |
-| diver | Bell-Diver | VEYR | bellreef, carillon, tidestair | kept, story added |
+| diver | Bell-Diver | VEYR | bellreef, carillon, tidestair, veyr | kept, story added |
 | drowned | Drowned | THE HUSHED | summoned only | kept, story added |
 | drownedangel | Drowned Angel | CAELORUM | choir, echoes, halo, orchard | kept, story added |
 | duskbell | The Dusk Bell | THE VOICE | summoned / boss fights | kept, story added |
@@ -72,7 +73,7 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | mummy | Mummy | AZARETH | ashdunes | kept, story added |
 | nightmare | Nightmare Hound | THE DREAM | cradle, ribs, unborn, wake | kept, story added |
 | rat | Plague Rat | WILDLIFE | undercroft | kept, story added |
-| ringer | Drowned Ringer | VEYR | bellreef, carillon, tidestair | kept, story added |
+| ringer | Drowned Ringer | VEYR | bellreef, carillon, tidestair, veyr | kept, story added |
 | sandworm | Sandworm | AZARETH | ashdunes | kept, story added |
 | scorpion | Dune Scorpion | AZARETH | ashdunes | kept, story added |
 | sentinel | Bronze Sentinel | THE FOUNDRY | foundry | kept, story added |
@@ -120,7 +121,7 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | tallow | Mother Tallow | market, miniboss:act1 | GLUTTONY. ONCE PRIORESS OF THE LAMPLIGHTERS. WHEN THE SANCTUARY FLAMES BEGAN TO DIE, SHE F | kept, story added |
 | wheel | The Wheel | empyrean | THE WEAVER'S MACHINE, REBUILT TO CARRY THE BELL'S COST ELSEWHERE. THE DAWNBRINGER'S JAILER | kept, story added |
 
-## Maps (30) and variants
+## Maps (31) and variants
 
 | Id | Name | Act | Variants | Status |
 |---|---|---|---|---|
@@ -153,9 +154,10 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | treasury | The Treasury of Years | 0 | - | new |
 | unborn | The Sea of Unborn Days | 5 | - | kept |
 | undercroft | The Undercroft | 1 | plague, flooded, eclipse | kept |
+| veyr | The Sunken Streets | 0 | - | new |
 | wake | The Waking City | 5 | - | kept |
 
-## Events (65)
+## Events (68)
 
 | Id | Title | Codex page it can add | Status |
 |---|---|---|---|
@@ -218,6 +220,9 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | the_crow | THE CROW | - | kept |
 | tide_bell | THE TIDE BELL | lore.veyr | kept, story added |
 | toll_collector | THE TOLL COLLECTOR | - | kept |
+| veyr_daughter | THE DROWNED DAUGHTER'S SHRINE | - | new |
+| veyr_records | THE RECORD HOUSE | - | new |
+| veyr_wreck | THE BELL SHIP | lore.veyr | new |
 | voice_whispers | THE VOICE WHISPERS | - | kept |
 | warden_memory | A WARDEN'S MEMORY | - | kept |
 | warm_forge | THE FORGE STILL WARM | lore.casting | kept, story added |
@@ -254,7 +259,7 @@ play; **kept, story added** = unchanged in play with new codex or dialogue; **ne
 | Challenges | 54 (baseline 54) | unchanged |
 | Tolls | 20 (baseline 20) | unchanged |
 | Mastery traits | 45 (baseline 45) | unchanged |
-| Lore pages | 52 (baseline 12) | the 12 old pages kept (rewritten to the new history), new pages added |
+| Lore pages | 54 (baseline 12) | the 12 old pages kept (rewritten to the new history), new pages added |
 | Memories | 9 (baseline 7) | Odran and Isolde added |
 | Scenes | 29 (baseline 29) | see CAMPAIGN.md for which are wired |
 | Rival ranks | 9 | unchanged; dialogue added |

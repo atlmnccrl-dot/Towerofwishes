@@ -390,6 +390,28 @@ const DECK = [
       { label: 'PLAY FOR BLOOD', cost: { hp: 15 }, roll: [W(1, 'YOU WIN. THEY PAY IN SOMETHING OLDER THAN EMBERS.', { boon: 'offer' }), W(1, 'YOU LOSE. THEY ARE KIND ABOUT IT.', {})] },
       { label: 'DECLINE', do: O('THEY SHRUG. IT TAKES A WHILE, WITH NO MUSCLES.') },
     ] },
+  // ---- the Drowned Carillon (act 7, an expedition): Veyr (PROPOSAL)
+  { id: 'veyr_records', title: 'THE RECORD HOUSE', acts: [7], tags: ['lore'], art: art('ship', 'sea'),
+    text: 'A SEA-SWOLLEN LEDGER OF EVERY SHIP THE BELLS RANG HOME. THE LAST PAGE, IN A NEWER HAND: BOATS FROM BELLMOURN, AND THEIR DEAD.',
+    choices: [
+      { label: 'READ ON', do: O('THE CARILLONNEUR RANG FOR EVERY ONE OF THEM. HE WROTE THEIR NUMBER IN THE MARGIN. IT IS VERY LARGE.', { embers: 40, lore: 'lore.veyr.records' }) },
+      { label: 'TEAR OUT THE LAST PAGE', risk: 'A CURSE', do: O('SOMETHING WAS PRESSED BETWEEN THE PAGES. SOMETHING ELSE WAS WRITTEN ON YOU WHEN YOU TOOK IT.', { relic: 'random', curse: 'hungry_dark' }) },
+      { label: 'CLOSE THE BOOK', do: O('THE PAGES SETTLE BACK INTO THE WATER.') },
+    ] },
+  { id: 'veyr_wreck', title: 'THE BELL SHIP', acts: [7], tags: ['embers', 'fight'], art: art('ship', 'sea'),
+    text: 'A MERCHANT SHIP LIES BROKEN ACROSS A SQUARE OF THE DROWNED CITY. ITS CARGO WAS NEW BELLS FOR THE REEF. SOMETHING IS LIVING IN THE HOLD.',
+    choices: [
+      { label: 'SALVAGE THE HOLD', risk: 'A FIGHT', do: O('THE DEEP DOES NOT GIVE UP ITS CARGO KINDLY. WHAT IS LEFT IS YOURS.', { fight: { foes: ['angler', 'diver', 'diver'], element: 'frost' }, embers: 120 }) },
+      { label: 'RING THE SHIP\'S BELL', cost: { hp: 15 }, do: O('ONE CLEAR NOTE, FOR A CREW NO ONE RANG HOME. SOMETHING WARM ANSWERS.', { boon: 'offer' }) },
+      { label: 'WALK ON', do: O('THE HULL CREAKS AS THE TIDE TURNS.') },
+    ] },
+  { id: 'veyr_daughter', title: 'THE DROWNED DAUGHTER\'S SHRINE', acts: [7], tags: ['heal', 'relic'], art: art('shrine', 'sea'),
+    text: 'A SHRINE TO A GIRL WITH SEAWEED HAIR, HANDS HELD OUT. VEYR CALLED HER THE DEEP FATHER\'S DAUGHTER. THE CANTORS LEAVE SHELLS.',
+    choices: [
+      { label: 'LEAVE AN OFFERING', cost: { embers: 60 }, do: O('THE WATER IN HER HANDS GOES STILL AND WARM. YOU FEEL STEADIER.', { hp: 30, lore: 'lore.daughter' }) },
+      { label: 'ASK HER FOR SHELTER', risk: 'A BARGAIN', do: O('VEYR ASKED HER FATHER THE SAME. SHE GIVES YOU SOMETHING, AND THE SEA TAKES SOMETHING BACK.', { relic: 'random', curse: 'oath_of_haste', lore: 'lore.deepfather' }) },
+      { label: 'WALK ON', do: O('THE SHELLS IN HER HANDS CLICK AS YOU PASS.') },
+    ] },
 ];
 
 // ------------------------------------------------------------------ the quest steps' events (questNodes play them)

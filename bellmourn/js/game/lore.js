@@ -75,6 +75,7 @@ export const ORIGINS = {
   ringer: o('VEYR', 'VEYR\'S BELL-RINGERS, STILL AT THEIR ROPES UNDER THE SEA.'),
   cantor: o('VEYR', 'PRIESTS OF THE DROWNED DAUGHTER. THEY STILL SING HER SONGS.'),
   diver: o('VEYR', 'SALVAGERS WHO WENT DOWN TO BRING VEYR\'S BELLS BACK UP. THEY STAYED.'),
+  angler: o('THE DEEP', 'IT CAME UP FROM BELOW THE REEF WHEN VEYR WENT DOWN. NO ONE IN VEYR HAD A NAME FOR IT.'), // PROPOSAL
 };
 // combat tips for the foes that had none (the codex FOES tab shows the tip, then the origin)
 export const TIPS_MORE = {
@@ -150,6 +151,8 @@ export const PAGES = {
   // civilisations
   'lore.vaelgard': p('CIVILISATIONS', 'VAELGARD', 'THE NORTH\'S LAST KING FROZE HIS CAPITAL RATHER THAN LET IT DIE. IT DID NOT DIE. IT DID NOT LIVE EITHER.'),
   'lore.veyr': p('CIVILISATIONS', 'VEYR', 'VEYR RANG ITS REEF-BELLS FOR EVERY SHIP. WHEN THE SEA CLOSED OVER IT, THE BELLS KEPT RINGING.'),
+  'lore.veyr.records': p('CIVILISATIONS', 'THE RECORD HOUSE', 'VEYR WROTE DOWN EVERY SHIP ITS BELLS RANG HOME. AFTER THE SEA CAME, SOMEONE KEPT WRITING: THE BOATS FROM BELLMOURN, AND WHAT THEY DROPPED ON THE REEF.'), // PROPOSAL
+  'lore.daughter': p('GODS', 'THE DROWNED DAUGHTER', 'VEYR\'S CANTORS SAY THE DEEP FATHER HAD A DAUGHTER WHO LOVED THE CITY. WHETHER SHE WENT DOWN WITH IT, OR TOOK IT DOWN, THEY DO NOT AGREE.'), // PROPOSAL
   'lore.ortheon': p('CIVILISATIONS', 'ORTHEON', 'ORTHEON WANTED TO KNOW HOW THE GODS WORKED, SO IT COULD BUILD BETTER ONES.'),
   'lore.caelorum': p('CIVILISATIONS', 'CAELORUM', 'HEAVEN HAD STREETS, BAKERS, CHILDREN. WHEN ITS GODS WENT TO WAR WITH EACH OTHER, THE STREETS FELL FIRST.'),
   'lore.shinkara': p('CIVILISATIONS', 'SHINKARA', 'THE EASTERN KINGDOMS FELL IN THE WAR. SOME STILL STAND. ONE OF THEIR BLADES NEVER STOPPED FIGHTING IT.'),
@@ -189,7 +192,7 @@ export const MEMORIES_MORE = {
 // which page an event can add when it is played (on top of whatever the event itself gives)
 export const EVENT_LORE = {
   hanged_coat: 'lore.rite', regent_ledger: 'lore.testament', ossuary_names: 'lore.testimony', warm_forge: 'lore.casting',
-  tide_bell: 'lore.veyr', black_sun_shrine: 'lore.starless', glass_sand: 'lore.smallmercy', door_of_light: 'lore.dawnbringer',
+  tide_bell: 'lore.veyr', veyr_wreck: 'lore.veyr', black_sun_shrine: 'lore.starless', glass_sand: 'lore.smallmercy', door_of_light: 'lore.dawnbringer',
   feathers_falling: 'lore.caelorum', gibbet_cage: 'lore.shepherd', last_lamplighter_shrine: 'lore.flame', well_of_voices: 'lore.again',
   buried_market: 'lore.oldcity', masquerade: 'lore.regent', chained_angel: 'lore.reliquary', the_backwards_choir: 'lore.choir',
   frozen_pilgrims: 'lore.vaelgard', world_edge_well: 'lore.tyrant', bellfounder_apprentice: 'lore.architect', saint_sarcophagus: 'lore.firstflame',

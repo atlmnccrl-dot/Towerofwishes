@@ -147,8 +147,17 @@ and the repeat-run boss lines carry it.
 - **Veyr's own tragedy:** it begged the Deep Father for protection, and he took the city under.
 - **The link to Bellmourn:** for centuries the Rite's emptied dead were dropped on the reef. The Carillonneur rang for
   every one of them, and he remembers Odran's boat.
-- **Proposed, not built:** sunken records, Veyran relics, lost ships, new deep creatures, and the Deep Father and
-  Drowned Daughter.
+- **Built in this pass:**
+  - A fourth map, the Sunken Streets of Veyr (`veyr`): a drowned street of house fronts, the record house, and a
+    merchant ship broken across the square, its cargo of bells spilled.
+  - The route now offers a choice between the Bell Reef and the Sunken Streets.
+  - A deep creature, the Reef Angler (`js/game/veyr.js`). It bites forward down a marked line, and its lure is a light
+    under you that tugs you toward its middle, then snaps shut.
+  - Three Veyr events, which the expedition now deals: the Record House (sunken records), the Bell Ship (a lost ship)
+    and the Drowned Daughter's Shrine.
+  - Two codex pages: the Record House and the Drowned Daughter. Whether she went down with the city or took it down is
+    left open.
+- **Still proposed:** Veyran relics as their own items, and a fight with the Deep Father or the Drowned Daughter.
 
 ## The events: what each one now tells (all 46 kept, mechanics unchanged)
 
@@ -231,6 +240,7 @@ The quest steps (15) are kept, and new steps are added for Odran (2) and Isolde 
 | Ten bosses drop no Echo | Incomplete content | Not changed in this pass: an Echo is a gameplay effect, and the true ending counts Echoes. Proposed for a balance pass |
 | The Bell Tower and shards are off | Deliberately disabled | Not reactivated |
 | No Sinner of Greed in the game | Missing content (the brief) | The Gilded Chancellor is implemented: an alternate boss of the Gilded Frost, an Echo from Act II, with codex pages and return lines. He drops no Echo (the true ending's count is unchanged) |
+| The Drowned Carillon is three maps with no Veyr story | Missing content (the brief) | Expanded: the Sunken Streets map (a choice with the Bell Reef), the Reef Angler, three Veyr events, two codex pages |
 | The Chancellor's treasury under Crown Heights | Missing content (the brief) | Implemented: the Gilded Vault, an expedition from the title once the Pale Regent has fallen. It has two maps (the Counting Halls, the Treasury of Years) and two new foes (the Debt-Collector, the Tally Clerk) |
 | Found in testing: an event's codex page crashed `applyChanges` | Bug (introduced earlier in this pass, fixed) | Fixed. Before the fix, event rewards did not apply in the game. The error was caught and logged |
 | Found in testing: the shrine menu opened under Sister Ash's scene | Bug (introduced earlier in this pass, fixed) | The menu now waits for the scene to end |
