@@ -101,7 +101,7 @@ export const HEROES = {
   },
   // ---- two who come later (PROPOSAL: names, titles, blurbs, abilities, weapons and looks)
   penitent: {
-    id: 'penitent', name: 'ODRAN', title: 'THE PENITENT', weapon: 'flail', hp: 120, speed: 5.8, armor: 0.05,
+    id: 'penitent', expansion: true, name: 'ODRAN', title: 'THE PENITENT', weapon: 'flail', hp: 120, speed: 5.8, armor: 0.05,
     blurb: 'A CENSER-BELL ON A CHAIN. WIDE CRUEL SWINGS THAT BLEED, AND PENANCE: HE PAYS IN BLOOD FOR POWER.', // PROPOSAL
     rating: { power: 4, range: 3, speed: 2, guard: 3 },
     attack: {
@@ -118,7 +118,7 @@ export const HEROES = {
       colors: { skin: 0xc8a08a, hair: 0x2a2018, tunic: 0x4a4034, pants: 0x2e2820, boots: 0x18140e, hood: 0x3a3228, glove: 0x8a6a58, belt: 0x6a6258, shoulder: 0x4a4034, sleeve: 0xc8a08a } },
   },
   bellchoir: {
-    id: 'bellchoir', name: 'ISOLDE', title: 'THE BELL-CHOIR', weapon: 'handbell', hp: 92, speed: 6.0,
+    id: 'bellchoir', expansion: true, name: 'ISOLDE', title: 'THE BELL-CHOIR', weapon: 'handbell', hp: 92, speed: 6.0,
     blurb: 'A HANDBELL THAT CALLS THE CHOIR. SHE SETS DOWN CHIMES THAT TOLL ON THEIR OWN, AND SUMMONS SINGERS.', // PROPOSAL
     rating: { power: 3, range: 4, speed: 3, guard: 1 },
     attack: { kind: 'shoot', anim: 'chant', rate: 0.34, proj: { kind: 'note', speed: 16, r: 0.28, life: 0.75, dmg: 8, poise: 6 } },

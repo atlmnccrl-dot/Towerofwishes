@@ -90,10 +90,12 @@ export function toggleEcho(save, type) {
   save.echoesOn[n - 1] = type; return 'ECHO SWAPPED IN';
 }
 // The New Song can be sung: all seven wardens found, and every boss's Echo gathered.
+// the wardens the true ending asks for: the seven the story frees (not the ones won by challenges later)
+const STORY_WARDENS = () => HERO_ORDER.filter((id) => !(HEROES[id] && HEROES[id].expansion));
 export function trueEndingReady(save) {
-  return HERO_ORDER.every((id) => (save.unlocked || []).includes(id)) && ECHO_ORDER.every((t) => (save.echoes || []).includes(t));
+  return STORY_WARDENS().every((id) => (save.unlocked || []).includes(id)) && ECHO_ORDER.every((t) => (save.echoes || []).includes(t));
 }
-export const trueEndingCount = (save) => ({ wardens: HERO_ORDER.filter((id) => (save.unlocked || []).includes(id)).length, ofWardens: HERO_ORDER.length,
+export const trueEndingCount = (save) => ({ wardens: STORY_WARDENS().filter((id) => (save.unlocked || []).includes(id)).length, ofWardens: STORY_WARDENS().length,
   echoes: ECHO_ORDER.filter((t) => (save.echoes || []).includes(t)).length, ofEchoes: ECHO_ORDER.length });
 // After an ending: walk the city again with everything you carry; the bosses return Ascended.
 // Keeps levels, gear, relics, embers, Echoes, wardens and the bestiary; resets the districts and their bosses.
