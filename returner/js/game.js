@@ -123,7 +123,7 @@
   // the first picture's places; every other field uses one formation, two in front and two behind
   const PARTY_SLOTS = {
     courtyard: { ronan: [717, 671], baird: [436, 572], lys: [250, 497], free: [[560, 610], [330, 690], [150, 600]] },
-    field: { free: [[720, 712], [545, 604], [370, 712], [205, 604], [60, 704]] },
+    field: { free: [[690, 712], [525, 604], [360, 712], [195, 604], [50, 704]] },
   };
   const PARTY_TRAIL = { ronan: '#c32f63', lys: '#59d4ff', baird: '#ffd27a', selene: '#a98cff' };
   // adds every hero that has a sheet; returns the ids it could not draw (the old puppets draw those)
@@ -146,7 +146,7 @@
   // Act III group fights: the Archive's own, spread over the floor where the Archivist will stand
   // (logical places: the field is mirrored, so a larger x is further left on screen; a larger y is nearer)
   // on the heroes' floor band (screen y 600–710), the first slot nearest the party
-  const GROUP_SLOTS = { 1: [[1150, 660]], 2: [[1080, 664], [1330, 612]], 3: [[1040, 660], [1225, 604], [1400, 722]] };
+  const GROUP_SLOTS = { 1: [[1200, 660]], 2: [[1180, 664], [1410, 612]], 3: [[1170, 664], [1335, 604], [1490, 720]] };
   const FOE_LOOK = {
     page_wraith:        { fps: 6, baseSc: 0.62, trailColor: '#e8dcc0', shadow: 0.7 },
     ink_hound:          { fps: 8, baseSc: 0.72, trailColor: '#7a67a8', shadow: 1.3 },
