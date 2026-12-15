@@ -1,6 +1,20 @@
 // All sound is synthesised in WebAudio: rain and thunder, steel, bells, and a slow organ-and-choir
 // score with drums that come in when a fight starts, and the Haven's quiet organ by the fire. No audio files.
 
+// the acts' colours (PROPOSAL): shift in semitones from D minor, the bell's register, how often it tolls in the
+// quiet, a tempo nudge, glass (a high bell colour in the quiet), lead (the theme's register), prog (its own chords)
+const MINOR = [[146.8, 174.6, 220], [116.5, 146.8, 174.6], [98, 116.5, 146.8], [110, 138.6, 164.8]];
+const PALETTES = {
+  1: { shift: 0, bell: 1, bellEvery: 32, tempo: 0, lead: 1 },                                 // the city: D minor, the great bell
+  2: { shift: -2, bell: 1.5, bellEvery: 24, tempo: -4, glass: true, lead: 1 },                // the frost and the dunes: C minor, colder, higher bells
+  3: { shift: 3, bell: 2, bellEvery: 16, tempo: 4, glass: true, lead: 2, prog: [[146.8, 185, 220], [130.8, 164.8, 196], [110, 138.6, 164.8], [123.5, 146.8, 185]] }, // heaven: F, Lydian-bright
+  4: { shift: -5, bell: 0.75, bellEvery: 40, tempo: -6, lead: 1 },                            // the drowned deep: A minor, low and slow
+  5: { shift: 1, bell: 1.25, bellEvery: 20, tempo: 6, glass: true, lead: 2 },                 // the machine heaven: Eb minor, restless
+  6: { shift: -1, bell: 0.5, bellEvery: 48, tempo: -2, lead: 1, prog: [[146.8, 174.6, 207.7], [138.6, 164.8, 207.7], [116.5, 146.8, 174.6], [110, 138.6, 164.8]] }, // the unmade: Phrygian, the lowest bell
+};
+// the Bellmourn theme: degrees of the chord (0-2 low, 3-5 an octave up), null a rest; a bell figure that falls
+const THEME = [5, 4, 3, null, 4, 2, 1, null, 3, 2, 0, null, 1, null, 0, null];
+
 export class Sound {
   constructor() { this.ctx = null; this.on = true; this.musicVol = 0.55; this.mode = 'none'; this.nextBeat = 0; this.beat = 0; this.chordT = 0; }
 
@@ -138,6 +152,11 @@ export class Sound {
     if (mode === this.mode) return; this.mode = mode; this.beat = 0; if (this.ctx) this.nextBeat = Math.max(this.nextBeat, this.ctx.currentTime + 0.05);
     this._haven(mode === 'haven');
   }
+  // 1.2: each act has its own key and colour (PALETTES: a shift in semitones, a mode, the bell's register and
+  // how often it tolls, a tempo nudge); the fights carry the Bellmourn theme, and two layers follow the fight:
+  // intensity (foes close by: a quicker pulse, a high ostinato) and danger (low health: a heartbeat under it all)
+  setPalette(act) { const P = PALETTES[act] || PALETTES[1]; if (this.pal === P) return; this.pal = P; this.k = Math.pow(2, P.shift / 12); }
+  setIntensity(k, danger = 0) { this.inten = Math.max(0, Math.min(1, k)); this.danger = Math.max(0, Math.min(1, danger)); }
   // the Haven: under a roof the rain is muffled, and a fire burns (a crackling bed plus pops from update())
   _haven(on) {
     if (!this.ctx) return; const c = this.ctx, now = c.currentTime;
@@ -155,9 +174,10 @@ export class Sound {
     if (!this.ctx || this.mode === 'none') return;
     const c = this.ctx; const ahead = c.currentTime + 0.25;
     if (this.mode === 'haven') { if (!this.fire) this._haven(true); return this._havenMusic(ahead); }
-    const bpm = this.mode === 'boss' ? 124 : (this.mode === 'combat' ? 104 : 60); const spb = 60 / bpm / 2; // eighth notes
-    const minor = [[146.8, 174.6, 220], [116.5, 146.8, 174.6], [98, 116.5, 146.8], [110, 138.6, 164.8]]; // Dm Bb Gm A
-    const major = [[146.8, 185, 220], [98, 123.5, 146.8], [123.5, 146.8, 185], [110, 138.6, 164.8]]; // D G Bm A
+    const P = this.pal || PALETTES[1]; const K = this.k || 1; const I = this.inten || 0, Dg = this.danger || 0;
+    const bpm = (this.mode === 'boss' ? 124 : (this.mode === 'combat' ? 104 + Math.round(I * 8) : 60)) + P.tempo; const spb = 60 / bpm / 2; // eighth notes
+    const minor = (P.prog || MINOR).map((c) => c.map((f) => f * K)); // Dm Bb Gm A, moved to the act's key
+    const major = [[146.8, 185, 220], [98, 123.5, 146.8], [123.5, 146.8, 185], [110, 138.6, 164.8]].map((c) => c.map((f) => f * K)); // D G Bm A
     while (this.nextBeat < ahead) {
       const t = this.nextBeat; const b = this.beat;
       const bright = this.mode === 'dawn' || this.mode === 'song'; const prog = bright ? major : minor;
@@ -172,7 +192,14 @@ export class Sound {
         if (bright) this._choir(t, chord.map((f) => f * 2), dur, this.mode === 'song' ? 0.024 : 0.015, this.mus);
         if (this.mode === 'story' && Math.random() < 0.5) this._choir(t, [chord[2] * 2], dur, 0.006, this.mus);
       }
-      if ((this.mode === 'explore' || this.mode === 'title') && b % 32 === 0) this.bell(t, 73.4 * 2, 6, 0.06, this.mus);
+      if ((this.mode === 'explore' || this.mode === 'title') && b % P.bellEvery === 0) this.bell(t, 73.4 * 2 * K * P.bell, 6, 0.06, this.mus);
+      if (this.mode === 'explore' && P.glass && b % 8 === 6 && Math.random() < 0.5) this.bell(t, chord[Math.floor(Math.random() * 3)] * 4, 2.5, 0.012, this.mus); // the act's high colour: glass, wind, choir
+      // the theme over a fight: four bars of a falling bell figure each eight, in the chord's notes (THEME degrees)
+      if ((this.mode === 'boss' || (this.mode === 'combat' && I > 0.35)) && Math.floor(b / 64) % 2 === 1 && b % 4 === 0) {
+        const deg = THEME[(b / 4) % THEME.length]; if (deg !== null) { const f = chord[deg % 3] * (deg >= 3 ? 4 : 2) * (P.lead || 1); this.bell(t, f, 1.6, this.mode === 'boss' ? 0.03 : 0.022, this.mus); this._pluck(t, f, spb * 3, 0.018, 'sine'); }
+      }
+      // danger: a heartbeat under everything while the warden is low (two beats a bar, quicker the lower)
+      if (Dg > 0.05 && this.mode !== 'title' && b % (Dg > 0.6 ? 4 : 8) === 0) { this._osc('sine', 62, 38, t, 0.16, 0.22 * Dg, this.mus, 0.004); this._osc('sine', 58, 36, t + 0.17, 0.14, 0.15 * Dg, this.mus, 0.004); }
       if (this.mode === 'dawn' && b % 4 === 0) this.bell(t, chord[(b / 4) % 3] * 4, 3, 0.03, this.mus);
       if (this.mode === 'song' && b % 2 === 0) this.bell(t, chord[(b / 2) % 3] * (b % 8 < 4 ? 4 : 2), 3, 0.028, this.mus);
       if (this.mode === 'story' && b % 16 === 8) this.bell(t, chord[0] * 2, 5, 0.02, this.mus);
@@ -185,6 +212,9 @@ export class Sound {
         const arp = [0, 1, 2, 1, 0, 2, 1, 2]; const f = chord[arp[b % 8]] * (heavy ? 2 : 1);
         this._pluck(t, f, spb * 1.6, heavy ? 0.05 : 0.04);
         if (heavy && b % 2 === 0) this._pluck(t, chord[0] / 2, spb * 1.8, 0.06, 'sawtooth');
+        // intensity: many foes close: sixteenth ticks and a high second ostinato
+        if (I > 0.5) { this._nz(t, 0.03, 0.05 * I, 'highpass', 7000, 6000, 1, this.mus); this._nz(t + spb / 2, 0.02, 0.03 * I, 'highpass', 7000, 6000, 1, this.mus); }
+        if (I > 0.7 && b % 2 === 1) this._pluck(t, chord[(b >> 1) % 3] * 4, spb, 0.016);
       }
       this.beat++; this.nextBeat += spb;
     }

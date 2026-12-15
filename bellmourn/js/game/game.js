@@ -229,6 +229,7 @@ export class Game {
     this.loading = true; this.token++; this.timers = [];
     if (this.level) { this.r.scene.remove(this.level.group); }
     this.view.clear(); this.fx.clear(); this.leaveHaven(); this.clearNotes(); this.groundAt = null; this.wheelWakes = false; this.bark = null; this.pendingScene = null;
+    try { if (this.sound.setPalette) this.sound.setPalette(ACT_OF(id) || 1); } catch (e) { /* */ } // the act's key and colour
     const L = await buildLevel(def);
     // lamps (a small heal, once) and chests are built by the game so they can change state
     const ctx = K.makeCtx(); L.lamps = (def.lamps || []).map((l) => ({ ...l, h: K.shrineLamp(ctx, l.x, l.z) }));
@@ -1415,6 +1416,7 @@ export class Game {
     const exitOpen = def.exit && (!def.exit.requires || !def.boss || this.bossState === 'done') && (!this.tutorial || this.tutorial.done) && !this.pendingScene && !(this.encs || []).some((e) => e.state === 'active');
     if (exitOpen && inZone(hero, def.exit.zone) && !this.leaving) this.finishArea();
     this.sound.setMusic(this.boss && !this.boss.dead ? 'boss' : (w.combat ? 'combat' : 'explore'));
+    { let near = 0; for (const f of w.foes()) if (!f.dead && Math.hypot(f.x - hero.x, f.z - hero.z) < 9) near++; const hk = hero.maxHp ? hero.hp / hero.maxHp : 1; if (this.sound.setIntensity) this.sound.setIntensity(near / 7, hk < 0.35 ? (0.35 - hk) / 0.35 + 0.2 : 0); }
     if (hero.state === 'run' && (this.stepT = (this.stepT || 0) - dt) <= 0) { this.stepT = 0.27; this.sound.play('step'); if (Math.random() < 0.5) this.fx.splash(hero.x, hero.z, 3); }
   }
 
