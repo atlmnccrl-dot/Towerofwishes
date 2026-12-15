@@ -19,44 +19,46 @@
   const REGIONS = [
     // Chapter One (The Last Horizon, the author's plan 2026-12-14; the order of fights is the flow the
     // author approved the same day). The Frontier is short: three missions before the fortress, the
-    // starter alone at first; the two starters not chosen join as the expedition forms (after the second).
+    // starter alone. Heroes now join one at a time (the author, 2026-12-15: "slow build"): the other two
+    // starters ('starter' = the next starter not yet with you) join after the Gatekeeper and the Crimson
+    // Stag, Isolde at the end of the Jungle, Fenn in the Ruins, Odile in the Archive.
     { id: 'frontier', name: 'The Frontier', lv: [10, 12], next: 12, act: 1, plate: 'frontier', chapter: 1,
-      foes: ['highway_bandit', 'feral_wolf'], bosses: [], joins: { 2: ['ronan', 'lys', 'baird'] }, needs: [],
+      foes: ['highway_bandit', 'feral_wolf'], bosses: [], joins: {}, needs: [],
       plan: [
         { stages: [['highway_bandit'], ['highway_bandit', 'highway_bandit']], ease: 0.32 },
         { stages: [['feral_wolf'], ['feral_wolf', 'feral_wolf']], ease: 0.3 },
-        { stages: [['highway_bandit', 'feral_wolf'], ['highway_bandit', 'highway_bandit', 'feral_wolf'], ['feral_wolf', 'highway_bandit', 'feral_wolf']], ease: 0.6 },
+        { stages: [['highway_bandit'], ['feral_wolf', 'highway_bandit'], ['highway_bandit', 'feral_wolf']], ease: 0.28 },
       ] },
     { id: 'courtyard', name: 'The Forgotten Courtyard', lv: [12, 14], next: 15, act: 1, plate: 'courtyard', chapter: 1,
       foes: ['fallen_adventurer', 'ashen_squire', 'banner_shade', 'royal_soldier', 'royal_inquisitor'], bosses: ['gatekeeper', 'crimson_stag', 'guardian'],
-      joins: { 1: 'fenn', 2: 'odile', 4: 'isolde' }, needs: ['frontier'], bossEase: [0.6, 0.8, 0.8],
+      joins: { 3: 'starter', 5: 'starter' }, needs: ['frontier'], bossEase: [0.17, 0.5, 0.62],
       plan: [
-        { stages: [['fallen_adventurer', 'fallen_adventurer'], ['fallen_adventurer', 'ashen_squire', 'fallen_adventurer']], ease: 0.7 },
-        { stages: [['banner_shade', 'fallen_adventurer'], ['ashen_squire', 'banner_shade', 'fallen_adventurer']], ease: 0.8 },
-        { stages: [['royal_soldier', 'royal_soldier'], ['royal_soldier', 'royal_inquisitor', 'royal_soldier']], boss: 'gatekeeper', ease: 0.75 },
-        { stages: [['royal_soldier', 'ashen_squire', 'royal_soldier'], ['banner_shade', 'royal_inquisitor', 'royal_soldier'], ['royal_soldier', 'royal_inquisitor', 'royal_soldier']], guest: 'varric' },
-        { stages: [['royal_soldier', 'royal_inquisitor'], ['ashen_squire', 'banner_shade', 'royal_soldier']], boss: 'crimson_stag', ease: 0.85 },
-        { stages: [['ashen_squire', 'banner_shade', 'fallen_adventurer'], ['royal_inquisitor', 'royal_soldier', 'royal_soldier']], boss: 'guardian', ease: 0.85 },
+        { stages: [['fallen_adventurer'], ['fallen_adventurer', 'fallen_adventurer']], ease: 0.3 },
+        { stages: [['banner_shade'], ['ashen_squire', 'fallen_adventurer']], ease: 0.3 },
+        { stages: [['royal_soldier'], ['royal_soldier', 'royal_inquisitor']], boss: 'gatekeeper', ease: 0.25 },
+        { stages: [['royal_soldier', 'ashen_squire'], ['banner_shade', 'royal_inquisitor'], ['royal_soldier', 'royal_inquisitor', 'royal_soldier']], guest: 'varric', ease: 0.95 },
+        { stages: [['royal_soldier', 'royal_inquisitor'], ['ashen_squire', 'banner_shade']], boss: 'crimson_stag', ease: 0.4 },
+        { stages: [['ashen_squire', 'banner_shade', 'fallen_adventurer'], ['royal_inquisitor', 'royal_soldier', 'royal_soldier']], boss: 'guardian', ease: 0.6 },
       ] },
     // the Jungle (the author's ask, 2026-12-15): a required stop between the Courtyard and the Ruins.
     // Stages, levels and the name are PROPOSALS
     { id: 'jungle', name: 'The Jungle', lv: [14, 16], next: 16, act: 1, plate: 'jungle',
-      foes: ['vine_swinger', 'jungle_bear', 'cave_brute', 'bone_shaman'], bosses: ['fire_lion', 'demon_gorilla'], bossEase: [1.05, 0.92],
-      joins: {}, needs: ['courtyard'],
+      foes: ['vine_swinger', 'jungle_bear', 'cave_brute', 'bone_shaman'], bosses: ['fire_lion', 'demon_gorilla'], bossEase: [0.72, 0.6],
+      joins: { 6: 'isolde' }, needs: ['courtyard'],
       plan: [
-        { stages: [['vine_swinger', 'vine_swinger'], ['vine_swinger', 'jungle_bear']], ease: 1.1 },
-        { stages: [['cave_brute', 'vine_swinger'], ['bone_shaman', 'cave_brute', 'vine_swinger']], ease: 1.1 },
-        { stages: [['jungle_bear', 'vine_swinger'], ['cave_brute', 'bone_shaman', 'vine_swinger']], boss: 'fire_lion', ease: 1.1 },
-        { stages: [['jungle_bear', 'jungle_bear'], ['vine_swinger', 'bone_shaman', 'vine_swinger'], ['cave_brute', 'jungle_bear', 'bone_shaman']], ease: 1.05 },
-        { stages: [['vine_swinger', 'cave_brute', 'vine_swinger'], ['jungle_bear', 'bone_shaman', 'cave_brute']], ease: 1.05 },
-        { stages: [['bone_shaman', 'jungle_bear', 'cave_brute'], ['vine_swinger', 'vine_swinger', 'bone_shaman']], boss: 'demon_gorilla', ease: 1.05 },
+        { stages: [['vine_swinger', 'vine_swinger'], ['vine_swinger', 'jungle_bear']], ease: 1.15 },
+        { stages: [['cave_brute', 'vine_swinger'], ['bone_shaman', 'cave_brute', 'vine_swinger']], ease: 1.0 },
+        { stages: [['jungle_bear', 'vine_swinger'], ['cave_brute', 'bone_shaman', 'vine_swinger']], boss: 'fire_lion', ease: 0.8 },
+        { stages: [['jungle_bear', 'jungle_bear'], ['vine_swinger', 'bone_shaman', 'vine_swinger'], ['cave_brute', 'jungle_bear', 'bone_shaman']], ease: 0.68 },
+        { stages: [['vine_swinger', 'cave_brute', 'vine_swinger'], ['jungle_bear', 'bone_shaman', 'cave_brute']], ease: 0.78 },
+        { stages: [['bone_shaman', 'jungle_bear', 'cave_brute'], ['vine_swinger', 'vine_swinger', 'bone_shaman']], boss: 'demon_gorilla', ease: 0.75 },
       ] },
     { id: 'ruins', name: 'The Drowned Ruins', lv: [15, 17], next: 17, act: 2, plate: 'ruins',
       foes: ['drowned_sentry', 'tide_leech'], bosses: ['bell_diver', 'tide_mother'], bossAt: { 3: 0, 6: 1 }, bossEase: [1, 1.45],
-      joins: { 1: 'corin', 2: 'wren', 4: 'sable' }, needs: ['jungle'], arrives: ['selene'] },
+      joins: { 1: 'corin', 2: 'wren', 3: 'fenn', 4: 'sable' }, needs: ['jungle'], arrives: ['selene'] },
     { id: 'archive', name: 'The Hollow Archive', lv: [17, 20], next: 20, act: 3, plate: 'archive', ease: 0.8,
       foes: ['ink_hound', 'page_wraith', 'chained_reader', 'bookbound_sentinel'], bosses: ['the_index', 'erased_knight', 'archivist'],
-      joins: { 1: 'quill', 2: 'thessaly', 4: 'bram' }, needs: ['ruins'], story: STORY },
+      joins: { 1: 'quill', 2: 'thessaly', 4: 'bram', 5: 'odile' }, needs: ['ruins'], story: STORY },
     { id: 'emberfall', name: 'Emberfall', lv: [20, 23], next: 24, pair: true, act: 3, plate: 'emberfall',
       foes: ['cinder_smith', 'bellows_imp', 'slag_golem'], bosses: ['anvil_saint', 'huff_and_rook', 'aldren'],
       joins: { 1: 'hale', 2: 'cindra', 3: 'ottoline', 4: 'garrick', 5: 'pip' }, needs: ['archive'] },

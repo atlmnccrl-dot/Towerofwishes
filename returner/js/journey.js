@@ -164,7 +164,7 @@
   }
   // who joins when a mission is cleared (or that the story's party fights it)
   function joinsText(p, M) {
-    const nj = [].concat(M.joins || []).filter(h => !p.joined.includes(h));
+    const nj = P.joinsOf(p, M).filter(h => !p.joined.includes(h));
     return nj.length ? nj.map(h => B.PARTY[h].name).join(' and ') + (nj.length > 1 ? ' join' : ' joins') + ' when it is cleared.' : M.party ? 'Fought by the story’s own party.' : '';
   }
   // a mission chosen: the team first (a ruler built before the expansion goes straight in)

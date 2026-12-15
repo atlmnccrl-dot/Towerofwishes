@@ -124,7 +124,7 @@
     const out = [];
     for (const R of W.REGIONS) {
       if (W.regionOpen(p, R.id)) for (const id of R.arrives || []) if (join(p, id)) out.push(id);
-      for (const mid of R.missions) { const M = W.MISSIONS[mid]; if (M.joins && p.cleared[mid]) for (const id of [].concat(M.joins)) if (join(p, id)) out.push(id); }
+      for (const mid of R.missions) { const M = W.MISSIONS[mid]; if (M.joins && p.cleared[mid]) for (const id of joinsOf(p, M)) if (join(p, id)) out.push(id); }
     }
     return out;
   }
@@ -246,6 +246,13 @@
   }
   // a hero who joins mid-journey arrives at the team's level, with that level's skill points to spend,
   // and takes a place in the team if one is free
+  // who a mission brings: 'starter' is one of the two starters not chosen, the first such mission the
+  // first of them, the second the other
+  function joinsOf(p, M) {
+    const others = STARTERS.filter(h => h !== p.starter);
+    const nth = W.ORDER.slice(0, W.ORDER.indexOf(M.id)).filter(id => W.MISSIONS[id].joins === 'starter').length;
+    return [].concat(M.joins || []).map(id => id === 'starter' ? others[nth] : id).filter(Boolean);
+  }
   function join(p, id) {
     if (p.joined.includes(id) || !B.PARTY[id]) return false;
     const lv = Math.round(partyLv(p));
@@ -519,7 +526,7 @@
   }
 
   const api = { UNLOCK, learned, locks, hasCombo, AWAKE, RANK, rankOf, mastery, bonded, bondKey, fightOpts, canAwaken, awaken, TEAM_MAX, team, setTeam, sync, MISSION, missionReward, missionParty, missionFight, goals, grantMission, ROLE_TREE,
-    BASE_LV, HEROES, STARTERS, STARS, baseStars, awakeMax, rankStars, RANK_STAT, FIGHTS, members, join, TREES, SHOP, REWARDS, xpToNext, fresh, normalize, canLearn, learn, heroStats, guestStats, partyStats, grant, buy, findNode,
+    BASE_LV, HEROES, STARTERS, STARS, baseStars, awakeMax, rankStars, RANK_STAT, FIGHTS, members, join, joinsOf, TREES, SHOP, REWARDS, xpToNext, fresh, normalize, canLearn, learn, heroStats, guestStats, partyStats, grant, buy, findNode,
     SLOTS, SLOT_NAME, RARITY, RARITIES, GEAR, SETS, MAX_UP, BAG_MAX, fits, itemStats, itemName, byUid, owner, gearStats, rollItem, power, equip, upgradeCost, upgrade, salvageValue, salvage, salvageAll,
     DEPTH_KINDS, DEPTH, depthOpen, depthFight, depthReward, ECHO_STATS, echoCost, buyEcho, SIGIL, newMoonOpen, sigilsFor, newMoon, TRAIN, trainAway, partyLv };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Prog = api;

@@ -18,10 +18,11 @@ ok(W.ORDER.length === 69 && W.REGIONS.length === 12 && W.REGION.frontier.mission
   ok(new Set(bosses).size === bosses.length && Object.keys(B.BOSSES).every(b => b === 'varric' || bosses.includes(b)), 'each boss ends exactly one mission (Varric waits for the last chapter)');
   const kinds = new Set(); for (const id of W.ORDER) for (const st of W.MISSIONS[id].stages) for (const k of st.foes || []) kinds.add(k);
   ok(Object.keys(B.FOES).every(k => kinds.has(k)), 'every kind of enemy appears in a mission');
-  const joins = W.ORDER.map(id => W.MISSIONS[id].joins).filter(j => j && !Array.isArray(j)).concat(...W.REGIONS.map(r => r.arrives || []));
+  const joins = W.ORDER.map(id => W.MISSIONS[id].joins).filter(j => j && j !== 'starter').concat(...W.REGIONS.map(r => r.arrives || []));
   ok(new Set(joins).size === joins.length && joins.length === 37 && Object.keys(R.UNITS).every(u => joins.includes(u)), 'every unit joins once, through a mission');
-  ok(W.MISSIONS.frontier_2.joins.join() === P.STARTERS.join(), 'the starters not chosen join as the expedition forms');
-  ok(Object.keys(R.UNITS).every(u => W.MISSIONS[W.ORDER.find(id => W.MISSIONS[id].joins === u)].region === R.UNITS[u].region), 'each joins in its own region');
+  ok(W.ORDER.filter(id => W.MISSIONS[id].joins === 'starter').join() === 'courtyard_3,courtyard_5', 'the two starters not chosen join after the Gatekeeper and the Crimson Stag');
+  const late = { isolde: 'jungle', fenn: 'ruins', odile: 'archive' };
+  ok(Object.keys(R.UNITS).every(u => W.MISSIONS[W.ORDER.find(id => W.MISSIONS[id].joins === u)].region === (late[u] || R.UNITS[u].region)), 'each joins in its own region (the expedition\'s three later, one at a time)');
   ok(W.ORDER.every(id => W.MISSIONS[id].stages.length >= 2 && W.MISSIONS[id].stages.length <= 4), 'every mission has 2 to 4 stages');
   for (const k in B.MOVES) { const m = B.MOVES[k]; if ((m.foe || m.boss) && Bs.MOVES[k] && !m.anim) bad.push(k); if (m.charge && !B.MOVES[m.releases]) bad.push(k + ' releases'); }
   ok(!bad.length, 'every new move has a shape; every charge releases something');
@@ -99,7 +100,7 @@ function fight(opts, seed, skill) {
     for (const h of P.members(p)) for (let k = 0; k < 6; k++) for (const br of P.TREES[h]) { const nd = br.nodes.find(x => !p.heroes[h].nodes.includes(x.id)); if (nd) P.learn(p, h, nd.id); }
     for (const h of P.missionParty(p, id).filter(x => p.heroes[x])) for (const sl of P.SLOTS) { const it = p.bag.filter(x => P.fits(x, sl) && !P.owner(p, x.uid)).sort((a, b) => P.power(b) - P.power(a))[0]; if (it && (!p.heroes[h].gear[sl] || P.power(it) > P.power(P.byUid(p, p.heroes[h].gear[sl])))) P.equip(p, h, sl, it.uid); }
     // the newest four take the field, so every unit is played
-    P.setTeam(p, P.members(p).slice(-4));
+    P.setTeam(p, p.joined.slice(-4));
     let wins = 0, tries = 0;
     for (let i = 0; i < M.stages.length; i++) {
       const F = P.missionFight(p, id, i);
@@ -116,7 +117,7 @@ function fight(opts, seed, skill) {
   ok(!stuck.length, 'no fight runs out of turns' + (stuck.length ? ': ' + [...new Set(stuck)].join(' ') : ''));
   ok(!never.length, 'every mission\'s stages can be won' + (never.length ? ': ' + never.join(' ') : ''));
   ok(!nop2.length, 'every boss reaches its second phase' + (nop2.length ? ': ' + nop2.join(' ') : ''));
-  ok(P.HEROES.every(h => used.has(h)), 'all 40 units took the field');
+  ok(P.HEROES.every(h => used.has(h)), 'all 40 units took the field' + (P.HEROES.some(h => !used.has(h)) ? ': missing ' + P.HEROES.filter(h => !used.has(h)).join(' ') : ''));
   // every move can come up: ask each creature what it does, many times, in each phase (nobody strikes back)
   const reach = new Set();
   for (const b of Object.keys(Bs.BOSSES)) for (const ph of [1, 2]) {
@@ -139,39 +140,41 @@ function fight(opts, seed, skill) {
   ok(W.missionOpen(p, 'frontier_1') && !W.missionOpen(p, 'frontier_2') && !W.regionOpen(p, 'courtyard'), 'a new game: only the first mission is open');
   P.grantMission(p, 'frontier_1', { ko: [], turns: 10 }, rand);
   ok(p.joined.join() === 'lys', 'the starter travels alone at first');
-  const f2 = P.grantMission(p, 'frontier_2', { ko: [], turns: 10 }, rand);
-  ok(f2.joined.sort().join() === 'baird,ronan' && P.team(p).length === 3 && !W.regionOpen(p, 'courtyard'), 'as the expedition forms the other two starters join');
+  P.grantMission(p, 'frontier_2', { ko: [], turns: 10 }, rand);
   P.grantMission(p, 'frontier_3', { ko: [], turns: 10 }, rand);
-  ok(W.regionOpen(p, 'courtyard'), 'after the Frontier the fortress opens');
+  ok(p.joined.join() === 'lys' && W.regionOpen(p, 'courtyard'), 'alone through the whole Frontier; then the fortress opens');
   const o = P.grantMission(p, 'courtyard_1', { ko: [], turns: 10 }, rand);
-  ok(o.first && o.stars.every(Boolean) && o.newStars === 3 && o.joined[0] === 'fenn', 'the first clear: three goals, and Fenn joins');
-  ok(P.team(p).includes('fenn') && p.heroes.fenn.lv >= 12, 'he takes the free place in the team, at its level');
+  ok(o.first && o.stars.every(Boolean) && o.newStars === 3 && !o.joined.length && p.joined.length === 1, 'the first clear: three goals, nobody new');
+  P.grantMission(p, 'courtyard_2', { ko: [], turns: 10 }, rand);
+  const o3 = P.grantMission(p, 'courtyard_3', { ko: [], turns: 10 }, rand);
+  ok(o3.joined.join() === 'ronan' && P.team(p).join() === 'lys,ronan' && p.heroes.ronan.lv >= 12, 'the Gatekeeper down: a second starter joins, at the team\'s level');
   ok(W.missionOpen(p, 'courtyard_2'), 'the next mission opens');
   const g1 = p.gold, o2 = P.grantMission(p, 'courtyard_1', { ko: ['lys'], turns: 999 }, rand);
   ok(!o2.first && o2.xp < o.xp && o2.newStars === 0 && o2.stars[1] === false && p.stars.courtyard_1.every(Boolean), 'a replay pays less; goals once met stay met');
   ok(P.missionParty(p, 'courtyard_4').includes('varric') && !P.missionParty(p, 'courtyard_5').includes('varric'), 'Varric fights beside the party in the escape only');
   ok(W.MISSIONS.courtyard_3.boss === 'gatekeeper' && W.MISSIONS.courtyard_5.boss === 'crimson_stag' && W.MISSIONS.courtyard_6.boss === 'guardian', 'the Courtyard\'s bosses: Gatekeeper, Crimson Stag, Ancient Guardian');
-  for (const id of W.REGION.courtyard.missions.slice(1)) P.grantMission(p, id, { ko: [], turns: 1 }, rand);
+  for (const id of W.REGION.courtyard.missions.slice(3)) P.grantMission(p, id, { ko: [], turns: 1 }, rand);
+  ok(p.joined.join() === 'lys,ronan,baird', 'the Crimson Stag down: the third starter; three heroes leave the fortress');
   ok(W.regionOpen(p, 'jungle') && !W.regionOpen(p, 'ruins'), 'the Courtyard cleared: the Jungle opens, the Ruins wait behind it');
   for (const id of W.REGION.jungle.missions) P.grantMission(p, id, { ko: [], turns: 1 }, rand);
   ok(W.regionOpen(p, 'ruins') && p.joined.includes('selene'), 'the Jungle cleared: the Ruins open');
   ok(W.MISSIONS.jungle_3.boss === 'fire_lion' && W.MISSIONS.jungle_6.boss === 'demon_gorilla', 'the Jungle\'s bosses: the Fire Lion, the Demon Gorilla');
-  ok(p.joined.includes('odile') && p.joined.includes('isolde') && p.heroes.odile.lv >= 13, 'the Courtyard\'s units joined on the way');
-  P.setTeam(p, ['lys', 'isolde', 'fenn', 'odile']);
+  ok(p.joined.join() === 'lys,ronan,baird,isolde,selene' && p.heroes.isolde.lv >= 14, 'Isolde at the end of the Jungle, Selene with the Ruins');
+  P.setTeam(p, ['lys', 'isolde', 'ronan', 'baird']);
   P.grantMission(p, 'ruins_1', { ko: [], turns: 1 }, rand);
   ok(p.joined.includes('corin') && !P.team(p).includes('corin'), 'a full team is left as it is when someone joins');
-  ok(P.missionParty(p, 'ruins_6').join() === 'lys,isolde,fenn,odile' && P.missionParty(p, 'archive_6').join() === 'ronan,lys,baird,selene', 'the Ruins\' ruler is fought by the team; the Archivist still by the story\'s party');
-  ok(P.missionParty(p, 'throne_2').includes('varric') && P.missionParty(p, 'emberfall_6').join() === 'lys,isolde,fenn,odile', 'Varric is a guest on the Throne; new rulers are fought by the team');
+  ok(P.missionParty(p, 'ruins_6').join() === 'lys,isolde,ronan,baird' && P.missionParty(p, 'archive_6').join() === 'ronan,lys,baird,selene', 'the Ruins\' ruler is fought by the team; the Archivist still by the story\'s party');
+  ok(P.missionParty(p, 'throne_2').includes('varric') && P.missionParty(p, 'emberfall_6').join() === 'lys,isolde,ronan,baird', 'Varric is a guest on the Throne; new rulers are fought by the team');
   ok(!W.regionOpen(p, 'emberfall') && !W.regionOpen(p, 'throne'), 'the five lands wait for the Archivist; the Throne for all five');
   // the bench
-  const q = P.fresh(); for (const id of ['frontier_1', 'frontier_2', 'frontier_3', 'courtyard_1', 'courtyard_2']) P.grantMission(q, id, { ko: [], turns: 1 }, null);
-  P.setTeam(q, ['ronan', 'lys', 'baird', 'odile']); const f0 = q.heroes.fenn.xp, fl0 = q.heroes.fenn.lv, i0 = q.heroes.odile.lv * 1e6 + q.heroes.odile.xp;
-  const o4 = P.grantMission(q, 'courtyard_3', { ko: [], turns: 1 }, null);
-  ok(q.heroes.odile.lv * 1e6 + q.heroes.odile.xp > i0 && (q.heroes.fenn.xp - f0 === o4.xp / 2 || q.heroes.fenn.lv > fl0), 'the bench learns half as much');
+  const q = P.fresh('lys'); for (const id of W.ORDER.slice(0, W.ORDER.indexOf('jungle_6') + 1)) P.grantMission(q, id, { ko: [], turns: 1 }, null);
+  P.setTeam(q, ['lys', 'ronan', 'baird', 'selene']); const f0 = q.heroes.isolde.xp, fl0 = q.heroes.isolde.lv, i0 = q.heroes.lys.lv * 1e6 + q.heroes.lys.xp;
+  const o4 = P.grantMission(q, 'ruins_1', { ko: [], turns: 1 }, null);
+  ok(q.heroes.lys.lv * 1e6 + q.heroes.lys.xp > i0 && (q.heroes.isolde.xp - f0 === Math.round(o4.xp / 2) || q.heroes.isolde.lv > fl0), 'the bench learns half as much');
   // an older save
   const old = P.normalize({ heroes: { ronan: { lv: 19, xp: 0, points: 0, nodes: [] } }, joined: ['ronan', 'lys', 'baird', 'selene'], cleared: { varric: 1, guardian: 2, archive_1: 1 }, gold: 50 });
   ok(old.cleared.courtyard_6 === 1 && old.cleared.ruins_6 === 2 && W.regionOpen(old, 'archive') && W.regionCleared(old, 'jungle') && W.missionOpen(old, 'courtyard_1') && W.regionCleared(old, 'frontier') && old.team.length === 4, 'an older save: its rulers count, the regions behind them open, their missions wait to be played');
-  ok(Object.keys(old.heroes).length === 40 && !old.joined.includes('isolde'), 'and nobody joins who has not been met');
+  ok(Object.keys(old.heroes).length === 40 && !old.joined.includes('fenn') && !old.joined.includes('corin'), 'and nobody joins who has not been met');
   // carry-over
   const s = B.create({ seed: 1, foes: ['ashen_squire'], partyIds: ['ronan', 'lys', 'baird'] });
   s.actors.ronan.hp = 100; s.actors.lys.ko = true; s.actors.lys.hp = 0; s.actors.baird.pips = 2; s.actors.ronan.sp = 10;

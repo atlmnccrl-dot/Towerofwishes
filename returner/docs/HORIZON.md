@@ -121,13 +121,15 @@ Spoken lines in the whole chapter: only "Did we win?" (the author's own line).
 
 ### Chapter 1 as built (2026-12-14)
 
-- **The Frontier** (`frontier`, three missions, levels 10–12): the starter alone for missions 1 and 2;
-  the two starters not chosen join when the expedition forms (after mission 2, so they fight in
-  mission 3). The first two missions are eased for a lone ★ hero (world.js, `ease` per mission).
-- **The Forgotten Courtyard** (`courtyard`, six missions, levels 12–14) in the approved order:
-  Fenn after 1, Odile after 2, Gatekeeper ends 3, Varric fights as a guest in 4 and Isolde joins after
-  it, Crimson Stag ends 5, the Ancient Guardian ends 6 (with any party; the forge's entrance plays
-  when the first story's four are not all there).
+- **Heroes join one at a time** (the author, 2026-12-15, "slow build": three heroes by level three was
+  not incremental). The Frontier (`frontier`, three missions, levels 10–12) is played by the starter
+  alone, and so are Courtyard missions 1–3, the Gatekeeper included (one or two foes per stage, eased
+  per mission in world.js).
+- **The Forgotten Courtyard** (`courtyard`, six missions, levels 12–14): the Gatekeeper ends 3 and the
+  second starter joins; Varric fights as a guest in 4; the Crimson Stag ends 5 and the third starter
+  joins; the Ancient Guardian ends 6 with the three.
+- **Later:** Isolde joins at the end of the Jungle (the fourth place in the team), Selene arrives with
+  the Ruins, Fenn joins after Ruins 3 and Odile after Archive 5.
 - **The Drowned Ruins** keep their two bosses from the plan: the Bell Diver ends mission 3 and the
   Tide Mother is now the ruler (mission 6, weighted up).
 - Five new enemy kinds fight (bestiary.js; moves and numbers are proposals): Highway Bandit, Feral
