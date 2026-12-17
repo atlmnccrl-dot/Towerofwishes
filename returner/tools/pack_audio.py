@@ -22,6 +22,7 @@ WA = 'Warrior_Voice_Pack/'
 RP = 'RPG_Voice_Starter_Pack/RPG Voice Starter Pack/Type 1/'
 HF = 'Rando_F_Voices_1/Rando F Voices 1/Healer Fairy Voice/'
 GM = 'GenericMale_VoicePack/'
+MA = 'Mage_Voice_Pack/'
 OR = 'Orc_Voice_Pack/'
 NS = 'Free_Natural_SFX_Pack/'
 
@@ -45,6 +46,10 @@ VOICES = {
         'hurt': many(MP, ['Ouch 1', 'Ow 1', 'Grunt Oof 1', 'Grunt Oof 2', 'Grunt Oof 3']),
         'dodge': many(MP, ['Jump 1', 'Jump 2', 'Jump 3']),
         'ko': many(MP, ['Pained Death 1', 'Pained Death 2']),
+        # cutscenes
+        'gasp': many(MP, ['Grunt Oh 1', 'Grunt Oh 2', 'Grunt Oh 3']),
+        'no': many(MP, ['No 1', 'No 2']),
+        'hey': many(MP, ['Hey 1', 'Hey 2']),
     },
     # Baird, the Weak Knight: the warrior pack
     'baird': {
@@ -55,6 +60,10 @@ VOICES = {
         'hurt': many(WA, ['hit1', 'hit3', 'hit4', 'bleeding2']),
         'ko': many(WA, ['death1', 'death2', 'death3']),
         'win': many(WA, ['laugh1', 'laugh2']),
+        # cutscenes
+        'whoa': many(WA, ['whoa1', 'whoa2', 'surprised1']),
+        'angry': many(WA, ['angry1', 'angry2']),
+        'cheer': many(WA, ['excited1', 'excited2']),
     },
     # Lys, the Powerless Mage: RPG voice type 1 only
     'lys': {
@@ -64,6 +73,7 @@ VOICES = {
         'hurt': many(RP, ['damaged1', 'damaged2', 'damaged3']),
         'dodge': many(RP, ['jump1', 'jump2', 'jump3']),
         'healed': many(RP, ['healed1', 'healed2', 'healed3']),
+        'gasp': many(RP, ['damaged2']),
     },
     # Selene, the Eclipse Blade: the healer-fairy voice only
     'selene': {
@@ -82,6 +92,13 @@ VOICES = {
         'hurt': many(GM, ['Take Impact_1', 'Take Impact_2', 'Take Impact_3']),
         'ko': many(GM, ['Groaning_1', 'Groaning_2']),
         'taunt': many(GM, ['Ha haa!', 'Ha ha ha']),
+        'hmm': many(GM, ['Hmm_1', 'Hmm_2']),
+        'tense': many(GM, ['Tense_1', 'Tense_2']),
+    },
+    # the seven rulers of the old war, in the prologue: the mage pack (John Carroll, a voice of its own)
+    'rulers': {
+        'cast': many(MA, ['casting1', 'casting2', 'isummon1']),
+        'laugh': many(MA, ['amused1', 'satisfied1']),
     },
     # the Cave Brute of the jungle: the orc pack
     'cave_brute': {
@@ -139,12 +156,36 @@ def pack(clips, mp3, js, kbps, key=lambda k: k):
 os.makedirs(os.path.join(OUT, 'assets/voice'), exist_ok=True)
 os.makedirs(os.path.join(OUT, 'assets/music'), exist_ok=True)
 
+def pitch(x, r):
+    # r < 1: slower and deeper (a different, larger throat)
+    n = int(len(x) / r)
+    return np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x).astype(np.float32)
+
+def crowd(files, voices, seed, spread):
+    # many throats at once: the same takes at different pitches and moments, summed (no single voice stands out)
+    rng = np.random.default_rng(seed)
+    srcs = [trim(load(find(f))) for f in files]
+    parts = []
+    for i in range(voices):
+        x = pitch(srcs[i % len(srcs)], rng.uniform(0.72, 1.12))
+        parts.append((int(rng.uniform(0, spread) * RATE), x * rng.uniform(0.4, 1.0)))
+    n = max(o + len(x) for o, x in parts)
+    out = np.zeros(n, np.float32)
+    for o, x in parts: out[o:o + len(x)] += x
+    return out
+
+# the Unreturned's things and the old war's monsters: the orc pack taken far down (a beast, not the Brute)
+VOICES['beast'] = {'roar': many(OR, ['angry1', 'heavyattack2', 'angry3'])}
+DEEP = {'beast'}
+
 # voices: each character evened out to one loudness
 vc = []
 for who, cues in VOICES.items():
     for cue, files in cues.items():
         for rel in files:
-            vc.append((who + '.' + cue, level(trim(load(find(rel))), 0.8)))
+            x = trim(load(find(rel)))
+            if who in DEEP: x = pitch(x, 0.62)
+            vc.append((who + '.' + cue, level(x, 0.8)))
 d = pack(vc, os.path.join(OUT, 'assets/voice/voice.mp3'), os.path.join(OUT, 'assets/voice/voice.json'), '64k')
 print('voices', len(vc), 'clips', round(d, 1), 's')
 
@@ -152,6 +193,9 @@ print('voices', len(vc), 'clips', round(d, 1), 's')
 sc = [(n, load(os.path.join(OUT, 'assets/sfx', n + '.ogg'))) for n in SFX]
 for n, files in EXTRA_SFX.items():
     for rel in files: sc.append((n, level(trim(load(find(rel))), 0.6)))
+# armies: a charge's war cry and a line of soldiers falling (the orc pack, many pitches layered)
+sc.append(('crowd_roar', level(crowd(many(OR, ['attack1', 'attack2', 'angry1', 'angry2', 'heavyattack1', 'heavyattack3']), 22, 7, 0.9), 0.7)))
+sc.append(('crowd_fall', level(crowd(many(OR, ['death1', 'death2', 'death3', 'death5', 'nooo']), 12, 9, 1.4), 0.55)))
 d = pack(sc, os.path.join(OUT, 'assets/sfx/pack.mp3'), os.path.join(OUT, 'assets/sfx/pack.json'), '96k')
 print('sfx', len(sc), 'clips', round(d, 1), 's')
 

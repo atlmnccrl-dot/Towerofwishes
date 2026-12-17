@@ -209,7 +209,7 @@
       const keep = p.train; J.G.save.prog = P.fresh(it.starter); J.G.save.prog.train = keep;
       J.view = 'map'; J.sel = {}; save();
       // who you are and what you want (the author's words), then the map
-      root.Lore.whoYouAre(J.G, it.starter, WHY[it.starter]).then(() => { J.G.screen = 'journey'; build(); });
+      root.Film.hero(J.G, it.starter, WHY[it.starter]).then(() => { J.G.screen = 'journey'; build(); });
       return;
     }
     if (J.view === 'map') {
@@ -223,7 +223,7 @@
       if (it.ok === false) { E.audio.play('ui_back', { vol: 0.5 }); return; }
       E.audio.play('ui_ok', { vol: 0.6 });
       if (it.go === 'title') { E.tween(U.show, { menu: 0 }, 200); return J.G.toTitle(); }
-      if (it.go === 'story') { root.Lore.prologue(J.G).then(() => { J.G.screen = 'journey'; build(); }); return; }
+      if (it.go === 'story') { root.Film.prologue(J.G).then(() => { J.G.screen = 'journey'; build(); }); return; }
       J.view = it.go; build(); return;
     }
     if (J.view === 'region') {

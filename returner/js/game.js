@@ -799,7 +799,7 @@
     if (G.screen === 'title') {
       if (label === 'Begin' || label === 'Continue') {
         // a new journey opens with the world before it (the author's opening), then the first choice
-        if (J.needsStarter(G.save.prog)) { E.tween(U.show, { menu: 0 }, 200); root.Lore.prologue(G).then(() => J.open(G, 'starter')); }
+        if (J.needsStarter(G.save.prog)) { E.tween(U.show, { menu: 0 }, 200); root.Film.prologue(G).then(() => J.open(G, 'starter')); }
         else J.open(G, 'map');
       }
       else if (label === 'New Journey') { U.menu.items[pick].label = 'Start over? Tap again'; }
@@ -808,7 +808,7 @@
         const train = G.save.prog && G.save.prog.train;
         G.save.prog = P.fresh(); if (train) G.save.prog.train = train;
         G.save.seen = {}; G.save.skybreakerOwner = null; store(SAVE_KEY, G.save);
-        E.tween(U.show, { menu: 0 }, 200); root.Lore.prologue(G).then(() => J.open(G, 'starter'));
+        E.tween(U.show, { menu: 0 }, 200); root.Film.prologue(G).then(() => J.open(G, 'starter'));
       }
       else if (label === 'Settings') openSettings();
     } else if (G.screen === 'merchant') {
@@ -840,6 +840,7 @@
     E.audio.playMusic('awakening', 1500);
   }
   // the title: the three who may set out, at dusk in the frontier town (The Last Horizon's opening)
+  G.setupTitleScene = () => setupTitleScene();
   function setupTitleScene() {
     G.st = B.create({ seed: 1, foes: ['highway_bandit'], partyIds: ['ronan', 'lys', 'baird'] });
     S.actors = {}; S.fx = []; S.props = []; S.rubble = []; S.pops = [];

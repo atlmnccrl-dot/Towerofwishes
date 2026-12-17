@@ -26,25 +26,25 @@
 
   // ---- what the story asks of you (the author's chapter summaries, section 2 and 4) -----------
   L.GOAL = {
-    frontier_1: 'Festivals, merchants, taverns, rival adventurers, small contracts. Take your first contracts and make a name for yourself.',
+    frontier_1: 'Take your first contracts. Make a name for yourself.',
     frontier_2: 'Small contracts, and rumors about distant lands.',
-    frontier_3: 'Your first major contract: accompany a group of adventurers to an abandoned fortress and retrieve an old royal banner.',
-    courtyard_1: 'Find the old royal banner inside the abandoned fortress.',
-    courtyard_2: 'Inside the fortress: a battlefield that looks as though the fighting ended minutes ago, despite being abandoned for centuries.',
-    courtyard_3: 'Royal soldiers arrive and demand that the knight be executed and everything inside the fortress be destroyed. Your expedition leader refuses. The royal soldiers turn against your group.',
-    courtyard_4: 'Escape the fortress, find the surviving expedition members, and discover why the kingdom will kill its own people to conceal an old battlefield.',
-    courtyard_5: 'Varric tells you to travel to the Hollow Archive and find someone named Quill. Reaching it requires crossing several regions.',
+    frontier_3: 'Escort the expedition to an abandoned fortress. Retrieve an old royal banner.',
+    courtyard_1: 'Find the old royal banner inside the fortress.',
+    courtyard_2: 'A battlefield, abandoned for centuries, that looks minutes old.',
+    courtyard_3: 'The royal soldiers turn against your group.',
+    courtyard_4: 'Escape the fortress. Find the surviving expedition members.',
+    courtyard_5: 'Travel to the Hollow Archive. Find Quill.',
     jungle_1: 'The road to the Hollow Archive crosses several regions.',
-    ruins_1: 'The party crosses a flooded kingdom whose royal capital disappeared during the ancient war.',
-    archive_1: 'Reach Quill, who has spent his life investigating contradictions in recorded history.',
-    emberfall_1: 'Emberfall’s people are being forced to supply an increasingly aggressive royal military. Cindra leads a rebellion.',
-    marsh_1: 'In Mirror Marsh, the boundary separating the modern world from the forgotten world is unusually thin.',
-    abbey_1: 'Winter Abbey has stood untouched for a thousand years. Its Abbot claims his order is responsible for keeping the world safe.',
-    vesper_1: 'The royal navy is blockading Port Vesper. Captain Marisol assembles a fleet to break through.',
-    steppe_1: 'The ancient armies return in overwhelming numbers. The current kingdoms declare war against them.',
-    crown_1: 'A hidden kingdom, ruled by one of the seven original rulers, who survived the centuries by retreating underground.',
-    isles_1: 'An isolated civilization refused to take part in the original betrayal and was erased from history. Earn their cooperation.',
-    throne_1: 'With the truth exposed, the royal capital collapses into civil war.',
+    ruins_1: 'Cross the flooded kingdom.',
+    archive_1: 'Reach Quill.',
+    emberfall_1: 'Emberfall is forced to arm the royal military. Cindra leads a rebellion.',
+    marsh_1: 'In Mirror Marsh, the boundary to the forgotten world is thin.',
+    abbey_1: 'Winter Abbey has stood untouched for a thousand years.',
+    vesper_1: 'Break the royal blockade of Port Vesper.',
+    steppe_1: 'The ancient armies have returned.',
+    crown_1: 'A hidden kingdom, ruled by one of the seven original rulers.',
+    isles_1: 'Earn the cooperation of the Exiled Isles.',
+    throne_1: 'The royal capital collapses into civil war.',
     moon_1: 'Beyond the final gateway lies the forgotten world.',
   };
 
@@ -141,24 +141,19 @@
   };
 
   // ---- the goal before a mission's fights: a panel, gone on a tap or after a while ----------
-  L.goal = async function (text) {
-    if (!text) return;
-    let done = false; const t0 = E.realT;
-    const fn = (type) => { if ((type === 'down' || type === 'key') && E.realT - t0 > 450) done = true; return type === 'down' || type === 'key'; };
-    E.input.handlers.unshift(fn);
-    const lay = C().layer((ctx) => {
-      const a = Math.min(1, (E.realT - t0) / 350);
-      const font = `500 32px ${SERIF}`, lines = wrap(ctx, text, 1040, font), h = 96 + lines.length * 44;
-      const x = W / 2 - 580, y = H - 170 - h;
-      ctx.globalAlpha = a * 0.86; ctx.fillStyle = '#0a0814'; ctx.fillRect(x, y, 1160, h);
-      ctx.globalAlpha = a; ctx.fillStyle = '#ffc04a'; ctx.fillRect(x, y, 6, h);
-      ctx.font = `700 24px ${CAPS}`; ctx.fillStyle = '#ffc04a'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('YOUR GOAL', x + 40, y + 40);
-      ctx.font = font; ctx.fillStyle = '#f4f0ff'; lines.forEach((l, i) => ctx.fillText(l, x + 40, y + 88 + i * 44));
-      ctx.globalAlpha = a * (0.45 + 0.35 * Math.sin(E.realT / 260)); ctx.font = `700 18px ${CAPS}`; ctx.fillStyle = '#d9cfe2'; ctx.textAlign = 'right'; ctx.fillText('TAP', x + 1130, y + 40);
-    });
-    while (!done && E.realT - t0 < 9000) await new Promise(r => setTimeout(r, 50));
-    E.input.handlers = E.input.handlers.filter(h => h !== fn);
-    C().drop(lay);
+  L.goal = function (text) {
+    // one line at the top left that fades by itself (no tap, nothing to read through)
+    if (!text) return Promise.resolve();
+    const ms = 5200;
+    C().layer((ctx, t) => {
+      const a = Math.min(1, t / 400) * Math.min(1, Math.max(0, (ms - t) / 600));
+      const font = `italic 500 30px ${SERIF}`, lines = wrap(ctx, text, 760, font), x = 60, y = 150;
+      ctx.globalAlpha = a; ctx.fillStyle = '#ffc04a'; ctx.fillRect(x, y - 30, 4, 46 + lines.length * 40);
+      ctx.font = `700 20px ${CAPS}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffc04a'; ctx.fillText('GOAL', x + 22, y - 10);
+      ctx.font = font; ctx.fillStyle = '#f4f0ff'; ctx.shadowColor = '#000'; ctx.shadowBlur = 10;
+      lines.forEach((l, i) => ctx.fillText(l, x + 22, y + 28 + i * 40));
+    }, ms);
+    return Promise.resolve();
   };
 
   // ---- the first fight's lessons ------------------------------------------------------------

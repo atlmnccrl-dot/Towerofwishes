@@ -25,12 +25,12 @@ const srv = http.createServer((q, r) => {
   await page.screenshot({ path: out + '/01-title.png' });
   await page.evaluate(() => { G.settings.tutorial = false; });
   await page.keyboard.press('Enter');
-  // a new journey opens with the story pages: Escape skips them
-  await page.waitForFunction(() => G.screen === 'lore', null, { timeout: 5000 });
-  await page.waitForTimeout(1500);
+  // a new journey opens with the prologue film: Escape skips it
+  await page.waitForFunction(() => G.screen === 'film', null, { timeout: 5000 });
+  await page.waitForTimeout(4500);
   await page.screenshot({ path: out + '/01a-prologue.png' });
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => G.screen === 'journey', null, { timeout: 5000 });
+  await page.waitForFunction(() => G.screen === 'journey', null, { timeout: 15000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: out + '/01b-journey.png' });
   await page.evaluate(() => { G.startBattle('varric'); });   // the old first fight, started directly
