@@ -38,6 +38,7 @@ import { buildMapScene } from '../world/mapscene.js';
 import { WEAPON_FX } from '../actors/arms.js';
 import { Haven } from './haven.js';
 import { Platform } from '../platform/index.js';
+import { planReminders, openTarget, titleCase, CATEGORIES as REMIND_CATS } from './reminders.js';
 import { rewardedOffer } from '../platform/policy.js';
 import { ADS } from '../platform/config.js';
 import { wornLook, looksFor } from './looks.js';
@@ -424,9 +425,12 @@ export class Game {
   }
 
   // the meta and the run are saved separately: closing the app mid-run resumes it (RUN_KEY), dying clears it
-  persist() { this.keepHero(); if (this.run && !this.run.coop) store(RUN_KEY, this.run); store(META_KEY, this.meta); } // a co-op run never touches the single-player save
+  persist() { this.keepHero(); if (this.run && !this.run.coop) store(RUN_KEY, this.run); store(META_KEY, this.meta); this.planReminders(); } // a co-op run never touches the single-player save
+  // the alerts the phone may send while the game is closed (Android only; reminders.js, platform/notify.js)
+  planReminders() { try { const N = Platform.notify; if (!N || !N.on) return; const run = this.run && !this.run.coop ? this.run : null;
+    N.plan(planReminders(this.meta, run, Date.now(), { curseName: (k) => { const c = dailyCurse(k, CURSES); return c && CURSES[c] ? CURSES[c].name : null; }, where: (r) => 'Act ' + actRoman(r.act || 1) + ', ' + titleCase((ACTS[r.act] || {}).name || '') })); } catch (e) { console.error('bellmourn: reminders', e); } }
   persistMeta() { store(META_KEY, this.meta); }
-  clearRun() { const coop = this.run && this.run.coop; this.run = null; if (!coop) { try { localStorage.removeItem(RUN_KEY); } catch (e) { /* */ } } this.syncSave(); }
+  clearRun() { const coop = this.run && this.run.coop; this.run = null; if (!coop) { try { localStorage.removeItem(RUN_KEY); } catch (e) { /* */ } } this.syncSave(); this.planReminders(); }
   // a buzz on a blow that matters (HAPTICS setting): never more than one every 90 ms, a heavy one wins
   buzz(kind = 'light') { if (this.settings.haptics === false) return; const now = performance.now(); if (now - (this.buzzAt || 0) < (kind === 'heavy' ? 60 : 90)) return; this.buzzAt = now; Platform.haptic(kind); }
   saveSettings() { store(SET_KEY, this.settings); this.meta.settings = { ...this.settings }; this.persistMeta(); }
@@ -570,6 +574,8 @@ export class Game {
     this.sound.setMusic('title');
     // PROPOSAL: the title's items
     this.titleItems = [this.run ? { label: 'CONTINUE RUN', id: 'cont' } : null, { label: 'NEW RUN', id: 'new' }, this.dailyItem(), (this.meta.runs | 0) > 0 ? { label: 'BOSS RUSH', id: 'rush', note: this.meta.rush && this.meta.rush.best ? 'BEST ' + this.meta.rush.best : '' } : null, this.carillonOpen() ? { label: 'THE DROWNED CARILLON', id: 'carillon', note: this.carillonNote() } : null, this.expOpen('vault') ? { label: 'THE GILDED VAULT', id: 'vault', note: this.expNote('vault') } : null, { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, this.coopOffered() ? { label: 'CO-OP', id: 'coop' } : null, Platform.mode !== 'none' ? { label: 'SHOP', id: 'shop' } : null, { label: 'CREDITS', id: 'credits' }, Platform.dev.on ? { label: 'DEVELOPER', id: 'dev' } : null].filter(Boolean);
+    // a tapped notification: its item, if it is still there (otherwise the title as usual); nothing starts by itself
+    if (Platform.notify && Platform.notify.wantOpen) { const t = openTarget(Platform.notify.take(), !!this.run); const i = t ? this.titleItems.findIndex((it) => it.id === t) : -1; if (i >= 0) { this.sel = i; this.ui.logoKick(); } }
     const s0 = this.sel; const p = this.menuInput(inp, this.titleItems); if (this.sel !== s0 || p >= 0) this.ui.logoKick(); // the bell under the name swings as the menu moves
     if (p >= 0) {
       const id = this.titleItems[p].id;
@@ -1143,7 +1149,10 @@ export class Game {
     const runXp = (summary.masteryXp | 0) + (run.xpGiven | 0); const hero = run.hero; let doubled = false;
     const adDouble = () => !doubled && runXp > 0 && !this.auto && rewardedOffer('masteryDouble', 0) && Platform.ads.offerable(); // asked each frame
     if (adDouble()) Platform.ads.preload('rewarded');
-    this.openScreen('SummaryScreen', { summary, meta: this.meta, adDouble, runXp }, {
+    // the notification offer, in context: on a Tolling run's summary (the player now knows a new one comes each day)
+    const N = Platform.notify; const remind = !!(run.daily && outcome !== 'quit' && N && N.canOffer(this.meta)); if (remind) { N.offered(this.meta); this.persistMeta(); }
+    this.openScreen('SummaryScreen', { summary, meta: this.meta, adDouble, runXp, remind }, {
+      remind: async (yes) => { if (!yes) { N.decline(this.meta); this.persistMeta(); return 'no'; } const r = await N.accept(this.meta); this.persistMeta(); this.planReminders(); return r; },
       done: async () => { this.closeScreen(); this.go('loading'); this.r.post.fade = 1; try { await Platform.ads.maybeInterstitial(); } catch (e) { /* */ } this.toTitle(); },
       adDouble: async () => {
         if (doubled) return 0; const r = await Platform.ads.showRewarded('masteryDouble'); if (!r.ok) { this.ui.toast(r.reason === 'not-ready' ? 'THE AD IS STILL ON ITS WAY' : 'NO AD COULD BE SHOWN', { color: COL.dim, life: 1.6 }); return 0; } // PROPOSAL
@@ -1310,6 +1319,10 @@ export class Game {
     this.setItems = [{ label: 'SOUND', value: s.sound ? 'ON' : 'OFF' }, { label: 'MUSIC', value: String(Math.round(s.music * 10)) }, { label: 'SCREEN SHAKE', value: s.shake ? 'ON' : 'OFF' }, { label: 'PIXELS', value: QUALITY[s.quality || 0].label },
       { label: 'BUTTONS', value: BUTTON_LABEL[s.touchScale] || 'MEDIUM' }, { label: 'ABILITIES', value: (ABILITY_MODES.find((m) => m.id === s.abilityMode) || ABILITY_MODES[0]).label },
       { label: 'NUMBERS', value: s.numbers !== false ? 'ON' : 'OFF' }, { label: 'HAPTICS', value: s.haptics !== false ? 'ON' : 'OFF' },
+      // notifications (Android): the master switch, then one switch per kind this game can send (reminders.js CATEGORIES)
+      ...(Platform.notify && Platform.notify.on ? [{ label: 'NOTIFICATIONS', id: 'nmaster', value: Platform.notify.master ? 'ON' : 'OFF' },
+        Platform.notify.master && REMIND_CATS.play.length ? { label: 'PLAY REMINDERS', id: 'nplay', value: Platform.notify.setting('play') ? 'ON' : 'OFF' } : null,
+        Platform.notify.master && REMIND_CATS.progress.length ? { label: 'PROGRESS AND REWARDS', id: 'nprogress', value: Platform.notify.setting('progress') ? 'ON' : 'OFF' } : null] : []), // PROPOSAL
       // the store and privacy (Android): restore what was bought; the consent choices, where the law asks for them
       Platform.native ? { label: 'RESTORE PURCHASES', id: 'restore', value: this.restoring ? '...' : '' } : null, Platform.privacyRequired() ? { label: 'PRIVACY OPTIONS', id: 'privacy', value: '' } : null,
       PRIVACY_URL ? { label: 'PRIVACY POLICY', id: 'policy', value: '' } : null, { label: 'BACK' }].filter(Boolean); // PROPOSAL
@@ -1324,6 +1337,7 @@ export class Game {
     const d = side || 1; this.sound.play(pick === n - 1 ? 'ui' : 'uiOk');
     const it = this.setItems[pick];
     if (it && it.id === 'restore') { if (!this.restoring) { this.restoring = true; Platform.store.restore().then((r) => { this.restoring = false; this.ui.toast(r.ok ? (r.owned.length ? 'PURCHASES RESTORED' : 'NOTHING TO RESTORE ON THIS ACCOUNT') : 'THE STORE DID NOT ANSWER. TRY AGAIN LATER', { color: r.ok ? COL.gold : COL.dim, life: 2.4 }); }); } return; } // PROPOSAL
+    if (it && ['nmaster', 'nplay', 'nprogress'].includes(it.id)) { Platform.notify.toggle(it.id.slice(1)).then((r) => { if (r === 'blocked') this.ui.toast('NOTIFICATIONS ARE OFF FOR BELLMOURN IN ANDROID. THEY CAN BE TURNED ON THERE', { color: COL.dim, life: 3 }); this.planReminders(); }); return; } // PROPOSAL
     if (it && it.id === 'privacy') { Platform.showPrivacyOptions(); return; }
     if (it && it.id === 'policy') { Platform.openUrl(PRIVACY_URL); return; }
     if (extra.includes(it)) return;
@@ -2037,8 +2051,8 @@ export class Game {
     const items = this.setItems || []; const n = items.length; const short = H < 175;
     ui.text('SETTINGS', W / 2, 6, { align: 'center', scale: short ? 1 : 2, color: COL.white });
     const top = short ? 18 : 26; const tipH = 11; const gap = 3;
-    // one column when it fits, two on a short screen (BACK under both)
-    const cols = short ? 2 : 1; const per = Math.ceil((n - 1) / cols);
+    // one column when it fits, two on a short screen or a long list (BACK under both)
+    const cols = short || n * (16 + gap) - gap > H - top - tipH - 4 ? 2 : 1; const per = Math.ceil((n - 1) / cols);
     const h = this.menuHeight(per + 1, H - top - tipH - 4, gap);
     const use = W - sl - sr - 16; const cw = cols === 1 ? Math.min(250, use) : Math.min(200, Math.floor((use - 6) / 2));
     const x0 = Math.round(sl + 8 + (use - (cw * cols + (cols - 1) * 6)) / 2);

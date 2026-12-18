@@ -22,6 +22,7 @@ class NativeBridge(private val activity: MainActivity, private val web: WebView)
     lateinit var consent: ConsentManager
     lateinit var billing: BillingManager
     lateinit var net: NetManager
+    lateinit var notify: Notifier
 
     @JavascriptInterface
     fun info(): String = JSONObject()
@@ -67,6 +68,13 @@ class NativeBridge(private val activity: MainActivity, private val web: WebView)
             "net.stopDiscover" -> { net.stopDiscover(); ok(id) }
             "net.join" -> net.join(a.optString("host"), a.optInt("port"), { ok(id) }, { code, m -> fail(id, code, m) })
             "net.close" -> { net.close(); ok(id) }
+            // local notifications (Notifier): the game's list of predictable alerts, its settings and the permission
+            "notify.status" -> ok(id, notify.status())
+            "notify.plan" -> { notify.setPlan(a.optJSONArray("alerts")); ok(id) }
+            "notify.settings" -> { notify.update(a); ok(id, notify.status()) }
+            "notify.request" -> activity.requestNotifications { ok(id, notify.status()) }
+            "notify.openSettings" -> { activity.openNotificationSettings(); ok(id) }
+            "notify.debug" -> ok(id, notify.debug(a))
             "app.openUrl" -> { val u = a.optString("url"); if (u.startsWith("https://")) activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))); ok(id) }
             "app.minimize" -> { activity.moveTaskToBack(true); ok(id) }
             // a short buzz on a heavy blow (the game's HAPTICS setting); the phone's own haptics setting still rules

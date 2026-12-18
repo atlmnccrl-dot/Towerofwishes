@@ -2,14 +2,14 @@
 // (Platform.dev.on: the Android 'internal' flavour, or localhost with ?dev=1); the title shows no entry otherwise.
 // Pages: STATUS (ads, consent, store, the interstitial's reason), ADS (load and show test ads, caps, counters),
 // STORE (restore, simulated ownership kept apart from Google Play), PROGRESS (unlock wardens, acts, colours, mastery,
-// jump to any area), SAVE (what is stored, sizes, log to the console). Nothing here can make Google Play grant a
+// jump to any area), NOTIFY (local notifications: short timers, staged alerts, quiet hours now, the schedule), SAVE (what is stored, sizes, log to the console). Nothing here can make Google Play grant a
 // purchase: simulated ownership is a developer-only overlay that every other build ignores.
 import { Screen, PAL, button, fit, lines } from './kit.js';
 import { HERO_ORDER } from '../game/heroes.js';
 import { liveProducts } from '../platform/catalog.js';
 import { CHALLENGES } from '../game/challenges.js';
 
-const PAGES = ['STATUS', 'ADS', 'STORE', 'PROGRESS', 'SAVE'];
+const PAGES = ['STATUS', 'ADS', 'STORE', 'PROGRESS', 'NOTIFY', 'SAVE'];
 const AREAS = ['gate', 'market', 'docks', 'nave', 'undercroft', 'foundry', 'heights', 'belfry', 'frostmarch', 'ashdunes', 'catacombs', 'abyss', 'marsh', 'spire', 'empyrean', 'halo', 'cradle', 'throne'];
 
 export class DevScreen extends Screen {
@@ -17,6 +17,7 @@ export class DevScreen extends Screen {
   get P() { return this.data.platform; }
   say(m) { this.msg = m; this.msgT = 0; console.log('[dev] ' + m); }
   onBack() { this.call('back'); }
+  nt(args, word) { const N = this.P.notify; if (!N || !N.on) { this.say('notifications: Android only'); return; } N.debug(args).then((d) => this.say((d && d.error) ? 'notify: ' + d.error : word)); }
   onUpdate(dt) { this.msgT += dt; }
   onTap(id) {
     const P = this.P, A = P.ads, S = P.store, g = this.game, m = g.meta;
@@ -35,6 +36,15 @@ export class DevScreen extends Screen {
       'st.restore': () => S.restore().then((r) => this.say('restore: ' + (r.ok ? 'owned ' + (r.owned.join(', ') || 'nothing') : r.code))),
       'st.connect': () => S.connect().then(() => this.say('store: ' + S.state + ', prices ' + Object.keys(S.prices).length)),
       'st.clear': () => { P.dev.clearSim(); S.changed(); this.say('simulated ownership cleared'); },
+      // notifications: test alerts replace the game's own until REAL PLAN; leave the app (home, lock) after setting one
+      'nt.fast': () => this.nt({ fast: !(P.notify.st && P.notify.st.settings && P.notify.st.settings.fast) }, 'fast timers (12 h -> 12 s)'),
+      'nt.quiet': () => { this.quietNow = !this.quietNow; this.nt({ quietNow: this.quietNow }, 'quiet hours: ' + (this.quietNow ? 'now for 2 minutes' : '21:00-09:00')); },
+      'nt.one': () => this.nt({ test: [{ key: 'one', in: 15, title: 'The Tolling (test)', body: 'A test alert: tap it to land on THE TOLLING.', open: 'daily' }] }, 'one alert in 15 s: leave the app'),
+      'nt.two': () => this.nt({ test: [{ key: 'low', priority: 1, in: 15, title: 'Bellmourn (test, lesser)', body: 'The lesser alert: it should wait a cooldown.', open: 'cont' }, { key: 'high', priority: 2, in: 15, title: 'The Tolling (test, better)', body: 'The better alert: it should go first.', open: 'daily' }] }, 'two alerts at once in 15 s: only the better one goes'),
+      'nt.stale': () => this.nt({ test: [{ key: 'stale', in: 15, for: 30, title: 'Stale (test)', body: 'You should not see this if quiet hours held it past 45 s.', open: 'daily' }] }, 'an alert true for 30 s only, in 15 s'),
+      'nt.reset': () => this.nt({ reset: true }, 'history and "asked" cleared'),
+      'nt.real': () => { P.notify.testing = false; P.notify.lastPlan = null; g.planReminders(); P.notify.refresh(); this.say('the game\'s own alerts are back'); },
+      'nt.ask': () => { delete m.notify; g.persistMeta(); this.say('the summary offer will show again'); },
       'pr.wardens': () => { m.unlocked = HERO_ORDER.slice(); g.persistMeta(); this.say('every warden unlocked'); },
       'pr.acts': () => { m.allActs = !m.allActs; g.persistMeta(); this.say('every act open: ' + !!m.allActs); },
       'pr.colours': () => { m.done = [...new Set([...(m.done || []), ...CHALLENGES.filter((c) => c.reward && c.reward.colour).map((c) => c.id)])]; g.persistMeta(); this.say('every challenge colour earned'); },
@@ -80,6 +90,12 @@ export class DevScreen extends Screen {
     }
     if (pg === 'PROGRESS') { const yb = btns([['pr.wardens', 'ALL WARDENS'], ['pr.acts', 'ALL ACTS: ' + (g.meta.allActs ? 'ON' : 'OFF')], ['pr.colours', 'ALL COLOURS'], ['pr.mastery', '+2500 MASTERY'], ['pr.area', 'AREA: ' + AREAS[this.area].toUpperCase()], ['pr.jump', 'PLAY AREA'], ['pr.boss', 'BOSS FIGHT']]);
       lines(ui, 'PLAY THAT AREA RELOADS THE GAME STRAIGHT INTO IT (A FRESH TEST RUN, INVULNERABLE). THE TITLE COMES BACK WITH A RELOAD.', B.R - B.L, 3).forEach((l, i) => ui.text(l, B.L, yb + i * 9, { color: PAL.dim, shadow: false })); }
+    if (pg === 'NOTIFY') { const Nt = P.notify || {}; const st = Nt.st || {}; const se = st.settings || {}; const h = st.history || {}; const tm = (x) => x ? new Date(x).toTimeString().slice(0, 8) + ' ' + new Date(x).toDateString().slice(4, 10) : '-';
+      const yb = btns([['nt.fast', 'FAST: ' + (se.fast ? 'ON' : 'OFF')], ['nt.quiet', 'QUIET NOW: ' + (this.quietNow ? 'ON' : 'OFF')], ['nt.one', 'ALERT IN 15 S'], ['nt.two', 'TWO AT ONCE'], ['nt.stale', 'STALE ALERT'], ['nt.reset', 'RESET HISTORY'], ['nt.real', 'REAL PLAN'], ['nt.ask', 'OFFER AGAIN']]);
+      [ 'PERMISSION ' + (st.permission || (Nt.on ? '...' : 'ANDROID ONLY')) + '  SDK ' + (st.sdk || '-') + '  MASTER ' + !!se.master + '  PLAY ' + !!se.play + '  PROGRESS ' + !!se.progress + '  QUIET ' + (se.quietFrom != null ? Math.floor(se.quietFrom / 60) + ':' + String(se.quietFrom % 60).padStart(2, '0') + '-' + Math.floor(se.quietTo / 60) + ':' + String(se.quietTo % 60).padStart(2, '0') : '-'),
+        'SENT ' + ((h.fired || []).map(tm).join(', ') || 'none') + '  UNANSWERED REMINDERS ' + (h.playUnanswered | 0),
+        'NEXT (IF THE GAME LEFT NOW) ' + (st.next ? st.next.key + ' AT ' + tm(st.next.at) : 'nothing') + (Nt.testing ? '  (TEST ALERTS)' : ''),
+        'SET IT, THEN LEAVE THE APP (HOME OR LOCK THE SCREEN): NOTHING GOES OUT WHILE THE GAME IS OPEN.' ].forEach((l, i) => lines(ui, l, B.R - B.L, 2).forEach((x, j) => ui.text(x, B.L, yb + (i * 2 + j) * 9, { color: i === 3 ? PAL.dim : PAL.soft, shadow: false }))); }
     if (pg === 'SAVE') {
       const keys = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); keys.push(k + '  ' + (localStorage.getItem(k) || '').length + ' B'); } } catch (e) { keys.push('storage unavailable'); }
       keys.slice(0, 8).forEach((s, i) => lineAt(s, i)); const by = y0 + 8 * 9 + 4; const cw = 120;

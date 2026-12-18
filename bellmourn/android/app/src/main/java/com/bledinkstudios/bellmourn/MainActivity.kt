@@ -1,7 +1,10 @@
 package com.bledinkstudios.bellmourn
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.provider.Settings
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +17,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -36,7 +40,18 @@ class MainActivity : ComponentActivity() {
     private lateinit var ads: AdsManager
     private lateinit var billing: BillingManager
     private lateinit var net: NetManager
+    private lateinit var notifier: Notifier
     private var ready = false
+    private var pendingOpen: String? = null // a tapped notification's screen, handed to the game once it has loaded
+
+    // the notification permission (Android 13+), asked only when the game asks for it (after the player said yes)
+    private var permissionDone: ((Boolean) -> Unit)? = null
+    // (the plain request: the activity-result API trips over the old androidx.fragment another library brings in)
+    @Deprecated("ComponentActivity still delivers it; see the note above")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        @Suppress("DEPRECATION") super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_NOTIFY) { permissionDone?.invoke(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED); permissionDone = null }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,7 +86,7 @@ class MainActivity : ComponentActivity() {
                 if (request.url.scheme == "https") startActivity(Intent(Intent.ACTION_VIEW, request.url)) // a link out (the privacy policy): the browser
                 return true
             }
-            override fun onPageFinished(view: WebView, url: String) { ready = true; pushInsets() }
+            override fun onPageFinished(view: WebView, url: String) { ready = true; pushInsets(); handOpen() }
         }
         bridge = NativeBridge(this, web)
         web.addJavascriptInterface(bridge, "BMNative")
@@ -80,6 +95,8 @@ class MainActivity : ComponentActivity() {
         billing = BillingManager(this, bridge)
         bridge.ads = ads; bridge.consent = consent; bridge.billing = billing
         net = NetManager(this, bridge) { js -> web.evaluateJavascript(js, null) }; bridge.net = net
+        notifier = Notifier(this); bridge.notify = notifier
+        takeOpen(intent)
         setContentView(web)
         ViewCompat.setOnApplyWindowInsetsListener(web) { _, insets -> lastInsets = insets; pushInsets(); insets }
         web.loadUrl(GAME_URL)
@@ -110,6 +127,27 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive() }
 
+    // the game on screen: no alerts while it is; leaving it sets the next one (Notifier)
+    override fun onStart() { super.onStart(); notifier.appStarted() }
+    override fun onStop() { notifier.appStopped(); super.onStop() }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); takeOpen(intent); if (ready) handOpen() }
+    private fun takeOpen(i: Intent?) { if (i == null) return; val o = i.getStringExtra(Notifier.EXTRA_OPEN); if (!o.isNullOrEmpty()) { pendingOpen = o; i.removeExtra(Notifier.EXTRA_OPEN) } }
+    /** A tapped alert: the game decides whether that screen is still there (otherwise it simply opens as usual). */
+    private fun handOpen() { val o = pendingOpen ?: return; pendingOpen = null; bridge.emit("notify", JSONObject().put("type", "open").put("open", o)) }
+
+    fun requestNotifications(done: () -> Unit) {
+        if (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) { notifier.asked = true; done(); return }
+        permissionDone = { notifier.asked = true; done() }
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFY)
+    }
+    /** The phone's own notification settings for the game (when they were refused or switched off there). */
+    fun openNotificationSettings() {
+        val i = if (Build.VERSION.SDK_INT >= 26) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))
+        try { startActivity(i) } catch (e: Exception) { /* no settings screen on this device */ }
+    }
+
     override fun onPause() {
         bridge.emit("app", JSONObject().put("type", "pause"))
         web.onPause()
@@ -131,6 +169,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val REQ_NOTIFY = 41
         const val ORIGIN = "https://appassets.androidplatform.net/"
         const val GAME_URL = ORIGIN + "assets/game/index.html"
         fun isGameUrl(url: String?) = url != null && url.startsWith(ORIGIN + "assets/game/")

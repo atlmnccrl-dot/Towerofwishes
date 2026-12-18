@@ -8,6 +8,7 @@ import { DEV } from './config.js';
 import { Store } from './store.js';
 import { Ads } from './ads.js';
 import { productById } from './catalog.js';
+import { Notify } from './notify.js';
 
 function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* */ } }
@@ -21,7 +22,7 @@ class Dev {
 }
 
 export const Platform = {
-  game: null, info: null, mode: 'none', dev: new Dev(false), ads: null, store: null,
+  game: null, info: null, mode: 'none', dev: new Dev(false), ads: null, store: null, notify: null,
   consent: { canRequestAds: false, privacyRequired: false, status: 'unknown' }, ready: false, listeners: new Set(),
   get native() { return this.mode === 'native'; },
   init(game) {
@@ -35,6 +36,7 @@ export const Platform = {
     on('consent', (d) => { Object.assign(this.consent, d); if (d.canRequestAds !== undefined) this.ads.canRequest = !!d.canRequestAds; });
     on('app', (d) => this.onApp(d));
     this.store.subscribe(() => this.changed());
+    this.notify = Notify.init(this);
     if (this.mode !== 'none') {
       call('consent.status', {}, 8000).then((d) => { Object.assign(this.consent, d); this.ads.canRequest = !!d.canRequestAds; }).catch(() => {});
       this.ads.refresh(); this.store.connect();
