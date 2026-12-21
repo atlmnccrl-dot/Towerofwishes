@@ -36,7 +36,8 @@ export class Rig {
     this.flashMats = []; this.parts = [];
     this._dress(def);
     this.cloak = null; if (def.cloak) this._cloak(def);
-    this.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+    // small parts (fingers, buckles, eyes) cast no shadow: a pixel or less in the shadow map, a draw call each
+    this.root.traverse((o) => { if (o.isMesh) { o.receiveShadow = false; const g = o.geometry; if (g && !g.boundingSphere) g.computeBoundingSphere(); o.castShadow = !g || !g.boundingSphere || g.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) >= 0.1; } });
     this.pose = {}; this.cloakVel = 0; this.cloakAng = 0.15; this.time = Math.random() * 10;
     this.prevPos = new THREE.Vector3();
   }

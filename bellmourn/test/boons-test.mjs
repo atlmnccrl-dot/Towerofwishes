@@ -124,6 +124,14 @@ function fight({ hero = 'warden', boons = [], rarity = 'legendary', secs = 18, s
   // boons that answer blows on the hero: no freezing primer (foes must strike), and a bot that does not dodge
   const STRUCK = new Set(['rime_mail', 'blight_wither', 'dawn_radiance', 'duo_eclipse', 'dawn_sanct']);
   const EXTRA = { crimson_bound: ['crimson_thirst'], duo_consecrate: ['crimson_thirst'], duo_supercon: ['rime_tomb', 'thunder_rite'], dawn_radiance: ['dawn_rite', 'dawn_halo'], blight_bloom: ['blight_rite'] };
+  // boons that wait on a rare moment of the bot's fights (a poisoned foe landing a blow) are also staged once
+  const DIRECT = {
+    blight_wither: () => {
+      const hit = (on) => { const w = new World({ ...FLAT, seed: 41 }); const h = w.spawnHero(0, 0, { heroId: 'warden', boons: boonMods(on ? [{ id: 'blight_wither', rarity: 'legendary' }] : []) }); const f = w.spawnFoe('ghoul', 0, -1.2, { tier: 3, aggro: true, rise: false });
+        w.applyStatus(f, 'poison', { dps: 3 }); const hp = h.hp; w._damage(f, h, 40, { melee: true, src: f }); return { lost: hp - h.hp, n: (w.stats.boon || {}).blight_wither || 0 }; };
+      const a = hit(false), b = hit(true); return b.n > 0 && b.lost < a.lost ? b.n : 0;
+    },
+  };
   const LONG = { rime_still: 40, blight_bloom: 30, dawn_radiance: 40 };
   const quiet = [];
   for (const id of BOON_LIST) {
@@ -135,6 +143,7 @@ function fight({ hero = 'warden', boons = [], rarity = 'legendary', secs = 18, s
       if (r.err) bad(`${id} primed on ${hero}: ${r.err}`);
       got += (r.procs[id] || 0); if (got) break;
     }
+    if (!got && DIRECT[id]) got = DIRECT[id]();
     if (!got) quiet.push(id);
   }
   check(!quiet.length, `every boon fires in a fight (silent: ${quiet.join(', ')})`);

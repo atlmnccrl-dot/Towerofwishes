@@ -167,8 +167,10 @@ export class World {
     this._input(input);
   }
 
-  slow(time, scale) { if (time > this.slowT) { this.slowT = time; this.slowScale = scale; } }
-  stop(time) { this.hitstop = Math.max(this.hitstop, time); }
+  // No slow motion and no hit-stop (the owner, December 2026: they read as lag). The callers stay (bosses, kills,
+  // phases, specials, death, Last Stand) so their moments keep their shake, sound and light; time runs on.
+  slow(time, scale) { /* removed: time never slows */ }
+  stop(time) { /* removed: no freeze-frames */ }
 
   // Buffered presses survive between steps. A null input keeps the last one; pass NONE to stop the hero.
   _input(inp) {

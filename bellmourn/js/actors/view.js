@@ -30,6 +30,14 @@ const HEAL_TINT = 0x8cff5a; // warm green
 // elemental foes (sim.js spawnFoe opts.element): a tint over the body and an aura in the element's colour
 const EL_HEX = { fire: 0xff6a20, frost: 0x70d0ff, poison: 0x80e040, storm: 0xffe070, blood: 0xff2030, holy: 0xfff0b0, void: 0xb050ff };
 const ICE_TINT = 0x4aa8ff;
+const WINDUP_TINT = 0xff2a14;
+// how far a foe is through an attack's wind-up (0..1), or -1 when it is not winding up (a chained second blow counts)
+export function windupK(e) {
+  if (!e || e.dead || e.team !== 'foe' || e.state !== 'windup' || !e.atk) return -1;
+  const a = e.atk, c = e.chainDone && (a.chain || a.chained);
+  if (c && c.windup > c.at) return Math.max(0, Math.min(1, (e.t - c.at) / (c.windup - c.at)));
+  return Math.max(0, Math.min(1, e.t / Math.max(0.05, a.windup)));
+}
 const hexRgb = (h) => [((h >> 16) & 255) / 255 * 2.6, ((h >> 8) & 255) / 255 * 2.6, (h & 255) / 255 * 2.6];
 
 const STRIKE = /^(slash|thrust|heavy|hsmash|whirl|kslash|kstab|kcross|asweep|aslam|fslash|fthrust|pounce|slam|sweep|bash|spin|leap)/;
@@ -115,8 +123,11 @@ export class ActorView {
       if (rig.showFlask) rig.showFlask(e.anim === 'heal' && !e.dead && (e.team === 'hero' || !!e.heroId) && e.animT >= FLASK_T[0] && e.animT <= FLASK_T[1], e.animT < 0.5 ? 1 : 0);
       this._glow(e, rig, dt);
       // elemental foes wear their element; a frozen body goes ice-pale (the heal glow, when it shows, wins)
+      // a foe winding up an attack heats red through the wind-up (it wins over the element's colour while it lasts)
+      const wu = windupK(e);
       if (rig.tint && !this.glows.has(e.id)) {
-        const tc = e.dead ? null : (e.status && e.status.freeze ? ICE_TINT : (e.tintHex ?? (e.element ? EL_HEX[e.element] : null))); const tk = tc ? (e.tintHex && !(e.status && e.status.freeze) ? 0.42 : 0.5) : 0;
+        let tc = e.dead ? null : (e.status && e.status.freeze ? ICE_TINT : (e.tintHex ?? (e.element ? EL_HEX[e.element] : null))); let tk = tc ? (e.tintHex && !(e.status && e.status.freeze) ? 0.42 : 0.5) : 0;
+        if (wu >= 0) { tc = WINDUP_TINT; tk = 0.2 + 0.5 * wu; }
         if (v.tintC !== tc || v.tintK !== tk) { v.tintC = tc; v.tintK = tk; rig.tint(tc, tk); }
       }
       if (v.elRing && !e.dead) { const p = 0.5 + 0.5 * Math.sin(performance.now() * 0.006 + e.id); v.elRing.material.opacity = 0.45 + 0.4 * p; }
@@ -125,7 +136,7 @@ export class ActorView {
       // cloak follows motion
       const sp = Math.hypot(e.x - v.lastX, e.z - v.lastZ) / Math.max(dt, 1e-4); v.lastX = e.x; v.lastZ = e.z;
       rig.updateCloak(dt, Math.min(sp, 14), df);
-      rig.flash(e.flash > 0 ? 1 : 0);
+      rig.flash(e.flash > 0 || wu > 0.86 ? 1 : 0); // and a white glint the instant before the blow
       // statuses show as particles (burning, poisoned, bleeding) and a tint (chilled)
       if (!e.dead && e.status) {
         const s = e.status;

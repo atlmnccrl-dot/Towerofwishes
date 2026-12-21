@@ -143,7 +143,7 @@ function rules() {
     const w3 = new World({ ...FLAT, seed: 14 }); const [h3, [f3]] = at(w3, 'wren', [['brute', 0, -6]]); h3.cds = [99, 99];
     tick(w3, 90, { mx: 0, mz: 0, attackDown: true, attackPressed: true });
     check(f3.status.resonate && f3.status.resonate.stacks >= 2, "Wren's notes: the foe resonates, in stacks");
-    h3.cds[0] = 0; const ev3 = tick(w3, 40, (i) => (i === 0 ? { mx: 0, mz: 0, attackDown: true, attackPressed: true } : IDLE));
+    tick(w3, 30, IDLE); h3.cds[0] = 0; const ev3 = tick(w3, 40, (i) => (i === 0 ? { mx: 0, mz: 0, attackDown: true, attackPressed: true } : IDLE));
     check(types(ev3, 'shatter').length === 1 && !f3.status.resonate, 'Hymn of Shattering: breaks the resonance it finds');
   }
   { // Echoes: worn ones reach the sim; the Ossuary's ward turns a blow aside

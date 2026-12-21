@@ -56,7 +56,7 @@ import { heroColour as heroColourOf } from '../ui/portraits.js';
 const COOP_LEVEL = 'market'; // the co-op expedition's area (Lantern Row and Mother Tallow): PROPOSAL
 import { buildHaven } from '../world/haven.js';
 
-const QUALITY = [{ label: 'SHARP', h: 200 }, { label: 'BALANCED', h: 175 }, { label: 'FAST', h: 150 }];
+const QUALITY = [{ label: 'SHARP', h: 200, shadow: 1 }, { label: 'BALANCED', h: 175, shadow: 2 }, { label: 'FAST', h: 150, shadow: 0 }];
 const BUTTONS = [1.15, 1.3, 1.5]; // touch button sizes (ui.touchScale)
 const BUTTON_LABEL = { 1.15: 'SMALL', 1.3: 'MEDIUM', 1.5: 'LARGE' };
 const ABILITY_MODES = [{ id: 'attack', label: 'ON ATTACK' }, { id: 'auto', label: 'AUTO' }];
@@ -1313,7 +1313,7 @@ export class Game {
   leaveHaven() { if (!this.inHaven) return; this.inHaven = false; this.haven = null; this.groundAt = null; this.atmos.heroLight.intensity = 5; this.atmos.heroLight.color.setHex(0xb8c8ec); }
 
   controls(dt, inp) { if (this.stateT > 0.2 && (inp.back || inp.confirm || inp.taps.length)) { this.sound.play('ui'); this.go(this.back || 'title'); } }
-  applyQuality() { const q = QUALITY[this.settings.quality || 0] || QUALITY[0]; setTargetHeight(q.h); this.r.resize(); }
+  applyQuality() { const q = QUALITY[this.settings.quality || 0] || QUALITY[0]; setTargetHeight(q.h); this.r.shadowEvery = q.shadow || 1; if (this.atmos) this.atmos.moon.castShadow = q.shadow > 0; this.r.resize(); }
   settingsMenu(dt, inp) {
     const s = this.settings;
     this.setItems = [{ label: 'SOUND', value: s.sound ? 'ON' : 'OFF' }, { label: 'MUSIC', value: String(Math.round(s.music * 10)) }, { label: 'SCREEN SHAKE', value: s.shake ? 'ON' : 'OFF' }, { label: 'PIXELS', value: QUALITY[s.quality || 0].label },

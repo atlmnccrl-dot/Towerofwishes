@@ -186,9 +186,14 @@ export function rise(t) { // a foe crawling up out of the stones (a hero gets st
 }
 
 // ------------------------------------------------------------------ foe attacks: t relative to windup/active of the attack
+// the wind-up coils: it reaches the pose at 60% of the wind-up, then keeps drawing back past it (1.3x) and trembles
+// harder until the release, so the moment to dodge reads on the body, not only on the ground
+function coil(W, f) { const o = {}; for (const k in W) { const a = W[k], b = STANCE[k]; o[k] = Array.isArray(a) && Array.isArray(b) ? a.map((v, i) => b[i] + (v - b[i]) * f) : a; } return o; }
 function phased(t, atk, W, S, R) {
   const w = atk.windup, a = atk.active, d = atk.dur;
-  return keys(t, [[0, R || STANCE], [w * 0.85, W], [w, W], [Math.max(w + 0.02, a), S, easeOut], [Math.min(d, a + 0.35), S], [d, R || STANCE]]);
+  const p = keys(t, [[0, R || STANCE], [w * 0.6, W], [w, coil(W, 1.3)], [Math.max(w + 0.02, a), S, easeOut], [Math.min(d, a + 0.35), S], [d, R || STANCE]]);
+  if (t > w * 0.6 && t < w && p.chest) { const k = (t - w * 0.6) / (w * 0.4); p.chest = [p.chest[0] + Math.sin(t * 70) * 0.05 * k, p.chest[1] + Math.sin(t * 53) * 0.07 * k, p.chest[2]]; }
+  return p;
 }
 export function fslash(t, atk) {
   const W = { ...STANCE, ...crouch(-0.1), chest: [-0.15, -0.5, 0], shR: [-2.7, 0, -0.35], elR: [-0.5, 0, 0], weapon: [0.6, 0, 0], shL: [-0.4, 0, 0.3], head: [-0.2, 0.3, 0] };

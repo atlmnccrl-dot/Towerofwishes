@@ -46,9 +46,9 @@ for (const hero of HERO_ORDER) {
     h.hp = 1; w._damage(f, h, 50, { melee: true, src: f }); check(!h.dead && h.hp >= 1 && (w.stats.trait || {})[ls] === 1, `${hero}: the Refused Oath keeps the warden standing once`);
     h.iframes = 0; w._damage(f, h, 50, { melee: true, src: f }); check(h.hp <= 0 || h.dead, `${hero}: but only once an area`); fired[ls] = 1;
   }
-  // the perfect dodge, on cue, with foes close
+  // the perfect dodge, on cue, with foes close, and the plain blow after it (a riposte)
   { const w = new World({ ...FLAT, seed: 6 }); const h = w.spawnHero(0, 0, { heroId: hero, traits: ids }); const f = w.spawnFoe('ghoul', 0, -2, { tier: 3, rise: false }); w.spawnFoe('hushed', 1.5, -1, { tier: 3, rise: false });
-    w.update(1 / 60, IDLE); w._trPerfect(h, f); for (const [k, n] of Object.entries(w.stats.trait || {})) fired[k] = (fired[k] || 0) + n; }
+    w.update(1 / 60, IDLE); w._trPerfect(h, f); w._damage(h, f, 5, { basic: true, melee: true, src: h }); for (const [k, n] of Object.entries(w.stats.trait || {})) fired[k] = (fired[k] || 0) + n; }
   const miss = ids.filter((id) => !fired[id] && !NEED[baseOf(id)]);
   check(!miss.length, `${hero}: traits that never fired: ${miss.join(', ')}`);
   console.log(`${hero.padEnd(12)} ` + ids.map((id) => `${id} ${fired[id] || 0}`).join('  '));

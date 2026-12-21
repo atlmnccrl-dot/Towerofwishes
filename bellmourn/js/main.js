@@ -30,10 +30,16 @@ function loop(now) {
   if (Platform.ads && Platform.ads.open) { requestAnimationFrame(loop); return; } // an ad is up: the game holds still
   try { game.update(dt); } catch (e) { console.error(e); }
   BM.frames++; BM.fps = BM.fps ? BM.fps * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05 : 60;
-  // dynamic resolution: on a struggling device use bigger pixels (fewer to shade)
+  // a struggling device: first the moon's shadows (half the draw calls) go to every other frame, then off; then
+  // bigger pixels (fewer to shade). For this session only: the PIXELS setting puts it back.
   if (!/HeadlessChrome/.test(navigator.userAgent) && game.state === 'play') {
     slowT = BM.fps < 42 ? slowT + dt : Math.max(0, slowT - dt * 0.5);
-    if (slowT > 3 && targetH > 150) { targetH -= 25; setTargetHeight(targetH); r.resize(); slowT = 0; }
+    if (slowT > 3) {
+      slowT = 0;
+      if (atmos.moon.castShadow && (r.shadowEvery || 1) < 2) r.shadowEvery = 2;
+      else if (atmos.moon.castShadow) atmos.moon.castShadow = false;
+      else if (targetH > 150) { targetH -= 25; setTargetHeight(targetH); r.resize(); }
+    }
   }
   requestAnimationFrame(loop);
 }

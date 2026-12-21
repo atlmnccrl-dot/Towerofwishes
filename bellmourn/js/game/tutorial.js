@@ -2,8 +2,8 @@
 // section 9). No talk: the warden walks the road toward the gate, low, from behind; the crow falls out of the
 // night sky and lands in a crater of mist; his name slams in; he rises and roars. It teaches by moments, not walls
 // of text: one word at the right beat. STRIKE (land three blows),
-// DASH (slip his thrusts), then a slow-motion perfect dodge (the world all but stops on his great lunge until
-// you dash), a first boon (CHOOSE), and the ULTIMATE to finish him. Then a striking finish and the title over
+// DASH (slip his thrusts), then a perfect dodge (DASH flashes just before his great lunge lands; miss it and he
+// tries again), a first boon (CHOOSE), and the ULTIMATE to finish him. Then a striking finish and the title over
 // the gate, and the route map. The duel cannot be lost. Later runs walk a short cinematic road instead.
 // The game calls update(dt, events, input), draw(ui), timeK() (slow motion), filter(input), camera().
 import * as THREE from '../../vendor/three.module.min.js';
@@ -36,7 +36,7 @@ export class Duel {
   // the word of the beat, big, with a small key hint
   say(word, o = {}) { this.word = { text: word, t: 0, hint: HINT[word], color: o.color || COL.white, sub: o.sub || '' }; this.g.sound.play(o.sound || 'toll', { vol: 0.5 }); }
   go(beat) { this.beat = beat; this.bt = 0; }
-  timeK() { return this.slowK; }
+  timeK() { return 1; } // no slow motion (the owner, December 2026): the DASH beat waits on its word, not on a freeze
   hideHud() { return this.beat === 'intro' || this.beat === 'finish' || this.beat === 'title'; }
   hideTouch() { return this.beat === 'intro' || this.beat === 'finish' || this.beat === 'title' || this.beat === 'boon'; }
   // no fighting in the opening and the ending shots: the warden walks on alone
@@ -121,8 +121,8 @@ export class Duel {
           near(3.2); this.retryT = (this.retryT || 0) - dt;
           if (this.retryT <= 0 && c.state !== 'stagger' && Math.hypot(h.x - c.x, h.z - c.z) < 4.6) { w.foeAttack(c, LUNGE); this.lunging = true; this.dodgeT = 0; this.slowFor(9, 0.55); }
         } else {
-          // the world all but stops just before the blow lands, until the warden dashes
-          if (!this.freeze && !this.dodgeT && c.state === 'windup' && c.t >= LUNGE.windup - 0.14) { this.freeze = true; this.slowK = 0.03; this.say('DASH', { color: '#9adcf0', sound: 'perfect' }); }
+          // the word comes half a second before the blow (no slow motion): DASH then, and the dodge counts
+          if (!this.freeze && !this.dodgeT && c.state === 'windup' && c.t >= LUNGE.windup - 0.5) { this.freeze = true; this.say('DASH', { color: '#9adcf0', sound: 'perfect' }); }
           if (this.dodgeT) { this.dodgeT += dt; if (this.dodgeT > 0.32 && !this.dodged) { this.dodged = true; g.handleEvents([{ type: 'perfect', e: h }]); w.meter = Math.min(100, w.meter + 22); } }
           if (this.dodged && this.dodgeT > 0.6 && !this.passed) { this.passed = true; this.ok(); this.slowFor(1.0, 0.3); this.after = 1.2; }
           if (c.state !== 'windup' && c.state !== 'attack' && !this.dodgeT && !this.freeze) { this.lunging = false; this.retryT = 0.8; }
@@ -154,7 +154,8 @@ export class Duel {
   slowFor(sec, k) { this.slowT = sec; this.slowK = k; }
   // called every frame by update(): if the frozen moment lasts too long (missed or unregistered press), dodge for the player
   freezeGuard() { if (!this.freeze) { this.freezeAt = 0; return; } const now = performance.now(); if (!this.freezeAt) this.freezeAt = now; if (now - this.freezeAt > 8000) { this.freezeAt = 0; this.dodge(); } }
-  dodge() { if (this.dodgeT) return; this.freeze = false; this.dodgeT = 0.001; this.slowK = 1; this.slowT = 0; this.word = null; this.g.sound.play('perfect'); }
+  dodge() { if (this.dodgeT) return; const h = this.g.world && this.g.world.hero; if (h) h.iframes = Math.max(h.iframes || 0, 0.7); // the lesson's dash is safe through the blow
+    this.freeze = false; this.dodgeT = 0.001; this.slowK = 1; this.slowT = 0; this.word = null; this.g.sound.play('perfect'); }
   // the last blow: the world slows to a crawl, the bell, a white flash; the crow kneels and falls
   finish() {
     if (this.beat === 'finish' || this.beat === 'title') return;

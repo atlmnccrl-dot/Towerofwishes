@@ -200,7 +200,14 @@ export class PixelRenderer {
     if (this.onBeforeRender) this.onBeforeRender(sx, sy);
 
     const gl = this.gl;
+    // shadows: every frame, every other frame (BALANCED) or never (FAST: the moon stops casting, set by the game)
+    const sm = gl.shadowMap; this._frame = (this._frame || 0) + 1;
+    sm.autoUpdate = false; sm.needsUpdate = (this.shadowEvery || 1) <= 1 || this._frame % this.shadowEvery === 0;
     gl.setRenderTarget(this.rt); gl.render(this.scene, this.camera);
+    // keep every shader program once built: three.js frees a program when its last material goes (an attack's
+    // telegraph, a burst) and builds it again on the next one, a visible hitch on phones
+    const ps = gl.info.programs;
+    if (ps && ps.length !== this._pinN) { for (const p of ps) if (!p._pinned) { p._pinned = true; p.usedTimes++; } this._pinN = ps.length; }
     // bloom
     this.quad.material = this.brightMat; this.brightMat.uniforms.tex.value = this.rt.texture; this.brightMat.uniforms.texel.value.set(1 / this.rt.width, 1 / this.rt.height);
     gl.setRenderTarget(this.bA); gl.render(this.quadScene, this.quadCam);

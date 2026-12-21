@@ -31,6 +31,16 @@ function columnTex() {
   }
   g.putImageData(img, 0, 0); _colTex = new THREE.CanvasTexture(c); _colTex.colorSpace = THREE.SRGBColorSpace; _colTex.minFilter = THREE.LinearFilter; _colTex.generateMipmaps = false; return _colTex;
 }
+// the wind-up mark: a pixel "!" in a dark rim (readable on any floor), white so the sprite colour tints it
+let _markTex = null;
+function markTex() {
+  if (_markTex) return _markTex;
+  // 12 texels across, drawn about one texel per screen pixel of the low-res buffer, so the bar never thins away
+  const c = document.createElement('canvas'); c.width = c.height = 12; const g = c.getContext('2d');
+  const bang = (col, grow) => { g.fillStyle = col; g.fillRect(4 - grow, 1 - grow, 4 + grow * 2, 6 + grow * 2); g.fillRect(4 - grow, 9 - grow, 4 + grow * 2, 2 + grow * 2); };
+  bang('#140808', 1); bang('#ffffff', 0);
+  _markTex = new THREE.CanvasTexture(c); _markTex.colorSpace = THREE.SRGBColorSpace; _markTex.magFilter = THREE.NearestFilter; _markTex.minFilter = THREE.NearestFilter; _markTex.generateMipmaps = false; return _markTex;
+}
 // pixel textures drawn once: a ritual sigil (rings, a seven-pointed star, runes) and a web. Nearest
 // filtering keeps them on the 16 texel/m grid of everything else.
 let _sigilTex = null, _webTex = null;
@@ -215,8 +225,27 @@ export class FX {
     return g;
   }
 
+  // the mark over a foe winding up an attack: a "!" that pops in, swells and turns from ember to white as the blow
+  // nears; seen through walls; one sprite per foe, kept while it winds up
+  _marks(ents) {
+    if (!this.marks) this.marks = new Map();
+    const seen = this._markSeen || (this._markSeen = new Set()); seen.clear();
+    for (const e of ents) {
+      if (e.team !== 'foe' || e.dead || e.state !== 'windup' || !e.atk || e.hidden) continue;
+      const a = e.atk, c = e.chainDone && (a.chain || a.chained);
+      const k = c && c.windup > c.at ? Math.min(1, Math.max(0, (e.t - c.at) / (c.windup - c.at))) : Math.min(1, e.t / Math.max(0.05, a.windup));
+      seen.add(e.id); let m = this.marks.get(e.id);
+      if (!m) { m = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex(), transparent: true, depthTest: false, depthWrite: false, fog: false })); m.renderOrder = 9; this.group.add(m); this.marks.set(e.id, m); }
+      const sc = (e.def && (e.def.scale || (e.def.look && e.def.look.scale))) || 1;
+      const pop = k < 0.12 ? 0.6 + k / 0.12 * 0.6 : 1.2 - Math.min(0.2, (k - 0.12) * 0.5); const big = (e.boss ? 1.5 : 1) * pop * (0.85 + 0.35 * k);
+      m.position.set(e.x, 2.15 * sc + (e.boss ? 1.0 : 0.65) + (e.leapH || 0), e.z); m.scale.set(0.95 * big, 0.95 * big, 1);
+      const hot = k > 0.86; m.material.color.setRGB(hot ? 2.2 : 1.7, hot ? 2.2 : 0.12 + 0.45 * k * k, hot ? 2.2 : 0.08);
+    }
+    for (const [id, m] of this.marks) if (!seen.has(id)) { this.group.remove(m); m.material.dispose(); this.marks.delete(id); }
+  }
+
   updateTeles(ents, time) {
-    this._auras(ents, time); this._boss5(ents, time);
+    this._auras(ents, time); this._boss5(ents, time); this._marks(ents);
     const seen = new Set();
     for (const e of ents) {
       if (!e.tele || e.dead) continue; seen.add(e.id);
@@ -1014,7 +1043,7 @@ export class FX {
 
   clear() {
     for (const d of this.decals) free(this.group, d.m); this.decals = [];
-    for (const [, m] of this.teles) free(this.group, m); this.teles.clear();
+    for (const [, m] of this.teles) free(this.group, m); this.teles.clear(); if (this.marks) { for (const [, m] of this.marks) { this.group.remove(m); m.material.dispose(); } this.marks.clear(); }
     for (const [, m] of this.hz) free(this.group, m); this.hz.clear();
     for (const [, m] of this.projs) free(this.group, m); this.projs.clear();
     for (const [, m] of this.zv) free(this.group, m); this.zv.clear();
