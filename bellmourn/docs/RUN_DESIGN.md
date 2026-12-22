@@ -152,4 +152,4 @@ walk up the road (MOVE), four Hushed (STRIKE), an Executioner over the wall (DAS
 ring of Hushed (ULTIMATE), and a first boon. Then the crows come, and the Crow-Masked Warden with them (`js/game/crow.js`): a mini
 boss in three stages (shield, wings, storm) that is meant to win. A fall before the third stage can be answered (GET UP, twice at
 most); at the end, however well it goes, he rings the last toll. The warden wakes at the gate, whole again, with the boon and full
-tonics. No perfect dodge and no slow motion. SKIP TUTORIAL is in the pause menu. Test: `node test/tutorial-play.js <heroes>`.
+tonics. No perfect dodge and no slow motion. SKIP TUTORIAL is in the pause menu; SETTINGS > TUTORIAL plays it again. Older saves get it once. Test: `node test/tutorial-play.js <heroes>`.

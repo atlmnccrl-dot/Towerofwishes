@@ -267,7 +267,7 @@ export class Duel {
   skip() { this.word = this.line = this.voice = null; this.end(); } // from the pause menu
   end() {
     if (this.done) return; this.done = true; const g = this.g, w = g.world, h = this.hero;
-    g.markSeen('tutorial'); w.onFall = null; w.hazards.length = 0; w.projs.length = 0; w.ents = w.ents.filter((e) => e === h || e.team !== 'foe'); g.atmos.still = false; if (g.sound.setRain) g.sound.setRain(1); g.r.post.desat = 0; this.light(0);
+    g.markSeen('tutorial'); g.markSeen('crow'); w.onFall = null; w.hazards.length = 0; w.projs.length = 0; w.ents = w.ents.filter((e) => e === h || e.team !== 'foe'); g.atmos.still = false; if (g.sound.setRain) g.sound.setRain(1); g.r.post.desat = 0; this.light(0);
     // the night costs nothing: whole again
     h.dead = false; h.state = 'idle'; h.anim = 'idle'; h.leapH = 0; h.hp = h.maxHp; h.tonics = Math.max(this.tonics, h.tonics); w.meter = 0; g.keepHero();
     const go = () => { g.leaving = true; g.fadeOut = 0; g.after(0.7, () => { g.leaving = false; g.duelOn = false; g.tutorial = null; g.openMap(); }); };

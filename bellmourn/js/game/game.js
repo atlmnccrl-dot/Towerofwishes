@@ -856,7 +856,8 @@ export class Game {
       ui.text((N.equipped || []).includes(T.id) ? 'ACTIVE NOW' : 'CHOOSE IT AT THE START OF A RUN', W / 2, y + sc * 7 + 34, { align: 'center', color: COL.dim, alpha: b });
     }
   }
-  // The Old Road: the first run's tutorial duel; later runs a short cinematic walk to the gate.
+  // The Old Road: the first run's tutorial; later runs a short cinematic walk to the gate. A save from before the
+  // Crow-Masked Warden's tutorial ('crow' not seen) plays it once; SETTINGS > TUTORIAL asks for it again.
   async oldRoad() {
     const first = !this.meta.story.seen.tutorial;
     this.run.at = null; this.node = { id: 'road', kind: 'road', area: 'prologue', tier: 0 };
@@ -865,9 +866,9 @@ export class Game {
       this.duelOn = false; await this.enterArea(this.node, { road: true });
       this.playScene('opening', { run: this.run }, () => this.oldRoad(), { always: true }); return;
     }
-    this.duelOn = first;
+    const teach = this.duelOn = first || (!this.seen('crow') && !(this.run.rush || this.run.daily));
     await this.enterArea(this.node, { road: true });
-    if (!first) this.playScene('road.short', { run: this.run }, () => this.openMap(), { always: true });
+    if (!teach) this.playScene('road.short', { run: this.run }, () => this.openMap(), { always: true });
   }
   resumeRun() {
     const run = this.run; if (!run) { this.newRunFlow(); return; }
@@ -1337,6 +1338,7 @@ export class Game {
       { label: 'BUTTONS', value: BUTTON_LABEL[s.touchScale] || 'MEDIUM' }, { label: 'ABILITIES', value: (ABILITY_MODES.find((m) => m.id === s.abilityMode) || ABILITY_MODES[0]).label },
       { label: 'NUMBERS', value: s.numbers !== false ? 'ON' : 'OFF' }, { label: 'HAPTICS', value: s.haptics !== false ? 'ON' : 'OFF' },
       { label: 'REDUCE FLASHING', id: 'calm', value: s.calm ? 'ON' : 'OFF' }, // PROPOSAL
+      { label: 'TUTORIAL', id: 'teach', value: this.seen('crow') ? 'DONE' : 'NEXT RUN' }, // PROPOSAL: play it again
       // notifications (Android): the master switch, then one switch per kind this game can send (reminders.js CATEGORIES)
       ...(Platform.notify && Platform.notify.on ? [{ label: 'NOTIFICATIONS', id: 'nmaster', value: Platform.notify.master ? 'ON' : 'OFF' },
         Platform.notify.master && REMIND_CATS.play.length ? { label: 'PLAY REMINDERS', id: 'nplay', value: Platform.notify.setting('play') ? 'ON' : 'OFF' } : null,
@@ -1358,6 +1360,7 @@ export class Game {
     if (it && ['nmaster', 'nplay', 'nprogress'].includes(it.id)) { Platform.notify.toggle(it.id.slice(1)).then((r) => { if (r === 'blocked') this.ui.toast('NOTIFICATIONS ARE OFF FOR BELLMOURN IN ANDROID. THEY CAN BE TURNED ON THERE', { color: COL.dim, life: 3 }); this.planReminders(); }); return; } // PROPOSAL
     if (it && it.id === 'privacy') { Platform.showPrivacyOptions(); return; }
     if (it && it.id === 'policy') { Platform.openUrl(PRIVACY_URL); return; }
+    if (it && it.id === 'teach') { if (this.seen('crow')) { delete this.meta.story.seen.crow; this.persistMeta(); } else if (this.meta.story.seen.tutorial) this.markSeen('crow'); return; }
     if (it && it.id === 'calm') { s.calm = !s.calm; CALM.on = s.calm; this.saveSettings(); return; }
     if (extra.includes(it)) return;
     if (pick === 0) { s.sound = !s.sound; this.sound.setEnabled(s.sound); }
@@ -2118,7 +2121,7 @@ export class Game {
       if (!back) { const vx = bx + bw - 8; ui.text('>', vx, by + Math.round((h - 7) / 2), { align: 'right', color: '#8a6a3a', shadow: false }); ui.text(it.value, vx - 10, by + Math.round((h - 7) / 2), { align: 'right', color: COL.gold, shadow: false }); if (bx + 8 + ui.measure(it.label) + 10 < vx - 16 - ui.measure(it.value) - 5) ui.text('<', vx - 16 - ui.measure(it.value), by + Math.round((h - 7) / 2), { align: 'right', color: '#8a6a3a', shadow: false }); }
       this.menuRects.push({ ...r, i });
     });
-    const tip = ['SOUND EFFECTS AND MUSIC', 'MUSIC VOLUME, 0 TO 10', 'THE SCREEN SHAKES ON HEAVY BLOWS', 'BIGGER PIXELS RUN FASTER', 'THE SIZE OF THE TOUCH BUTTONS AND THE STICK', 'ON ATTACK: A READY SKILL FIRES FROM YOUR ATTACK. AUTO: ALSO ON ITS OWN', 'DAMAGE NUMBERS OVER EACH BLOW', 'THE PHONE BUZZES ON HEAVY BLOWS', 'SOFTER LIGHTNING, HITS AND BOSS FALLS'][this.sel] || '';
+    const tip = ['SOUND EFFECTS AND MUSIC', 'MUSIC VOLUME, 0 TO 10', 'THE SCREEN SHAKES ON HEAVY BLOWS', 'BIGGER PIXELS RUN FASTER', 'THE SIZE OF THE TOUCH BUTTONS AND THE STICK', 'ON ATTACK: A READY SKILL FIRES FROM YOUR ATTACK. AUTO: ALSO ON ITS OWN', 'DAMAGE NUMBERS OVER EACH BLOW', 'THE PHONE BUZZES ON HEAVY BLOWS', 'SOFTER LIGHTNING, HITS AND BOSS FALLS', 'PLAY THE OLD ROAD AGAIN ON YOUR NEXT RUN'][this.sel] || '';
     if (tip) ui.text(fit(ui, tip, W - sl - sr - 12), W / 2, H - tipH, { align: 'center', color: COL.dim });
   }
 
