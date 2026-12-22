@@ -184,7 +184,7 @@ export function makeBeast5(look) {
     case 'belljelly': return new BellJelly(look);
     case 'glasshound': return new GlassHound(look);
     case 'shardswarm': return new ShardSwarm(look);
-    case 'seraph': return new Seraph(look);
+    case 'lastseraph': return new Seraph(look); // not 'seraph': that is the Abyss's eye (beasts2.js), and it answered first
   }
   return null;
 }

@@ -266,7 +266,7 @@ export class UI {
     this.drawFall(dt);
     // toasts (top centre); on touch they wrap short of the pause button and the badges under it
     let ty = this.toastY || 26, tw = w - 12; // below the training panel while it is up (game.js sets toastY)
-    if (G.world && G.world.interlude && G.world.interlude.phase !== 'done') ty += 28; // under an interlude's banner
+    if (G.world && G.world.interlude && this.ilUp(G.world.interlude)) ty += 36; // under an interlude's banner
     if (touchL) { const p = touchL.find((b) => b.id === 'pause'); tw = Math.max(120, Math.min(tw, 2 * (Math.min(p.x - p.r, this.badgeX ?? p.x) - 5 - w / 2))); }
     const hurry = this.toasts.length > 2 ? 1.6 : 1;
     for (const t of G.noToasts || G.holdToasts ? [] : this.toasts.slice(0, 2)) {
@@ -298,26 +298,30 @@ export class UI {
   }
 
   // Interludes (game/interlude.js): while the boss is away its bar shows the objective, in gold, with the
-  // time left as a thin line under it; a banner names the job at the top of the screen (big while it is new).
+  // time left as a thin line under it; a banner names the job at the top of the screen while it is new, then goes
+  // (the bar goes on saying it: never the same words twice at once).
   ilBar(IL, boss, bx, by, bw) {
     const [n, of] = IL.progress || [0, 1]; const k = of ? n / of : 0;
     const label = IL.kind === 'gauntlet' ? IL.banner + '  ' + Math.max(0, Math.ceil(IL.dur - IL.t)) + 'S' : IL.banner + '  ' + n + '/' + of;
-    const gone = boss.def.name + ' IS GONE'; if (this.measure(gone) + this.measure(label) + 8 <= bw) this.text(gone, bx, by - 9, { color: COL.dim }); // no room on a narrow bar: the objective alone
+    const gone = boss.def.name + ' IS GONE', lw = this.measure(label), both = this.measure(gone) + lw + 8 <= bw; // no room on a narrow bar: the objective alone, ending where the bar ends (clear of the buttons)
+    const pw = both ? bw : Math.max(bw, lw); this.plate(bx + bw - pw / 2, by - 13, pw + 14, 22, 0.7); if (both) this.text(gone, bx, by - 9, { color: COL.dim });
     this.bar(bx, by, bw, 3, IL.kind === 'gauntlet' ? IL.t / IL.dur : k, '#e8b860', '#18120a');
     this.rect(bx, by + 4, Math.round(bw * Math.max(0, 1 - IL.t / IL.dur)), 1, '#8a7a5a');
     if (IL.kind !== 'gauntlet') for (let i = 1; i < of && of <= 12; i++) this.rect(bx + Math.round(bw * i / of), by - 1, 1, 5, '#0a0806');
     this.text(label, bx + bw, by - 9, { align: 'right', color: COL.gold });
   }
+  ilUp(IL) { return IL.phase === 'return' || (IL.phase !== 'done' && (IL !== this._ilLast || this._ilT < 3)); }
   ilBanner(IL, w, dt) {
     if (IL !== this._ilLast) { this._ilLast = IL; this._ilT = 0; } this._ilT += dt;
     if (IL.phase === 'done') return;
-    const [n, of] = IL.progress || [0, 1]; const t = this._ilT; const y = (this.toastY || 26) - 4;
-    const big = t < 2.4 && this.measure(IL.banner, 2) <= w - 24; const a = Math.min(1, t * 5);
+    const [n, of] = IL.progress || [0, 1]; const t = this._ilT; const y = (this.toastY || 26) + 6;
+    if (!this.ilUp(IL)) return;
+    const big = this.measure(IL.banner, 2) <= w - 24; const a = Math.min(1, t * 5, IL.phase === 'return' ? 1 : (3 - t) * 2.5);
     const txt = IL.phase === 'return' ? 'IT RETURNS' : IL.banner;
     const sub = IL.phase !== 'away' ? '' : (IL.kind === 'gauntlet' ? Math.max(0, Math.ceil(IL.dur - IL.t)) + 'S' : n + ' / ' + of);
     const col = IL.phase === 'return' ? COL.red : COL.gold;
-    if (big) this.text(txt, w / 2, y, { align: 'center', color: col, alpha: a, scale: 2 });
-    else this.text(txt + (sub ? '  ' + sub : ''), w / 2, y, { align: 'center', color: col, alpha: 0.8 + Math.sin(this.t * 4) * 0.2 });
+    this.plate(w / 2, y - 5, this.measure(txt, big ? 2 : 1) + 30, big && sub ? 34 : big ? 24 : 17, a * 0.75);
+    if (big) this.text(txt, w / 2, y, { align: 'center', color: col, alpha: a, scale: 2 }); else this.text(txt, w / 2, y, { align: 'center', color: col, alpha: a });
     if (big && sub) this.text(sub, w / 2, y + 17, { align: 'center', color: COL.white, alpha: a });
   }
 

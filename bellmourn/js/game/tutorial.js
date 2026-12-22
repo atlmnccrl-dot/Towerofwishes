@@ -342,9 +342,9 @@ export class Duel {
       const a = Math.min(1, wd.t * 5) * (wd.okT ? Math.max(0, 1 - wd.okT * 2.2) : 1);
       if (a > 0.01) {
         const sc = Math.max(2, Math.min(3, Math.floor(W * 0.4 / Math.max(1, ui.measure(wd.text)))));
-        const mode = g.inputMode, hint0 = wd.hint && (wd.hint[mode] ?? wd.hint.key), hint = hint0 && hint0 !== wd.text ? hint0 : null; const hh = sc * 7 + (hint ? 13 : 0), y = this.wordY(ui, hh); const pop = wd.t < 0.1 || (wd.hit = Math.max(0, (wd.hit || 0) - dt)) > 0 ? 1 : 0;
+        const mode = g.inputMode, hint0 = wd.hint && (wd.hint[mode] ?? wd.hint.key), hint = hint0 && hint0 !== wd.text ? hint0 : null; const hh = sc * 7 + (hint ? 13 : 0), y = this.wordY(ui, hh); const pop = wd.t < 0.1 || (wd.hit = Math.max(0, (wd.hit || 0) - dt)) > 0 ? (ui.measure(wd.text, sc + 1) < W * 0.5 ? 1 : 0) : 0; // a long word never grows into the buttons
         ui.plate(W / 2, y - 6, Math.max(ui.measure(wd.text, sc), hint ? ui.measure(hint) : 0) + 34, hh + 11, a * 0.8);
-        ui.text(wd.text, W / 2, y - pop * 2, { align: 'center', scale: sc + pop, color: wd.okT ? COL.gold : wd.color, alpha: a });
+        ui.text(wd.text, W / 2, y - pop * 6, { align: 'center', scale: sc + pop, color: wd.okT ? COL.gold : wd.color, alpha: a });
         if (hint) ui.text(hint, W / 2, y + sc * 7 + 5, { align: 'center', color: COL.text, alpha: a * 0.85 });
         // on a phone the button itself calls: rings closing on it
         const b = wd.hint && wd.hint.btn && g.input.touchMode && !wd.okT && (g.input.layout || []).find((x) => x.id === wd.hint.btn);

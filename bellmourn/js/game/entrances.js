@@ -639,10 +639,10 @@ export const SITE = {
   // wings open, pair by pair, and the halo comes down from its head into its hand.
   seraph: { kind: 'descend', dur: 7.6, ownRoar: true, nameAt: 6.4,
     cam: shots([
-      { t: 0, at: (B, e) => [e.x, B.halo - 0.5, e.z], yaw: front(-20), pitch: 5, zoom: 1.5, to: { zoom: 1.9, yaw: front(0) }, clear: 9 },  // up in the halo: a folded figure
+      { t: 0, at: (B, e) => [e.x, B.halo + 1.4, e.z], yaw: front(-20), pitch: 5, zoom: 1.2, to: { zoom: 1.5, yaw: front(0) }, clear: 9 },  // up in the halo: a folded figure
       { t: 2.2, lift: 0.6, yaw: front(34), pitch: 14, zoom: 0.8, to: { zoom: 0.9 }, clear: 9 },                                           // the fall, the whole height of it
       { t: 3.5, at: home(0.4), yaw: front(0), pitch: 62, zoom: 0.9, to: { zoom: 1.1 }, clear: 5 },                                         // from above: the floor rings like a bell
-      { t: 4.5, lift: 0.5, yaw: front(-20), pitch: 6, zoom: 1.8, to: { yaw: front(14), pitch: 13, zoom: 1.35 }, clear: 6 },                 // under her: the wings, the halo
+      { t: 4.5, lift: 2.0, yaw: front(-20), pitch: 4, zoom: 1.35, to: { yaw: front(14), pitch: 9, zoom: 1.15 }, clear: 6 },                 // under her: the wings, the halo
     ]),
     script(w, e, t, F, st) {
       const B = e.entry, H = st.home; st.put(H.x, H.z);

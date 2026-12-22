@@ -46,7 +46,7 @@ export const BOSSES45 = {
   firstfounder: { name: 'The First Founder', title: 'Who Cast the Bell', hp: 12500, poise: 999, speed: 2.6, r: 1.0, mass: 40, scale: 2.0, boss: true },
 };
 function bossLooks() {
-  BOSSES45.seraph.look = { rig: 'seraph', scale: 1.9, eyes: 0xfff0a0, colors: { robe: 0xf4ecd8, gold: 0xe0b040, mask: 0xfff0c0, light: 0xfff4d0, halo: 0xffc040, skin: 0xf0d8b0, feather: 0xe8c870 } };
+  BOSSES45.seraph.look = { rig: 'lastseraph', scale: 1.9, eyes: 0xfff0a0, colors: { robe: 0xf4ecd8, gold: 0xe0b040, mask: 0xfff0c0, light: 0xfff4d0, halo: 0xffc040, skin: 0xf0d8b0, feather: 0xe8c870 } };
   BOSSES45.firstfounder.look = { rig: 'firstfounder', scale: 2.4, eyes: 0xffa030, colors: { bronze: 0xa8743a, dark: 0x2a1a0c, iron: 0x4a4a52, molten: 0xff7a20, mould: 0x5a4a3a, apron: 0x4a3020, strap: 0x2a1a10, beard: 0xc8904a, cap: 0x3a2a1a, god: 0xffd890 } };
 }
 
