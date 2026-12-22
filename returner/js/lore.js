@@ -147,7 +147,7 @@
     const ms = 5200;
     C().layer((ctx, t) => {
       const a = Math.min(1, t / 400) * Math.min(1, Math.max(0, (ms - t) / 600));
-      const font = `italic 500 30px ${SERIF}`, lines = wrap(ctx, text, 760, font), x = 60, y = 150;
+      const font = `italic 500 30px ${SERIF}`, lines = wrap(ctx, text, 760, font), x = -E.OX + 30, y = E.large ? 196 : 160;
       ctx.globalAlpha = a; ctx.fillStyle = '#ffc04a'; ctx.fillRect(x, y - 30, 4, 46 + lines.length * 40);
       ctx.font = `700 20px ${CAPS}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffc04a'; ctx.fillText('GOAL', x + 22, y - 10);
       ctx.font = font; ctx.fillStyle = '#f4f0ff'; ctx.shadowColor = '#000'; ctx.shadowBlur = 10;
@@ -160,7 +160,7 @@
   // (how the game plays: rules text, not story)
   const TIPS = {
     turn: { title: 'Your turn', lines: ['Fighters act in the order shown at the top right.', 'When the ring opens around your hero, choose what they do.', 'ATTACK costs nothing and fills your hero’s ◆ gauge.'] },
-    defend: { title: 'An enemy attacks', lines: ['Watch the ring close on your hero. As it lands:', 'PARRY (tap Parry, or J / Space) blocks the blow and wears down the enemy.', 'DODGE (tap Dodge, or K / Shift) avoids it completely.', 'Each costs stamina. Too early and you are hit.'] },
+    defend: { title: 'An enemy attacks', lines: ['Watch the ring close on your hero. As it lands:', 'PARRY blocks the blow and wears down the enemy.', 'DODGE avoids it completely.', 'Each costs stamina. Too early and you are hit.'] },
     defendAuto: { title: 'An enemy attacks', lines: ['Your heroes parry and dodge on their own: "Automatic" defence is on.', 'For full control, choose "Ring cue" under Settings → Defence timing.'] },
     skills: { title: 'Skills', lines: ['SKILLS are stronger arts that cost SP (the blue bar).', 'SP comes back a little every turn.'] },
     techniques: { title: 'Techniques', lines: ['Your ◆ gauge is full.', 'TECHNIQUES spend it on a hero’s most powerful move.'] },
@@ -188,7 +188,7 @@
   L.drawTip = function (ctx) {
     if (!tip) return;
     const a = Math.min(1, (E.realT - tip.t0) / 300), d = tip.d;
-    const font = `500 30px ${SERIF}`;
+    const font = '500 32px "Chakra Petch", sans-serif';
     const rows = []; for (const s of d.lines) rows.push(...wrap(ctx, s, 820, font));
     const w = 920, h = 130 + rows.length * 42, x = W / 2 - w / 2, y = H * 0.42 - h / 2;
     ctx.save();
@@ -196,7 +196,7 @@
     ctx.globalAlpha = a * 0.95; ctx.fillStyle = '#0c0a18'; ctx.fillRect(x, y, w, h);
     ctx.globalAlpha = a; ctx.strokeStyle = '#c9a96a'; ctx.lineWidth = 3; ctx.strokeRect(x + 6, y + 6, w - 12, h - 12);
     ctx.font = `700 22px ${CAPS}`; ctx.fillStyle = '#c9a96a'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('HOW TO PLAY', x + 44, y + 40);
-    ctx.font = `700 36px ${SERIF}`; ctx.fillStyle = '#ffe2a8'; ctx.fillText(d.title, x + 44, y + 82);
+    ctx.font = `700 40px ${CAPS}`; ctx.fillStyle = '#ffe2a8'; ctx.fillText(d.title, x + 44, y + 82);
     ctx.font = font; ctx.fillStyle = '#efe6ee'; rows.forEach((l, i) => ctx.fillText(l, x + 44, y + 128 + i * 42));
     ctx.globalAlpha = a * (0.5 + 0.4 * Math.sin(E.realT / 260)); ctx.font = `700 20px ${CAPS}`; ctx.fillStyle = '#d9cfe2'; ctx.textAlign = 'right'; ctx.fillText('TAP TO CONTINUE', x + w - 40, y + 40);
     ctx.restore();

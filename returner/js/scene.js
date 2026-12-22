@@ -351,7 +351,7 @@
       ctx.globalAlpha = k > 0.75 ? (1 - k) / 0.25 : 1;
       ctx.translate(p.x + (p.shake ? (Math.random() - 0.5) * p.shake * (1 - k) : 0), y);
       ctx.scale(pop * (S.mirror ? -1 : 1), pop);
-      ctx.font = `${p.weight || 700} ${p.size}px "${p.font || 'Pixelify Sans'}"`;
+      ctx.font = `${p.weight || 700} ${p.size}px "${p.font || 'Chakra Petch'}"`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.lineWidth = 7; ctx.strokeStyle = p.stroke; ctx.lineJoin = 'round';
       ctx.strokeText(p.text, 0, 0);

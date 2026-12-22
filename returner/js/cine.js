@@ -12,7 +12,7 @@
   const E = root.E, S = root.Scene, W = E.W, H = E.H;
   const C = root.Cine = { layers: [], skip: false };
   const snd = (n, o) => E.audio.play(n, o);
-  const SERIF = '"Playfair Display"', PIX = '"Pixelify Sans"', CAPS = 'Cinzel';
+  const SERIF = 'Cinzel', PIX = '"Chakra Petch"', CAPS = 'Cinzel';
 
   function layer(draw, ms) { const l = { draw, t0: E.t, until: ms ? E.t + ms : Infinity }; C.layers.push(l); return l; }
   function drop(l) { C.layers = C.layers.filter(x => x !== l); }
@@ -974,7 +974,7 @@
       S.play('cracks_gold', p.x, p.y - 40, { scale: 2.4 });
       snd('slash_heavy'); snd('shatter'); snd('impact_big');
       S.impactFrame(120, 1); S.shake(1.3); E.stop(260);
-      S.pop('WARD BROKEN', p.x, p.y - 160, { size: 60, color: '#ffd27a', font: 'Playfair Display', weight: 900, life: 1800, shake: 16, stroke: '#3a0f22' });
+      S.pop('WARD BROKEN', p.x, p.y - 160, { size: 60, color: '#ffd27a', font: 'Cinzel', weight: 900, life: 1800, shake: 16, stroke: '#3a0f22' });
       if (halo) { halo.glow = 0; halo.light = false; }
       co.flash = 1; co.hurt = 1;
       E.tween(co, { oy: 20, sq: 0.08 }, 300, 'out');

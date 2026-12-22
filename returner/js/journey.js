@@ -304,13 +304,16 @@
     if (J.view === 'map') return mapInput(type, p);
     if (type === 'up') return true;
     const n = U.menu.items.length;
+    if (type === 'key' && (p === 'i' || p === 'I')) { J.info = !J.info; return true; }
     if (type === 'key') {
+      if (J.stands() && (p === 'ArrowLeft' || p === 'ArrowRight')) p = p === 'ArrowLeft' ? 'ArrowUp' : 'ArrowDown';
       if (p === 'ArrowUp' || p === 'w') { U.menu.sel = (U.menu.sel - 1 + n) % n; E.audio.play('ui_move', { vol: 0.35 }); }
       else if (p === 'ArrowDown' || p === 's') { U.menu.sel = (U.menu.sel + 1) % n; E.audio.play('ui_move', { vol: 0.35 }); }
       else if (p === 'Enter' || p === ' ' || p === 'z') confirm();
       else if (p === 'Escape' || p === 'Backspace' || p === 'x') back();
       return true;
     }
+    if (J.stands()) { const r = standInput(type, p); if (r) return true; }
     if (type === 'move' && root.matchMedia && root.matchMedia('(hover: hover)').matches) { const i = U.hitMenu(p); if (i >= 0) U.menu.sel = i; }
     if (type === 'key' && (p === 'i' || p === 'I')) { J.info = !J.info; return true; }
     if (type === 'down' && J.infoHit && Math.hypot(p.x - J.infoHit.x, p.y - J.infoHit.y) < J.infoHit.r + 10) { J.info = !J.info; E.audio.play('ui_move', { vol: 0.35 }); return true; }
@@ -338,7 +341,7 @@
   }
   function title(ctx, s, sub) {
     const { x0 } = leftArea();
-    C.caText(ctx, s, x0 + 10, 92, 78, '#f4f0ff', { align: 'left', spread: 2, glow: 'rgba(255,90,140,0.35)' });
+    C.caText(ctx, s, x0 + 10, 88, 62, '#f4f0ff', { align: 'left', spread: 0, weight: 700 });
     if (sub) txt(ctx, sub, x0 + 14, 156, 28, COL.dim);
   }
   function diamond(ctx, x, y, r, fill, stroke) {
@@ -349,7 +352,7 @@
   }
 
   // ---- the map: the kingdom drawn large, a stop for every region, a panel for the one picked -----------
-  const PX = '"Pixelify Sans"';
+  const PX = '"Chakra Petch"';
   const GOLD = '#ffcc5a', GOLD_D = '#aa6e28', INK = 'rgba(14,10,22,0.9)', CREAM = '#f0e4d2', DIMC = '#968caa', LOCKC = '#5a5070';
   const ptxt = (ctx, s, x, y, size, col, opt) => txt(ctx, s, x, y, size, col, Object.assign({ font: PX, weight: 500 }, opt || {}));
   const fitSize = (ctx, s, size, maxW, weight) => { for (let k = size; k > 12; k -= 2) { ctx.font = (weight || 500) + ' ' + k + 'px ' + PX; if (ctx.measureText(s).width <= maxW) return k; } return 12; };
@@ -501,7 +504,7 @@
     // the top: back to the title, the journey's count; the gold on the right
     const done = WD.ORDER.filter(id => p.cleared[id]).length, stars = Object.values(p.stars || {}).reduce((n, st) => n + st.filter(Boolean).length, 0);
     const bk = L.back; if (!U.kit(ctx, 'slot', bk.x, bk.y, bk.w, bk.h, { k: 2 })) box(ctx, bk.x, bk.y, bk.w, bk.h, '#463e5a', 'rgba(14,10,22,0.86)'); icon(ctx, 'back', bk.x + bk.w / 2 - 6 * s, bk.y + bk.h / 2 - 10 * s, CREAM, 3 * s);
-    ptxt(ctx, 'The Journey', bk.x + bk.w + 16 * s, bk.y + 18 * s, Math.round(32 * s), CREAM, { weight: 600 });
+    ptxt(ctx, 'The Journey', bk.x + bk.w + 16 * s, bk.y + 18 * s, Math.round(32 * s), CREAM, { weight: 700, font: 'Cinzel' });
     ptxt(ctx, 'Gold ' + p.gold + '   ·   Missions ' + done + ' / ' + WD.ORDER.length + '   ·   Goals ' + stars + ' / ' + WD.ORDER.length * 3, bk.x + bk.w + 16 * s, bk.y + 50 * s, Math.round(20 * s), GOLD, {});
     if (sel) drawPanel(ctx, L, sel.region);
     // the bar
@@ -526,7 +529,7 @@
     }
     const n = WD.regionProgress(p, rid), m = R.missions.length;
     const nm = R.name, ns = fitSize(ctx, nm, Math.round(36 * s), P0.w - 2 * pad, 700);
-    ptxt(ctx, nm, P0.x + pad, P0.y + pad + 18 * s, ns, CREAM, { weight: 700 });
+    ptxt(ctx, nm, P0.x + pad, P0.y + pad + 18 * s, ns, CREAM, { weight: 700, font: 'Cinzel' });
     ptxt(ctx, 'LV ' + R.lv[0] + '–' + R.lv[1] + '   ·   ' + n + ' / ' + m + ' CLEARED', P0.x + pad, P0.y + pad + 50 * s, Math.round(19 * s), GOLD, { weight: 600, shadow: false });
     if (!U.kit(ctx, 'bar_caps', P0.x + pad - 4 * s, P0.y + pad + 62 * s, P0.w - 2 * pad + 8 * s, Math.round(10 * s))) { ctx.fillStyle = '#3c3054'; ctx.fillRect(P0.x + pad, P0.y + pad + 66 * s, P0.w - 2 * pad, 2); }
     const G0 = panelRows(rid, ctx), pick = pickOf(rid), fs = Math.min(Math.round(24 * s), Math.round(G0.rh * 0.56));
@@ -636,8 +639,8 @@
   // ---- a region: its six missions; the one picked shows its stages, its pay and its goals ----
   const face = (ctx, kind, x, y, h) => { const im = E.img['por_' + kind + '_turn']; if (im) ctx.drawImage(im, x, y, im.width * h / im.height, h); return im ? im.width * h / im.height : 0; };
   function drawRegion(ctx) {
-    const p = prog(), R = WD.REGION[J.region], { x0, x1 } = leftArea(), w = Math.min(980, x1 - x0);
-    title(ctx, R.name.toUpperCase(), 'Levels ' + R.lv[0] + '–' + R.lv[1] + '   ·   ' + WD.regionProgress(p, R.id) + ' / 6 cleared   ·   your team: Lv ' + Math.round(P.partyLv(p)));
+    const p = prog(), R = WD.REGION[J.region], { x0, x1 } = leftArea(), w = Math.min(1300, x1 - x0);
+    title(ctx, R.name.toUpperCase(), 'Levels ' + R.lv[0] + '–' + R.lv[1] + '   ·   ' + WD.regionProgress(p, R.id) + ' / ' + R.missions.length + ' cleared   ·   your team: Lv ' + Math.round(P.partyLv(p)));
     const it = U.menu.items[U.menu.sel], id = it && it.mission;
     if (!id) return;
     const M = WD.MISSIONS[id], open = WD.missionOpen(p, id), rw = P.missionReward(id), first = !p.cleared[id], st = p.stars[id] || [];
@@ -717,13 +720,66 @@
       U.rich(ctx, (a.desc || [])[0] || '', x0 + 380, yy, 20, '#d9cfe2', COL.pink);
     });
   }
+  // ---- the heroes themselves, standing large in the land they set out from --------------------------
+  // (the choice of the first hero, and the team before a mission): faces and buttons along the bottom
+  J.stands = () => J.view === 'starter' || J.view === 'team';
+  let hits = [];
+  function bigUnit(ctx, id, x, y, k, dark, flip) {
+    const u = E.units[id], im = E.img['unit_' + id], idle = u && u.clips && u.clips.idle; if (!u || !im || !idle) return false;
+    const fr = u.frames[idle[Math.floor(E.realT / 1000 * (u.fps || 8)) % idle.length]];
+    ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = 'rgba(4,2,10,0.5)'; ctx.beginPath(); ctx.ellipse(0, 4, 70 * k / 2, 14 * k / 2, 0, 0, Math.PI * 2); ctx.fill();
+    if (flip) ctx.scale(-1, 1); if (dark) ctx.filter = 'brightness(' + dark + ')';
+    ctx.drawImage(im, fr[0], fr[1], fr[2], fr[3], fr[4] * k, fr[5] * k, fr[2] * k, fr[3] * k); ctx.restore(); return true;
+  }
+  function button(ctx, i, x, y, w, h, label, gold) {
+    if (!U.kit(ctx, gold ? 'btn_gold' : 'btn_dark', x, y, w, h, { k: 3 })) box(ctx, x, y, w, h, GOLD, gold ? '#e8a83c' : '#1a1428');
+    txt(ctx, label, x + w / 2, y + h / 2 + 2, Math.round(h * 0.42), gold ? '#2a140a' : CREAM, { align: 'center', weight: 700, shadow: false, font: gold ? 'Cinzel' : undefined, maxW: w - 40 });
+    hits.push({ i, x, y, w, h, go: true });
+  }
+  function land(ctx, key, foot) {
+    const im = E.img['bg_' + key + '_wide'] || E.img['bg_frontier_wide'] || E.img.bg_wide;
+    if (im) ctx.drawImage(im, -E.PAD, 0);
+    const x = -E.OX, w = W + 2 * E.OX; let g = ctx.createLinearGradient(0, 0, 0, 240); g.addColorStop(0, 'rgba(6,4,14,0.86)'); g.addColorStop(1, 'rgba(6,4,14,0)'); ctx.fillStyle = g; ctx.fillRect(x, 0, w, 240);
+    g = ctx.createLinearGradient(0, foot - 130, 0, H); g.addColorStop(0, 'rgba(6,4,14,0)'); g.addColorStop(0.45, 'rgba(6,4,14,0.9)'); g.addColorStop(1, 'rgba(6,4,14,0.97)'); ctx.fillStyle = g; ctx.fillRect(x, foot - 130, w, H - foot + 130);
+  }
+  const mid = s => ({ align: 'center', weight: 700, font: 'Cinzel', shadow: true, maxW: s });
+  function drawStarter(ctx) {
+    const L = -E.OX, w = W + 2 * E.OX, on = U.menu.items[U.menu.sel] && U.menu.items[U.menu.sel].starter || P.STARTERS[0], foot = 690; hits = []; land(ctx, 'frontier', foot);
+    txt(ctx, 'THE ADVENTURER\u2019S GATHERING', W / 2, 62, 54, '#fff1d8', mid(w - 80)); txt(ctx, 'Choose who sets out. The other two may cross your path later.', W / 2, 112, 28, '#e6dcef', { align: 'center' });
+    P.STARTERS.map((id, i) => ({ id, i, lit: id === on })).sort((a, b) => a.lit - b.lit).forEach(({ id, i, lit }) => {
+      const x = L + w * (0.2 + 0.3 * i); bigUnit(ctx, id, x, foot + (lit ? 14 : -22), lit ? 3 : 2.4, lit ? 0 : 0.42); hits.push({ i, x: x - 190, y: 150, w: 380, h: foot - 110 });
+      txt(ctx, B.PARTY[id].name, x, foot + 52, lit ? 40 : 28, lit ? '#ffd98a' : '#a99fb8', mid(w * 0.28));
+    });
+    const fs = 32, b = 420;
+    txt(ctx, stars(P.baseStars(on)) + '  ' + roleName(on), W / 2, foot + 104, 28, '#ffd27a', { align: 'center', weight: 600 });
+    if (J.info) txt(ctx, 'Name: ' + (B.PARTY[on].trueName || B.PARTY[on].name), W / 2, foot + 104, 28, '#ffd27a', { align: 'center' });
+    const lines = U.fitLines(ctx, WHY[on], w - 2 * b - 40, fs); lines.slice(0, 3).forEach((l, i) => txt(ctx, l, W / 2, foot + 146 + i * 40, fs, '#fff6ee', { align: 'center' }));
+    button(ctx, 3, L + 30, H - 112, 240, 84, 'Back'); button(ctx, U.menu.sel < 3 ? U.menu.sel : 0, L + w - 30 - 380, H - 124, 380, 100, 'SET OUT', true);
+  }
   function drawTeam(ctx) {
-    const p = prog(), { x0, x1 } = leftArea(), w = Math.min(980, x1 - x0), t = P.team(p);
-    title(ctx, 'THE TEAM', J.pending ? WD.REGION[WD.MISSIONS[J.pending].region].name + '   ·   Mission ' + WD.MISSIONS[J.pending].n + '   ·   Lv ' + WD.MISSIONS[J.pending].lv : P.members(p).length + ' have joined   ·   four fight at a time');
-    drawParty(ctx, x0, 190, w, t);
-    const it = U.menu.items[U.menu.sel], id = it && it.pick || t[0];
-    if (id) heroPage(ctx, id, x0, 360, w);
-    txt(ctx, 'Those who stay behind earn half the experience.', x0 + 6, 724, 22, COL.dim);
+    const p = prog(), L = -E.OX, w = W + 2 * E.OX, t = P.team(p), M = J.pending && WD.MISSIONS[J.pending], foot = 610, it = U.menu.items[U.menu.sel], cur = it && it.pick || J.lastPick || t[0]; hits = [];
+    if (it && it.pick) J.lastPick = it.pick;
+    const rid = M ? M.region : 'frontier'; land(ctx, rid, foot);
+    txt(ctx, M ? WD.REGION[rid].name : 'The team', W / 2, 60, 54, '#fff1d8', mid(w - 80));
+    txt(ctx, M ? 'Mission ' + M.n + '   \u00b7   Lv ' + M.lv + '   \u00b7   your team Lv ' + Math.round(P.partyLv(p)) : 'Up to four fight at a time', W / 2, 110, 28, '#e6dcef', { align: 'center' });
+    t.forEach((id, k) => {
+      const x = L + w * ((k + 1) / (t.length + 1)), idx = U.menu.items.findIndex(q => q.pick === id), lit = id === cur;
+      if (!bigUnit(ctx, id, x, foot, lit ? 2.6 : 2.4, 0)) { const po = E.img['por_' + id + '_card']; if (po) ctx.drawImage(po, x - 130, foot - 270, 260, 260); }
+      txt(ctx, B.PARTY[id].name, x, foot + 36, 30, lit ? '#ffd98a' : '#fff1d8', mid(w / (t.length + 1) - 16)); txt(ctx, roleName(id) + '  \u00b7  Lv ' + p.heroes[id].lv, x, foot + 72, 24, '#d9cfe2', { align: 'center', weight: 600 });
+    });
+    // everyone who has joined: a tap puts them in or takes them out
+    const all = P.members(p), s = Math.min(110, (w - 760) / Math.max(1, all.length) - 10), rows = s < 62 ? 2 : 1, sz = rows > 1 ? 68 : s, per = Math.ceil(all.length / rows), x0 = W / 2 - (per * (sz + 10) - 10) / 2, y0 = H - 24 - rows * (sz + 10) + (rows > 1 ? 10 : -8);
+    if (all.length > 1) all.forEach((id, k) => { const x = x0 + (k % per) * (sz + 10), y = y0 + Math.floor(k / per) * (sz + 10), inT = t.includes(id), po = E.img['por_' + id + '_card'];
+      ctx.save(); if (!inT) ctx.globalAlpha = 0.45; if (po) ctx.drawImage(po, x, y, sz, sz); ctx.restore(); ctx.strokeStyle = inT ? '#ffd27a' : '#5a5070'; ctx.lineWidth = inT ? 4 : 2; ctx.strokeRect(x, y, sz, sz);
+      hits.push({ i: U.menu.items.findIndex(q => q.pick === id), x, y, w: sz, h: sz, go: true }); });
+    button(ctx, U.menu.items.length - 1, L + 30, H - 112, 240, 84, 'Back'); if (J.pending) button(ctx, 0, L + w - 30 - 380, H - 124, 380, 100, 'BEGIN', true);
+  }
+  // a tap: a button acts at once, a hero is picked
+  function standInput(type, p) {
+    if (type !== 'down') return type === 'move';
+    const h = hits.slice().reverse().find(q => inR(p, q)); if (!h || h.i < 0) return true;
+    U.menu.sel = h.i; if (h.go) confirm(); else E.audio.play('ui_move', { vol: 0.35 }); return true;
   }
   // everyone who has joined, as a wall of faces (the party and gear screens)
   function drawFaces(ctx, x0, y, w, selId) {
@@ -947,28 +1003,6 @@
     ctx.restore();
   }
 
-  // the choice of a first hero: the three side by side, the chosen one lit, why they set out
-  function drawStarter(ctx) {
-    const { x0, x1 } = leftArea(), w = Math.min(980, x1 - x0), it = U.menu.items[U.menu.sel], on = it && it.starter;
-    title(ctx, 'THE ADVENTURER\u2019S GATHERING', 'Choose who sets out. The other two may cross your path later.');
-    const cw = (w - 20) / 3, y = 200, ch = 380;
-    P.STARTERS.forEach((id, i) => {
-      const x = x0 + i * (cw + 10), lit = id === on;
-      ctx.save(); if (!lit) ctx.globalAlpha = 0.55;
-      frame(ctx, x, y, cw, ch, lit);
-      const u = E.units[id], idle = u && u.clips && u.clips.idle, fr = idle && u.frames[idle[Math.floor(E.realT / 1000 * (u.fps || 8)) % idle.length]];
-      if (u && fr) { const k = Math.min(u.scale * 1.3, (ch - 140) / fr[3]) * (lit ? 1 : 0.92);
-        ctx.imageSmoothingEnabled = false; ctx.drawImage(E.img['unit_' + id], fr[0], fr[1], fr[2], fr[3], x + cw / 2 + fr[4] * k, y + ch - 110 + fr[5] * k, fr[2] * k, fr[3] * k); }
-      else { const por = E.img['por_' + id + '_card']; if (por) ctx.drawImage(por, x + cw / 2 - 80, y + 40, 160, 160); }
-      txt(ctx, B.PARTY[id].name, x + cw / 2, y + ch - 76, 34, COL.text, { align: 'center', weight: 600, maxW: cw - 24 });
-      if (lit) infoBtn(ctx, x + cw - 30, y + 30);
-      txt(ctx, stars(P.baseStars(id)) + '   ' + roleName(id), x + cw / 2, y + ch - 36, 24, '#ffd27a', { align: 'center' });
-      ctx.restore();
-    });
-    if (on && J.info) heroInfo(ctx, on, x0 + 20, y + ch + 40, w - 40);
-    else if (on) { const lines = U.fitLines(ctx, WHY[on], w - 40, 28); lines.forEach((l, i) => txt(ctx, l, x0 + 20, y + ch + 50 + i * 36, 28, '#e6dcef')); }
-  }
-
   J.draw = function (ctx) {
     J.infoHit = null;
     ctx.save();
@@ -976,16 +1010,20 @@
     const mapUp = J.view === 'map';
     if (mapUp) mapArea();
     KM.draw(ctx, prog(), { quiet: !mapUp });
-    if (!mapUp) {
+    if (!mapUp && !J.stands()) {
+      const it = U.menu.items[U.menu.sel] || {}, M = it.mission && WD.MISSIONS[it.mission], rid = J.view === 'region' ? J.region : J.view === 'depths' ? 'ruins' : 'frontier', L = U.menuLayout();
+      const im = E.img['bg_' + rid + '_wide'] || (rid === 'courtyard' ? E.img.bg_wide : null) || E.img.bg_frontier_wide; if (im) ctx.drawImage(im, -E.PAD, 0);
       const g = ctx.createLinearGradient(-E.OX, 0, W + E.OX, 0);
-      g.addColorStop(0, 'rgba(6,5,14,0.9)'); g.addColorStop(0.6, 'rgba(6,5,14,0.78)'); g.addColorStop(1, 'rgba(6,5,14,0.62)');
+      g.addColorStop(0, 'rgba(6,5,14,0.93)'); g.addColorStop(0.55, 'rgba(6,5,14,0.82)'); g.addColorStop(0.78, 'rgba(6,5,14,0.35)'); g.addColorStop(1, 'rgba(6,5,14,0.45)');
       ctx.fillStyle = g; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
+      const last = M && M.stages[M.stages.length - 1], who = J.hero || it.hero || (last && (last.boss || last.foes[last.foes.length - 1])), u = who && E.units[who];
+      if (u && E.img['unit_' + who]) { const room = L.y - 30, k = Math.min(3, room / Math.max(90, u.body ? u.body.top * 1.12 : 180)); if (room > 170) bigUnit(ctx, who, L.x + L.w / 2, L.y - 14, k, 0, !!last); }
     }
     if (J.view === 'starter') drawStarter(ctx);
     else if (J.view === 'map') drawMap(ctx);
     else if (J.view === 'region') drawRegion(ctx);
     else if (J.view === 'team') drawTeam(ctx);
-    else if (J.view === 'party') { const { x0, x1 } = leftArea(), w = Math.min(980, x1 - x0), it = U.menu.items[U.menu.sel], id = it && it.hero;
+    else if (J.view === 'party') { const { x0, x1 } = leftArea(), w = Math.min(1300, x1 - x0), it = U.menu.items[U.menu.sel], id = it && it.hero;
       title(ctx, 'THE PARTY', P.members(prog()).length + ' have joined   ·   spend skill points on each hero’s tree');
       const y = drawFaces(ctx, x0, 196, w, id); if (id && y + 340 < H - 10) heroPage(ctx, id, x0, y + 12, w); }
     else if (J.view === 'tree') drawTreeView(ctx);

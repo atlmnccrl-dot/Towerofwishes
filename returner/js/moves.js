@@ -109,7 +109,7 @@
       a.glowColor = '#8fffe8'; a.glow = 0.6; tw(a, { glow: 0 }, 900);
       return tw(a, { rot: 0, oy: 0, alpha: 1 }, 500, 'out');
     });
-    S.pop('IT RISES AGAIN', c.x, a.top() - 30, { size: 30, color: '#8fffe8', font: 'Playfair Display', weight: 900, life: 1500 });
+    S.pop('IT RISES AGAIN', c.x, a.top() - 30, { size: 30, color: '#8fffe8', font: 'Cinzel', weight: 900, life: 1500 });
   };
 
   // one of the Archive's own falls: it comes apart into pages (or ink) and is gone
@@ -162,7 +162,7 @@
     const v = who || BOSS(); const p = hitPoint(v);
     S.play('impact_ring_gold', p.x, p.y, { scale: 3 });
     S.play('spark_gold', p.x, p.y, { scale: 2.4, light: { c: 'gold', r: 420, i: 1 } });
-    S.pop('BREAK', p.x, p.y - 120, { size: 64, color: '#ffd27a', font: 'Playfair Display', weight: 900, life: 1500, shake: 16, stroke: '#3a0f22' });
+    S.pop('BREAK', p.x, p.y - 120, { size: 64, color: '#ffd27a', font: 'Cinzel', weight: 900, life: 1500, shake: 16, stroke: '#3a0f22' });
     snd('shatter'); snd('impact_big', { vol: 0.8 });
     S.impactFrame(70); S.shake(0.8); E.stop(140);
     if (G.sigilStance) { S.kill(G.sigilStance); G.sigilStance = null; }
@@ -218,7 +218,7 @@
     snd('clang'); S.play('parry_star', a.weaponTip().x + 40, a.weaponTip().y, { scale: 1.6, light: { c: 'gold', r: 300, i: 1 } });
     tw(v, { wRot: -0.6 }, 90, 'out');
     E.stop(160); S.impactFrame(90, 1);
-    S.pop('REVERSAL', v.center().x, v.top() - 10, { size: 40, color: '#ffd27a', font: 'Playfair Display', weight: 900 });
+    S.pop('REVERSAL', v.center().x, v.top() - 10, { size: 40, color: '#ffd27a', font: 'Cinzel', weight: 900 });
     await wait(180);
     await tw(v, { wRot: 0.5, ox: -40 }, 110, 'in');
     S.play('slash_gold', a.center().x, a.center().y, { flip: -1, scale: 1.2, light: { c: 'gold', r: 300, i: 1 } });
@@ -663,7 +663,7 @@
       const tp = (t.weapon || t.unit) ? t.weaponTip() : { x: c.x + 50, y: c.y - 20 };
       S.play('parry_star', tp.x + 20, tp.y, { scale: 1.8, light: { c: 'gold', r: 320, i: 1 } });
       S.play('spark_gold', tp.x + 20, tp.y, { scale: 1 });
-      S.pop('PARRY', c.x, t.top() - 10, { size: 34, color: '#ffd27a', font: 'Playfair Display', weight: 900 });
+      S.pop('PARRY', c.x, t.top() - 10, { size: 34, color: '#ffd27a', font: 'Cinzel', weight: 900 });
       tw(t, { ox: -16, wRot: -0.4 }, 70, 'out').then(() => tw(t, { ox: 0, wRot: 0 }, 220));
       E.stop(90); S.shake(0.3);
       if (res.broke) M.breakFx();
@@ -733,7 +733,7 @@
 
   M.counter = async function (id) {
     const a = A(id), v = BOSS();
-    S.pop('COUNTER', a.center().x, a.top() - 20, { size: 36, color: '#ffd27a', font: 'Playfair Display', weight: 900 });
+    S.pop('COUNTER', a.center().x, a.top() - 20, { size: 36, color: '#ffd27a', font: 'Cinzel', weight: 900 });
     snd('ting');
     await wait(200);
     const res = B.counterHit(G.st, id, G.tgt);
@@ -872,7 +872,7 @@
     await tw(v, { wRot: 0.45, oy: 4 }, 600, 'inout');
     snd('bell', { vol: 0.8 });
     G.sigilStance = S.play('sigil_gold', v.x, v.y + 4, { scale: 2.8, loop: true, layer: 'back', alpha: 0.8, light: { c: 'gold', r: 260, i: 0.6, floor: v.y } });
-    S.pop('SILENT REVERSAL', v.center().x, v.top() - 10, { size: 32, color: '#ffd27a', font: 'Playfair Display', weight: 900, life: 1600 });
+    S.pop('SILENT REVERSAL', v.center().x, v.top() - 10, { size: 32, color: '#ffd27a', font: 'Cinzel', weight: 900, life: 1600 });
     await wait(900); M.camHome(400); await wait(200);
   };
 
@@ -886,7 +886,7 @@
       S.play('embers', v.x - 10, v.y - 120, { scale: 2, loop: true }),
     ];
     tw(S.scr, { moon: 0.6 }, 800);
-    S.pop('SKYBREAK', v.center().x, v.top() - 20, { size: 46, color: '#ffd27a', font: 'Playfair Display', weight: 900, life: 1800 });
+    S.pop('SKYBREAK', v.center().x, v.top() - 20, { size: 46, color: '#ffd27a', font: 'Cinzel', weight: 900, life: 1800 });
     G.setContext({ icon: 'skybreaker', title: 'Skybreak', sub: 'Charging', lines: ['Break him or sever it,', 'or brace for the courtyard.'] }, 0);
     await wait(900); M.camHome(500); await wait(300);
   };
@@ -1097,7 +1097,7 @@
     a.trail = true; a.trailColor = '#c9a6ff';
     await tw(a, { ox: -36 }, 110, 'out'); await tw(a, { ox: 30 }, 140, 'inout'); await tw(a, { ox: 0 }, 120, 'in');
     a.trail = false;
-    S.pop('MOONSTEP', a.center().x, a.top() - 10, { size: 32, color: '#e6d2ff', font: 'Playfair Display', weight: 900 });
+    S.pop('MOONSTEP', a.center().x, a.top() - 10, { size: 32, color: '#e6d2ff', font: 'Cinzel', weight: 900 });
     await tw(a, { sq: 0, oy: 0 }, 220);
   };
 
@@ -1117,7 +1117,7 @@
     // the reticle fits the one marked: full size on a boss, smaller on one of a group
     const vh = v.rig.size[1] * v.sc, ms = G.st.group ? Math.max(1.6, Math.min(4, vh / 95)) : 4;
     G.markFx = S.play('reticle_cyan', 0, 0, { scale: ms, loop: true, layer: 'top', glow: G.st.group ? 0.8 : 1.8, follow: () => hitPoint(v), light: { c: 'violet', r: 50 * ms, i: 0.6 } });
-    S.pop('MARKED', p.x, p.y - 120, { size: 36, color: '#e6d2ff', font: 'Playfair Display', weight: 900 });
+    S.pop('MARKED', p.x, p.y - 120, { size: 36, color: '#e6d2ff', font: 'Cinzel', weight: 900 });
     await tw(a, { ox: 0, rot: 0 }, 260);
   };
 
@@ -1240,7 +1240,7 @@
       S.play('embers', 0, 0, { scale: 1.6, loop: true, follow: () => { const p = M.core(); return { x: p.x, y: p.y + 60 }; } }),
     ];
     g.glowColor = '#ff3050'; tw(g, { glow: 0.22 }, 800);
-    S.pop('CORE CHARGE', c.x, c.y - 90, { size: 44, color: '#ff6f9f', font: 'Playfair Display', weight: 900, life: 1800 });
+    S.pop('CORE CHARGE', c.x, c.y - 90, { size: 44, color: '#ff6f9f', font: 'Cinzel', weight: 900, life: 1800 });
     G.setContext({ icon: 'skybreaker', title: 'Core Charge', sub: 'Charging', lines: ['Break him or sever it,', 'or ward the party.'] }, 0);
     await wait(900); M.camHome(500); await settle(g, 400);
   };
@@ -1470,7 +1470,7 @@
       S.play('sigil_ink', 0, 0, { scale: 1.5, loop: true, glow: 1, follow: M.arChest, light: { c: 'violet', r: 420, i: 0.8 } }),
     ];
     a.glowColor = '#8d86c0'; tw(a, { glow: 0.25 }, 800);
-    S.pop('INK TIDE', f.x, f.y - 70, { size: 44, color: '#c9a6ff', font: 'Playfair Display', weight: 900, life: 1800 });
+    S.pop('INK TIDE', f.x, f.y - 70, { size: 44, color: '#c9a6ff', font: 'Cinzel', weight: 900, life: 1800 });
     G.setContext({ icon: 'skybreaker', title: 'Ink Tide', sub: 'Charging', lines: ['Break it or sever it,', 'or ward the party.'] }, 0);
     await wait(900); M.camHome(500); await arSettle(a, 400);
   };
@@ -1715,7 +1715,7 @@
       const c = w.center();
       S.play('barrier_cyan', w.x, w.y - 20, { scale: 1.6 * w.sc, ay: 1, life: 900, alpha: 0.9 });
       S.play('pages_burst', c.x, c.y, { scale: 1.2 });
-      S.pop('GUARDED', c.x, w.top() - 30, { size: 30, color: '#c9c3d6', font: 'Playfair Display', weight: 900 });
+      S.pop('GUARDED', c.x, w.top() - 30, { size: 30, color: '#c9c3d6', font: 'Cinzel', weight: 900 });
     }
     await tw(a, { sq: 0, oy: 0 }, 300, 'inout');
     await wait(400);
@@ -1893,7 +1893,7 @@
       M.hitVarric(plan, i, { spark: 'spark_cyan', light: 'violet' });
       if (G.pendingPhase || G.st.over) break;
     }
-    S.pop('MARKED', p.x, p.y - 120, { size: 36, color: '#e6d2ff', font: 'Playfair Display', weight: 900 });
+    S.pop('MARKED', p.x, p.y - 120, { size: 36, color: '#e6d2ff', font: 'Cinzel', weight: 900 });
     tw(se, { ox: 0, rot: 0 }, 260);
     await wait(500);
   };
@@ -2068,7 +2068,7 @@
     for (let i = 0; i < 4; i++) { const lp = lampAt(i); S.play('motes_gold', lp.x, lp.y, { scale: 1.2 }); }
     tw(S.scr, { moon: 0.8 }, 900);
     a.glowColor = '#ff5f97'; tw(a, { glow: 0.25 }, 800);
-    S.pop('THE COLLECTION', c.x, c.y - 200, { size: 44, color: '#ff9fbf', font: 'Playfair Display', weight: 900, life: 1800 });
+    S.pop('THE COLLECTION', c.x, c.y - 200, { size: 44, color: '#ff9fbf', font: 'Cinzel', weight: 900, life: 1800 });
     G.setContext({ icon: 'skybreaker', title: 'The Collection', sub: 'Charging', lines: ['Break him before it lands,', 'or dodge it at the very last.'] }, 0);
     await wait(900); M.camHome(500);
   };
@@ -2311,7 +2311,7 @@
     snd('bell', { vol: 0.7 });
     a.glowColor = '#b49cff'; tw(a, { glow: 0.3, oy: -8 }, 500, 'out');
     S.play('sigil_ink', f.x, f.y, { scale: 0.8, life: 900, light: { c: 'violet', r: 200, i: 0.8 } });
-    S.pop(B.PARTY[h.target].name.toUpperCase(), c.x, t.top() - 60, { size: 38, color: '#e6d2ff', font: 'Playfair Display', weight: 900, life: 1400 });
+    S.pop(B.PARTY[h.target].name.toUpperCase(), c.x, t.top() - 60, { size: 38, color: '#e6d2ff', font: 'Cinzel', weight: 900, life: 1400 });
     const ring = S.play('sigil_ink', t.x, t.y - 2, { scale: 1.1, loop: true, layer: 'back', glow: 0.6, light: { c: 'violet', r: 220, i: 0.8, floor: t.y } });
     const lead = 1100, def = M.defend(h, lead);
     await wait(lead - 120);
@@ -2337,7 +2337,7 @@
     for (let i = 0; i < 6; i++) S.play('motes_gold', c.x + (i - 2.5) * 60, c.y + 120 - (i % 2) * 80, { scale: 1.1 });
     tw(S.scr, { moon: 0.7 }, 900);
     a.glowColor = '#fff1c8'; tw(a, { glow: 0.3 }, 800);
-    S.pop('THE LAST RETURN', c.x, c.y - 220, { size: 44, color: '#fff1c8', font: 'Playfair Display', weight: 900, life: 1800 });
+    S.pop('THE LAST RETURN', c.x, c.y - 220, { size: 44, color: '#fff1c8', font: 'Cinzel', weight: 900, life: 1800 });
     G.setContext({ icon: 'skybreaker', title: 'The Last Return', sub: 'Charging', lines: ['Break it before it lands,', 'or dodge it at the very last.'] }, 0);
     await wait(900); M.camHome(500);
   };

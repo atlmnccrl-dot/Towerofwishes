@@ -1022,10 +1022,15 @@
     }
   }
 
+  // top right, out of every title's way; on the map just left of the region's panel; hidden on the other journey pages
   function topBtns() {
-    return E.large ? { pause: { x: 744, y: 10, w: 84, h: 70 }, fs: { x: 844, y: 10, w: 84, h: 70 } }
-      : { pause: { x: 812, y: 14, w: 48, h: 40 }, fs: { x: 868, y: 14, w: 48, h: 40 } };
+    const w = E.large ? 84 : 48, h = E.large ? 70 : 40, y = E.large ? 12 : 14, gap = 8, off = { x: -9999, y: 0, w, h };
+    if (G.screen === 'journey' && J.view !== 'map') return { pause: off, fs: off };
+    let x = W + E.OX - 16; if (G.screen === 'journey') x = J.mapLayout().panel.x - 14;
+    const fs = fsAvailable() ? { x: x - w, y, w, h } : off; if (fsAvailable()) x -= w + gap;
+    return { pause: { x: x - w, y, w, h }, fs };
   }
+  G.topW = () => (E.large ? 84 : 48) * (fsAvailable() ? 2 : 1) + (fsAvailable() ? 8 : 0);
   G.topBtns = topBtns;
 
   // ---- full screen (desktop, Android, iPad; iPhone Safari has no full screen for pages) -----------

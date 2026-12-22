@@ -246,42 +246,37 @@
   U.menuLayout = menuLayout;
 
   // ---- boss panel ------------------------------------------------------------------
+  const CAPS = 'Cinzel';
+  // a plain bar: dark track, the loss trailing behind, the fill lit along its top
+  function line(ctx, x, y, w, h, k, c0, c1, ghost) {
+    k = Math.max(0, Math.min(1, k));
+    ctx.fillStyle = 'rgba(6,4,14,0.82)'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+    if (ghost > k) { ctx.fillStyle = '#ffe2ea'; ctx.fillRect(x, y, w * Math.min(1, ghost), h); }
+    ctx.fillStyle = c0; ctx.fillRect(x, y, w * k, h);
+    ctx.fillStyle = c1; ctx.fillRect(x, y, w * k, Math.max(2, Math.round(h * 0.35)));
+  }
+  // the screen's top and bottom sink into shade so the words read over any land
+  function shades(ctx) {
+    const a = Math.min(1, U.show.cards), x = -E.OX, w = W + 2 * E.OX; if (a <= 0.01) return;
+    let g = ctx.createLinearGradient(0, 0, 0, 170); g.addColorStop(0, `rgba(6,4,14,${0.8 * a})`); g.addColorStop(1, 'rgba(6,4,14,0)'); ctx.fillStyle = g; ctx.fillRect(x, 0, w, 170);
+    g = ctx.createLinearGradient(0, H - 260, 0, H); g.addColorStop(0, 'rgba(6,4,14,0)'); g.addColorStop(1, `rgba(6,4,14,${0.88 * a})`); ctx.fillStyle = g; ctx.fillRect(x, H - 260, w, 260);
+  }
   function drawBoss(ctx, st) {
     const k = U.show.top; if (k <= 0) return;
-    ctx.save(); ctx.globalAlpha = k; ctx.translate(0, (1 - k) * -40);
-    if (!kit(ctx, 'frame', 18, 12, 414, 88, { k: 2 })) ctx.drawImage(img('boss_panel'), 18, 12);
-    const por = E.img['por_' + (U.boss.portrait || st.boss || 'varric') + '_panel']; if (por) ctx.drawImage(por, 30, 20);
-    if (st.phase >= 2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + 0.15 * Math.sin(E.t / 300); ctx.fillStyle = st.phase >= 3 ? '#ffc04a' : '#ff3d8a'; ctx.fillRect(30, 20, 81, 72); ctx.restore(); }
-    txt(ctx, U.boss.name, 129, 43, U.boss.name.length > 24 ? 23 : 26, COL.text);
-    ctx.font = `500 22px ${FONT}`;
-    const v = st.actors[U.boss.id] || st.actors[st.boss || 'varric'] || st.actors[st.enemies[0]];
-    if (!v) { ctx.restore(); return; }
+    const v = st.actors[U.boss.id] || st.actors[st.boss || 'varric'] || st.actors[st.enemies[0]]; if (!v) return;
+    ctx.save(); ctx.globalAlpha = k; ctx.translate(0, (1 - k) * -40); { const q = E.large ? 1.3 : 1; ctx.scale(q, q); }
+    const por = E.img['por_' + (U.boss.portrait || st.boss || 'varric') + '_panel']; if (por) ctx.drawImage(por, 22, 16);
+    const X = 118, BW = 390;
+    ctx.fillStyle = st.phase >= 3 ? '#ffc04a' : '#f0457a'; ctx.fillRect(22, 90, 81, 4);
     if (U._hpFor !== v.id) { U._hpFor = v.id; U._hpShow = null; }   // the strip follows whichever enemy is in focus
-    const lab = U.boss.wields ? 'Wields:' : 'Lv ' + v.lv;
-    txt(ctx, lab, 129, 75, 22, COL.dim);
-    const wx = 129 + ctx.measureText(lab + ' ').width + 2;
-    txt(ctx, U.boss.wields || U.boss.sub || '', wx, 75, 22, COL.crimson);
-    // HP and Break: slim strips just under the panel
-    const hpK = v.hp / v.maxHp;
-    U._hpShow = U._hpShow == null ? hpK : U._hpShow + (hpK - U._hpShow) * 0.06;
-    ctx.fillStyle = 'rgba(10,6,20,0.85)'; ctx.fillRect(28, 104, 394, 6);
-    ctx.fillStyle = '#ffd6e4'; ctx.fillRect(28, 104, 394 * U._hpShow, 6);
-    ctx.fillStyle = '#c32f63'; ctx.fillRect(28, 104, 394 * hpK, 6);
-    const bk = v.broken ? 1 : v.brk / v.brkMax;
-    ctx.fillStyle = 'rgba(10,6,20,0.85)'; ctx.fillRect(28, 111, 394, 3);
-    ctx.fillStyle = v.broken ? (Math.floor(E.t / 120) % 2 ? '#fff4c0' : '#ffb03a') : '#e8b45a'; ctx.fillRect(28, 111, 394 * bk, 3);
-    // status tags under the panel
-    let x = 24;
+    txt(ctx, U.boss.name, X, 32, 28, '#fff6ee', { weight: 700, font: CAPS, maxW: BW - 70 });
+    txt(ctx, 'Lv ' + v.lv, X + BW, 34, 22, COL.dim, { align: 'right', weight: 600 });
+    const hpK = v.hp / v.maxHp; U._hpShow = U._hpShow == null ? hpK : U._hpShow + (hpK - U._hpShow) * 0.06;
+    line(ctx, X, 54, BW, 16, hpK, '#c32f56', '#ff7a94', U._hpShow);
+    line(ctx, X, 78, BW, 7, v.broken ? 1 : v.brk / v.brkMax, v.broken && Math.floor(E.t / 120) % 2 ? '#fff4c0' : '#e8a83c', '#ffe08a');
+    let x = X;
     const extra = v.burn ? [{ t: (v.burn.name || 'Burning').toUpperCase() + ' ' + v.burn.turns, c: '#ff8a5a' }] : [];
-    for (const tag of U.boss.tags.concat(extra)) {
-      ctx.font = `600 17px ${FONT}`;
-      const w = ctx.measureText(tag.t).width + 26;
-      ctx.fillStyle = 'rgba(22,20,42,0.88)'; ctx.fillRect(x, 122, w, 26);
-      ctx.strokeStyle = tag.c; ctx.lineWidth = 2; ctx.strokeRect(x + 1, 123, w - 2, 24);
-      ctx.fillStyle = tag.c; ctx.save(); ctx.translate(x + 11, 135); ctx.rotate(Math.PI / 4); ctx.fillRect(-3.5, -3.5, 7, 7); ctx.restore();
-      txt(ctx, tag.t, x + 20, 135, 17, tag.c, { weight: 600, shadow: false });
-      x += w + 8;
-    }
+    for (const tag of U.boss.tags.concat(extra)) { txt(ctx, tag.t, x, 106, 18, tag.c, { weight: 700 }); ctx.font = `700 18px ${FONT}`; x += ctx.measureText(tag.t).width + 18; }
     ctx.restore();
   }
 
@@ -305,6 +300,7 @@
   function drawTurn(ctx, st) {
     const k = U.show.turn; if (k <= 0) return;
     ctx.save(); ctx.globalAlpha = k; ctx.translate(0, (1 - k) * -40);
+    { const q = E.large ? 1.2 : 1, room = root.G && root.G.topW ? root.G.topW() : 0; ctx.translate(W - room - 22, 0); ctx.scale(q, q); ctx.translate(-1650, 0); }   // left of the pause button
     const tl = img('timeline');
     if (SLOT_X.length > 4) ctx.drawImage(tl, 0, 0, 40, tl.height, 1203, 92, 85, tl.height);
     ctx.drawImage(tl, 1288, 92);
@@ -431,19 +427,13 @@
     for (const id of st.enemies) { const a = S.actors[id]; if (!a || st.actors[id].ko) continue; const q = a.center(); sx += S.toScreen(q.x, q.y).x; n++; }
     return n && sx / n < c.x ? -1 : 1;
   }
+  // the commands sit under the right thumb: Attack large in the corner, the others in an arc round it, so no
+  // button covers a fighter; a category's cards stand to their left
   function ringLayout() {
-    const f = ringF(), c = ringCentre(), R = 178 * f, r = 44 * f, side = foeSide(c);
-    const btns = RING_ANG.map((deg, i) => {
-      const t = deg * Math.PI / 180;
-      let x = c.x + side * Math.cos(t) * R, y = c.y + Math.sin(t) * R * 0.95;
-      x = Math.max(-E.OX + r + 14, Math.min(W + E.OX - r - 14, x));
-      y = Math.max(150 + r, Math.min(760 - r, y));
-      return { x, y, r };
-    });
-    // the cards: a column on the foe's side of the hero
-    const cw = 320 * f, ch = 58 * f, gap = 8 * f;
-    const cx = side > 0 ? Math.min(W + E.OX - cw - 16, c.x + 100 * f) : Math.max(-E.OX + 16, c.x - 100 * f - cw);
-    return { c, f, btns, cw, ch, gap, cx, side };
+    const f = ringF(), g = E.large ? 1.3 : 0.92, c = ringCentre(), ax = W + E.OX - 104 * g, ay = H - 100 * g, R = 176 * g;
+    const btns = RING_ANG.map((_, i) => i === 0 ? { x: ax, y: ay, r: 74 * g } : { x: ax + Math.cos((174 + (i - 1) * 32) * Math.PI / 180) * R, y: ay + Math.sin((174 + (i - 1) * 32) * Math.PI / 180) * R, r: 43 * g });
+    const cw = 330 * f, ch = 58 * f, gap = 8 * f;
+    return { c: { x: c.x, y: H - 380 }, f, btns, cw, ch, gap, cx: ax - R - 62 * g - cw, side: 1 };
   }
   // the cards' rows (y of each, the selected one taller for its description)
   function cardRows(L, items, sel, descH) {
@@ -460,10 +450,6 @@
     const k = U.show.menu; if (k <= 0.01 || !U.ring) return;
     const L = ringLayout(), f = L.f, R = U.ring, inRoot = R.mode === 'root';
     ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.3);
-    // a faint circle on the ground under the hero, in their colour
-    const col = R.color || [255, 210, 122], cs = `rgba(${col[0]},${col[1]},${col[2]},`;
-    ctx.strokeStyle = cs + '0.22)'; ctx.lineWidth = 2 * f; ctx.setLineDash([6 * f, 8 * f]);
-    ctx.beginPath(); if (L.side > 0) ctx.ellipse(L.c.x, L.c.y, 178 * f, 169 * f, 0, Math.PI * 0.45, Math.PI * 1.75); else ctx.ellipse(L.c.x, L.c.y, 178 * f, 169 * f, 0, -Math.PI * 0.75, Math.PI * 0.55); ctx.stroke(); ctx.setLineDash([]);
     const sel = inRoot ? U.menu.sel : R.rootSel;
     for (let i = 0; i < R.root.length; i++) {
       const b = L.btns[i], it = R.root[i], on = i === sel;
@@ -475,7 +461,7 @@
       const kb = kitPiece('btn_round');
       if (kb) {
         // the kit's round frame at a whole-number scale near the button's size
-        const kk = Math.max(2, Math.round(2 * rr / kb.w)), d = kb.w * kk;
+        const kk = 2 * rr / kb.w, d = kb.w * kk;
         ctx.fillStyle = 'rgba(16,10,28,0.92)'; ctx.beginPath(); ctx.arc(b.x, b.y, d * 0.42, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
         kitAt(ctx, on ? 'btn_round_sel' : 'btn_round', b.x, b.y, kk);
@@ -486,9 +472,9 @@
       ctx.beginPath(); ctx.arc(b.x, b.y, rr - ctx.lineWidth / 2, 0, Math.PI * 2); ctx.stroke();
       }
       if (on) { ctx.lineWidth = 1.5 * f; ctx.strokeStyle = 'rgba(255,210,122,0.35)'; ctx.beginPath(); ctx.arc(b.x, b.y, rr + 7 * f + Math.sin(E.realT / 220) * 2 * f, 0, Math.PI * 2); ctx.stroke(); }
-      const ic = img('icon_' + it.icon), is = 1.25 * f * grow;
+      const ic = img('icon_' + it.icon), is = b.r / 36 * grow;
       if (ic) { ctx.imageSmoothingEnabled = false; ctx.drawImage(ic, b.x - 17 * is, b.y - 26 * is, 34 * is, 32 * is); }
-      txt(ctx, it.label, b.x, b.y + 22 * f * grow, Math.round((it.label.length > 8 ? 13 : 15) * f * (on ? 1.1 : 1)), on ? '#fff4dc' : COL.text, { align: 'center', weight: 600 });
+      txt(ctx, it.label, b.x, b.y + b.r * 0.46 * grow, Math.round(b.r * (it.label.length > 8 ? 0.27 : 0.34) * (on ? 1.08 : 1)), on ? '#fff4dc' : COL.text, { align: 'center', weight: 600 });
     }
     ctx.globalAlpha = Math.min(1, k * 1.3);
     // the cards: in a category its list; at the root the one action the selected button would take
@@ -715,37 +701,22 @@
       c.hp += (a.hp - c.hp) * Math.min(1, E.dt / 500);
       if (c.flash > 0) c.flash -= E.dt / 400;
       ctx.save(); ctx.translate(0, -c.lift * 10);
-      if (!kit(ctx, 'frame', 150 + dx, 778, 262, 119, { k: 2 })) ctx.drawImage(img('card_panel'), 150 + dx, 778);
-      const por = E.img['por_' + id + '_card'];
+      c.hp = Math.min(c.hp, a.maxHp);
+      const por = E.img['por_' + id + '_card'], on = act || (pick && U.targetPick.sel === id), hot = pick ? COL.cyan : '#ffd27a';
+      if (on) { const g = ctx.createLinearGradient(150 + dx, 0, 412 + dx, 0); g.addColorStop(0, pick ? 'rgba(90,220,255,0.30)' : 'rgba(255,200,90,0.26)'); g.addColorStop(1, 'rgba(255,200,90,0)'); ctx.fillStyle = g; ctx.fillRect(150 + dx, 775, 262, 110); }
       if (por) ctx.drawImage(por, 40 + dx, 775);
-      if (a.ko) { ctx.fillStyle = 'rgba(16,10,26,0.72)'; ctx.fillRect(40 + dx, 775, 110, 110); txt(ctx, 'FALLEN', 95 + dx, 830, 20, COL.crimson, { align: 'center', weight: 700 }); }
+      if (a.ko) { ctx.fillStyle = 'rgba(16,10,26,0.78)'; ctx.fillRect(40 + dx, 775, 110, 110); txt(ctx, 'FALLEN', 95 + dx, 830, 22, COL.crimson, { align: 'center', weight: 700 }); }
       if (c.flash > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = c.flash; ctx.fillStyle = '#ff4f7f'; ctx.fillRect(40 + dx, 775, 110, 110); ctx.restore(); }
-      if (act || (pick && U.targetPick.sel === id)) {
-        ctx.strokeStyle = pick ? COL.cyan : '#ff6f9f'; ctx.lineWidth = 3; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 10;
-        ctx.strokeRect(39 + dx, 774, 112, 112); ctx.shadowBlur = 0;
-      }
-      txt(ctx, 'Lv ' + a.lv, 171 + dx, 801, 22, COL.text);
-      txt(ctx, 'HP', 171 + dx, 828, 22, COL.text);
-      ctx.font = `500 15px ${FONT}`;
-      const hpS = Math.round(c.hp) + ' / ' + a.maxHp;
-      txt(ctx, hpS, 357 + dx, 828, 23, a.hp < a.maxHp * 0.25 ? COL.crimson : COL.text, { align: 'right' });
-      ctx.font = `500 23px ${FONT}`; const hw = ctx.measureText(hpS).width;
-      txt(ctx, 'HP', 357 + dx - hw - 5, 830, 16, COL.dim, { align: 'right' });
-      bar(ctx, 'bar_hp_full', 172 + dx, 838, 196, a.hp / a.maxHp, c.hp / a.maxHp);
-      if (a.barrier > 0) { ctx.fillStyle = 'rgba(143,230,255,0.85)'; ctx.fillRect(172 + dx, 836, Math.min(196, 196 * a.barrier / a.maxHp), 3); }
-      txt(ctx, 'SP', 171 + dx, 866, 22, COL.text);
-      const spS = a.sp + ' / ' + a.maxSp;
-      txt(ctx, spS, 357 + dx, 866, 23, COL.text, { align: 'right' });
-      ctx.font = `500 23px ${FONT}`; const sw = ctx.measureText(spS).width;
-      txt(ctx, 'SP', 357 + dx - sw - 5, 868, 16, COL.dim, { align: 'right' });
-      bar(ctx, 'bar_sp_full', 172 + dx, 877, 196, a.sp / a.maxSp);
-      // stamina for dodging and parrying: a thin bar under SP, dim when too low to defend
-      if (a.maxSta) {
-        const sk = a.sta / a.maxSta, low = a.sta < (root.Battle ? root.Battle.STA.parry : 18);
-        ctx.fillStyle = 'rgba(10,6,18,0.8)'; ctx.fillRect(172 + dx, 893, 196, 6);
-        ctx.fillStyle = low ? '#7a6a86' : '#9fe28a'; ctx.fillRect(173 + dx, 894, Math.round(194 * Math.max(0, Math.min(1, sk))), 4);
-        txt(ctx, low ? 'WINDED' : 'STAMINA', 368 + dx, 910, 12, low ? '#c9b8d8' : COL.dim, { align: 'right' });
-      }
+      if (on) { ctx.strokeStyle = hot; ctx.lineWidth = 4; ctx.shadowColor = hot; ctx.shadowBlur = 14; ctx.strokeRect(39 + dx, 774, 112, 112); ctx.shadowBlur = 0; }
+      const X = 166 + dx, BW = 214, low = a.hp < a.maxHp * 0.25;
+      txt(ctx, a.name || '', X, 789, 22, on ? '#fff1d0' : COL.text, { weight: 600, maxW: BW });
+      const hpS = String(Math.max(0, Math.round(Math.min(c.hp, a.maxHp)))); txt(ctx, hpS, X, 823, 40, low ? '#ff6f8f' : '#ffffff', { weight: 700 });
+      ctx.font = `700 40px ${FONT}`; txt(ctx, '/ ' + a.maxHp, X + ctx.measureText(hpS).width + 8, 829, 20, COL.dim, { weight: 600 });
+      txt(ctx, String(a.sp), X + BW, 827, 26, '#8fd0ff', { align: 'right', weight: 700 }); ctx.font = `700 26px ${FONT}`; txt(ctx, 'SP', X + BW - ctx.measureText(String(a.sp)).width - 6, 830, 16, '#7f9fc8', { align: 'right', weight: 600 });
+      line(ctx, X, 847, BW, 13, a.hp / a.maxHp, low ? '#d8344e' : '#3fae6a', low ? '#ff8a9a' : '#9df0a8', c.hp / a.maxHp);
+      if (a.barrier > 0) { ctx.fillStyle = '#8fe6ff'; ctx.fillRect(X, 843, Math.min(BW, BW * a.barrier / a.maxHp), 4); }
+      line(ctx, X, 867, BW, 7, a.sp / a.maxSp, '#3b78d8', '#9cd0ff');
+      if (a.maxSta) { const winded = a.sta < (root.Battle ? root.Battle.STA.parry : 18); line(ctx, X, 881, BW, 4, a.sta / a.maxSta, winded ? '#7a6a86' : '#e8c25a', winded ? '#9a8aa6' : '#ffe9a0'); if (winded) txt(ctx, 'WINDED', X + BW, 899, 15, '#c9b8d8', { align: 'right', weight: 700 }); }
       // special-resource diamonds
       for (let i = 0; i < 3; i++) {
         // filled = white, the one building = blue outline, the rest empty
@@ -776,25 +747,15 @@
     const c = U.context;
     U.show.context += ((c ? 1 : 0) - U.show.context) * Math.min(1, (E.dt || 16) / 120);
     const k = U.show.context; if (k <= 0.01 || !c) return;
-    ctx.save(); ctx.globalAlpha = k; ctx.translate((1 - k) * 380, E.large ? 128 - 766 : 0);
-    if (!kit(ctx, 'frame', 1296, 766, 366, 148, { k: 2 })) ctx.drawImage(img('context_panel'), 1296, 766);
-    const ic = c.icon === 'skybreaker' ? img('icon_skybreaker') : img('icon_' + c.icon);
-    if (ic) {
-      if (c.icon === 'skybreaker') {
-        ctx.drawImage(ic, 1314, 778);
-        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.25 * Math.sin(E.realT / 260); ctx.drawImage(ic, 1314, 778); ctx.restore();
-      } else ctx.drawImage(ic, 1340, 812, 40, 40);
-    }
-    txt(ctx, c.title, 1414, 793, 24, COL.text, { maxW: 1296 + 366 - 22 - 1414 });
-    if (c.sub) txt(ctx, c.sub, 1414, 820, 18, COL.dim, { maxW: 1296 + 366 - 22 - 1414 });
-    // the lines are re-wrapped to the panel's real width; a long hint drops to a smaller size and a third line
-    const maxW = 1296 + 366 - 16 - 1420;
-    let size = 22, lines = fitLines(ctx, (c.lines || []).join(' '), maxW, size);
-    if (lines.length > 2) { size = 19; lines = fitLines(ctx, (c.lines || []).join(' '), maxW, size); }
-    if (lines.length > 3) { size = 16; lines = fitLines(ctx, (c.lines || []).join(' '), maxW, size).slice(0, 4); }
-    const step = size === 22 ? 25 : size === 19 ? 21 : 18;
-    let y = (c.sub ? 857 : 840) - (lines.length > 3 ? 14 : lines.length > 2 ? 6 : 0);
-    for (const l of lines) { txt(ctx, l, 1420, y, size, c.lineColor || COL.crimson); y += step; }
+    // one short caption at the top centre: what is coming, and what to do about it
+    const f = E.large ? 1.25 : 1, cx = W / 2 + (E.large ? 0 : 20), body = (c.lines || []).join(' '), maxW = E.large ? 520 : 560;
+    ctx.save(); ctx.globalAlpha = k; ctx.translate(cx, (1 - k) * -30); ctx.scale(f, f);
+    let size = 24, lines = body ? fitLines(ctx, body, maxW, size) : []; if (lines.length > 2) { size = 21; lines = fitLines(ctx, body, maxW, size).slice(0, 3); }
+    const h = 58 + lines.length * (size + 5), g = ctx.createLinearGradient(-330, 0, 330, 0);
+    g.addColorStop(0, 'rgba(6,4,14,0)'); g.addColorStop(0.2, 'rgba(6,4,14,0.78)'); g.addColorStop(0.8, 'rgba(6,4,14,0.78)'); g.addColorStop(1, 'rgba(6,4,14,0)');
+    ctx.fillStyle = g; ctx.fillRect(-330, 8, 660, h);
+    txt(ctx, c.title, 0, 34, 30, '#fff1d0', { align: 'center', weight: 700, font: CAPS, maxW: 560 });
+    lines.forEach((l, i) => txt(ctx, l, 0, 66 + i * (size + 5), size, c.lineColor || '#ffb0c4', { align: 'center', weight: 600 }));
     ctx.restore();
   }
 
@@ -925,6 +886,7 @@
 
   U.draw = function (ctx, st) {
     if (!st) return;
+    if (root.G && root.G.screen === 'battle') shades(ctx);
     drawCues(ctx);
     drawFoeMarks(ctx, st);
     // panels hug the real screen edges on wide screens: left ones move left by E.OX, right ones right
@@ -933,14 +895,14 @@
     U._party = st.party || U._party;
     ctx.save(); { const cs = cardScale(); if (cs !== 1) { ctx.translate(0, CARD_Y0); ctx.scale(cs, cs); ctx.translate(0, -CARD_Y0); } } drawCards(ctx, st); ctx.restore();
     if (!U.bigMenu() && !ringOn()) drawMenu(ctx); ctx.restore();
-    ctx.save(); ctx.translate(R, 0); drawTurn(ctx, st); drawContext(ctx); ctx.restore();
+    ctx.save(); ctx.translate(R, 0); drawTurn(ctx, st); ctx.restore(); drawContext(ctx);
     // the info panel sits right of centre; with the large menu it keeps clear of the button column
     let ix = E.large ? Math.min(Math.round(R * 0.5), W + E.OX - 16 - LG.w - 16 - 1336) : Math.round(R * 0.5);
     // in the drowned ruins Ronan stands where the panel sits: it moves left onto the open water
     if (root.Scene && root.Scene.stage === 'ruins') ix = Math.max(-E.OX + 330 - 868, ix - 540);
     if (ringOn()) { drawAim(ctx, st); drawRing(ctx); }
     else { ctx.save(); ctx.translate(ix, 0); drawInfo(ctx, st); ctx.restore(); }
-    if (U.bigMenu() && !ringOn()) drawMenuLarge(ctx);
+    if (U.bigMenu() && !ringOn() && !(root.G && root.G.screen === 'journey' && root.Journey.stands())) drawMenuLarge(ctx);
     drawDefense(ctx);
   };
 

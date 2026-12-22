@@ -88,7 +88,7 @@
   async function bondOpen(plan, a, F) {
     const b = A(plan.act.partner), t = A(plan.target) || M.BOSS(); if (!b || !t) return;
     const G2 = famOf(b);
-    S.pop('BOND', (a.center().x + b.center().x) / 2, Math.min(a.top(), b.top()) - 20, { size: 34, color: G2.hex, font: 'Playfair Display', weight: 900, life: 1100 });
+    S.pop('BOND', (a.center().x + b.center().x) / 2, Math.min(a.top(), b.top()) - 20, { size: 34, color: G2.hex, font: 'Cinzel', weight: 900, life: 1100 });
     a.glowColor = F.hex; b.glowColor = G2.hex; tw(a, { glow: 0.45 }, 200); tw(b, { glow: 0.45 }, 200);
     await wind(b, 180); cut(b); snd('whoosh', { rate: 1.2 });
     await bolt(G2, tipOf(b), t.center(), 220, 0.8);
@@ -422,7 +422,7 @@
     if (G.chargeFx) G.chargeFx.forEach(S.kill);
     G.chargeFx = [aura, m].filter(Boolean);
     a.glowColor = F.hex; a.glow = 0.4; tw(a, { glow: 0.15 }, 900);
-    S.pop('CHARGING', c.x, a.top() - 20, { size: 32, color: F.hex, font: 'Playfair Display', weight: 900, life: 1400 });
+    S.pop('CHARGING', c.x, a.top() - 20, { size: 32, color: F.hex, font: 'Cinzel', weight: 900, life: 1400 });
     await wait(900);
     a.casting = 0;
     M.camHome(450);
@@ -434,7 +434,7 @@
     a.guarding = true; wait(1400).then(() => { a.guarding = false; });
     if (G.sigilStance) S.kill(G.sigilStance);
     G.sigilStance = S.play(F.sigil, a.x, a.y, { scale: 2.2, loop: true, layer: 'back', alpha: 0.8, light: { c: F.c, r: 300, i: 0.6, floor: a.y } });
-    S.pop('IT WAITS', c.x, a.top() - 20, { size: 30, color: F.hex, font: 'Playfair Display', weight: 900, life: 1300 });
+    S.pop('IT WAITS', c.x, a.top() - 20, { size: 30, color: F.hex, font: 'Cinzel', weight: 900, life: 1300 });
     await wait(800);
   };
   // a Sure Strike readied: the next move's blows cannot be dodged or parried
@@ -443,7 +443,7 @@
     snd('ward', { rate: 0.6, vol: 0.6 }); snd('riser', { vol: 0.4 });
     a.glowColor = '#ff6a6a'; a.glow = 0.9; a.casting = E.t;
     S.play(F.sigil, a.x, a.y, { scale: 1.8, layer: 'back', alpha: 0.85, life: 1100, light: { c: 'crimson', r: 280, i: 0.7, floor: a.y } });
-    S.pop('SURE STRIKE', c.x, a.top() - 20, { size: 30, color: '#ff8a8a', font: 'Playfair Display', weight: 900, life: 1300 });
+    S.pop('SURE STRIKE', c.x, a.top() - 20, { size: 30, color: '#ff8a8a', font: 'Cinzel', weight: 900, life: 1300 });
     await wait(900);
     tw(a, { glow: 0.35 }, 400);
   };
@@ -466,7 +466,7 @@
     if (w) {
       const c = w.center();
       S.play('barrier_cyan', w.x, w.y - 20, { scale: 1.6 * w.sc, ay: 1, life: 900, alpha: 0.9 });
-      S.pop('GUARDED', c.x, w.top() - 30, { size: 30, color: '#c9c3d6', font: 'Playfair Display', weight: 900 });
+      S.pop('GUARDED', c.x, w.top() - 30, { size: 30, color: '#c9c3d6', font: 'Cinzel', weight: 900 });
     }
     await wait(640);
   };
