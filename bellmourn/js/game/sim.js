@@ -256,7 +256,7 @@ export class World {
     }
   }
   _dot(e, amt, kind) {
-    if (e.dead || e.away) return; /* a boss away in an interlude (interlude.js) takes nothing */ amt = this._boonDot(e, amt, kind); e.hp -= amt; this.emit('dot', { e, dmg: amt, kind }); if (kind === 'burn' && this.hero && this.hero.T) this._trDot(e, amt, kind);
+    if (e.dead || e.away) return; /* a boss away in an interlude (interlude.js) takes nothing */ amt = this._boonDot(e, amt, kind); e.hp -= amt; if (e.hpFloor && e.hp < e.hpFloor) e.hp = e.hpFloor; this.emit('dot', { e, dmg: amt, kind }); if (kind === 'burn' && this.hero && this.hero.T) this._trDot(e, amt, kind);
     if (e.hp <= 0) this._kill(e, this.hero, { dot: true });
   }
   _dotHero(e, amt, kind) {
@@ -914,7 +914,7 @@ export class World {
     real = Math.round(real);
     if (dst.shield > 0) { const ab = Math.min(dst.shield, real); dst.shield -= ab; real -= ab; if (dst.shield <= 0) this.emit('shieldBreak', { e: dst }); }
     if (dst.boss && dst.struckAt === undefined) dst.struckAt = this.t; // the fight's clock (run.js notePace)
-    dst.hp -= real; dst.flash = 0.12; if (byMain) this.stats.hits++;
+    dst.hp -= real; if (dst.hpFloor && dst.hp < dst.hpFloor) dst.hp = dst.hpFloor; dst.flash = 0.12; if (byMain) this.stats.hits++;
     if (byHero && !o.special) this._gain(src, METER.onHit);
     const kb = (o.kb || 2) / Math.max(0.6, dst.mass) * (dst.boss ? 0.15 : 1);
     if (!(dst.armor && (dst.state === 'windup' || dst.state === 'attack'))) {
@@ -1002,6 +1002,7 @@ export class World {
   }
 
   _heroDown(e) {
+    if (this.onFall && e === this.main && this.onFall(e)) return true; // the tutorial answers a fall itself: nobody dies on the Old Road
     // co-op: a warden who falls while another person's warden still stands is DOWN (raised by standing beside them);
     // when the last one falls the run ends (heroDeath, as alone). Saint's Bone still answers first.
     if (this.coop && (e.human || e === this.main)) {
@@ -1103,6 +1104,7 @@ export class World {
       case 'stagger': if (e.t >= e.stagT) { e.state = 'idle'; e.anim = 'idle'; e.t = 0; e.ai.cd = 0.5; } return;
       case 'windup': case 'attack': return this._foeAttack(e, h * (e.status.frost ? 0.7 : 1));
     }
+    if (e.think) return e.think(this, e, h); // a mind of its own (crow.js)
     if (e.ai.passive) { if (!e.ai.pose) e.anim = 'idle'; return; } // ai.pose: a scripted pose holds (the tutorial's crow landing)
     if (e.elite === 'hasted' && e.ai.cd > 0) e.ai.cd -= h * 0.6;
     if (boss) thinkBoss(this, e, h); else thinkFoe(this, e, h);

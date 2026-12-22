@@ -1,228 +1,326 @@
-// The first run's Old Road: one clean, cinematic duel with the crow-masked oath-sworn warden (RUN_DESIGN.md
-// section 9). No talk: the warden walks the road toward the gate, low, from behind; the crow falls out of the
-// night sky and lands in a crater of mist; his name slams in; he rises and roars. It teaches by moments, not walls
-// of text: one word at the right beat. STRIKE (land three blows),
-// DASH (slip his thrusts), then a perfect dodge (DASH flashes just before his great lunge lands; miss it and he
-// tries again), a first boon (CHOOSE), and the ULTIMATE to finish him. Then a striking finish and the title over
-// the gate, and the route map. The duel cannot be lost. Later runs walk a short cinematic road instead.
-// The game calls update(dt, events, input), draw(ui), timeK() (slow motion), filter(input), camera().
+// The Old Road: the first run's tutorial, played from start to finish as one night's walk to the gate. Nothing is
+// explained that can be done instead: one word at the right beat, and a fight that asks for it.
+//   road    a film: the warden walks out of the rain toward the dark gate
+//   move    MOVE     walk on
+//   strike  STRIKE   three of the Hushed climb out of the road
+//   dash    DASH     an executioner comes over the wall: his axe is slow and enormous
+//   swarm            ghouls pour over both walls; the skills go off by themselves
+//   ult     ULTIMATE a whole graveyard rises and closes in: one press clears the road
+//   boon    CHOOSE   the first boon
+//   walk    the rain stops in the air, the crows gather over the gate
+//   omen    a film: the Crow-Masked Warden falls out of the sky
+//   fight   SURVIVE  the mini boss (crow.js), three stages. He is meant to win: a fall before the last stage is
+//                    answered (GET UP), and at the end, however well it goes, he rings the last toll
+//   toll, fall       the last blow, and the walk away. He spares the warden
+//   title            BELLMOURN; then the three wardens meet at the gate and the run begins
+// No lesson about timing, no slow motion (the owner, December 2026). A fall costs nothing: health and tonics are put back.
+// The game calls update(dt, events, input), draw(ui), filter(input), camera(). PROPOSAL: every word shown here.
 import * as THREE from '../../vendor/three.module.min.js';
-import { ATTACKS } from './defs.js';
-import { FALLBACK_LOOKS } from './scenes/cast.js';
 import { drawNameCard } from './cutscene.js';
+import { spawnCrow, Flock } from './crow.js';
 import { COL } from '../engine/ui.js';
 
-const lerp = (a, b, k) => a + (b - a) * k;
-const ease = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
-// the crow's great lunge: a long windup, a long reach (the perfect-dodge beat)
-const LUNGE = { ...ATTACKS.thrust, name: 'lunge', windup: 0.95, active: 1.1, dur: 1.6, lunge: 7.5, range: 3.2, width: 1.0, teleRange: 4.6, dmg: 10 };
-const HINT = { // PROPOSAL: the small key hint under each word
-  STRIKE: { key: 'J / LEFT CLICK', touch: 'ATK', pad: 'X' }, DASH: { key: 'SPACE', touch: 'DASH', pad: 'A' },
-  ULTIMATE: { key: 'Q', touch: 'ULT', pad: 'RB' }, CHOOSE: { key: '', touch: '', pad: '' },
+const lerp = (a, b, k) => a + (b - a) * k, clamp01 = (k) => Math.max(0, Math.min(1, k));
+const ease = (k) => { k = clamp01(k); return k * k * (3 - 2 * k); }, out = (k) => 1 - Math.pow(1 - clamp01(k), 3);
+const V3 = THREE.Vector3;
+const HINT = {
+  MOVE: { key: 'W A S D', touch: 'LEFT THUMB', pad: 'LEFT STICK' }, STRIKE: { key: 'J / LEFT CLICK', touch: 'ATK', pad: 'X', btn: 'atk' }, DASH: { key: 'SPACE', touch: 'DASH', pad: 'A', btn: 'dsh' },
+  ULTIMATE: { key: 'Q', touch: 'ULT', pad: 'RB', btn: 'ult' }, DRINK: { key: 'R', touch: 'TONIC', pad: 'LB', btn: 'heal' }, 'GET UP': { key: 'STRIKE, AGAIN AND AGAIN', touch: 'TAP, AGAIN AND AGAIN', pad: 'X, AGAIN AND AGAIN', btn: 'atk' },
 };
-const DROP_AT = 1.3, FALL = 0.55, DROP_H = 18, STRIKE_AT = 5.6; // the intro's beats (seconds)
-export const BEATS = ['intro', 'strike', 'dash', 'perfect', 'boon', 'ult', 'finish', 'title'];
+const MOON = { moon: { yaw: 172, pitch: 17, r: 9, color: [1.5, 1.6, 1.95] } }; // over the city, up the road
+const STORM = { moon: { yaw: 203, pitch: 36, r: 16, color: [1.9, 1.75, 1.75] }, horizon: [0.07, 0.085, 0.12], clouds: 0.8 }; // left of the belfry, huge
+const FILMS = { road: 1, omen: 1, fall: 1, title: 1 };
+export const BEATS = ['road', 'move', 'strike', 'dash', 'swarm', 'ult', 'boon', 'walk', 'omen', 'fight', 'toll', 'fall', 'title'];
 
 export class Duel {
   constructor(game) {
-    this.g = game; this.beat = 'intro'; this.t = 0; this.bt = 0; this.done = false; this.word = null; this.slowK = 1; this.slowT = 0;
-    this.hits = 0; this.dashes = 0; this.crow = null; this.freeze = false; this.dodged = false; this.camK = 0; this.bars = 1; this.titleK = 0;
-    const h = game.world.hero; h.x = 0; h.z = 6; h.face = Math.PI; game.camFocus.set(h.x, 0, h.z - 2); game.r.focus.copy(game.camFocus);
-    game.world.ents = game.world.ents.filter((e) => e === h || e.team !== 'foe');
-    this.gate = { x: 0, z: -20 };
+    this.g = game; this.beat = 'road'; this.t = 0; this.bt = 0; this.done = false; this.word = null; this.line = null; this.music = 'title';
+    this.crow = null; this.pack = []; this.drops = []; this.dashes = 0; this.falls = 0; this.down = null; this.black = 0; this.titleK = 0; this.names = 0;
+    const w = game.world, h = w.hero; h.x = 0; h.z = 25; h.face = Math.PI; game.camFocus.set(0, 0, 24); game.r.focus.copy(game.camFocus);
+    w.ents = w.ents.filter((e) => e === h || e.team !== 'foe'); this.tonics = h.tonics;
+    w.onFall = (e) => this.onFall(e);
+    this.flock = new Flock(game.level && game.level.group ? game.level.group : game.r.scene);
   }
   get hero() { return this.g.world.hero; }
+  // two lamps for his films: a cold rim from behind and above, a low light on the mask (pool lights, no new shader)
+  light(on) {
+    const S = this.g.atmos.sources, c = this.crow; const L = this.lamps || (this.lamps = [{ x: 0, y: 3.4, z: 0, color: 0xa8c4ff, intensity: 0, dist: 9 }, { x: 0, y: 2.7, z: 0, color: 0xcfdcff, intensity: 0, dist: 8 }]);
+    for (const l of L) { if (!on || !c || c.hidden) { l.intensity = 0; const i = S.indexOf(l); if (i >= 0) S.splice(i, 1); } else if (!S.includes(l)) S.push(l); }
+    if (on && c && !c.hidden) { L[0].x = c.x - 1.4; L[0].z = c.z - 1.3; L[0].y = 3.4 + (c.leapH || 0); L[0].intensity = 26 * on; L[1].x = c.x + 1.5; L[1].z = c.z + 2.1; L[1].intensity = 20 * on; }
+  }
+  get boss() { return (this.beat === 'fight' || this.beat === 'toll') && this.crow ? this.crow : null; } // the plate at the foot of the screen
+  hideHud() { return !!FILMS[this.beat]; }
+  hideTouch() { return !!FILMS[this.beat] || this.beat === 'boon'; }
 
-  // the word of the beat, big, with a small key hint
-  say(word, o = {}) { this.word = { text: word, t: 0, hint: HINT[word], color: o.color || COL.white, sub: o.sub || '' }; this.g.sound.play(o.sound || 'toll', { vol: 0.5 }); }
-  go(beat) { this.beat = beat; this.bt = 0; }
-  timeK() { return 1; } // no slow motion (the owner, December 2026): the DASH beat waits on its word, not on a freeze
-  hideHud() { return this.beat === 'intro' || this.beat === 'finish' || this.beat === 'title'; }
-  hideTouch() { return this.beat === 'intro' || this.beat === 'finish' || this.beat === 'title' || this.beat === 'boon'; }
-  // no fighting in the opening and the ending shots: the warden walks on alone
+  say(word, o = {}) { this.word = { text: word, t: 0, hint: HINT[word], color: o.color || COL.white, life: o.life || 0 }; if (o.sound !== null) this.g.sound.play(o.sound || 'toll', { vol: 0.5 }); }
+  ok() { if (this.word && !this.word.okT) { this.word.okT = 0.001; this.g.sound.play('uiOk'); } }
+  tell(text, dur = 3, color = COL.ice) { this.line = { text, t: 0, dur, color }; } // a small line low on the screen
+  go(beat) { this.beat = beat; this.bt = 0; this.step = 0; }
+  // once(n, when): true on the frame the beat's clock passes `when`, in order
+  at(n, when) { if (this.step === n && this.bt >= when) { this.step++; return true; } return false; }
+  shake(a, t) { if (this.g.settings.shake !== false) this.g.r.shake(a, t); }
+  flash(k = 0.5, t = 0.12) { this.g.r.post.flash = k; this.g.flashT = t; this.g.atmos.flash(k); }
+
   filter(inp) {
-    if (this.beat === 'intro') { const k = this.bt < DROP_AT + 0.15 ? 1 : 0; return { ...inp, mx: 0, mz: -k * 0.55, attackPressed: false, dashPressed: false, ultPressed: false, healPressed: false, attack: false }; }
-    if (this.beat === 'finish' || this.beat === 'title') return { ...inp, mx: 0, mz: 0, attackPressed: false, dashPressed: false, ultPressed: false, healPressed: false, attack: false };
-    // the dash lessons teach the plain dash: a movement skill on the dash button waits until they are over
-    if ((this.beat === 'dash' || this.beat === 'perfect') && this.g.world && this.g.world.hero) { const h = this.g.world.hero, da = h.dashAbility; if (da && da.slot !== undefined && h.cds) h.cds[da.slot] = Math.max(h.cds[da.slot] || 0, 0.5); }
-    // the frozen moment: the press itself is the dodge (the dash would crawl at the frozen speed before the sim reported it)
-    if (this.beat === 'perfect' && this.freeze && inp.dashPressed) { this.dodge(); return inp; }
-    if (this.beat === 'perfect' && this.freeze) return { ...inp, attackPressed: false, attack: false };
+    const still = { ...inp, mx: 0, mz: 0, attackPressed: false, attackDown: false, attack: false, dashPressed: false, ultPressed: false, healPressed: false };
+    if (this.beat === 'road') return { ...still, mz: -0.3 };
+    if (FILMS[this.beat]) return still;
+    if (this.beat !== 'ult' && this.beat !== 'fight') return { ...inp, ultPressed: false }; // the ultimate waits for its moment
     return inp;
   }
-  spawnCrow() {
-    const g = this.g, w = g.world, h = this.hero; const x = h.x, z = h.z - 6.2;
-    const c = this.crow = w.spawnFoe('warden', x, z, { rise: false, passive: true, face: 0 });
-    // PROPOSAL: the name; the crow's mask and mail (cast.js)
-    c.def = { ...c.def, look: FALLBACK_LOOKS.crow || c.def.look, name: 'The Crow-Masked Warden', shield: false, flinch: 0 };
-    c.maxHp = c.hp = 520; c.face = Math.atan2(h.x - c.x, h.z - c.z); c.flinch = 0; c.poise = c.maxPoise = 9999;
-    // he falls out of the sky: a streak of air, then the ground breaks (land())
-    c.leapH = DROP_H; c.ai.pose = true; c.anim = 'dash'; c.animT = 0; this.dropT = 0;
-    g.atmos.flash(0.6); g.sound.play('dash', { vol: 0.9 }); g.sound.play('thunder', { vol: 0.7, delay: 0.1 });
-  }
-  land() {
-    const g = this.g, h = this.hero, c = this.crow; this.landT = this.bt; c.leapH = 0; c.anim = 'kneel'; c.animT = 0;
-    g.fx.shockRing(c.x, c.z, 9, [2.4, 2.4, 2.8], 0.9); g.fx.shockRing(c.x, c.z, 4, [3, 3, 3], 0.5);
-    g.fx.mist(c.x, 0.6, c.z, 60, [0.32, 0.34, 0.4]); g.fx.embers(c.x, 0.4, c.z, 40, [2.4, 2.2, 2.6]);
-    g.atmos.flash(1); g.r.post.flash = 0.5; g.flashT = 0.1; g.sound.play('boom'); g.sound.play('thunder', { vol: 1, big: true }); if (g.settings.shake !== false) g.r.shake(1.0, 0.9);
-    this.slowFor(0.45, 0.25);
-    // the blast throws the warden back a step
-    if (h) { const dx = h.x - c.x, dz = h.z - c.z, L = Math.hypot(dx, dz) || 1; h.kbx = dx / L * 7; h.kbz = dz / L * 7; h.face = Math.atan2(-dx, -dz); }
-  }
 
-  update(dt, evs) {
-    this.freezeGuard();
-    const g = this.g, w = g.world, h = this.hero, c = this.crow; this.t += dt; this.bt += dt;
-    if (this.word) this.word.t += dt;
-    for (const ev of evs) {
-      if (ev.type === 'hit' && c && ev.dst === c) this.hits++;
-      if (ev.type === 'dash' && ev.e === h) { this.dashes++; if (this.freeze) this.dodge(); }
-      if (ev.type === 'perfect') this.dodged = true;
-      if (ev.type === 'special' && this.beat === 'ult') { this.ultT = 0; this.slowFor(1.4, 0.35); g.zoomPunch = 1.35; }
-      if (ev.type === 'kill' && c && ev.e === c) this.finish();
-      if (ev.type === 'hit' && ev.dst === h && this.beat === 'perfect' && this.lunging) { this.lunging = false; this.freeze = false; this.slowK = 1; this.retryT = 1.2; } // missed: he tries again
+  // ---------------------------------------------------------------- foes
+  foe(type, x, z, o = {}) {
+    const w = this.g.world, f = w.spawnFoe(type, x, z, { aggro: true, rise: !o.over, passive: !!o.over }); f.maxHp = f.hp = o.hp || f.hp; f.dmgMul = o.dmg ?? 0.5; f.def = { ...f.def, drop: 0 };
+    if (o.speed) f.speed = o.speed; if (o.over) { f.leapH = 4; f.anim = 'dash'; f.ai.pose = true; this.drops.push({ f, t: -(o.wait || 0), x0: o.over * 7.4, x1: x, z, big: !!o.big }); f.x = o.over * 7.4; }
+    else this.g.fx.dust(x, z, 10);
+    this.pack.push(f); return f;
+  }
+  // over the road's wall: up, across and down
+  fall3(dt) {
+    for (const D of this.drops) {
+      D.t += dt; const k = clamp01(D.t / 0.6), f = D.f; if (f.dead) { D.done = true; continue; }
+      f.x = lerp(D.x0, D.x1, k); f.z = D.z; f.leapH = D.t < 0 ? 0 : 3.2 * (1 - k) + Math.sin(k * Math.PI) * 1.6; f.hidden = D.t < 0; f.face = D.x0 > 0 ? -Math.PI / 2 : Math.PI / 2;
+      if (k >= 1) { D.done = true; f.leapH = 0; f.ai.passive = false; f.ai.pose = false; f.ai.cd = D.big ? 0.8 : 0.4; this.g.fx.dust(f.x, f.z, D.big ? 30 : 8); if (D.big) { this.g.fx.shockRing(f.x, f.z, 5, [2.2, 2, 1.8], 0.6); this.g.sound.play('boom'); this.g.sound.play('roar', { vol: 0.8 }); this.shake(0.8, 0.6); f.anim = 'roar'; f.animT = 0; } else this.g.sound.play('step'); }
     }
-    // nobody dies here: the warden is kept on their feet, the crow until the last blow
-    if (h && !h.dead) h.hp = Math.max(h.hp, h.maxHp * 0.3);
-    if (c && !c.dead && this.beat !== 'ult') c.hp = Math.max(c.hp, c.maxHp * 0.35);
-    if (this.slowT > 0) { this.slowT -= dt; if (this.slowT <= 0 && !this.freeze) this.slowK = 1; }
-    // the frozen moment drains the colour from the world; the finish too
-    if (this.freeze || (this.beat === 'finish' && this.bt < 1.4)) g.r.post.desat = Math.max(g.r.post.desat || 0, this.freeze ? 0.6 : 0.45);
-    if (g.sound) g.sound.setMusic(this.beat === 'finish' || this.beat === 'title' ? 'none' : (this.beat === 'intro' ? 'title' : 'boss'));
-    const turnCrow = () => { if (c && !c.dead && c.state !== 'windup' && c.state !== 'attack') c.face = Math.atan2(h.x - c.x, h.z - c.z); };
-    const near = (d) => { if (!c || c.dead || c.state === 'windup' || c.state === 'attack' || c.state === 'stagger') return; const dx = h.x - c.x, dz = h.z - c.z, L = Math.hypot(dx, dz); if (L > d) { const s = Math.min(L - d, 2.6 * dt); c.x += dx / L * s; c.z += dz / L * s; c.anim = 'walk'; } else if (c.anim === 'walk') c.anim = 'idle'; };
+    this.drops = this.drops.filter((D) => !D.done);
+  }
+  get left() { return this.pack.filter((f) => !f.dead).length; }
+  clear() { this.pack = []; }
+
+  // ---------------------------------------------------------------- the beats
+  update(dt, evs, inp) {
+    const g = this.g, w = g.world, h = this.hero; if (!h) return; this.t += dt; this.bt += dt; const bt = this.bt;
+    if (g.ui.clearToasts) g.ui.clearToasts(); // the road's words are its own
+    if (this.word) { const W = this.word; W.t += dt; if (W.life && W.t > W.life && !W.okT) W.okT = 0.001; if (W.okT && (W.okT += dt) > 0.5) this.word = null; }
+    if (this.line && (this.line.t += dt) > this.line.dur) this.line = null;
+    for (const ev of evs) {
+      if (ev.type === 'dash' && ev.e === h) this.dashes++;
+      if (ev.type === 'special' && this.beat === 'ult' && this.ultT === undefined) { this.ultT = 0; this.ok(); g.zoomPunch = 1.3; }
+      if (ev.type === 'hit' && ev.dst === h && this.beat === 'fight') this.hurt = (this.hurt || 0) + 1;
+      if (ev.type === 'stagger' && this.crow && ev.e === this.crow) this.opened();
+    }
+    this.fall3(dt); this.flock.update(dt); this.light(this.beat === 'omen' || this.beat === 'fall' ? 1 : this.beat === 'fight' ? 0.4 : 0);
+    if (this.beat !== 'fight' && !h.dead) h.hp = Math.max(h.hp, h.maxHp * 0.35);
     switch (this.beat) {
-      case 'intro':
-        if (this.bt > DROP_AT && !c) this.spawnCrow();
-        if (c && this.landT === undefined) { this.dropT += dt; const k = Math.min(1, this.dropT / FALL); c.leapH = DROP_H * (1 - k * k); if (k >= 1) this.land(); }
-        if (c && this.landT !== undefined) {
-          const lt = this.bt - this.landT; turnCrow();
-          if (lt > 0.35 && !this.named) { this.named = true; this.nameT = 0; g.sound.play('toll', { vol: 0.6 }); }
-          if (lt > 1.0 && !this.rose) { this.rose = true; c.anim = 'rise'; c.animT = 0; }
-          if (lt > 1.8 && !this.roared) { this.roared = true; c.anim = 'roar'; c.animT = 0; g.sound.play('roar', { vol: 0.55 }); if (g.settings.shake !== false) g.r.shake(0.35, 0.6); g.fx.shockRing(c.x, c.z, 5, [2.2, 2.2, 2.6], 0.5); }
-          if (lt > 3.0 && c.ai.pose) { c.ai.pose = false; c.anim = 'idle'; }
-        }
-        if (this.nameT !== undefined) this.nameT += dt;
-        this.bars = 1 - ease((this.bt - (STRIKE_AT - 0.4)) / 0.6);
-        if (this.bt > STRIKE_AT) { if (c) c.ai.pose = false; this.go('strike'); this.say('STRIKE'); g.ui.clearToasts && g.ui.clearToasts(); }
+      case 'road':
+        if (this.at(0, 0)) this.flock.go({ x: 0, z: -19, r: 8, y: 9, tall: 6, v: 0.5 });
+        if (bt > 3.0 || (bt > 0.8 && this.tapped)) { this.snap = true; this.go('move'); this.z0 = h.z; this.say('MOVE'); this.music = 'explore'; }
+        break;
+      case 'move':
+        if (this.z0 - h.z > 2.5 || Math.abs(h.x) > 3) this.ok();
+        if (this.z0 - h.z > 4.5) { this.ok(); this.go('strike'); this.music = 'combat'; for (const [x, z] of [[-1.9, -4.2], [0.3, -5.4], [2.3, -4], [-0.4, -7]]) this.foe('hushed', x, h.z + z, { hp: 62 }); g.sound.play('rise'); g.sound.play('toll', { vol: 0.6 }); this.shake(0.3, 0.4); }
         break;
       case 'strike':
-        turnCrow(); near(1.9);
-        if (this.hits >= 3 && !this.passed) { this.passed = true; this.ok(); w._stagger && w._stagger(c, 0.9); this.after = 0.9; }
-        if (this.passed && (this.after -= dt) <= 0) { this.passed = false; this.go('dash'); this.say('DASH'); this.dashes = 0; c.ai.passive = false; c.ai.aggro = true; c.ai.cd = 0.4; }
+        if (this.at(0, 0.7)) this.say('STRIKE');
+        if (this.step === 1 && this.left < 4) { this.ok(); this.step = 2; }
+        if (!this.left && bt > 1) { this.clear(); this.go('dash'); }
         break;
-      case 'dash':
-        if (this.dashes >= 2 && this.bt > 2.2 && !this.passed && c.state !== 'windup' && c.state !== 'attack') { this.passed = true; this.ok(); c.ai.passive = true; this.after = 0.8; }
-        if (this.passed && (this.after -= dt) <= 0) { this.passed = false; this.go('perfect'); this.word = null; this.retryT = 0.6; this.dodged = false; }
-        break;
-      case 'perfect': {
-        turnCrow();
-        if (!this.lunging) {
-          near(3.2); this.retryT = (this.retryT || 0) - dt;
-          if (this.retryT <= 0 && c.state !== 'stagger' && Math.hypot(h.x - c.x, h.z - c.z) < 4.6) { w.foeAttack(c, LUNGE); this.lunging = true; this.dodgeT = 0; this.slowFor(9, 0.55); }
-        } else {
-          // the word comes half a second before the blow (no slow motion): DASH then, and the dodge counts
-          if (!this.freeze && !this.dodgeT && c.state === 'windup' && c.t >= LUNGE.windup - 0.5) { this.freeze = true; this.say('DASH', { color: '#9adcf0', sound: 'perfect' }); }
-          if (this.dodgeT) { this.dodgeT += dt; if (this.dodgeT > 0.32 && !this.dodged) { this.dodged = true; g.handleEvents([{ type: 'perfect', e: h }]); w.meter = Math.min(100, w.meter + 22); } }
-          if (this.dodged && this.dodgeT > 0.6 && !this.passed) { this.passed = true; this.ok(); this.slowFor(1.0, 0.3); this.after = 1.2; }
-          if (c.state !== 'windup' && c.state !== 'attack' && !this.dodgeT && !this.freeze) { this.lunging = false; this.retryT = 0.8; }
-        }
-        if (this.passed && (this.after -= dt) <= 0) { this.passed = false; this.lunging = false; c.ai.passive = true; if (w._stagger) w._stagger(c, 3); this.go('boon'); this.say('CHOOSE', { color: COL.gold }); this.boonAsked = false; }
+      case 'dash': {
+        // the executioner: slow, huge, and it hurts. The word comes with his wind-up, never before
+        if (this.at(0, 0.9)) { this.axe = this.foe('brute', -1.5, Math.max(-9, h.z - 5), { over: -1, big: true, hp: 360, dmg: 0.6 }); this.dashes = 0; this.swings = 0; g.sound.play('thunder', { vol: 0.8, big: true }); this.flash(0.4); }
+        const a = this.axe; if (!a) break;
+        if (a.state === 'windup' && !this.warned) { this.warned = true; this.d0 = this.dashes; if (this.swings < 3 || !this.dashes) this.say('DASH', { color: '#9adcf0', sound: 'tele' }); }
+        if (this.warned && this.dashes > this.d0) this.ok();
+        if (this.warned && a.state !== 'windup' && a.state !== 'attack') { this.warned = false; this.swings++; this.ok(); }
+        if (!a.dead && !this.dashes && this.swings < 4) a.hp = Math.max(a.hp, a.maxHp * 0.3); // he waits for the lesson
+        if (a.dead) { this.ok(); this.axe = null; this.clear(); this.go('swarm'); }
         break;
       }
-      case 'boon':
-        if (!this.boonAsked && this.bt > 0.7) { this.boonAsked = true; g.offerBoon('tutorial', () => { this.go('ult'); this.say('ULTIMATE', { color: '#ff7060' }); w.meter = 100; if (h.meter !== undefined) h.meter = 100; if (c && !c.dead) { c.hp = Math.min(c.hp, Math.round(c.maxHp * 0.16)); c.ai.passive = true; } }); }
+      case 'swarm':
+        if (this.at(0, 0.9)) { const z = Math.max(-8, Math.min(16, h.z)); for (let i = 0; i < 7; i++) this.foe('ghoul', (i % 2 ? 1 : -1) * (3 + (i % 3) * 0.5), z - 5 + i * 1.3, { over: i % 2 ? 1 : -1, wait: i * 0.28, hp: 30, dmg: 0.4 }); g.sound.play('roar', { vol: 0.5 }); this.tell('YOUR SKILLS STRIKE BY THEMSELVES AS YOU FIGHT', 5); }
+        w.meter = Math.max(w.meter, Math.min(96, (7 - this.left) * 12 + 12));
+        if (this.step > 0 && !this.left) { this.clear(); this.go('ult'); this.ultT = undefined; }
         break;
       case 'ult':
-        near(2.4); turnCrow(); if (w.meter < 100 && this.ultT === undefined) w.meter = 100;
-        if (this.ultT !== undefined) { this.ultT += dt; if (this.ultT > 2.2 && c && !c.dead) { c.hp = 1; w._damage ? w._damage(h, c, 999, { special: true }) : (c.hp = 0); if (!c.dead && w._kill) w._kill(c, h, {}); } }
+        // the graveyard empties onto the road
+        if (this.at(0, 0.6)) { const z = Math.max(-9, Math.min(16, h.z)); h.z = z; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r = 5 + (i % 2) * 1.3; this.foe('hushed', Math.max(-5, Math.min(5, h.x + Math.sin(a) * r)), z + Math.cos(a) * r * 1.15, { hp: 60, speed: 1.35, dmg: 0.35 }); } g.sound.play('bigBell'); g.sound.play('rise'); this.shake(0.6, 0.8); }
+        if (this.at(1, 1.7)) this.say('ULTIMATE', { color: '#ff7060', sound: 'special' });
+        if (this.ultT === undefined) { w.meter = 100; if (h.meter !== undefined) h.meter = 100; if (this.step > 1 && !this.left) this.ultT = 2; }
+        else if ((this.ultT += dt) > 2.1) {
+          for (const f of this.pack) if (!f.dead) { f.iframes = 0; if (f.state === 'spawn') f.state = 'idle'; w._kill(f, h, { special: true, heavy: true }); }
+          if (!this.cleared) { this.cleared = true; g.sound.play('bigBell'); g.fx.shockRing(h.x, h.z, 11, [3, 2.4, 1.4], 0.9); g.fx.embers(h.x, 1, h.z, 70, [3, 1.7, 0.5]); this.flash(0.5); this.shake(0.7, 0.7); this.music = 'none'; this.word = null; }
+          if (this.ultT > 3.6) { this.clear(); this.go('boon'); }
+        }
         break;
-      case 'finish':
-        this.bars = ease(this.bt / 0.8);
-        if (this.bt > 1.2) this.slowK = Math.min(1, this.slowK + dt * 0.8);
-        if (this.bt > 3.0) { this.go('title'); g.sound.play('bigBell'); g.sound.setMusic('title'); }
+      case 'boon':
+        if (this.at(0, 0.2)) this.say('CHOOSE', { color: COL.gold });
+        if (this.at(1, 0.8)) g.offerBoon('tutorial', () => { this.word = null; this.go('walk'); w.meter = 0; });
         break;
+      case 'walk':
+        // the night holds its breath: the rain hangs, the crows come down round the gate
+        if (this.at(0, 0.1)) { this.music = 'none'; g.atmos.still = true; if (g.sound.setRain) g.sound.setRain(0.1); this.flock.go({ x: 0, z: -15, r: 5, y: 3, tall: 5, v: 1.3 }); g.sound.play('toll', { vol: 0.7 }); this.tell('THE RAIN HAS STOPPED.', 3.2, COL.dim); }
+        if (this.at(1, 2.2)) this.say('WALK ON', { sound: null, color: COL.dim });
+        if (this.step > 1) this.tollT = (this.tollT || 0) - dt; if (this.tollT < 0) { this.tollT = 2.6; g.sound.play('toll', { vol: 0.35 }); }
+        if (bt > 1.2 && h.z < -4) { this.word = this.line = null; this.go('omen'); }
+        break;
+      case 'omen': this.omen(dt, h); break;
+      case 'fight': this.fight(dt, inp, h); break;
+      case 'toll': this.toll(dt, h); break;
+      case 'fall': this.fallen(dt, h); break;
       case 'title':
-        this.titleK = ease((this.bt - 1.6) / 1.4);
-        if (this.bt > 7.5 || (this.bt > 3.6 && this.tapped)) this.end();
+        this.black = 1; this.titleK = ease((bt - 0.9) / 1.2);
+        if (this.at(0, 0.7)) { g.sound.play('bigBell'); this.music = 'title'; }
+        if (bt > 6.5 || (bt > 2.6 && this.tapped)) this.end();
         break;
     }
     this.tapped = false;
   }
-  tap() { this.tapped = true; }
-  ok() { this.g.sound.play('uiOk'); if (this.word) this.word.okT = 0.001; }
-  slowFor(sec, k) { this.slowT = sec; this.slowK = k; }
-  // called every frame by update(): if the frozen moment lasts too long (missed or unregistered press), dodge for the player
-  freezeGuard() { if (!this.freeze) { this.freezeAt = 0; return; } const now = performance.now(); if (!this.freezeAt) this.freezeAt = now; if (now - this.freezeAt > 8000) { this.freezeAt = 0; this.dodge(); } }
-  dodge() { if (this.dodgeT) return; const h = this.g.world && this.g.world.hero; if (h) h.iframes = Math.max(h.iframes || 0, 0.7); // the lesson's dash is safe through the blow
-    this.freeze = false; this.dodgeT = 0.001; this.slowK = 1; this.slowT = 0; this.word = null; this.g.sound.play('perfect'); }
-  // the last blow: the world slows to a crawl, the bell, a white flash; the crow kneels and falls
-  finish() {
-    if (this.beat === 'finish' || this.beat === 'title') return;
-    const g = this.g, c = this.crow; this.go('finish'); this.word = null; this.slowK = 0.12; this.slowT = 0;
-    g.r.post.flash = 0.6; g.flashT = 0.18; g.sound.play('bigBell'); g.sound.play('roar', { vol: 0.5 }); g.r.shake(0.9, 1.0); g.zoomPunch = 1.5;
-    if (c) { g.fx.shockRing(c.x, c.z, 8, [3, 2.6, 1.8], 1); g.fx.embers(c.x, 1.2, c.z, 70, [3, 1.8, 0.6]); g.fx.mist(c.x, 1, c.z, 40, [0.3, 0.32, 0.38]); }
+
+  // ------------------------------------------------------------ the mini boss arrives
+  omen(dt, h) {
+    const g = this.g, w = g.world;
+    if (this.at(0, 0)) { h.x = 0; h.z = -6.5; h.face = Math.PI; h.vx = h.vz = 0; h.hp = h.maxHp; h.tonics = Math.max(2, this.tonics); this.flock.go({ x: 0, z: -13.5, r: 2.6, y: 0.5, tall: 13, v: 3.4 }, 2.2); g.sound.play('vanish', { vol: 1 }); }
+    if (this.at(1, 1.9)) {
+      this.crow = spawnCrow(w, 0, -13, { hp: 1700, dmg: 1.4, stage: (c, st) => this.stage(c, st), open: () => {}, rest: (c) => this.breath(c), move: (c, id) => this.moved(c, id) });
+      const c = this.crow; c.leapH = 26; c.ai.pose = true; c.anim = 'dash'; c.wing = 1; c.iframes = 99; g.sound.play('dash', { vol: 0.9 });
+    }
+    const c = this.crow;
+    if (c && this.step === 2) { const k = clamp01((this.bt - 1.9) / 1.15); c.leapH = 26 * (1 - k * k); }
+    if (this.at(2, 3.05)) {
+      c.leapH = 0; c.anim = 'kneel'; c.animT = 0; c.wing = 1; g.fx.shockRing(c.x, c.z, 10, [2.4, 2.4, 2.9], 0.9); g.fx.shockRing(c.x, c.z, 4, [3, 3, 3.2], 0.5); g.fx.mist(c.x, 0.6, c.z, 60, [0.32, 0.34, 0.4]);
+      if (g.fx.debris) g.fx.debris(c.x, 0.3, c.z, 26); this.flash(0.6, 0.1); g.sound.play('boom'); g.sound.play('thunder', { vol: 1, big: true }); this.shake(1, 0.9); g.atmos.still = false; if (g.sound.setRain) g.sound.setRain(1);
+      this.flock.go({ x: 0, z: -13, r: 9, y: 5, tall: 6, v: 1.5 }, 5);
+    }
+    if (this.at(3, 4.35)) { c.anim = 'rise'; c.animT = 0; c.wing = 0.6; this.nameT = 0; g.sound.play('bigBell', { vol: 0.8 }); this.music = 'boss'; }
+    if (this.at(4, 5.2)) { c.anim = 'roar'; c.animT = 0; c.wing = 1; g.sound.play('roar', { vol: 1 }); this.shake(0.5, 0.8); g.fx.shockRing(c.x, c.z, 6, [2.6, 1.2, 1.1], 0.6); }
+    if (this.nameT !== undefined) this.nameT += dt;
+    if (c && this.bt > 1.9) c.face = Math.atan2(h.x - c.x, h.z - c.z);
+    if (this.bt > 7.1 || (this.tapped && this.bt > 3.6)) {
+      if (this.step < 5) { this.music = 'boss'; c.leapH = 0; g.atmos.still = false; }
+      this.nameT = undefined; c.ai.pose = false; c.anim = 'idle'; c.wing = 0.1; c.iframes = 0; c.think = (W, e, s) => c.mind.think(W, e, s); this.snap = true; this.hurt = 0; this.go('fight'); this.say('SURVIVE', { color: '#ff7060', life: 1.8, sound: null });
+    }
   }
+
+  // ------------------------------------------------------------ the fight
+  fight(dt, inp, h) {
+    const g = this.g, c = this.crow;
+    if (this.down) { this.rise(dt, inp, h); return; }
+    if (h.hp < h.maxHp * 0.45 && h.tonics > 0 && !this.drank && h.state !== 'heal') { if (!this.word) this.say('DRINK', { color: '#ff9a90', sound: null }); }
+    if (this.word && this.word.text === 'DRINK' && (h.state === 'heal' || h.hp > h.maxHp * 0.6)) { this.drank = true; this.ok(); }
+    if (c.phase === 3 && (this.boltT = (this.boltT ?? 2) - dt) < 0) { this.boltT = 3 + Math.random() * 3; g.atmos.flash(0.7); g.sound.play('thunder', { vol: 0.5 }); }
+    this.flock.go({ x: c.x, z: c.z, r: c.phase === 3 ? 6 : 9, y: c.phase === 3 ? 2.6 : 5.5, v: 0.9 + c.phase * 0.5 });
+  }
+  // the first of each kind of move is named by what to do about it
+  moved(c, id) { const S = this.seen || (this.seen = {}); if (!S[id] && Object.keys(S).length < 2) this.say('DASH', { color: '#9adcf0', sound: null, life: 0.9 }); S[id] = 1; }
+  breath() { if ((this.breaths = (this.breaths || 0) + 1) <= 2 && !this.word) this.say('NOW STRIKE', { color: COL.gold, sound: null, life: 1.1 }); }
+  opened() { const c = this.crow; if (this.beat !== 'fight') return; this.say("HE'S OPEN", { color: COL.gold, sound: 'clang', life: 1.6 }); this.g.fx.shockRing(c.x, c.z, 3, [3, 2.4, 1], 0.4); }
+  stage(c, st) {
+    const g = this.g, h = this.hero; if (st >= 3) { this.go('toll'); return; }
+    c.phase = st + 1; c.mind.rest(1.9, 'roar'); c.iframes = 1.9; c.wing = 1; c.poise = c.maxPoise; this.word = null;
+    g.sound.play('roar', { vol: 1 }); g.sound.play('thunder', { vol: 0.9, big: true }); this.flash(0.5); this.shake(0.8, 0.8); g.zoomPunch = 1.35;
+    g.fx.shockRing(c.x, c.z, 7, [2.8, 1.3, 1.1], 0.7); g.fx.mist(c.x, 1, c.z, 40, [0.1, 0.1, 0.14]); if (st === 1 && g.fx.debris) { g.fx.debris(c.x, 1, c.z, 24); g.sound.play('clang', { vol: 1 }); }
+    if (h && !h.dead) { const dx = h.x - c.x, dz = h.z - c.z, L = Math.hypot(dx, dz) || 1; h.kbx = dx / L * 13; h.kbz = dz / L * 13; h.iframes = Math.max(h.iframes, 0.8); }
+    this.tell(st === 1 ? 'HE THROWS DOWN HIS SHIELD, AND OPENS HIS WINGS' : 'THE STORM COMES TO HIM', 2.8, '#ff9a80');
+  }
+  // the warden falls before the last stage: on one knee, and up again. After that, a fall is the end of the fight
+  onFall(e) {
+    e.hp = 1; e.state = 'idle'; e.atk = null; e.status = {};
+    if (this.beat !== 'fight') { e.hp = Math.round(e.maxHp * 0.4); e.iframes = 1.5; return true; }
+    if (this.crow.phase >= 3 || this.falls >= 2) { this.startFall(); return true; }
+    this.falls++; this.down = { t: 0, n: 0 }; e.dead = true; e.deadT = 0; e.anim = 'kneel'; e.animT = 0; this.g.sound.play('heroHurt'); this.g.sound.play('toll', { vol: 0.9 }); this.shake(0.6, 0.5); this.say('GET UP', { color: '#ff7060', sound: null }); return true;
+  }
+  rise(dt, inp, h) {
+    const g = this.g, D = this.down; D.t += dt; h.deadT = 0; g.r.post.desat = 0.7; g.r.post.hurt = Math.max(g.r.post.hurt, 0.4);
+    if (D.t > 0.5 && inp && (inp.attackPressed || inp.confirm || (inp.taps && inp.taps.length))) { D.n++; g.sound.play('toll', { vol: 0.3 + D.n * 0.1 }); g.fx.embers(h.x, 0.6, h.z, 10, [3, 2, 0.8]); this.shake(0.15 * D.n, 0.2); if (this.word) this.word.t = Math.min(this.word.t, 0.12); }
+    if (D.n < 5 && D.t < 4.5) return;
+    this.down = null; h.dead = false; h.state = 'idle'; h.anim = 'idle'; h.hp = Math.round(h.maxHp * 0.8); h.iframes = 2; h.tonics = Math.max(h.tonics, 1); this.drank = false; g.r.post.desat = 0; this.ok();
+    const c = this.crow, w = g.world; w.hazards.length = 0; w.projs.length = 0; const dx = c.x - h.x, dz = c.z - h.z, L = Math.hypot(dx, dz) || 1; if (c.state === 'idle') { c.mind.rest(1.1); } c.kbx = dx / L * 14; c.kbz = dz / L * 14;
+    g.sound.play('bigBell'); this.flash(0.4); g.fx.shockRing(h.x, h.z, 6, [3, 2.5, 1.4], 0.6); g.fx.embers(h.x, 1, h.z, 50, [3, 2, 0.7]); w.meter = Math.min(100, w.meter + 40);
+  }
+
+  // ------------------------------------------------------------ the last toll: nobody walks away from this one
+  toll(dt, h) {
+    const g = this.g, w = g.world, c = this.crow;
+    if (this.at(0, 0)) {
+      c.think = null; c.ai.passive = true; c.ai.pose = true; c.state = 'idle'; c.atk = null; c.tele = null; c.iframes = 99; c.anim = 'roar'; c.animT = 0; c.wing = 1; w.hazards.length = 0; w.projs.length = 0; this.word = this.line = null; this.music = 'none';
+      g.sound.play('roar', { vol: 1 }); g.sound.play('bigBell'); this.shake(0.6, 1); this.say('THE LAST TOLL', { color: '#ff4a3a', sound: null });
+    }
+    h.iframes = 9; const up = clamp01((this.bt - 0.7) / 0.5); if (this.bt > 0.7) { c.anim = 'dash'; c.leapH = 20 * up * up; }
+    if (this.at(1, 0.7)) { g.sound.play('dash', { vol: 1 }); g.fx.shockRing(c.x, c.z, 4, [2.4, 2.4, 3], 0.4); g.fx.dust(c.x, c.z, 24); w.addHazard({ shape: 'circle', x: h.x, z: h.z, r: 11, warn: 2.0, life: 0.3, dmg: 0, src: c, kind: 'toll' }); }
+    this.flock.go({ x: h.x, z: h.z, r: lerp(6, 2.4, clamp01(this.bt / 2.6)), y: 0.2, tall: 5, v: 4.6 }, 4);
+    if ((this.beatT = (this.beatT ?? 0.6) - dt) < 0) { this.beatT = Math.max(0.16, 0.6 - this.bt * 0.18); g.sound.play('toll', { vol: 0.5 + this.bt * 0.15 }); this.shake(0.12 + this.bt * 0.1, 0.2); }
+    if (this.bt > 2.7) this.startFall();
+  }
+  startFall() {
+    const g = this.g, w = g.world, h = this.hero, c = this.crow; this.down = null; this.word = this.line = null; this.music = 'none'; w.hazards.length = 0; w.projs.length = 0;
+    c.think = null; c.ai.passive = true; c.ai.pose = true; c.state = 'idle'; c.atk = null; c.tele = null; c.iframes = 99; c.leapH = 0; c.status = {}; c.kbx = c.kbz = 0; c.phase = Math.max(2, c.phase); // the shield is long gone
+    h.x = Math.max(-2, Math.min(2, h.x)); h.z = Math.max(-11, Math.min(12, h.z)); c.x = h.x; c.z = h.z - 2.5; c.face = 0; c.anim = 'idle'; c.animT = 0; c.wing = 1; c.vx = c.vz = 0;
+    h.dead = true; h.deadT = 0; h.hp = 1; h.status = {}; h.atk = null; h.face = Math.PI; h.vx = h.vz = h.kbx = h.kbz = 0; h.anim = 'kneel'; h.animT = 0;
+    this.go('fall'); this.flash(1, 0.16); this.shake(1, 1); g.sound.play('slashA', { vol: 1 }); g.sound.play('boom'); g.sound.play('bigBell');
+    g.fx.shockRing(h.x, h.z, 10, [3, 1.4, 1.2], 0.9); g.fx.mist(h.x, 0.6, h.z, 50, [0.16, 0.16, 0.2]); this.flock.go({ x: h.x, z: c.z - 1, r: 6, y: 3.4, tall: 4, v: 0.8 }, 3);
+  }
+  fallen(dt, h) {
+    const g = this.g, c = this.crow, bt = this.bt; h.deadT = 0; g.r.post.desat = 0.45; const lead = g.save.hero;
+    if (this.at(0, 1.5)) c.wing = 0.25;
+    if (this.at(1, 2.5)) this.voice = { t: 0, text: lead === 'warden' ? 'OATHBREAKER. YOU SWORE NEVER TO COME BACK.' : 'TURN BACK. THE BELL IS SILENT BY OATH.' }; // docs/STORY_BIBLE.md
+    if (this.at(2, 5.3)) { this.voice = null; c.face = Math.PI; g.sound.play('equip'); }
+    if (this.at(3, 6.0)) { c.hidden = true; g.sound.play('vanish', { vol: 1 }); g.fx.mist(c.x, 1, c.z, 60, [0.08, 0.08, 0.11]); this.flock.go({ x: c.x, z: c.z, r: 0.8, y: 0.3, tall: 2.4, v: 3 }, 30); }
+    if (this.at(4, 6.2)) this.flock.go({ x: 0, z: c.z - 14, r: 7, y: 11, tall: 6, v: 1 }, 1.6);
+    if (this.at(5, 6.7)) { h.anim = 'die'; h.animT = 0; g.sound.play('death'); }
+    if (this.voice) this.voice.t += dt;
+    this.black = clamp01((bt - 7.3) / 0.9);
+    if (bt > 8.5 || (this.tapped && bt > 2.2)) { this.voice = null; this.fell = true; this.go('title'); }
+  }
+
+  tap() { this.tapped = true; }
+  skip() { this.word = this.line = this.voice = null; this.end(); } // from the pause menu
   end() {
-    if (this.done) return; this.done = true; const g = this.g;
-    g.markSeen('tutorial');
+    if (this.done) return; this.done = true; const g = this.g, w = g.world, h = this.hero;
+    g.markSeen('tutorial'); w.onFall = null; w.hazards.length = 0; w.projs.length = 0; w.ents = w.ents.filter((e) => e === h || e.team !== 'foe'); g.atmos.still = false; if (g.sound.setRain) g.sound.setRain(1); g.r.post.desat = 0; this.light(0);
+    // the night costs nothing: whole again
+    h.dead = false; h.state = 'idle'; h.anim = 'idle'; h.leapH = 0; h.hp = h.maxHp; h.tonics = Math.max(this.tonics, h.tonics); w.meter = 0; g.keepHero();
     const go = () => { g.leaving = true; g.fadeOut = 0; g.after(0.7, () => { g.leaving = false; g.duelOn = false; g.tutorial = null; g.openMap(); }); };
     // the first time: the three wardens meet at the gate (prologue.meet), then the map (docs/lore/CAMPAIGN.md)
-    if (g.playScene && !g.seen('prologue.meet')) { g.pendingScene = 'meet'; g.after(1.2, () => g.playScene('prologue.meet', {}, () => { g.pendingScene = null; g.go('play'); go(); })); } else go();
+    if (g.playScene && !g.seen('prologue.meet')) { g.pendingScene = 'meet'; g.after(0.4, () => g.playScene('prologue.meet', { fell: !!this.fell }, () => { g.pendingScene = null; this.black = 1; g.go('play'); go(); })); } else go();
   }
 
-  // the camera: low cinematic angles in the intro, the finish and the title (view: [yaw, pitch] in degrees; snap: a
-  // hard cut); in the duel itself the usual high angle, close on the two of them
+  // ---------------------------------------------------------------- the camera: films through the cinema's lens; the
+  // waves on the game's own camera (null); the fight a little closer, between the two of them
   camera() {
-    const g = this.g, h = this.hero, c = this.crow; const V3 = THREE.Vector3;
-    if (this.beat === 'intro') {
-      const t = this.bt;
-      // the road: low behind the warden, the gate ahead
-      if (!c) { const k = ease(t / DROP_AT); return { target: new V3(h.x, 1.0, h.z - 3.5), zoom: lerp(1.1, 1.35, k), view: [lerp(2, 14, k), lerp(8, 11, k)], snap: t < 0.05 }; }
-      // the fall, low, from in front of him: the camera follows him down
-      if (this.landT === undefined) return { target: new V3(c.x, 1.2 + c.leapH * 0.6, c.z), zoom: 1.6, view: [168, 12], snap: true }; // from the gate's side, down the road: no fence between
-      // the crater: a slow turn round him while he rises; then up into the duel's angle
-      const k = ease((t - this.landT) / 3.2), back = ease((t - (STRIKE_AT - 0.9)) / 0.8);
-      const tgt = new V3(c.x, 1.1, c.z).lerp(new V3((h.x + c.x) / 2, 0.6, (h.z + c.z) / 2), back);
-      return { target: tgt, zoom: lerp(lerp(2.2, 2.6, k), 1.6, back), view: [lerp(lerp(170, 186, k), 45, back), lerp(lerp(11, 20, k), 40, back)], snap: t - this.landT < 0.02 };
+    const h = this.hero, c = this.crow, t = this.bt; if (!h) return null; const snap = this.snap; this.snap = false;
+    const film = (L) => ({ target: new V3(L.look[0], 0, L.look[2]), zoom: 1, snap: true, lens: { fog: [9, 85], sky: MOON, ...L } });
+    if (this.beat === 'road') { const k = ease(t / 3.2); return film({ pos: [h.x + lerp(1.5, 0.9, k), lerp(0.35, 1.5, k), h.z + lerp(2.4, 4.2, k)], look: [h.x - 0.5, lerp(2.0, 1.9, k), h.z - 9], fov: lerp(44, 52, k), roll: lerp(-3, 0, k) }); }
+    if (this.beat === 'omen') {
+      if (t < 1.9) { const k = ease(t / 1.9); return film({ pos: [h.x + 1.1, lerp(0.5, 0.8, k), h.z + lerp(3.2, 2.0, k)], look: [-1.6, lerp(3.0, 5.4, k), -14], fov: 56, sky: STORM }); } // over the shoulder: a pillar of crows
+      if (t < 3.05) { const k = (t - 1.9) / 1.15; return film({ pos: [0.6, 0.4, -9.2], look: [0, lerp(24, 3, k * k), -13], fov: 58, roll: lerp(14, 0, k), sky: STORM }); } // the sky opens: something falls out of it
+      if (t < 4.35) { const k = out((t - 3.05) / 1.3); return film({ pos: [lerp(-4.2, -3.6, k), 0.45, lerp(-9.2, -9.8, k)], look: [0.2, 1.1, -13], fov: 50, roll: -4, sky: STORM }); }
+      const k = ease((t - 4.35) / 2.6); return film({ pos: [lerp(1.7, 1.15, k), lerp(0.5, 0.32, k), lerp(-9.6, -10.3, k)], look: [lerp(0.75, 0.62, k), lerp(1.8, 2.25, k), -13], fov: 58, sky: STORM }); // he rises, the moon behind him
     }
-    if (this.beat === 'title') {
-      // over the warden's shoulder, low, toward the gate; the camera rises as the title comes
-      const k = ease(this.bt / 2.4);
-      return { target: new V3(h.x + (this.gate.x - h.x) * k, 1 + 2.2 * k, h.z + (this.gate.z - h.z) * k * 0.85), zoom: 1.5 - 0.4 * k, view: [lerp(18, 6, k), lerp(16, 10, k)], snap: this.bt < 0.02 };
+    if (this.beat === 'fall') {
+      if (t < 2.1) { const k = out(t / 2.1); return film({ pos: [h.x + lerp(3.4, 2.7, k), 0.4, h.z + lerp(1.0, 0.5, k)], look: [h.x, 1.15, h.z - 1.1], fov: 48, roll: lerp(7, 2, k), sky: STORM }); }
+      if (t < 6.0) { const k = ease((t - 2.1) / 3.9); return film({ pos: [h.x + lerp(1.55, 1.4, k), lerp(0.7, 0.55, k), h.z + lerp(1.15, 0.95, k)], look: [h.x + 0.05, lerp(1.75, 1.95, k), c.z], fov: lerp(60, 54, k), sky: STORM }); } // from the knee, looking up at him
+      const k = ease((t - 6.0) / 2.3); return film({ pos: [h.x + 0.4, lerp(3.2, 5.6, k), h.z + lerp(4.2, 3.4, k)], look: [h.x, 0.2, h.z + lerp(0.1, 0.7, k)], fov: 50, roll: lerp(0, 12, k), sky: STORM });
     }
-    if (!c || c.dead && this.beat !== 'finish') return { target: new V3(h.x, 0.4, h.z - 1.2), zoom: 1.7 };
-    if (this.beat === 'finish') {
-      // the last blow in slow motion: the camera drops and swings round the crow as he falls
-      const k = ease(this.bt / 2.8); const yaw0 = this.finYaw ?? (this.finYaw = (Math.atan2(h.x - c.x, h.z - c.z) * 180 / Math.PI) + 90);
-      return { target: new V3(c.x, 0.9, c.z), zoom: lerp(2.0, 2.7, k), view: [lerp(yaw0, yaw0 + 75, k), lerp(28, 9, k)], snap: this.bt < 0.02 };
-    }
-    const mid = new V3((h.x + c.x) / 2, 0.6, (h.z + c.z) / 2);
-    const d = Math.hypot(h.x - c.x, h.z - c.z); const z = this.freeze ? 2.0 : Math.max(1.35, Math.min(1.8, 7 / Math.max(1, d)));
-    return { target: mid, zoom: z };
+    if (this.beat === 'title') return film({ pos: [h.x, 2, h.z + 4], look: [h.x, 6, h.z - 9], fov: 50 });
+    if (c && (this.beat === 'fight' || this.beat === 'toll')) { const d = Math.hypot(h.x - c.x, h.z - c.z); return { target: new V3(lerp(h.x, c.x, 0.45), 0.4, lerp(h.z, c.z, 0.45)), zoom: this.down ? 1.45 : Math.max(0.96, Math.min(1.22, 7 / Math.max(4, d))), snap }; }
+    return snap ? { target: new V3(h.x, 0, h.z), zoom: 1, snap: true } : null;
   }
 
+  // ---------------------------------------------------------------- the words
   draw(ui, dt) {
     const g = this.g, W = ui.w, H = ui.h;
-    if (this.bars > 0.01) ui.letterbox(this.bars);
-    if (this.beat === 'intro' && this.nameT !== undefined && this.nameT < 2.8) drawNameCard(ui, 'THE CROW-MASKED WARDEN', 'KEEPER OF THE OLD ROAD', this.nameT, 2.8); // PROPOSAL: the name and the title under it
+    if (FILMS[this.beat] && this.black < 1) ui.letterbox(1);
+    if (this.beat === 'omen' && this.nameT !== undefined) drawNameCard(ui, 'THE CROW-MASKED WARDEN', 'KEEPER OF THE OLD ROAD', this.nameT, 2.8, 'right');
     const wd = this.word;
-    if (wd && this.beat !== 'title') {
-      const a = Math.min(1, wd.t * 4) * (wd.okT ? Math.max(0, 1 - (wd.okT += dt) * 1.6) : 1); if (a <= 0.01) { if (wd.okT) this.word = null; }
-      else {
-        // big, but above the two of them (they stand in the middle of the frame)
-        const pop = wd.t < 0.18 ? 1 : 0; const sc = Math.max(2, Math.min(this.freeze ? 4 : 3, Math.floor((W * 0.34) / Math.max(1, ui.measure(wd.text))))) + pop;
-        const y = Math.round(Math.max(this.bars > 0.05 ? H * 0.13 : 8, H * 0.08) + (this.freeze ? Math.sin(this.t * 14) : 0));
+    if (wd && !FILMS[this.beat]) {
+      const a = Math.min(1, wd.t * 5) * (wd.okT ? Math.max(0, 1 - wd.okT * 2.2) : 1);
+      if (a > 0.01) {
+        const sc = Math.max(2, Math.min(3, Math.floor(W * 0.4 / Math.max(1, ui.measure(wd.text))))) + (wd.t < 0.12 ? 1 : 0), y = Math.max(6, Math.round(H * (this.crow ? 0.04 : 0.1)));
         ui.text(wd.text, W / 2, y, { align: 'center', scale: sc, color: wd.okT ? COL.gold : wd.color, alpha: a });
-        const hint = wd.hint && (wd.hint[g.inputMode] ?? wd.hint.key); if (hint) ui.text(hint, W / 2, y + sc * 7 + 5, { align: 'center', color: COL.dim, alpha: a * 0.9 });
+        const mode = g.inputMode, hint = wd.hint && (wd.hint[mode] ?? wd.hint.key); if (hint && hint !== wd.text) ui.text(hint, W / 2, y + sc * 7 + 5, { align: 'center', color: COL.text, alpha: a * 0.85 });
+        // on a phone the button itself calls: rings closing on it
+        const b = wd.hint && wd.hint.btn && g.input.touchMode && !wd.okT && (g.input.layout || []).find((x) => x.id === wd.hint.btn);
+        if (b && ui.ring) for (let i = 0; i < 2; i++) { const k = (this.t * 1.3 + i * 0.5) % 1; const a0 = ui.g.globalAlpha; ui.g.globalAlpha = a0 * k; ui.ring(b.x, b.y, Math.round(b.r + 2 + (1 - k) * 12), wd.color); ui.g.globalAlpha = a0; }
       }
     }
+    if (this.line) { const L = this.line, a = Math.min(1, L.t * 4, (L.dur - L.t) * 3); ui.wrapEven(L.text, Math.min(W - 160, 250)).forEach((l, i) => ui.text(l, W / 2, Math.round(H * 0.7) + i * 10, { align: 'center', color: L.color, alpha: a })); }
+    if (this.voice) { const y = Math.round(H * 0.78); ui.text('THE CROW-MASKED WARDEN', W / 2, y, { align: 'center', color: '#b4bac4', alpha: Math.min(1, this.voice.t * 3) }); ui.text(this.voice.text, W / 2, y + 11, { align: 'center', color: COL.white, alpha: Math.min(1, this.voice.t * 3) }); }
+    if (this.black > 0) ui.rect(0, 0, W, H, `rgba(0,0,0,${this.black.toFixed(2)})`);
     if (this.beat === 'title' && this.titleK > 0) {
-      const a = this.titleK; ui.letterbox(1);
-      const sc = Math.max(3, Math.min(6, Math.floor((W - 40) / Math.max(1, ui.measure('BELLMOURN'))))); const ly = Math.round(H * 0.24);
-      ui.logo(W / 2, ly, a, sc);
-      ui.text('RING THE BELL. BRING THE DAWN.', W / 2, ly + sc * 9 + Math.max(10, sc * 3), { align: 'center', color: COL.gold, alpha: Math.max(0, Math.min(1, (this.titleK - 0.5) * 2)) });
-      if (this.bt > 3.6) ui.text(g.inputMode === 'touch' ? 'TAP TO GO ON' : 'ENTER TO GO ON', W / 2, H - 14, { align: 'center', color: '#6a6252', alpha: 0.5 + 0.3 * Math.sin(this.t * 3) });
+      const a = this.titleK, sc = Math.max(3, Math.min(7, Math.floor((W - 40) / Math.max(1, ui.measure('BELLMOURN'))))), ly = Math.round(H * 0.42 - sc * 4);
+      ui.logo(W / 2, ly, a, sc); ui.text('RING THE BELL. BRING THE DAWN.', W / 2, ly + sc * 9 + Math.max(10, sc * 3), { align: 'center', color: COL.gold, alpha: clamp01((this.titleK - 0.5) * 2) });
+      if (this.bt > 2.8 && !this.done) ui.text(g.inputMode === 'touch' ? 'TAP TO GO ON' : 'ENTER TO GO ON', W / 2, H - 14, { align: 'center', color: '#6a6252', alpha: 0.5 + 0.3 * Math.sin(this.t * 3) });
     }
   }
 }

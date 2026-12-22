@@ -29,14 +29,14 @@ const fs = require('fs');
   check(await p.evaluate(() => BM.game.screenName === 'TalentScreen'), 'the talent screen opens');
   await p.evaluate(() => { const g = BM.game; g.screenH.pick('vigor'); g.screenH.start(); });
   await until(() => BM.game.tutorial && BM.game.state === 'play', 300000); await botOn(); // the opening cinematic plays first (about a minute)
-  for (const beat of ['intro', 'strike', 'dash', 'perfect']) { await until((bt) => BM.game.tutorial && BM.game.tutorial.beat === bt, 60000, beat); await p.waitForTimeout(beat === 'intro' ? 2600 : 700); await shot('duel-' + beat); }
-  await until(() => BM.game.screenName === 'BoonScreen', 60000); await p.waitForTimeout(900); await shot('duel-boon');
+  for (const beat of ['road', 'strike', 'dash', 'swarm', 'ult']) { await until((bt) => BM.game.tutorial && BM.game.tutorial.beat === bt, 60000, beat); await p.waitForTimeout(beat === 'road' ? 2600 : 700); await shot('tut-' + beat); }
+  await until(() => BM.game.screenName === 'BoonScreen', 60000); await p.waitForTimeout(900); await shot('tut-boon');
   await p.evaluate(() => { const g = BM.game; g.screenH.pick(g.screenData.offers[0].id); });
-  await until(() => BM.game.tutorial && BM.game.tutorial.beat === 'ult'); await p.waitForTimeout(400); await shot('duel-ult');
-  await until(() => BM.game.tutorial && BM.game.tutorial.beat === 'finish', 30000); await p.waitForTimeout(500); await shot('duel-finish');
-  await until(() => BM.game.tutorial && BM.game.tutorial.beat === 'title' && BM.game.tutorial.bt > 3.4, 30000); await shot('duel-title');
+  for (const beat of ['omen', 'fight', 'fall']) { await until((bt) => BM.game.tutorial && BM.game.tutorial.beat === bt, beat === 'fall' ? 300000 : 90000, beat); await p.waitForTimeout(1500); await shot('tut-' + beat); }
+  check(await p.evaluate(() => BM.game.tutorial.crow && BM.game.tutorial.crow.hp > 0), 'the Crow-Masked Warden wins the first fight');
+  await until(() => BM.game.tutorial && BM.game.tutorial.beat === 'title' && BM.game.tutorial.bt > 3.4, 30000); await shot('tut-title');
   await until(() => BM.game.screenName === 'MapScreen', 30000); await botOff(); await p.waitForTimeout(1200); await shot('map');
-  check(await p.evaluate(() => BM.game.meta.story.seen.tutorial === true && BM.game.run.boons.length === 1), 'the duel is remembered and gave a boon');
+  check(await p.evaluate(() => BM.game.meta.story.seen.tutorial === true && BM.game.run.boons.length === 1), 'the tutorial is remembered and gave a boon');
   // an area: Gallows Gate, its first fight, a boon
   await p.evaluate(() => { const g = BM.game; g.screenH.pick(g.screenData.run.map.start[0]); });
   await until(() => BM.game.state === 'play' && BM.game.levelId === 'gate'); await p.waitForTimeout(1800); await shot('area-gate'); await botOn();

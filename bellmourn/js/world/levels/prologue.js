@@ -33,7 +33,7 @@ export default {
     K.lamp(ctx, 4.6, 24.6); K.lamp(ctx, -5, 13); K.lamp(ctx, 4.6, 1.2); K.lamp(ctx, 4.4, -14);
     // the wayside shrine with the first warden's lamp
     K.statue(ctx, -7.6, -11.6);
-    K.runeMark(ctx, -2.4, -9.8, '#e8c060');
+    K.runeMark(ctx, -7.0, -10.6, '#e8c060'); // at the statue's foot, out of the arena
     // the city wall and its gate ahead (the way into Gallows Gate)
     K.wall(ctx, -11, -21.4, -3.6, -21.4, 6, { face: 1, buttress: 4, arches: 1 });
     K.wall(ctx, 3.6, -21.4, 11, -21.4, 6, { face: 1, buttress: 4, arches: 1, litArches: [0] });

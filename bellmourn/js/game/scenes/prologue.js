@@ -45,7 +45,9 @@ export const meet = {
       warden: 'THE ROAD WAS WATCHED. I CAME OVER THE WALL.',
     };
     return [
-      spawn('lead', { use: 'hero', face: f, anim: 'idle' }),
+      // left in the road by the crow-masked warden (S.fell): the eyes open, the warden gets up; the others come
+      ...(S.fell ? [fade(1, 0), spawn('lead', { use: 'hero', face: f, anim: 'die' }), cam(scr(h, 0, 0.4), { zoom: 2.3, dur: 0 }), sound('bigBell', { vol: 0.6 }), wait(0.7), fade(0, 1.2), wait(0.5), anim('lead', 'rise'), wait(0.7)]
+        : [spawn('lead', { use: 'hero', face: f, anim: 'idle' })]),
       cam(scr(h, 0, 1), { zoom: 1.7, dur: 0.8 }),
       spawn('a', { hero: dropper, x: land.x, z: land.z, y: 5, face: f + Math.PI, anim: 'dash' }),
       call((cs) => { const a = cs.actor('a'); cs.dropT = 0; cs.dropA = a; }),

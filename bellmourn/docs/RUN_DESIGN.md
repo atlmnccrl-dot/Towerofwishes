@@ -145,8 +145,11 @@ A solitary place, lit by the bell's forge-flame. No other wardens sit around it.
   - **Codex.**
   - **Warden select.**
 
-## 9. The tutorial fight
+## 9. The tutorial
 
-The first run's Old Road is one clean, cinematic duel against the crow-masked oath-sworn warden. It teaches by moments, not
-walls of text: one word appears at the right beat (STRIKE, DASH, then a slow-motion perfect dodge, then a boon pick, then the
-ULTIMATE to finish). It ends with a striking finish and the title over the gate.
+The first run's Old Road teaches by playing (`js/game/tutorial.js`), one word at a time with the button for it ringed on a phone:
+walk up the road (MOVE), four Hushed (STRIKE), an Executioner over the wall (DASH), a ghoul swarm (skills strike by themselves), a
+ring of Hushed (ULTIMATE), and a first boon. Then the crows come, and the Crow-Masked Warden with them (`js/game/crow.js`): a mini
+boss in three stages (shield, wings, storm) that is meant to win. A fall before the third stage can be answered (GET UP, twice at
+most); at the end, however well it goes, he rings the last toll. The warden wakes at the gate, whole again, with the boon and full
+tonics. No perfect dodge and no slow motion. SKIP TUTORIAL is in the pause menu. Test: `node test/tutorial-play.js <heroes>`.

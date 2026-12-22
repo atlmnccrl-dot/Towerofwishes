@@ -1,6 +1,6 @@
 // Autoplay for end-to-end tests: inside an area it walks on a grid path (closed gates block), opens chests,
-// fights with the bot, enters the boss arena and leaves by the exit; in the tutorial duel it answers each beat
-// (strike, dash, the frozen perfect dodge, the ultimate, the title). Everything between areas (the warden, the
+// fights with the bot, enters the boss arena and leaves by the exit; on the Old Road (the tutorial) it answers each beat
+// (walks when told, one ultimate, gets up again, the title). Everything between areas (the warden, the
 // route map, boons, events, shrines, the merchant, the summary) is picked by game.autoInput / autoScreen.
 // Pure logic. Cutscenes are skipped by game.autoInput (game.autoChoice picks: SING when it can, else RING).
 import { makeBot } from './bot.js';
@@ -51,11 +51,11 @@ export function makeAutoplay(seed = 3) {
     // the training asks for things a fight alone may not bring: two dashes, the ultimate, a tonic
     const D = game.tutorial; const T = D && D.beat; st.tT = (st.tT || 0) + dt;
     if (D) {
-      if (T === 'dash' && st.tT > 0.9) { st.tT = 0; inp.dashPressed = true; }
-      if (T === 'perfect') { inp.dashPressed = !!D.freeze; if (!D.freeze) inp.attackPressed = false; }
-      if (T === 'ult' && w.meter >= 100) inp.ultPressed = true;
-      if (T === 'title' && D.bt > 3.8) D.tap();
-      if (T === 'intro' || T === 'finish' || T === 'title') return inp;
+      if (T === 'move' || T === 'walk') { inp.mx = Math.max(-1, Math.min(1, -h.x)); inp.mz = -1; return inp; }
+      if (T === 'ult' && w.meter >= 100 && D.bt > 2.2) inp.ultPressed = true;
+      if (D.down) { if (st.tT > 0.2) { st.tT = 0; inp.attackPressed = true; } return inp; }
+      if (T === 'title' && D.bt > 2.8) D.tap();
+      if (['road', 'omen', 'toll', 'fall', 'title'].includes(T)) return inp;
     }
     if (!D && h.hp < h.maxHp * 0.35 && h.tonics > 0 && st.tT > 1.5) { st.tT = 0; inp.healPressed = true; }
     // wedged between props (a foe's shove or a knockback can leave the hero in a gap narrower than they

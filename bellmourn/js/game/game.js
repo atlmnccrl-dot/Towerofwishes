@@ -1381,12 +1381,13 @@ export class Game {
 
   pauseMenu(dt, inp) {
     // PROPOSAL: ABANDON RUN ends the run here (it counts as a run: its summary, its shards)
-    this.pauseItems = this.coop ? [{ label: 'RESUME', id: 'resume' }, { label: 'SETTINGS', id: 'settings' }, { label: 'LEAVE CO-OP', id: 'leaveCoop' }] : [{ label: 'RESUME', id: 'resume' }, { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, this.run && !this.duelOn ? { label: 'ABANDON RUN', id: 'abandon' } : null, { label: 'QUIT TO TITLE', id: 'quit' }].filter(Boolean);
+    this.pauseItems = this.coop ? [{ label: 'RESUME', id: 'resume' }, { label: 'SETTINGS', id: 'settings' }, { label: 'LEAVE CO-OP', id: 'leaveCoop' }] : [{ label: 'RESUME', id: 'resume' }, { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, this.run && !this.duelOn ? { label: 'ABANDON RUN', id: 'abandon' } : null, this.duelOn && this.tutorial && !this.tutorial.done ? { label: 'SKIP TUTORIAL', id: 'skipduel' } : null, { label: 'QUIT TO TITLE', id: 'quit' }].filter(Boolean);
     const p = this.menuInput(inp, this.pauseItems); const id = p >= 0 ? this.pauseItems[p].id : null;
     if (inp.pausePressed || inp.back || id === 'resume') { this.go(this.inHaven ? 'haven' : (this.coop && !this.coop.isHost ? 'coopc' : 'play')); return; }
     if (id === 'leaveCoop') { this.coopLeave(); return; }
     if (id === 'controls') { this.back = 'pause'; this.go('controls'); }
     if (id === 'settings') { this.back = 'pause'; this.go('settings'); }
+    if (id === 'skipduel') { this.go('play'); this.tutorial.skip(); return; }
     if (id === 'abandon') { this.token++; this.timers = []; this.finishRun('quit'); }
     if (id === 'quit') { this.persist(); this.toTitle(); } // the run is saved: CONTINUE RUN picks it up at this node
   }
@@ -1465,7 +1466,7 @@ export class Game {
     // the exit opens after the boss; the Old Road's gate opens when the duel is over
     const exitOpen = def.exit && (!def.exit.requires || !def.boss || this.bossState === 'done') && (!this.tutorial || this.tutorial.done) && !this.pendingScene && !(this.encs || []).some((e) => e.state === 'active');
     if (exitOpen && inZone(hero, def.exit.zone) && !this.leaving) this.finishArea();
-    this.sound.setMusic(this.boss && !this.boss.dead ? 'boss' : (w.combat ? 'combat' : 'explore'));
+    this.sound.setMusic(this.tutorial ? this.tutorial.music : this.boss && !this.boss.dead ? 'boss' : (w.combat ? 'combat' : 'explore'));
     { let near = 0; for (const f of w.foes()) if (!f.dead && Math.hypot(f.x - hero.x, f.z - hero.z) < 9) near++; const hk = hero.maxHp ? hero.hp / hero.maxHp : 1; if (this.sound.setIntensity) this.sound.setIntensity(near / 7, hk < 0.35 ? (0.35 - hk) / 0.35 + 0.2 : 0); }
     if (hero.state === 'run' && (this.stepT = (this.stepT || 0) - dt) <= 0) { this.stepT = 0.27; this.sound.play('step'); if (Math.random() < 0.5) this.fx.splash(hero.x, hero.z, 3); }
   }
@@ -1768,7 +1769,7 @@ export class Game {
           else if (ev.boss) { this.bossDown(); this.buzz('heavy'); r.shake(0.8, 1.2); this.zoomPunch = 1.3; { const sc = (e.def && (e.def.scale || (e.def.look && e.def.look.scale))) || 1; this.killCam = { t: 0, dur: 2.6, x: e.x, z: e.z, h: Math.min(3, 0.8 * sc), zoom: e.def && e.def.colossal ? 0.8 : Math.max(1.05, 1.7 - 0.22 * sc), dir: hero && hero.x > e.x ? -1 : 1 }; } fx.mist(e.x, 1.5, e.z, 60, [0.3, 0.3, 0.36]); fx.embers(e.x, 1.5, e.z, 60, [3, 1.4, 0.4]); fx.bossFall(e.x, e.z, Math.min(4, 1.5 * ((e.def && (e.def.scale || (e.def.look && e.def.look.scale))) || 1))); r.post.flash = 0.35; this.flashT = 0.12; }
           break;
         }
-        case 'perfect': if (this.run && ev.e === hero) { this.run.stats.perfects++; this.track({ type: 'perfect' }); } snd.play('perfect'); this.view.get(hero) && fx.ghost(this.view.get(hero), [0.4, 0.8, 1.6], 0.5); this.ui.toast('PERFECT', { color: COL.ice, life: 0.9 }); break;
+        case 'perfect': if (this.run && ev.e === hero) { this.run.stats.perfects++; this.track({ type: 'perfect' }); } break; // no word, sound or ghost for it (the owner, December 2026); the traits and boons that count a close dodge still do
         case 'dash': if (this.run && ev.e === hero) this.run.stats.dashes = (this.run.stats.dashes | 0) + 1; snd.play('dash'); this.dashGhosts = 3; this.ghostT = 0; fx.dust(ev.e.x, ev.e.z, 5); break;
         case 'stagger': fx.shockRing(ev.e.x, ev.e.z, 1.6, [2.4, 2.2, 1.2], 0.35); snd.play('block'); break;
         // the tonic: the drink starts (cork, gulps, motes up the body, a green glow on the warden), then
@@ -1922,7 +1923,7 @@ export class Game {
       else if (C.on) { const q = Math.min(1, dt * 6); C.y += (45 - C.y) * q; C.p += (40 - C.p) * q; if (Math.abs(C.y - 45) < 0.4 && Math.abs(C.p - 40) < 0.4) { C.on = false; C.y = 45; C.p = 40; } }
       if (C.on) tView = [C.y, C.p];
       // the tutorial duel runs its own camera (close on the two of them, the gate at the end)
-      const tc = this.tutorial && this.tutorial.camera && (this.state === 'play' || this.state === 'screen') ? this.tutorial.camera() : null; if (tc) { target = tc.target; zt = tc.zoom; tView = tc.view || null; if (tc.snap) { this.camFocus.copy(target); this.zoom = zt; } }
+      const tc = this.tutorial && this.tutorial.camera && (this.state === 'play' || this.state === 'screen') ? this.tutorial.camera() : null; if (tc) { target = tc.target; zt = tc.zoom; tView = tc.view || null; if (tc.lens) wantLens = tc.lens; if (tc.snap) { this.camFocus.copy(target); this.zoom = zt; } }
       // a screen that stages itself in the world (the boon offering) points the camera; the warden breathes on
       const sc = this.state === 'screen' && this.screen && this.screen.worldCam ? this.screen.worldCam(dt) : null; if (sc && !tc) { target = sc.target; zt = sc.zoom; h.animT += dt; }
       this.view.update(w, dt);
@@ -1994,8 +1995,8 @@ export class Game {
     else if (['play', 'pause', 'bossIntro', 'dead', 'coopc'].includes(S) && this.world && this.world.hero) {
       const hs = this.hs || (this.hs = {}); if (hs.world !== this.world) { hs.hpGhost = undefined; hs.bossGhost = undefined; }
       const run = this.run; const lv = this.save.heroes[this.save.hero];
-      const echo = !(this.boss && this.bossState === 'fight') && (this.miniLive || []).find((b) => !b.dead); const hb = this.boss && this.bossState === 'fight' ? this.boss : (echo || null);
-      Object.assign(hs, { world: this.world, boss: hb, bossPhases: hb && !hb.mini ? (BOSS_AI[hb.type] || BOSS_AI2[hb.type] || {}).phases : null, toll: run ? runToll(run) : 0, embersShown: this.embersShown, prompt: S === 'play' ? this.prompt : null, coopMeter: S === 'coopc' && this.world.hero ? this.world.hero.meter : null, padMode: this.inputMode === 'pad', noToasts: S === 'pause', level: lv ? lv.level : 1, xpFrac: 0, points: 0, run, boons: run ? run.boons : [], act: run ? run.act : 0, duel: !!this.duelOn });
+      const echo = !(this.boss && this.bossState === 'fight') && (this.miniLive || []).find((b) => !b.dead); const hb = this.boss && this.bossState === 'fight' ? this.boss : (echo || (this.tutorial && this.tutorial.boss) || null);
+      Object.assign(hs, { world: this.world, boss: hb, bossPhases: hb && hb.ticks ? hb.ticks : hb && !hb.mini ? (BOSS_AI[hb.type] || BOSS_AI2[hb.type] || {}).phases : null, toll: run ? runToll(run) : 0, embersShown: this.embersShown, prompt: S === 'play' ? this.prompt : null, coopMeter: S === 'coopc' && this.world.hero ? this.world.hero.meter : null, padMode: this.inputMode === 'pad', noToasts: S === 'pause', level: lv ? lv.level : 1, xpFrac: 0, points: 0, run, boons: run ? run.boons : [], act: run ? run.act : 0, duel: !!this.duelOn });
       ui.toastY = S === 'play' && this.tutorial && this.tutBottom ? this.tutBottom + 3 : (S === 'play' && this.bark ? 52 : 0); // under the training panel, or under a spoken line
       if (S !== 'bossIntro' && !(this.tutorial && this.tutorial.hideHud && this.tutorial.hideHud())) ui.hud(hs, dt);
       if (this.coop) this.coopOverlay(ui, W, H);
