@@ -1,0 +1,18 @@
+// answers each enemy blow the way a person would (180-380 ms after the glint, and a little late) with taps; prints what each was worth: node test/defence-check.js . x
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'); const dir = path.resolve(process.argv[2] || '.'), kind = process.argv[3];
+const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split(/[?#]/)[0]); fs.readFile(path.join(dir, u === '/' ? 'index.html' : u), (e, d) => { r.writeHead(e ? 404 : 200, { 'Content-Type': { '.js': 'text/javascript', '.html': 'text/html', '.json': 'application/json', '.png': 'image/png' }[path.extname(u) || '.html'] || 'application/octet-stream' }); r.end(d || ''); }); }).listen(0);
+(async () => { const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }), p = await c.newPage(); p.on('pageerror', e => console.log('ERR', e.message));
+  await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction(() => window.G && G.screen === 'title');
+  const out = await p.evaluate(async kind => {
+    const q = G.save.prog = Prog.fresh('ronan'); for (const x of World.ORDER) { if (x === 'courtyard_3') break; Prog.grantMission(q, x, { ko: [], turns: 0, lastKo: [] }, Math.random); }
+    const start = { assist: G.settings.assist, anim: G.settings.anim, large: E.large };
+    Object.assign(G.settings, { tutorial: false, auto: true, skipIntro: true }); Cine.storyBeat = async () => {}; root = window; Lore.tip = async () => {};
+    const log = []; let n = 0; const offs = window._offs || [40, 80, 110, 150, 200, 250, 290, 350, 450]; let G2 = G;
+    const ap = Battle.applyEnemyHit; let cur = null; const wins = [];
+    let seen = null;
+    const poll = () => { const w = G.defWin; if (w && w !== seen) { seen = w; const off = [420-180, 420-230, 420-280, 420-330, 420-380, -30, -60][n++ % 7], tgt = w; kind = w.hit.parry ? (w.hit.dodge ? (n % 2 ? 'parry' : 'dodge') : 'parry') : 'dodge'; w._o = off; const step = () => { if (G.defWin !== tgt) return; if (tgt.impact - E.t <= off) { const k = kind === 'dodge' ? 'dodge' : 'parry', B = HUD.defBtns()[k], r = E.cv.getBoundingClientRect(), s = r.width / E.cv.width; 
+        const x = r.left + (B.x + B.w / 2 + E.OX) * r.width / (E.W + 2 * E.OX), y = r.top + (B.y + B.h / 2) * r.height / E.H;
+        E.cv.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, pointerId: 1, pointerType: 'touch', bubbles: true, isPrimary: true })); E.cv.dispatchEvent(new PointerEvent('pointerup', { clientX: x, clientY: y, pointerId: 1, pointerType: 'touch', bubbles: true, isPrimary: true })); tgt._real = Math.round(tgt.impact - E.t); } else requestAnimationFrame(step); }; step(); wins.push(tgt); } if (!window._stop) requestAnimationFrame(poll); };
+    const res = []; Battle.applyEnemyHit = (st, plan, i, d) => { st.party.forEach(id => { st.actors[id].hp = st.actors[id].maxHp; }); st.enemies.forEach(id => { if (!st.actors[id].ko) st.actors[id].hp = st.actors[id].maxHp; }); const r = ap(st, plan, i, d), w = wins[wins.length - 1] || {}; const h = plan.hits[i]; res.push([w._o, w._real, w.press, d, r.result, (h.parry ? 'P' : '-') + (h.dodge ? 'D' : '-') + (h.tight ? 't' : '') + (h.sure ? 'S' : ''), 'sta' + st.actors[h.target].sta]); return r; };
+    G.startBattle('courtyard_3'); poll(); await new Promise(r => setTimeout(r, 48000)); window._stop = 1; return { start, res };
+  }, kind); console.log(dir.includes('prev') ? 'OLD' : 'NEW', kind, JSON.stringify(out.start)); out.res.forEach(r => console.log(r.join(' | '))); await b.close(); srv.close(); })();

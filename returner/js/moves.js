@@ -619,11 +619,12 @@
     const guard = st.guard ? 50 : 0;
     const wide = set.assist === 'wide' ? 1.7 : 1;
     // a quicker hero has longer to dodge; a tight blow halves both windows
-    const quick = Math.max(0.75, Math.min(1.3, (st.spd || 10) / 10)), tight = hit.tight ? 0.5 : 1;
-    let parryWin = (120 + guard) * wide * tight, dodgeWin = (hit.narrow ? 150 : 300) * wide * quick * tight;
-    if (hit.late) dodgeWin = 150 * wide * quick * tight;
+    const quick = Math.max(0.75, Math.min(1.3, (st.spd || 10) / 10));
+    // (the tell on the weapon, js/combat.js, comes early enough that a tap in answer to it falls inside)
+    const tight2 = hit.tight ? 0.65 : 1, parryWin = (260 + guard) * wide * tight2;
+    const dodgeWin = (hit.narrow || hit.late ? 240 : 380) * wide * quick * tight2;
     const impact = E.t + lead;
-    const w = { impact, open: impact - Math.max(dodgeWin, parryWin) - 250, press: null, pressT: 0, hit };
+    const w = { impact, parry: parryWin, dodge: dodgeWin, wait: 0, press: null, pressT: 0, hit };
     G.defWin = w;
     const S2 = B.STA;
     HUD.defense.noParry = !hit.parry || st.sta < S2.parry;
@@ -631,25 +632,37 @@
     HUD.defense.label = hit.sure ? 'SURE STRIKE — it cannot be avoided' : !hit.parry && !hit.dodge ? '' : st.sta < Math.min(S2.parry, S2.dodge) ? 'WINDED' : hit.tight ? 'Hard to read' : '';
     if (set.assist !== 'off' && set.assist !== 'auto' && (hit.parry || hit.dodge)) HUD.cue(t.x, t.y - 4, impact, Math.min(lead, 700), !hit.dodge ? '#ff8a8a' : hit.parry ? '#ffffff' : '#ffd27a');
     await E.wait(lead);
+    // a tap a hair after the blow still counts: a touch screen is never quite on time
+    if (set.assist !== 'auto') for (let k = 0; k < 4 && !w.press && (hit.parry || hit.dodge); k++) await E.wait(LATE / 4);
     G.defWin = null;
     if (set.assist === 'auto') {
       const r = Math.random();
       return hit.parry && (r < 0.45 || !hit.dodge) ? (r < 0.8 ? 'parry' : 'none') : (r < 0.8 ? 'dodge' : 'none');
     }
-    if (!w.press) return 'none';
-    const early = impact - w.pressT;
-    if (early < 0) return 'none';
-    if (w.press === 'parry' && hit.parry && early <= parryWin) return 'parry';
-    if (w.press === 'dodge' && hit.dodge && early <= dodgeWin) return 'dodge';
-    if (w.press === 'parry' && !hit.parry && hit.dodge && early <= dodgeWin * 0.6) return 'dodge';
-    return 'none';
+    return w.press === 'parry' || w.press === 'dodge' ? w.press : 'none';
   };
+  // what a press was worth, said over the hero at once
+  const LATE = 80;                       // a tap this long after the blow still counts
+  function tell(w, text, col) {
+    const t = A(w.hit.target); if (!t || E.realT - (w.told || 0) < 350) return; w.told = E.realT;
+    S.pop(text, t.center().x, t.top() - 14, { size: 30, color: col || '#ffb0c4', weight: 700, life: 750, rise: 30 });
+  }
   M.press = function (kind) {
     const w = G.defWin;
     HUD.defense.pressed = kind; HUD.defense.pressedAt = E.realT;
     if (!w || w.press) return;
-    if (E.t < w.open) { w.press = 'early'; w.pressT = E.t; return; }
-    w.press = kind; w.pressT = E.t;
+    const h = w.hit, other = kind === 'parry' ? 'dodge' : 'parry', st = G.st.actors[h.target];
+    // a button that cannot answer this blow says so, and costs nothing: the other can still be pressed
+    if (!h.parry && !h.dodge) return tell(w, "CAN'T AVOID THIS ONE", '#ff8a8a');
+    if (!h[kind]) return tell(w, other.toUpperCase() + ' THIS ONE', other === 'dodge' ? '#8fe6ff' : '#ffd27a');
+    if (st.sta < B.STA[kind]) return tell(w, 'OUT OF BREATH', '#c9b8d8');
+    if (E.t < w.wait) return;
+    const early = w.impact - E.t;
+    if (early <= w[kind]) { w.press = kind; w.pressT = E.t; return; }
+    // too early: once is forgiven, a second early tap gives the blow away (no hammering the button)
+    if (early > 900) return;             // the enemy has barely begun
+    tell(w, 'TOO EARLY');
+    if (w.early) w.press = 'early'; else { w.early = true; w.wait = E.t + 130; }
   };
 
   // the visible outcome of one enemy hit on one party member

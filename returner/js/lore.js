@@ -160,7 +160,7 @@
   // (how the game plays: rules text, not story)
   const TIPS = {
     turn: { title: 'Your turn', lines: ['Fighters act in the order shown at the top right.', 'When the ring opens around your hero, choose what they do.', 'ATTACK costs nothing and fills your hero’s ◆ gauge.'] },
-    defend: { title: 'An enemy attacks', lines: ['Watch the ring close on your hero. As it lands:', 'PARRY blocks the blow and wears down the enemy.', 'DODGE avoids it completely.', 'Each costs stamina. Too early and you are hit.'] },
+    defend: { title: 'An enemy attacks', lines: ['The enemy\'s weapon flashes, then a button lights up: tap it!', 'PARRY blocks the blow and wears down the enemy.', 'DODGE avoids it completely.', 'A dim button cannot stop that attack.'] },
     defendAuto: { title: 'An enemy attacks', lines: ['Your heroes parry and dodge on their own: "Automatic" defence is on.', 'For full control, choose "Ring cue" under Settings → Defence timing.'] },
     skills: { title: 'Skills', lines: ['SKILLS are stronger arts that cost SP (the blue bar).', 'SP comes back a little every turn.'] },
     techniques: { title: 'Techniques', lines: ['Your ◆ gauge is full.', 'TECHNIQUES spend it on a hero’s most powerful move.'] },

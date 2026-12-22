@@ -777,6 +777,9 @@
       ctx.fillStyle = 'rgba(16,10,28,0.88)'; ctx.beginPath(); ctx.arc(b.cx, b.cy, r * 0.9, 0, 6.29); ctx.fill();
       const kb = kitPiece('btn_round');
       if (kb) kitAt(ctx, lit ? 'btn_round_sel' : 'btn_round', b.cx, b.cy, 2 * r / kb.w);
+      // it lights up for as long as a tap would work
+      const now = win && !off && !win.press && win.hit[key] && win.impact - E.t <= win[key];
+      if (now) { ctx.fillStyle = col; ctx.globalAlpha = k * 0.45; ctx.beginPath(); ctx.arc(b.cx, b.cy, r * 0.92, 0, 6.29); ctx.fill(); ctx.globalAlpha = k; ctx.lineWidth = r * 0.07; ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.arc(b.cx, b.cy, r * 1.12, 0, 6.29); ctx.stroke(); }
       if (lit) { ctx.fillStyle = col; ctx.globalAlpha = k * 0.35; ctx.beginPath(); ctx.arc(b.cx, b.cy, r * 0.9, 0, 6.29); ctx.fill(); ctx.globalAlpha = k; }
       // the time left until the blow lands, running round the button
       if (win && !off && !win.press) {

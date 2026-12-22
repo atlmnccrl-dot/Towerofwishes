@@ -159,7 +159,8 @@
   // ---- the enemy's tell --------------------------------------------------------------------------------
   const defend0 = M.defend;
   M.defend = async function (hit, lead, at) {
-    if (hit.dodge || hit.parry) wait(Math.max(0, lead - 300)).then(() => {
+    // early enough to answer: seen, then tapped, falls inside the window (moves.js, M.defend)
+    if (hit.dodge || hit.parry) wait(Math.max(0, lead - (hit.tight ? 330 : 420))).then(() => {
       const a = M.BOSS(); if (!a || !shown(a) || root.G.st.over) return;
       const p = a.unit ? a.weaponTip() : a.center();
       S.play('parry_star', p.x, p.y, { scale: 0.75, exact: true, layer: 'top', light: { c: !hit.dodge ? 'crimson' : 'gold', r: 200, i: 0.8 } });
