@@ -11,6 +11,15 @@ import * as T from './textures.js';
 
 const POOL = 10; // point lights always present (fixed count = no shader recompiles)
 
+// a shaft of light has no rim: its cone fades to nothing where it turns away from the eye (the camera is orthographic,
+// so the view-space normal's depth is all it takes)
+export function softShaft(m) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = 'varying float vFace;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFace = normalize(normalMatrix * normal).z;');
+    s.fragmentShader = 'varying float vFace;\n' + s.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n  gl_FragColor.rgb *= smoothstep(0.0, 0.85, abs(vFace));');
+  };
+  m.customProgramCacheKey = () => 'shaft'; return m;
+}
 export class Atmos {
   constructor(r) {
     this.r = r; const scene = r.scene;
@@ -88,7 +97,7 @@ export class Atmos {
     for (let i = 0; i < pos.count; i++) { const t = (pos.getY(i) / len + 0.5); const s0 = Math.min(1, t / 0.3); const a = s0 * s0 * (3 - 2 * s0) * Math.pow(1 - t, 1.2) * 1.4; cols.push(a, a, a); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(0.07), vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false });
-    const shaft = new THREE.Mesh(g, m);
+    const shaft = new THREE.Mesh(g, softShaft(m));
     const mid = new THREE.Vector3(x + from[0] / 2, h / 2, z + from[2] / 2); shaft.position.copy(mid);
     shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(from[0], h, from[2]).normalize());
     this.group.add(shaft);

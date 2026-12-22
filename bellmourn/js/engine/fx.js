@@ -2,6 +2,8 @@
 // ground telegraphs for foe attacks and hazards, projectiles, dash afterimages, shock rings, and the
 // tonic's healing motes, rings and glow.
 import * as THREE from '../../vendor/three.module.min.js';
+import { freeze } from '../actors/bake.js';
+import { softShaft } from './atmos.js';
 import * as T from './textures.js';
 import { installElements } from './fx_elements.js'; // B's element visuals (installed at the end of this file)
 
@@ -454,6 +456,34 @@ export class FX {
     m.rotation.x = -Math.PI / 2; m.position.set(x, 0.06, z); this.group.add(m); this.rings.push({ m, t: 0, life, r });
   }
 
+  // a boss falls: a shaft of light stands on the body, cracks of light run out over the ground, three rings roll away
+  // one after the other, and what held it together goes up as embers. It plays at full speed over the game (no slow
+  // motion) and costs five meshes. h: the body's height; col: its light, in the bright-additive range.
+  bossFall(x, z, h = 1.6, col = [2.8, 1.9, 0.8]) {
+    const g = new THREE.Group(); g.position.set(x, 0, z);
+    const mat = (c, o = {}) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide, ...o });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 26, 14, 1, true), softShaft(mat(col.map((v) => v * 0.8)))); shaft.position.y = 13; g.add(shaft);
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 26, 10, 1, true), mat(col.map((v) => v * 1.3))); core.position.y = 13; g.add(core);
+    // the cracks: thin jagged fans in one mesh
+    const pos = []; const R = 3 + h * 1.6; for (let i = 0; i < 11; i++) { let a = i / 11 * Math.PI * 2 + Math.random() * 0.4, px = 0, pz = 0, w = 0.13; const n = 4 + (Math.random() * 3 | 0); for (let k = 0; k < n; k++) { const l = R / n * (0.7 + Math.random() * 0.6); a += (Math.random() - 0.5) * 0.8; const qx = px + Math.sin(a) * l, qz = pz + Math.cos(a) * l, nx = Math.cos(a), nz = -Math.sin(a), w1 = w * 0.62; pos.push(px - nx * w, 0, pz - nz * w, px + nx * w, 0, pz + nz * w, qx + nx * w1, 0, qz + nz * w1, px - nx * w, 0, pz - nz * w, qx + nx * w1, 0, qz + nz * w1, qx - nx * w1, 0, qz - nz * w1); px = qx; pz = qz; w = w1; } }
+    const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const cracks = new THREE.Mesh(cg, mat(col)); cracks.position.y = 0.05; g.add(cracks);
+    // the scorch under it all: dark, so the light has something to stand on even on white stone
+    const scorch = new THREE.Mesh(new THREE.CircleGeometry(R * 0.8, 28), mat([0.05, 0.03, 0.04], { blending: THREE.NormalBlending })); scorch.rotation.x = -Math.PI / 2; scorch.position.y = 0.035; g.add(scorch);
+    this.group.add(g); (this.falls || (this.falls = [])).push({ g, shaft, core, cracks, scorch, x, z, h, col, t: 0, rings: 0, em: 0 });
+  }
+  _falls(dt) {
+    if (!this.falls || !this.falls.length) return; const cl = (v) => Math.max(0, Math.min(1, v));
+    for (const f of this.falls) {
+      f.t += dt; const t = f.t; const up = cl(t / 0.18), gone = cl((t - 1.5) / 1.0); const flick = 0.88 + 0.12 * Math.sin(t * 47);
+      f.shaft.material.opacity = 0.34 * up * (1 - gone) * flick; const w = (0.5 + f.h * 0.42) * (0.35 + 0.65 * (1 - Math.pow(1 - cl(t / 0.45), 3))) * (1 - gone * 0.85); f.shaft.scale.set(w, 1, w);
+      f.core.material.opacity = 0.8 * up * (1 - gone) * flick; const c = w * (0.8 - 0.3 * cl(t / 1.2)); f.core.scale.set(c, 1, c);
+      const s = 1 - Math.pow(1 - cl(t / 0.5), 3); f.cracks.scale.setScalar(Math.max(0.01, s)); f.cracks.material.opacity = 0.9 * (1 - cl((t - 1.2) / 1.6)); f.scorch.scale.setScalar(Math.max(0.01, s)); f.scorch.material.opacity = 0.42 * s * (1 - cl((t - 2) / 2));
+      while (f.rings < 3 && t >= [0.02, 0.32, 0.7][f.rings]) { this.shockRing(f.x, f.z, [6, 9, 13][f.rings] + f.h, f.col, [0.5, 0.7, 1.0][f.rings]); if (f.rings) this.dust && this.dust(f.x, f.z, 10); f.rings++; }
+      f.em += dt * 70 * (1 - gone) * (t < 2 ? 1 : 0); while (f.em >= 1) { f.em--; const a = Math.random() * 6.283, r = Math.random() * (0.4 + f.h * 0.5); this.emit(f.x + Math.sin(a) * r, 0.2 + Math.random() * f.h, f.z + Math.cos(a) * r, { n: 1, speed: 0.5, up: 1, vy: 2.5 + Math.random() * 4, life: 1.2 + Math.random(), grav: -1.2, color: f.col, size: Math.random() < 0.25 ? 2 : 1 }); }
+    }
+    this.falls = this.falls.filter((f) => { if (f.t >= 4) { free(this.group, f.g); return false; } return true; });
+  }
+
   // a crimson slash line drawn across a point (the Requiem, parries, bolts)
   slashLine(x, y, z, len = 2.4, color = [3, 0.3, 0.25], life = 0.22) {
     const a = Math.random() * Math.PI; const dx = Math.cos(a) * len / 2, dz = Math.sin(a) * len / 2, dy = (Math.random() - 0.5) * 0.8;
@@ -643,9 +673,8 @@ export class FX {
     // a frozen copy of the figure: the rig's own geometry at its current world transforms
     const g = new THREE.Group();
     const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(...color), transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-    rig.root.updateMatrixWorld(true);
-    rig.root.traverse((o) => { if (o.isMesh && o.visible) { const m = new THREE.Mesh(o.geometry, mat); o.matrixWorld.decompose(m.position, m.quaternion, m.scale); g.add(m); } });
-    this.group.add(g); this.ghosts.push({ g, mat, t: life, life });
+    const geo = freeze(rig); const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; g.add(m);
+    this.group.add(g); this.ghosts.push({ g, geo, mat, t: life, life });
   }
 
   update(dt, time) {
@@ -669,12 +698,12 @@ export class FX {
     for (const d of this.decals) { d.t += dt; if (d.t > 25) d.m.material.opacity = Math.max(0, 0.85 - (d.t - 25) / 10); }
     this.decals = this.decals.filter((d) => { if (d.t > 35) { free(this.group, d.m); return false; } return true; });
     for (const gh of this.ghosts) { gh.t -= dt; gh.mat.opacity = 0.55 * Math.max(0, gh.t / gh.life); }
-    this.ghosts = this.ghosts.filter((gh) => { if (gh.t <= 0) { this.group.remove(gh.g); gh.mat.dispose(); return false; } return true; }); // ghost meshes share the rig's geometry
+    this.ghosts = this.ghosts.filter((gh) => { if (gh.t <= 0) { this.group.remove(gh.g); gh.mat.dispose(); gh.geo.dispose(); return false; } return true; });
     for (const r of this.rings) { r.t += dt; const k = r.t / r.life; r.m.scale.setScalar(0.3 + k * r.r); r.m.material.opacity = 0.8 * (1 - k); }
     this.rings = this.rings.filter((r) => { if (r.t >= r.life) { free(this.group, r.m); return false; } return true; });
     for (const b of this.bolts) { b.t -= dt; b.l.material.opacity = Math.max(0, b.t / 0.25); b.l.visible = Math.floor(b.t * 40) % 2 === 0 || b.t > 0.15; }
     this.bolts = this.bolts.filter((b) => { if (b.t <= 0) { free(this.group, b.l); return false; } return true; });
-    this._pieces(dt); this._debris(dt);
+    this._pieces(dt); this._debris(dt); this._falls(dt);
     for (const s of this.slashes) { s.t -= dt; s.l.material.opacity = Math.max(0, s.t / s.life); }
     this.slashes = this.slashes.filter((s) => { if (s.t <= 0) { free(this.group, s.l); return false; } return true; });
   }
@@ -1048,7 +1077,7 @@ export class FX {
     for (const [, m] of this.projs) free(this.group, m); this.projs.clear();
     for (const [, m] of this.zv) free(this.group, m); this.zv.clear();
     for (const tr of this.trails) free(this.group, tr.mesh); this.trails = [];
-    for (const p of this.pieceList || []) free(this.group, p.g); this.pieceList = [];
+    for (const p of this.pieceList || []) free(this.group, p.g); this.pieceList = []; for (const f of this.falls || []) free(this.group, f.g); this.falls = [];
     for (const d of this.chunks || []) free(this.group, d.m); this.chunks = [];
     for (const [, a] of this.auraMap || []) free(this.group, a.g); if (this.auraMap) this.auraMap.clear();
     if (this.b5) { for (const [, gm] of this.b5.grin) free(this.group, gm); for (const [, c] of this.b5.cols) free(this.group, c.g); this.b5 = null; } this._lights5(0, false, null);

@@ -7,6 +7,7 @@
 // that rise out of the floor; a gate of gold blades).
 // The same rules as kit.js, kit2.js and kit3.js: 16 texels per metre, solids for collision, lights in ctx.lights.
 import * as THREE from '../../vendor/three.module.min.js';
+import { softShaft } from '../engine/atmos.js';
 import { add, box, cyl, geo, plane, solid } from './kit.js';
 import { M, cutout } from '../engine/materials.js';
 import * as T from '../engine/textures.js';
@@ -248,7 +249,7 @@ export function shaft(ctx, x, z, r = 2, o = {}) {
   for (let i = 0; i < pa.count; i++) { const k = 0.5 - pa.getY(i) / len; const a = Math.pow(Math.max(0, k), 1.6) * 1.2; cols.push(a, a, a); }
   g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
   const col = new THREE.Color(o.color ?? 0x9ae0d8).multiplyScalar(o.k ?? 0.16);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(g, softShaft(new THREE.MeshBasicMaterial({ color: col, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })));
   m.position.set(x + lean[0] / 2, h / 2, z + lean[1] / 2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(lean[0], h, lean[1]).normalize()); m.renderOrder = 6; ctx.group.add(m);
   const pool = decal(ctx, x, z, r * 2.4, T.glow('#ffffff', 32, 1.4), o.color ?? 0x9ae0d8, { k: (o.k ?? 0.16) * 2.6 });
   if (o.light) ctx.lights.push({ x, y: 2.5, z, color: o.color ?? 0x9ae0d8, intensity: o.light, dist: r * 3.5, flicker: 0.04 });

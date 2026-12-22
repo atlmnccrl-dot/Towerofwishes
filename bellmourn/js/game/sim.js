@@ -1138,7 +1138,8 @@ export class World {
     if (a.chain && !e.chainDone && e.t >= a.chain.at) {
       // second blow of a combo: keep the clip running (anims read atk.chained)
       const c = a.chain; e.chainDone = true; e.hitSet = new Set(); e.state = 'windup';
-      e.tele = { shape: 'arc', range: a.range, arc: a.arc, dur: c.windup - c.at, t0: c.at };
+      // the second blow's marker has the shape of the blow itself (an automaton's piston is a line, not an arc)
+      e.tele = { shape: a.arc ? 'arc' : a.shape || 'circle', range: a.range || a.radius, arc: a.arc, radius: a.radius || a.range, offset: a.offset || 0, width: a.width, dur: c.windup - c.at, t0: c.at };
       e.atk = { ...a, windup: c.windup, active: c.active, lungeT: [c.at, c.active], lunge: c.lunge ?? a.lunge, chain: null, chained: c, anim: a.anim };
       this.emit('tele', { e, atk: e.atk });
     }

@@ -63,5 +63,11 @@ ok(rewardedOffer('revive', 0) && !rewardedOffer('revive', 1), 'one revive a run'
 ok(rewardedOffer('boonReroll', 0) && !rewardedOffer('boonReroll', 1), 'one ad reroll an offer');
 ok(!rewardedOffer('nothing', 0), 'an unknown placement is never offered');
 
+{ // the title screen and the Android build show the same version
+  const { readFileSync } = await import('node:fs'); const { VERSION } = await import('../js/version.js');
+  const g = /VERSION_NAME=(\S+)/.exec(readFileSync(new URL('../android/gradle.properties', import.meta.url), 'utf8'));
+  ok(g && g[1] === VERSION, 'js/version.js (' + VERSION + ') matches VERSION_NAME (' + (g && g[1]) + ')');
+}
+
 console.log(bad ? bad + ' of ' + n + ' checks failed' : 'all ' + n + ' platform checks pass');
 process.exit(bad ? 1 : 0);

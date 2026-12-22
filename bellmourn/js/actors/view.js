@@ -10,6 +10,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { Rig } from './rig.js';
 import { poseFor, mix, FLASK_T } from './anims.js';
 import { makeBeast } from './beasts.js';
+import { bake } from './bake.js';
 import { HEROES, WEAPONS } from '../game/heroes.js';
 import { WEAPON_FX, ARMOR_STYLE } from './arms.js';
 import { applyLook } from '../game/looks.js';
@@ -63,12 +64,13 @@ export class ActorView {
     let v = this.map.get(e.id);
     const key = e.team === 'hero' ? e.heroId + ':' + (e.stats && e.stats.weapon) + ':' + ((e.stats && e.stats.armorTier) | 0) + ':' + ((e.stats && e.stats.lookId) || '') : e.type + (e.elite || '') + (e.element || '');
     if (v && v.key === key) return v;
-    if (v) { this.scene.remove(v.rig.root); this._dropAura(v); }
+    if (v) { this.scene.remove(v.rig.root); this._dropAura(v); if (v.rig.baked) v.rig.baked.dispose(); }
     const look = this.lookFor(e);
     const rig = (look.rig && makeBeast(look)) || new Rig(look);
     rig.root.position.set(e.x, 0, e.z); rig.root.rotation.y = e.face;
     // a warden's weapon is cast a size larger than life: at 200 pixels tall it has to read at a glance (the silhouette)
     if ((e.team === 'hero' || e.heroId) && rig.weapon && !rig.animate) rig.weapon.scale.setScalar(1.15);
+    bake(rig); // its parts poured into one mesh: one draw call instead of thirty (bake.js)
     this.scene.add(rig.root);
     v = { rig, e, key, pose: null, from: null, blend: 1, anim: null, lastX: e.x, lastZ: e.z };
     if (e.team === 'hero' && look.aura) { this._aura(v, look.aura); v.look = { trail: look.trail || null, motes: look.motes ? hexRgb(look.motes) : null }; } // a regalia's glow at the feet
@@ -136,7 +138,8 @@ export class ActorView {
       // cloak follows motion
       const sp = Math.hypot(e.x - v.lastX, e.z - v.lastZ) / Math.max(dt, 1e-4); v.lastX = e.x; v.lastZ = e.z;
       rig.updateCloak(dt, Math.min(sp, 14), df);
-      rig.flash(e.flash > 0 || wu > 0.86 ? 1 : 0); // and a white glint the instant before the blow
+      // struck: a white blink (a boss, struck all the time, only pales); a paler glint the instant before its blow
+      rig.flash(e.flash > 0 ? (e.boss ? 0.25 : 0.75) : wu > 0.86 ? 0.5 : 0);
       // statuses show as particles (burning, poisoned, bleeding) and a tint (chilled)
       if (!e.dead && e.status) {
         const s = e.status;
@@ -184,7 +187,7 @@ export class ActorView {
     this._dress(world);
     if (this.fx.elemFrame && world.fxq) this.fx.elemFrame(world, dt);
     for (const [id, g] of this.glows) if (!alive.has(id) && (g.t += dt) >= g.dur) this._endGlow(id, this.map.get(id)?.rig);
-    for (const [id, v] of this.map) if (!alive.has(id)) { this._endGlow(id, v.rig); this.scene.remove(v.rig.root); this._dropAura(v); this.map.delete(id); this.fx.dropTrail(id); }
+    for (const [id, v] of this.map) if (!alive.has(id)) { this._endGlow(id, v.rig); this.scene.remove(v.rig.root); this._dropAura(v); if (v.rig.baked) v.rig.baked.dispose(); this.map.delete(id); this.fx.dropTrail(id); }
   }
 
   // what the warden carries for a while: Barnacle Guard's shells, the two Echo Choir voices, the Stilled

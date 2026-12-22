@@ -24,7 +24,7 @@ export default {
   ambience: {
     fog: 0xf0e2c8, fogNear: 70, fogFar: 150, background: P.SKY, moon: 2.0, moonColor: 0xfff0d0, moonDir: [0.2, 1, -0.7], hemi: 1.6, hemiSky: 0xfff4e0, hemiGround: 0x8a7a60,
     fill: 1.4, fillColor: 0xffe8c0, ambient: 0x706450, ambientI: 0.9, rain: 0, lightning: false, weather: 'feathers',
-    grade: { gain: [1.03, 1.0, 0.95], lift: [0.03, 0.025, 0.015], sat: 0.85, vignette: 0.4, bloom: 0.45 },
+    grade: { gain: [1.03, 1.0, 0.95], lift: [0.03, 0.025, 0.015], sat: 0.85, exposure: 0.62, vignette: 0.4, bloom: 0.45 },
     beams: [],
   },
   lamps: [{ id: 'threshold', x: -2.6, z: 8.6, sx: 1.3, sz: 0.3 }],

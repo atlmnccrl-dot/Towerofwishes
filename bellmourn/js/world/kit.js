@@ -515,7 +515,11 @@ export function puddle(ctx, x, z, w = 1.6, d = 1.0) {
 // ---------------------------------------------------------------- finish
 // Flushes instanced parts, merges static meshes per material (fewer draw calls) and returns the group.
 export async function finishCtx(ctx) {
+  // a batch of few vertices (a dozen crates, a row of lamps' brackets) goes into the static merge below instead of
+  // being its own draw call: the market had over a hundred such batches, each drawn twice a frame
+  const small = [];
   for (const [key, e] of ctx.instances) {
+    if (e.mats.length * e.geom.attributes.position.count < 8000) { small.push(e); continue; }
     const im = new THREE.InstancedMesh(e.geom, e.mat, e.mats.length);
     e.mats.forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = true; im.receiveShadow = true; im.instanceMatrix.needsUpdate = true;
     im.computeBoundingSphere(); im.frustumCulled = false;
@@ -525,16 +529,20 @@ export async function finishCtx(ctx) {
   const { mergeGeometries } = await import('../../vendor/BufferGeometryUtils.js');
   ctx.group.updateMatrixWorld(true);
   const byMat = new Map(); const remove = [];
-  ctx.group.traverse((o) => {
-    if (!o.isMesh || o.isInstancedMesh || !o.userData.static || o.parent !== ctx.group) return;
-    const k = o.material.uuid + (o.castShadow ? 's' : 'n');
-    if (!byMat.has(k)) byMat.set(k, { mat: o.material, cast: o.castShadow, geos: [] });
-    const g = o.geometry.index ? o.geometry.clone() : o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
+  const take = (geom, mat, cast, matrix) => {
+    const k = mat.uuid + (cast ? 's' : 'n');
+    if (!byMat.has(k)) byMat.set(k, { mat, cast, geos: [] });
+    const g = geom.clone(); g.applyMatrix4(matrix);
     for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
     if (!g.index) { const idx = []; for (let i = 0; i < g.attributes.position.count; i++) idx.push(i); g.setIndex(idx); }
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    byMat.get(k).geos.push(g); remove.push(o);
+    byMat.get(k).geos.push(g);
+  };
+  ctx.group.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || !o.userData.static || o.parent !== ctx.group) return;
+    take(o.geometry, o.material, o.castShadow, o.matrixWorld); remove.push(o);
   });
+  for (const e of small) for (const m of e.mats) take(e.geom, e.mat, true, m);
   for (const o of remove) ctx.group.remove(o);
   for (const { mat, cast, geos } of byMat.values()) {
     const merged = mergeGeometries(geos, false); if (!merged) continue;

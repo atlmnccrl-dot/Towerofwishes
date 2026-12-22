@@ -93,6 +93,8 @@ export const SLOT = { attack: 'ATTACK', dash: 'DASH', skill: 'SKILL', ult: 'ULTI
 const cache = new Map();
 export const iconSize = (name) => { const b = B[name] || B.star; return { w: b[0].length, h: b.length }; };
 export const hasIcon = (name) => !!B[name];
+// more bitmaps from another module (combat.js: the abilities and weapons)
+export function register(more) { Object.assign(B, more); }
 function build(name, col, sc, outline) {
   const bm = B[name] || B.star; const w = bm[0].length, h = bm.length; const o = outline ? 1 : 0;
   const c = document.createElement('canvas'); c.width = (w + o * 2) * sc; c.height = (h + o * 2) * sc; const g = c.getContext('2d');

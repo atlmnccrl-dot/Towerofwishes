@@ -8,7 +8,7 @@ import { Packer, apply, interp } from '../js/net/codec.js';
 
 const N = +(process.argv[2] || 6);
 const ARENA = { bounds: [-16, -16, 16, 16], solids: [{ x: -6, z: -6, r: 0.8, h: 3 }] };
-let fails = 0, checks = 0; const ok = (c, m) => { checks++; if (!c) { fails++; console.log('  FAIL', m); } };
+let partnerHits = 0; const hunts = []; let fails = 0, checks = 0; const ok = (c, m) => { checks++; if (!c) { fails++; console.log('  FAIL', m); } };
 const stats = (id, lv = 7) => { const save = { heroes: {} }; const P = save.heroes[id] = newHeroSave(id); P.level = lv; return heroStats(save, id); };
 const finite = (e) => [e.x, e.z, e.hp, e.face].every(Number.isFinite);
 
@@ -21,7 +21,7 @@ for (let s = 1; s <= N; s++) {
   for (let i = 0; i < 6; i++) w.spawnFoe(['hushed', 'brute', 'hound'][i % 3], -6 + i * 2.4, -4, { rise: false, aggro: true });
   const boss = w.spawnBoss('gaoler', 0, -9, {});
   const botA = makeBot(1, s * 3 + 1), botB = makeBot(1, s * 5 + 2, { self: mate });
-  const hitOn = new Map([[host.id, 0], [mate.id, 0]]); const dmgBy = new Map([[host.id, 0], [mate.id, 0]]); let t = 0, deaths = 0, nan = false;
+  const hitOn = new Map([[host.id, 0], [mate.id, 0]]); const dmgBy = new Map([[host.id, 0], [mate.id, 0]]); let t = 0, deaths = 0, nan = false, hunted = 0;
   while (t < 150 && (w.foes().length) && deaths === 0) {
     mate.netInp = botB(w, 1 / 60); w.update(1 / 60, botA(w, 1 / 60)); t += 1 / 60;
     for (const ev of w.drain()) {
@@ -30,12 +30,16 @@ for (let s = 1; s <= N; s++) {
       if (ev.type === 'heroDeath') deaths++;
     }
     if (!w.ents.every(finite)) { nan = true; break; }
+    if (w.foes().some((f) => f.ai && f.ai.tg === mate)) hunted += 1 / 60;
   }
   ok(!nan, 'no NaN, seed ' + s);
   ok(dmgBy.get(mate.id) > 0 && dmgBy.get(host.id) > 0, `both wardens deal damage (${A} ${Math.round(dmgBy.get(host.id))}, ${B} ${Math.round(dmgBy.get(mate.id))}), seed ` + s);
-  ok(hitOn.get(mate.id) > 0, `foes hunt the partner too (hits on host ${hitOn.get(host.id)}, on partner ${hitOn.get(mate.id)}), seed ` + s);
+  // hunted: how long some foe had the partner as its quarry (a warden who shoots from afar and dodges may take no blow at all)
+  ok(hunted > 1, `foes hunt the partner too (${hunted.toFixed(1)} s hunted; hits on host ${hitOn.get(host.id)}, on partner ${hitOn.get(mate.id)}), seed ` + s); partnerHits += hitOn.get(mate.id); hunts.push(hunted.toFixed(1));
   console.log(`  seed ${s}: ${A} + ${B} vs pack and the Gaoler: ${w.foes().length ? 'ongoing' : 'cleared'} at ${t.toFixed(0)} s, boss hp ${Math.round(Math.max(0, boss.hp))}, falls ${deaths}`);
 }
+
+ok(partnerHits >= N, `the partners do get hit (${partnerHits} blows over ${N} fights; hunted for ${hunts.join(', ')} s)`); console.log(`  partners hunted for ${hunts.join(', ')} s, hit ${partnerHits} times`);
 
 // 2. the fall and the raise
 {

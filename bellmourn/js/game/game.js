@@ -3,6 +3,7 @@
 // shrine (the solitary Haven), the merchant, a trial, a quest; a boon of three after each cleared fight; death
 // ends the run, then its summary. Owns the World (simulation) and turns its events into effects. The run's
 // rules are pure (run.js); the menus are screen objects (E's js/ui, plain stand-ins until they land).
+import { VERSION } from '../version.js';
 import * as THREE from '../../vendor/three.module.min.js';
 import { World, angTo } from './sim.js';
 import { buildLevel, K } from '../world/level.js';
@@ -1618,10 +1619,9 @@ export class Game {
       const next = () => this.offerBoon('boss', () => { this.pendingScene = null; if (run && run.rush) { this.finishArea(); return; } this.afterBossScene(type); }, { minRarity: 'rare' });
       if (sid && !(run && run.rush)) this.playScene(sid, {}, () => { this.go('play'); next(); }); else next();
     });
-    this.sound.play('bigBell', { delay: 0.4 });
+    this.sound.play('bigBell', { delay: 0.4 }); this.after(0.6, () => this.ui.bossFalls(this.boss.def.name));
     this.after(1.8, () => {
       for (const g of B.opens || []) this.gate(g, true);
-      this.ui.toast(this.boss.def.name.toUpperCase() + ' FALLS', { color: COL.gold, big: true, life: 4 });
       lines.forEach((l, i) => this.after(0.6 * (i + 1), () => this.ui.toast(l, { color: COL.text, life: 4 })));
       this.refreshHero();
     });
@@ -1745,7 +1745,7 @@ export class Game {
           if (ev.elite) this.ui.toast('ELITE SLAIN', { color: COL.gold, life: 1.5 });
           if (e.type && e.team === 'foe' && noteKill(this.codexSave(), e.type)) this.ui.toast('NEW IN THE BESTIARY', { color: COL.ice, life: 2 });
           if (ev.boss && e.mini) { this.miniDown(e); r.shake(0.5, 0.8); fx.mist(e.x, 1.5, e.z, 40, [0.3, 0.3, 0.36]); fx.shockRing(e.x, e.z, 6, [2.0, 1.8, 2.6], 0.7); }
-          else if (ev.boss) { this.bossDown(); this.buzz('heavy'); r.shake(0.8, 1.2); this.zoomPunch = 1.3; { const sc = (e.def && (e.def.scale || (e.def.look && e.def.look.scale))) || 1; this.killCam = { t: 0, dur: 2.6, x: e.x, z: e.z, h: Math.min(3, 0.8 * sc), zoom: e.def && e.def.colossal ? 0.8 : Math.max(1.05, 1.7 - 0.22 * sc), dir: hero && hero.x > e.x ? -1 : 1 }; } fx.mist(e.x, 1.5, e.z, 60, [0.3, 0.3, 0.36]); fx.embers(e.x, 1.5, e.z, 60, [3, 1.4, 0.4]); fx.shockRing(e.x, e.z, 9, [2.6, 2.2, 1.6], 0.9); r.post.flash = 0.35; this.flashT = 0.12; }
+          else if (ev.boss) { this.bossDown(); this.buzz('heavy'); r.shake(0.8, 1.2); this.zoomPunch = 1.3; { const sc = (e.def && (e.def.scale || (e.def.look && e.def.look.scale))) || 1; this.killCam = { t: 0, dur: 2.6, x: e.x, z: e.z, h: Math.min(3, 0.8 * sc), zoom: e.def && e.def.colossal ? 0.8 : Math.max(1.05, 1.7 - 0.22 * sc), dir: hero && hero.x > e.x ? -1 : 1 }; } fx.mist(e.x, 1.5, e.z, 60, [0.3, 0.3, 0.36]); fx.embers(e.x, 1.5, e.z, 60, [3, 1.4, 0.4]); fx.bossFall(e.x, e.z, Math.min(4, 1.5 * ((e.def && (e.def.scale || (e.def.look && e.def.look.scale))) || 1))); r.post.flash = 0.35; this.flashT = 0.12; }
           break;
         }
         case 'perfect': if (this.run && ev.e === hero) { this.run.stats.perfects++; this.track({ type: 'perfect' }); } snd.play('perfect'); this.view.get(hero) && fx.ghost(this.view.get(hero), [0.4, 0.8, 1.6], 0.5); this.ui.toast('PERFECT', { color: COL.ice, life: 0.9 }); break;
@@ -1963,7 +1963,7 @@ export class Game {
       const run = this.run; const lv = this.save.heroes[this.save.hero];
       const echo = !(this.boss && this.bossState === 'fight') && (this.miniLive || []).find((b) => !b.dead); const hb = this.boss && this.bossState === 'fight' ? this.boss : (echo || null);
       Object.assign(hs, { world: this.world, boss: hb, bossPhases: hb && !hb.mini ? (BOSS_AI[hb.type] || BOSS_AI2[hb.type] || {}).phases : null, toll: run ? runToll(run) : 0, embersShown: this.embersShown, prompt: S === 'play' ? this.prompt : null, coopMeter: S === 'coopc' && this.world.hero ? this.world.hero.meter : null, padMode: this.inputMode === 'pad', noToasts: S === 'pause', level: lv ? lv.level : 1, xpFrac: 0, points: 0, run, boons: run ? run.boons : [], act: run ? run.act : 0, duel: !!this.duelOn });
-      ui.toastY = S === 'play' && this.tutorial && this.tutBottom ? this.tutBottom + 3 : 0;
+      ui.toastY = S === 'play' && this.tutorial && this.tutBottom ? this.tutBottom + 3 : (S === 'play' && this.bark ? 52 : 0); // under the training panel, or under a spoken line
       if (S !== 'bossIntro' && !(this.tutorial && this.tutorial.hideHud && this.tutorial.hideHud())) ui.hud(hs, dt);
       if (this.coop) this.coopOverlay(ui, W, H);
       if (S === 'play' && this.gearNews) this.gearStep(dt, ui, W, H);
@@ -2033,7 +2033,7 @@ export class Game {
     const x = sl + 12, w = 140; const g = ui.g, a0 = g.globalAlpha; g.globalAlpha = a0 * a;
     this.menuRects = ui.buttons(items, this.sel, x, y0, w, h, gap, { align: 'left' });
     g.globalAlpha = a0;
-    ui.text('V2.1', W - 4 - sr, H - 10, { align: 'right', color: '#4a463e' });
+    ui.text('V' + VERSION, W - 4 - sr, H - 10, { align: 'right', color: '#4a463e' });
   }
 
   drawPause() {

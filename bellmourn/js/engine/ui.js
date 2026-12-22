@@ -3,6 +3,7 @@
 // cards, menus and touch buttons.
 import { ABILITIES } from '../game/heroes.js';
 import { drawBoonStrip } from '../ui/hud.js';
+import { medallion, gauge, slot, SLOT, thumb, mini, miniW, bold, abilityIcon, weaponIcon } from '../ui/combat.js';
 
 const G = {
   A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [30, 17, 17, 17, 17, 17, 30], E: [31, 16, 16, 30, 16, 16, 31],
@@ -27,6 +28,7 @@ export const abbr = (id) => (ABILITIES[id] && ABILITIES[id].short) || ABBR[id] |
 
 export const COL = { text: '#d8cfbc', dim: '#8a8478', red: '#c8242a', blood: '#8a1418', gold: '#e8b860', ember: '#ff9a40', ice: '#9cc8e8', dark: '#0a0c10', panel: 'rgba(8,10,14,0.82)', white: '#f2ece0' };
 
+const PALB = '#5a3c1c';
 const cache = new Map();
 // can the pixel font draw this text (after upper-casing)? A store price in a script it lacks falls back (store.js)
 export function fontHas(text) { for (const ch of String(text).toUpperCase()) if (!G[ch]) return false; return true; }
@@ -126,18 +128,27 @@ export class UI {
   // within a quarter second adds up instead of stacking a second one), pop (it starts larger and settles)
   floatText(text, sx, sy, color = COL.white, o = {}) {
     if (!isFinite(sx) || !isFinite(sy)) return;
-    if (o.key && o.add) { const f = this.floats.find((q) => q.key === o.key && q.t < 0.25); if (f) { f.sum += o.add; f.text = String(f.sum) + (o.suffix || ''); f.t = Math.min(f.t, 0.05); f.scale = Math.max(f.scale, o.scale || 1); f.color = o.scale > 1 ? color : f.color; return; } }
-    this.floats.push({ text: String(text), x: sx, y: sy, color, t: 0, life: o.life || 1.05, scale: o.scale || 1, drift: o.drift || 0, key: o.key, sum: o.add || 0, pop: o.pop || 0 });
-    if (this.floats.length > 24) this.floats.shift();
+    // quick blows on one foe run up into a single tally that jumps with each hit
+    if (o.key && o.add) { const f = this.floats.find((q) => q.key === o.key && q.t < 0.4); if (f) { f.sum += o.add; f.text = String(f.sum) + (o.suffix || ''); f.t = Math.min(f.t, 0.06); f.hop = 1; f.scale = Math.max(f.scale, o.scale || 1); f.color = o.scale > 1 ? color : f.color; return; } }
+    const f = { text: String(text), x: sx, y: sy, color, t: 0, life: o.life || 1.05, scale: o.scale || 1, drift: o.drift || 0, key: o.key, sum: o.add || 0, pop: o.pop || 0, hop: 0 };
+    // find it a place of its own: the first free spot above (or beside) the numbers already in the air
+    const box = (q, y = q.y) => { const w = this.measure(q.text, q.scale) / 2 + 2, h = 7 * q.scale + 1; const k = Math.min(1, q.t / q.life); const top = y - 9 - 10 * (1 - (1 - k) * (1 - k)) - (q.scale - 1) * 4; return [q.x - w, top, q.x + w, top + h]; };
+    const y0 = f.y, x0 = f.x;
+    for (const [dx, dy] of [[0, 0], [0, -9], [12, -4], [-12, -4], [0, -18], [16, -13], [-16, -13], [0, -27], [22, -22], [-22, -22], [0, -36]]) {
+      f.x = x0 + dx; f.y = y0 + dy; const [l, t, r, b] = box(f);
+      if (!this.floats.some((q) => { const [L, T, R, B] = box(q); return l < R && r > L && t < B && b > T; })) break;
+    }
+    this.floats.push(f);
+    if (this.floats.length > 18) this.floats.shift();
   }
   // drawn once per frame (hud() calls it; a screen without the HUD may call it itself)
   drawFloats(dt) {
     if (this.floatFrame === this.frameNo) return; this.floatFrame = this.frameNo;
     for (const f of this.floats) {
-      f.t += dt; const k = Math.min(1, f.t / f.life); const rise = 10 * (1 - (1 - k) * (1 - k));
-      const a = Math.max(0, Math.min(1, f.t * 10, (1 - k) * 3));
-      const sc = (f.scale || 1) + (f.pop && f.t < 0.12 ? 1 : 0); const dx = (f.drift || 0) * k;
-      if (a > 0) this.text(f.text, f.x + dx, f.y - 9 - rise - (sc - 1) * 4, { align: 'center', color: f.color, alpha: a, shadow: '#06140a', scale: sc });
+      f.t += dt; const k = Math.min(1, f.t / f.life); const rise = 10 * (1 - (1 - k) * (1 - k)); f.hop = Math.max(0, f.hop - dt * 7);
+      const a = Math.max(0, Math.min(1, f.t * 14, (1 - k) * 3));
+      const sc = (f.scale || 1) + (f.pop && f.t < 0.09 ? 1 : 0); const dx = (f.drift || 0) * k;
+      if (a > 0) bold(this, f.text, f.x + dx, f.y - 9 - rise - (sc - 1) * 4 - Math.round(f.hop * 3), f.hop > 0.5 || (f.pop && f.t < 0.06) ? '#ffffff' : f.color, sc, a);
     }
     this.floats = this.floats.filter((f) => f.t < f.life);
   }
@@ -150,26 +161,6 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- HUD
-  // ability badge: a short code in a box. Cooling: a dim fill rises from the bottom as it charges.
-  // Ready: a bright border that breathes (abilities fire from the attack, so "ready" must read at a glance).
-  // pop (1 -> 0): it just came ready, a ring opens around it; flash (1 -> 0): it just fired.
-  badge(x, y, w, h, code, cdFrac, key, ready = true, accent = '#e8b860', pop = 0, flash = 0) {
-    const g = this.g, a0 = g.globalAlpha; const on = cdFrac <= 0 && ready;
-    if (pop > 0) { const e = 1 + Math.round((1 - pop) * 1.4); g.globalAlpha = a0 * pop; this.outline(x - 1 - e, y - 1 - e, w + 2 + e * 2, h + 2 + e * 2, accent); g.globalAlpha = a0; }
-    this.rect(x - 1, y - 1, w + 2, h + 2, '#000'); this.rect(x, y, w, h, on ? '#1c1a16' : '#101216');
-    if (!on) {
-      const fh = Math.round(h * Math.max(0, Math.min(1, 1 - cdFrac)));
-      if (fh > 0) { this.rect(x, y + h - fh, w, fh, '#34302a'); this.rect(x, y + h - fh, w, 1, '#7a6c4c'); }
-    } else {
-      g.globalAlpha = a0 * (0.6 + 0.4 * Math.sin(this.t * 4.2 + x * 0.37)); this.outline(x - 1, y - 1, w + 2, h + 2, accent);
-      g.globalAlpha = a0; this.rect(x, y, w, 1, accent);
-    }
-    if (flash > 0) { g.globalAlpha = a0 * flash * 0.85; this.rect(x, y, w, h, '#fff2d8'); g.globalAlpha = a0; }
-    this.text(code, x + w / 2, y + Math.round(h / 2) - 3, { align: 'center', color: on ? COL.white : '#5e5a52', shadow: false });
-    if (key) this.text(key, x + w - 1, y + h + 2, { align: 'right', color: COL.dim, shadow: false });
-  }
-  // a little dash arrow (>>) beside a badge whose skill fires from the dash
-  dashMark(x, y) { for (const o of [0, 3]) { this.rect(x + o, Math.round(y) - 1, 1, 1, COL.ice); this.rect(x + o + 1, Math.round(y), 1, 1, COL.ice); this.rect(x + o, Math.round(y) + 1, 1, 1, COL.ice); } }
   // ready pop and cast flash per ability slot, from how the cooldowns move between frames
   abilityFx(hero, dt) {
     const abs = hero.stats.abilities || []; const out = [];
@@ -180,7 +171,7 @@ export class UI {
       if (cd <= 0 && s.cd > 0) s.pop = 1;
       if (cd > s.cd + 0.05) { s.flash = 1; s.pop = 0; }
       s.cd = cd; s.pop = Math.max(0, s.pop - dt * 2.6); s.flash = Math.max(0, s.flash - dt * 4);
-      out.push({ id, code: abbr(id), frac: Math.min(1, cd / cdm), pop: s.pop, flash: s.flash, dash: !!(hero.dashAbility && hero.dashAbility.id === id) });
+      out.push({ id, icon: abilityIcon(ABILITIES[id]), frac: Math.min(1, cd / cdm), pop: s.pop, flash: s.flash, dash: !!(hero.dashAbility && hero.dashAbility.id === id) });
     }
     // a movement skill fires from the DASH (hero.dashAbility, set by the sim); one not among the slotted
     // skills gets its own badge
@@ -190,7 +181,7 @@ export class UI {
       if (!s || s.id !== D.id || s.hero !== hero.id) s = this.abFx.dash = { id: D.id, hero: hero.id, cd, pop: 0, flash: 0 };
       if (cd <= 0 && s.cd > 0) s.pop = 1; if (cd > s.cd + 0.05) { s.flash = 1; s.pop = 0; }
       s.cd = cd; s.pop = Math.max(0, s.pop - dt * 2.6); s.flash = Math.max(0, s.flash - dt * 4);
-      out.push({ id: D.id, code: abbr(D.id), frac: Math.min(1, cd / (D.cdMax || 1)), pop: s.pop, flash: s.flash, dash: true });
+      out.push({ id: D.id, icon: abilityIcon(ABILITIES[D.id] || D), frac: Math.min(1, cd / (D.cdMax || 1)), pop: s.pop, flash: s.flash, dash: true });
     }
     return out;
   }
@@ -198,23 +189,28 @@ export class UI {
   hud(G, dt) {
     this.t += dt; const w = this.w, h = this.h; const L = 6 + this.safe.l, R = w - 6 - this.safe.r;
     const hero = G.world && G.world.hero; if (!hero) return;
-    const hpW = Math.round(66 + (hero.maxHp - 100) * 0.18);
+    // the warden's plate, top left: the medallion with the level under it, then health, the ultimate and the tonics
+    const X = L + 28, k = hero.hp / hero.maxHp, low = k < 0.3; const hpW = Math.round(Math.max(56, Math.min(w * 0.3, 74 + (hero.maxHp - 100) * 0.16)));
     G.hpGhost = G.hpGhost === undefined ? hero.hp : Math.max(hero.hp, G.hpGhost - dt * 30);
-    this.bar(L, 6, hpW, 4, hero.hp / hero.maxHp, hero.hp / hero.maxHp < 0.3 && Math.floor(this.t * 4) % 2 ? '#ff3a3a' : COL.red, '#1a0c10', G.hpGhost / hero.maxHp);
-    this.drawGain(hero, L, 6, hpW, 4, L + hpW + 4 + hero.stats.maxTonics * 6 + 2, dt);
-    // DAWN's shield of light (B: hero.aegis / aegisMax): a pale bar riding on top of the health bar
-    if (hero.aegis > 0) { const ak = Math.min(1, hero.aegis / Math.max(1, hero.aegisMax || hero.maxHp)); this.rect(L - 1, 3, Math.round(hpW * ak) + 2, 3, '#000'); this.rect(L, 4, Math.round(hpW * ak), 1, Math.floor(this.t * 3) % 2 ? '#fff4d0' : '#ffe8a8'); }
-    // ultimate gauge
+    if (this._hp !== undefined && hero.hp < this._hp - 0.5) this._hurt = 1; this._hp = hero.hp; this._hurt = Math.max(0, (this._hurt || 0) - dt * 2.6);
     const m = G.world.meter / 100; const full = m >= 1;
-    this.bar(L, 13, 46, 2, m, full ? (Math.floor(this.t * 6) % 2 ? '#ffffff' : '#ff4a4a') : '#a83040', '#140a0c');
-    // level and experience
-    if (G.level) { this.text('LV' + G.level, L, 19, { color: COL.gold }); this.bar(L + 22, 21, 34, 1, G.xpFrac || 0, '#d8b860', '#1a160c'); if (G.points) this.text('+', L + 60, 19, { color: Math.floor(this.t * 3) % 2 ? COL.gold : COL.white }); }
+    this.rect(L - 2, 2, 30 + hpW + 2, 27, 'rgba(6,7,10,0.5)'); this.rect(L + hpW + 30, 3, 1, 25, 'rgba(6,7,10,0.3)');
+    medallion(this, hero.heroId, L, 4, { hurt: Math.max(this._hurt, low ? 0.25 + 0.2 * Math.sin(this.t * 9) : 0), full });
+    gauge(this, X, 6, hpW, 7, k, low && Math.floor(this.t * 4) % 2 ? '#ff4a44' : '#c8242a', { ghost: G.hpGhost / hero.maxHp, metal: hero.aegis > 0 ? '#ffe8a8' : undefined });
+    this.drawGain(hero, X, 6, hpW, 7, X + hpW + 5, dt);
+    mini(this, Math.max(0, Math.ceil(hero.hp)) + '/' + Math.round(hero.maxHp), X + 3, 7, '#fff4e4');
+    // DAWN's shield of light (B: hero.aegis / aegisMax): a pale bar riding on top of the health bar
+    if (hero.aegis > 0) { const ak = Math.min(1, hero.aegis / Math.max(1, hero.aegisMax || hero.maxHp)); this.rect(X, 4, Math.round(hpW * ak), 2, Math.floor(this.t * 3) % 2 ? '#fff4d0' : '#ffe8a8'); }
+    // the ultimate, in five segments; the whole gauge burns when it is full
+    gauge(this, X, 18, Math.round(hpW * 0.62), 3, m, full ? (Math.floor(this.t * 6) % 2 ? '#fff0d8' : '#ff5a4a') : '#8c4ad0', { ticks: [0.2, 0.4, 0.6, 0.8] });
+    // the tonics: flasks at the end of the ultimate's gauge
+    for (let i = 0; i < hero.stats.maxTonics; i++) this.flask(X + Math.round(hpW * 0.62) + 5 + i * 6, 16, i < hero.tonics);
+    // level and experience: the tag under the medallion
+    if (G.level) { gauge(this, X, 25, Math.round(hpW * 0.62), 1, G.xpFrac || 0, '#d8b860', { metal: PALB }); const lv = 'LV' + G.level; const tw = miniW(lv) + 4; const up = G.points && Math.floor(this.t * 3) % 2; this.rect(L + 12 - Math.ceil(tw / 2), 25, tw, 7, '#050608'); mini(this, lv, L + 12, 26, up ? '#ffffff' : COL.gold, { align: 'center', edge: null }); if (G.points) mini(this, '+', X + Math.round(hpW * 0.62) + 5, 24, up ? '#ffffff' : COL.gold); }
     // the boons of the run as Resonance pips (js/ui/hud.js), small, under the gauges
-    if (G.run && G.run.boons && G.run.boons.length) { try { drawBoonStrip(this, G.run, L - 1, G.level ? 26 : 18, { t: this.t, alpha: 0.85, fresh: G.freshBoon }); } catch (e) { /* the HUD never breaks on a boon it does not know */ } }
-    // tonics
-    for (let i = 0; i < hero.stats.maxTonics; i++) this.flask(L + hpW + 4 + i * 6, 4, i < hero.tonics);
+    if (G.run && G.run.boons && G.run.boons.length) { try { drawBoonStrip(this, G.run, L - 1, 34, { t: this.t, alpha: 0.9, fresh: G.freshBoon }); } catch (e) { /* the HUD never breaks on a boon it does not know */ } }
     // embers
-    this.emberIcon(R - 3 - this.measure(Math.round(G.embersShown ?? 0)) - 5, 6);
+    { const ew = this.measure(Math.round(G.embersShown ?? 0)); this.rect(R - ew - 13, 3, ew + 16, 11, 'rgba(6,7,10,0.5)'); this.emberIcon(R - 3 - ew - 5, 6); }
     this.text(String(Math.round(G.embersShown ?? 0)), R, 5, { align: 'right', color: COL.gold });
     // abilities: the two equipped skills fire from the attack when ready, so they show as badges without keys
     const abl = hero.stats.abilities ? this.abilityFx(hero, dt) : [];
@@ -223,19 +219,20 @@ export class UI {
     if (touchL) {
       // touch: stacked under the pause button, clear of the thumb buttons (the ULT has its own button);
       // on a short buffer a row under the pause button, or at the shortest a row beside it
-      const p = touchL.find((b) => b.id === 'pause'); const bw = 18, bh = 12, n = abl.length;
-      const top = Math.min(...touchL.filter((b) => b.id !== 'pause').map((b) => b.y - b.r)); // USE counted even when hidden: badges never jump
-      const col = p.y + p.r + 6 + n * (bh + 5) + 2 <= top, under = !col && p.y + p.r + 5 + bh + 3 <= top;
-      let bx = col ? p.x + p.r - bw : under ? p.x + p.r - n * (bw + 4) + 4 : p.x - p.r - 5 - n * (bw + 4) + 4;
-      let by = col ? p.y + p.r + 6 : under ? p.y + p.r + 5 : p.y - bh / 2; this.badgeX = n ? bx : undefined;
-      for (const a of abl) { this.badge(bx, by, bw, bh, a.code, a.frac, null, true, a.dash ? COL.ice : '#e8b860', a.pop, a.flash); if (a.dash) this.dashMark(bx - 4, by + bh / 2); if (col) by += bh + 5; else bx += bw + 4; }
+      // (a movement skill lives on the DASH button itself, so it has no slot here)
+      const on = abl.filter((a) => !a.dash); const p = touchL.find((b) => b.id === 'pause'); const S = SLOT, n = on.length;
+      const top = Math.min(...touchL.filter((b) => b.id !== 'pause').map((b) => b.y - b.r)); // USE counted even when hidden: slots never jump
+      const col = p.y + p.r + 6 + n * (S + 4) + 2 <= top, under = !col && p.y + p.r + 5 + S + 3 <= top;
+      let bx = col ? p.x + p.r - S : under ? p.x + p.r - n * (S + 4) + 4 : p.x - p.r - 5 - n * (S + 4) + 4;
+      let by = col ? p.y + p.r + 6 : under ? p.y + p.r + 5 : Math.round(p.y - S / 2); this.badgeX = n ? bx : undefined;
+      for (const a of on) { slot(this, bx, by, a.icon, { ...a, t: this.t, accent: '#e8b860' }); if (col) by += S + 4; else bx += S + 4; }
     } else if (hero.stats.abilities) {
       // keyboard and pad: bottom right, the two skills, the ultimate (Q) and the dash charges
-      const bw = 18, bh = 12, by = h - bh - 12; let bx = R - (bw + 4) * (abl.length + 1) + 4;
+      const S = SLOT, by = h - S - 11; let bx = R - (S + 5) * (abl.length + 1) + 5;
       // a movement skill shows the dash key (it fires from the dash, not from the attack)
-      for (const a of abl) { this.badge(bx, by, bw, bh, a.code, a.frac, a.dash ? (G.padMode ? 'A' : 'SPC') : null, true, a.dash ? COL.ice : '#e8b860', a.pop, a.flash); if (a.dash) this.dashMark(bx + 2, by - 3); bx += bw + 4; }
-      this.badge(bx, by, bw, bh, 'ULT', full ? 0 : 1 - m, 'Q', full, '#ff5050', this.ultPop);
-      for (let i = 0; i < hero.stats.dashCharges; i++) this.rect(R - (bw + 4) + 4 + i * 5, by - 5, 4, 2, i < hero.dashCharges ? COL.ice : '#2a3038');
+      for (const a of abl) { slot(this, bx, by, a.icon, { ...a, t: this.t, key: a.dash ? (G.padMode ? 'A' : 'SPC') : null, accent: a.dash ? COL.ice : '#e8b860' }); bx += S + 5; }
+      slot(this, bx, by, 'hud:crown', { frac: full ? 0 : 1 - m, t: this.t, key: G.padMode ? 'RB' : 'Q', accent: '#ff6050', pop: this.ultPop });
+      for (let i = 0; i < hero.stats.dashCharges; i++) { this.rect(bx + i * 5 - 1, by - 6, 6, 4, '#050608'); this.rect(bx + i * 5, by - 5, 4, 2, i < hero.dashCharges ? COL.ice : '#2a3038'); }
     }
     // boss bar
     const boss = G.boss && !G.boss.dead ? G.boss : null;
@@ -250,12 +247,17 @@ export class UI {
       const IL = G.world && G.world.interlude && G.world.interlude.boss === boss ? G.world.interlude : null;
       if (IL && IL.phase === 'away') this.ilBar(IL, boss, bx, by, bw); // interlude.js: the objective in place of the bar
       else {
-        this.text(boss.def.name, bx, by - 9, { color: COL.white });
-        this.bar(bx, by, bw, 3, boss.hp / boss.maxHp, '#b02028', '#14080a', G.bossGhost / boss.maxHp);
-        for (const ph of G.bossPhases || []) this.rect(bx + Math.round(bw * ph), by - 1, 1, 5, '#e8d8c0');
+        // the plate: name, then the title if there is room; the bar pours in when the fight begins, its stages marked
+        if (this._boss !== boss) { this._boss = boss; this._bossIn = 0; } this._bossIn = Math.min(1, this._bossIn + dt * 1.4); const pour = 1 - Math.pow(1 - this._bossIn, 3);
+        const nm = String(boss.def.name).toUpperCase(), nw = this.measure(nm); const ti = boss.def.title ? String(boss.def.title).toUpperCase() : ''; const room = ti && nw + 10 + miniW(ti) <= bw; const mid = bx + Math.round(bw / 2); const tw = room ? nw + 8 + miniW(ti) : nw;
+        this.rect(bx - 3, by - 14, bw + 6, 21, 'rgba(6,7,10,0.42)');
+        this.text(nm, mid - Math.round(tw / 2), by - 13, { color: '#ffe9c8' }); if (room) mini(this, ti, mid - Math.round(tw / 2) + nw + 8, by - 11, '#b89a70');
+        if (boss.hp < (this._bossHp ?? boss.hp) - 0.5) this._bossHit = 1; this._bossHp = boss.hp; this._bossHit = Math.max(0, (this._bossHit || 0) - dt * 8);
+        gauge(this, bx, by, bw, 5, boss.hp / boss.maxHp * pour, this._bossHit > 0.5 ? '#e8484a' : '#b01e28', { ghost: G.bossGhost / boss.maxHp * pour, ticks: G.bossPhases || [], diamonds: true });
       }
     }
     if (G.world && G.world.interlude) this.ilBanner(G.world.interlude, w, dt);
+    this.drawFall(dt);
     // toasts (top centre); on touch they wrap short of the pause button and the badges under it
     let ty = this.toastY || 26, tw = w - 12; // below the training panel while it is up (game.js sets toastY)
     if (G.world && G.world.interlude && G.world.interlude.phase !== 'done') ty += 28; // under an interlude's banner
@@ -264,13 +266,28 @@ export class UI {
       t.t += dt; const a = Math.min(1, t.t * 4, (t.life - t.t) * 2);
       if (a > 0) {
         const sc = t.big && this.measure(t.msg, 2) <= tw ? 2 : 1;
-        for (const line of this.wrap(t.msg, tw / sc)) { this.text(line, w / 2, ty, { align: 'center', color: t.color, alpha: a, scale: sc }); ty += sc === 2 ? 18 : 9; }
+        // a dark strip behind the words: they have to read on white marble too
+        const ls = this.wrap(t.msg, tw / sc), lw = Math.max(...ls.map((l) => this.measure(l, sc))), lh = ls.length * (sc === 2 ? 18 : 9); const a0 = this.g.globalAlpha; this.g.globalAlpha = a0 * a * 0.5; this.rect(w / 2 - lw / 2 - 4, ty - 2, lw + 9, lh + 1, '#06070a'); this.rect(w / 2 - lw / 2 - 7, ty, lw + 15, lh - 3, '#06070a'); this.g.globalAlpha = a0;
+        for (const line of ls) { this.text(line, w / 2, ty, { align: 'center', color: t.color, alpha: a, scale: sc }); ty += sc === 2 ? 18 : 9; }
         ty += 1;
       }
     }
     this.toasts = this.toasts.filter((t) => t.t < t.life);
     if (G.prompt) { const key = this.touchMode ? '' : (G.padMode ? '[BACK] ' : '[E] '); this.text(key + G.prompt, w / 2, h - (boss ? 32 : 22), { align: 'center', color: COL.gold, alpha: 0.75 + Math.sin(this.t * 5) * 0.25 }); }
     this.drawFloats(dt);
+  }
+
+  // A boss is down: its name struck in bell metal across a dark band that opens from the middle, a glint running over it.
+  bossFalls(name) { this.fall = { name: String(name).toUpperCase(), t: 0, life: 4 }; }
+  drawFall(dt) {
+    const F = this.fall; if (!F) return 0; F.t += dt; if (F.t >= F.life) { this.fall = null; return 0; }
+    const w = this.w, y = Math.round(this.h * 0.68), sc = this.measure(F.name, 2) <= w - 40 ? 2 : 1, h = sc * 7 + 21; const open = 1 - Math.pow(1 - Math.min(1, F.t / 0.35), 3), out = Math.min(1, (F.life - F.t) / 0.6); const g = this.g, a0 = g.globalAlpha;
+    const hw = Math.round(w / 2 * open); g.globalAlpha = a0 * 0.78 * out; this.rect(w / 2 - hw, y, hw * 2, h, '#050507');
+    g.globalAlpha = a0 * out; const lw = Math.round(Math.min(w * 0.42, this.measure(F.name, sc) * 0.5 + 34) * open); for (const ly of [y + 1, y + h - 2]) { this.rect(w / 2 - lw, ly, lw * 2, 1, '#8f6430'); this.rect(w / 2 - lw * 0.55, ly, lw * 1.1, 1, '#f0c27a'); this.rect(w / 2 - 1, ly - 1, 3, 3, '#f0c27a'); }
+    g.globalAlpha = a0 * out * Math.min(1, Math.max(0, (F.t - 0.15) * 4)); const c = castWord(F.name, sc); const x = Math.round(w / 2 - c.width / 2), ny = y + 5; g.drawImage(c, x, ny);
+    const k = (F.t - 0.7) / 0.7; if (k > 0 && k < 1) g.drawImage(glintWord(F.name, sc, k), x, ny);
+    mini(this, 'HAS FALLEN', w / 2, y + h - 10, '#c8b088', { align: 'center' }); // PROPOSAL
+    g.globalAlpha = a0; return y + h;
   }
 
   // Interludes (game/interlude.js): while the boss is away its bar shows the objective, in gold, with the
@@ -351,51 +368,33 @@ export class UI {
     const cd = (i) => (hero && hero.cds ? Math.max(0, hero.cds[i] || 0) / ((hero.cdMax && hero.cdMax[i]) || 1) : 0);
     const nab = hero && hero.stats.abilities ? hero.stats.abilities.length : 0;
     return [
-      { id: 'atk', ...atk, label: 'ATK', pips: Array.from({ length: Math.min(2, nab) }, (_, i) => cd(i)) },
+      { id: 'atk', ...atk, label: 'ATK', icon: weaponIcon(hero && hero.heroId), big: true, pips: Array.from({ length: Math.min(2, nab) }, (_, i) => cd(i)) },
       // a movement skill rides on the DASH: its label, its cooldown filling the button, bright when ready
-      (() => { const D = hero && hero.dashAbility; if (!D || !D.id) return { id: 'dsh', ...dsh, label: 'DASH', count: hero ? hero.dashCharges : 0 };
-        return { id: 'dsh', ...dsh, label: abbr(D.id), sub: 'DASH', count: hero.dashCharges, cdFrac: D.ready ? 0 : Math.min(1, Math.max(0, (D.cd || 0) / (D.cdMax || 1))), ready: !!D.ready }; })(),
-      { id: 'ult', ...ult, label: 'ULT', dim: !full, glow: full },
-      { id: 'heal', ...ton, label: 'TON', dim: !hero || hero.tonics <= 0 },
-      { id: 'use', ...use, label: 'USE', hidden: !(G && G.prompt) },
+      (() => { const D = hero && hero.dashAbility; if (!D || !D.id) return { id: 'dsh', ...dsh, label: 'DASH', icon: 'hud:dash', col: COL.ice, count: hero ? hero.dashCharges : 0, of: hero ? hero.stats.dashCharges : 0 };
+        return { id: 'dsh', ...dsh, label: 'DASH', icon: abilityIcon(ABILITIES[D.id] || D), col: COL.ice, count: hero.dashCharges, of: hero.stats.dashCharges, cd: D.ready ? 0 : Math.min(1, Math.max(0, (D.cd || 0) / (D.cdMax || 1))), ready: !!D.ready }; })(),
+      { id: 'ult', ...ult, label: 'ULT', icon: 'hud:crown', col: full ? '#ffd0a0' : '#b088e0', gauge: G && G.world ? G.world.meter / 100 : 0, gaugeCol: '#a060f0', glow: full },
+      { id: 'heal', ...ton, label: 'TON', icon: 'hud:flask', col: '#e05060', badge: hero ? hero.tonics : 0, dim: !hero || hero.tonics <= 0 },
+      { id: 'use', ...use, label: 'USE', icon: 'hud:hand', col: COL.gold, hidden: !(G && G.prompt) },
       { id: 'pause', x: px, y: py, r: rp, label: 'II' },
     ];
   }
   drawTouch(G, input) {
     const L = this.touchLayout(G); input.layout = L; input.touchScale = this.touchK();
-    const g = this.g;
+    const g = this.g, a0 = g.globalAlpha;
+    // the buttons step back while a boss's fall has the screen (they still work)
+    const F = this.fall; this.touchA = Math.max(0.12, Math.min(1, (this.touchA ?? 1) + (F && F.t < F.life - 0.8 ? -0.09 : 0.09))); g.globalAlpha = a0 * this.touchA;
     for (const b of L) {
       if (b.hidden) continue;
       const down = input.btnDown.has(b.id);
-      g.globalAlpha = b.dim ? 0.25 : (down ? 0.85 : 0.5);
-      this.circle(b.x, b.y, b.r, down ? '#5a1418' : '#101418'); this.ring(b.x, b.y, b.r, b.glow ? (Math.floor(this.t * 6) % 2 ? '#ff5050' : '#ffffff') : '#8a8070');
-      if (b.id === 'atk') { g.globalAlpha = down ? 0.5 : 0.3; this.ring(b.x, b.y, b.r - 2, '#8a8070'); }
-      if (b.cdFrac !== undefined) {
-        // the dash's skill: a dim fill rising while it cools, a breathing ice ring when it is ready
-        if (b.cdFrac > 0) { const fh = Math.round((2 * b.r - 2) * (1 - b.cdFrac)); g.globalAlpha = 0.55; for (let yy = b.r - 1; yy > b.r - 1 - fh; yy--) { const hw = Math.floor(Math.sqrt(Math.max(0, (b.r - 1) * (b.r - 1) - yy * yy))); this.rect(b.x - hw, b.y + yy, hw * 2 + 1, 1, '#34404a'); } }
-        else { g.globalAlpha = 0.6 + 0.4 * Math.sin(this.t * 4.2); this.ring(b.x, b.y, b.r, COL.ice); this.ring(b.x, b.y, b.r + 1, COL.ice); }
-      }
-      const pips = b.pips && b.pips.length && b.r >= 15;
-      g.globalAlpha = b.dim ? 0.35 : 0.95; this.text(b.label, b.x, b.y - 3 - (pips ? 2 : 0) - (b.sub && b.r >= 12 ? 3 : 0), { align: 'center', color: b.glow ? '#ff9090' : (b.cdFrac === 0 ? COL.white : COL.text), shadow: false });
-      if (b.sub && b.r >= 12) { g.globalAlpha = 0.7; this.text(b.sub.length * 6 - 1 <= 2 * b.r - 4 ? b.sub : '>>', b.x, b.y + 4, { align: 'center', color: COL.ice, shadow: false }); }
-      if (pips) {
-        // the abilities the attack will fire: a gold bar when ready, a dim one filling while it cools
-        const pw = 7, n = b.pips.length, x0 = Math.round(b.x - (n * pw + (n - 1) * 2) / 2), y0 = b.y + 6;
-        b.pips.forEach((f, i) => {
-          const x = x0 + i * (pw + 2); g.globalAlpha = 0.9; this.rect(x, y0, pw, 2, '#1c1e24');
-          if (f <= 0) { g.globalAlpha = 0.75 + 0.25 * Math.sin(this.t * 4.2 + i); this.rect(x, y0, pw, 2, '#e8b860'); }
-          else { const fw = Math.round(pw * (1 - f)); if (fw > 0) this.rect(x, y0, fw, 2, '#6a6048'); }
-        });
-      }
-      g.globalAlpha = b.dim ? 0.35 : 0.95;
-      if (b.count !== undefined) for (let i = 0; i < b.count; i++) this.rect(b.x - 4 + i * 5, b.y + b.r + 2, 3, 2, COL.ice);
-      g.globalAlpha = 1;
+      thumb(this, { ...b, tag: b.id === 'pause' ? null : b.label }, down, this.t);
+      if (b.id === 'pause') { this.rect(b.x - 3, b.y - 3, 2, 7, COL.text); this.rect(b.x + 1, b.y - 3, 2, 7, COL.text); }
     }
+    g.globalAlpha = a0;
     // the floating move stick: base and knob grow with the buttons
     const ts = input.touchScale, sr = Math.round(22 * ts), kr = Math.round(8 * ts);
     const s = input.stick;
     if (s) { g.globalAlpha = 0.35; this.ring(s.ox, s.oy, sr, '#8a8070'); g.globalAlpha = 0.6; this.circle(s.x, s.y, kr, '#2a2428'); this.ring(s.x, s.y, kr, '#c8b890'); g.globalAlpha = 1; }
-    else { g.globalAlpha = 0.18; this.ring(12 + sr + this.safe.l, this.h - Math.max(12, (this.safe.b || 0) + 4) - sr, sr, '#8a8070'); g.globalAlpha = 1; }
+    else { g.globalAlpha = 0.3; this.ring(12 + sr + this.safe.l, this.h - Math.max(12, (this.safe.b || 0) + 4) - sr, sr + 1, '#0a0b0e'); g.globalAlpha = 0.22; this.ring(12 + sr + this.safe.l, this.h - Math.max(12, (this.safe.b || 0) + 4) - sr, sr, '#a89a84'); g.globalAlpha = 1; }
   }
   circle(cx, cy, r, col) { const g = this.g; g.fillStyle = col; for (let y = -r; y <= r; y++) { const hw = Math.floor(Math.sqrt(r * r - y * y)); g.fillRect(Math.round(cx - hw), Math.round(cy + y), hw * 2 + 1, 1); } }
   ring(cx, cy, r, col) { const g = this.g; g.fillStyle = col; let x = r, y = 0, err = 1 - r; while (x >= y) { for (const [a, b] of [[x, y], [y, x], [-y, x], [-x, y], [-x, -y], [-y, -x], [y, -x], [x, -y]]) g.fillRect(Math.round(cx + a), Math.round(cy + b), 1, 1); y++; if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; } } }
