@@ -337,7 +337,7 @@
   // how much room the left side has (up to the menu)
   function leftArea() {
     const L = U.menuLayout();
-    return { x0: -E.OX + 40, x1: L.x - 40 };
+    return { x0: -E.OX + 40, x1: -E.OX + 40 + (L.x - 80 + E.OX) / (J.zoom || 1) };
   }
   function title(ctx, s, sub) {
     const { x0 } = leftArea();
@@ -529,7 +529,7 @@
     }
     const n = WD.regionProgress(p, rid), m = R.missions.length;
     const nm = R.name, ns = fitSize(ctx, nm, Math.round(36 * s), P0.w - 2 * pad, 700);
-    ptxt(ctx, nm, P0.x + pad, P0.y + pad + 18 * s, ns, CREAM, { weight: 700, font: 'Cinzel' });
+    ptxt(ctx, nm, P0.x + pad, P0.y + pad + 18 * s, ns, CREAM, { weight: 700, font: 'Cinzel', maxW: P0.w - 2 * pad });
     ptxt(ctx, 'LV ' + R.lv[0] + '–' + R.lv[1] + '   ·   ' + n + ' / ' + m + ' CLEARED', P0.x + pad, P0.y + pad + 50 * s, Math.round(19 * s), GOLD, { weight: 600, shadow: false });
     if (!U.kit(ctx, 'bar_caps', P0.x + pad - 4 * s, P0.y + pad + 62 * s, P0.w - 2 * pad + 8 * s, Math.round(10 * s))) { ctx.fillStyle = '#3c3054'; ctx.fillRect(P0.x + pad, P0.y + pad + 66 * s, P0.w - 2 * pad, 2); }
     const G0 = panelRows(rid, ctx), pick = pickOf(rid), fs = Math.min(Math.round(24 * s), Math.round(G0.rh * 0.56));
@@ -549,6 +549,11 @@
     const nfs = G0.nfs;
     G0.lines.forEach((l, i) => ptxt(ctx, l, P0.x + pad, G0.noteY + nfs * 0.6 + i * nfs * 1.25, nfs, tip ? CREAM : '#8fffe8', { weight: 600 }));
     if (tip) { ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.strokeRect(Math.round(tip.x) - 1, Math.round(tip.y) - 1, tip.w + 2, tip.h2 + 2); }
+    // the room left: what the mission asks, and the faces that wait there
+    { const M = WD.MISSIONS[pick], goal = root.Lore && root.Lore.GOAL[pick], end = L.setout.y - 12 * s, seen = [...new Set([].concat(...M.stages.map(q => q.boss ? [q.boss] : q.foes)))].filter(k => E.img['por_' + k + '_turn']);
+      let y = G0.noteY + (G0.lines.length && G0.lines[0] ? G0.lines.length * nfs * 1.25 : 0) + 14 * s; const fsz = Math.round(23 * s), ls = goal ? wrap(ctx, goal, P0.w - 2 * pad, fsz) : [];
+      if (ls.length && y + ls.length * fsz * 1.3 < end) { ls.forEach((l, i) => ptxt(ctx, l, P0.x + pad, y + fsz * 0.6 + i * fsz * 1.3, fsz, '#fff1d8')); y += ls.length * fsz * 1.3 + 12 * s; }
+      const fh = 62 * s; if (open && seen.length && y + fh < end) { let x = P0.x + pad; for (const k of seen) { if (x + fh * 1.2 > P0.x + P0.w - pad) break; x += face(ctx, k, x, y, fh) + 8 * s; } } }
     // Details (the region's own page) and SET OUT
     const d = L.details, go = L.setout, ok = open && WD.missionOpen(p, pick);
     if (!U.kit(ctx, 'btn_dark', d.x, d.y, d.w, d.h, { k: 3 })) box(ctx, d.x, d.y, d.w, d.h, '#6e6482', '#1a1428');
@@ -644,7 +649,8 @@
     const it = U.menu.items[U.menu.sel], id = it && it.mission;
     if (!id) return;
     const M = WD.MISSIONS[id], open = WD.missionOpen(p, id), rw = P.missionReward(id), first = !p.cleared[id], st = p.stars[id] || [];
-    frame(ctx, x0, 186, w, 392, open);
+    const D = (3 - Math.min(3, M.stages.length)) * 76 + 60;
+    frame(ctx, x0, 186, w, 392 - D, open);
     txt(ctx, 'MISSION ' + M.n + (M.ruler ? '  ·  THE RULER' : M.boss ? '  ·  A BOSS WAITS' : ''), x0 + 30, 228, 28, COL.text, { weight: 700, font: 'Cinzel' });
     txt(ctx, 'Lv ' + M.lv, x0 + w - 30, 228, 28, M.lv > P.partyLv(p) + 2 ? '#ff7fa6' : '#ffd6e4', { align: 'right', weight: 700 });
     if (!open) txt(ctx, 'Sealed until the mission before it is cleared.', x0 + 30, 270, 22, COL.dim);
@@ -657,6 +663,7 @@
         txt(ctx, names.join('  ·  '), x + 10, y + 42, 22, '#d9cfe2'); }
     });
     // the pay and the goals
+    ctx.save(); ctx.translate(0, -D);
     frame(ctx, x0, 590, w, 124);
     txt(ctx, (first ? 'First clear: ' : 'Again: ') + '+' + Math.round(rw.xp * (first ? 1 : P.MISSION.replayXp)) + ' XP  ·  +' + Math.round(rw.gold * (first ? 1 : P.MISSION.replayGold)) + ' gold  ·  gear', x0 + 30, 630, 24, COL.gold, { weight: 600 });
     const who = joinsText(p, M);
@@ -664,7 +671,7 @@
     const GOALS = ['Clear it', 'Nobody falls', 'Within ' + M.turns + ' turns'];
     GOALS.forEach((g, i) => { const x = x0 + 44 + i * (w - 60) / 3;
       diamond(ctx, x, 676, 10, st[i] ? '#ffd27a' : '#1c1730', '#f4e6ff'); txt(ctx, g, x + 26, 684, 22, st[i] ? COL.gold : '#d9cfe2', { weight: 600 }); });
-    drawParty(ctx, x0, 726, w, P.missionParty(p, id).filter(h => p.heroes[h]));
+    drawParty(ctx, x0, 726, w, P.missionParty(p, id).filter(h => p.heroes[h])); ctx.restore();
   }
 
   // ---- the info button: who a hero really is (their name, what they are, where they come from) ----
@@ -708,8 +715,8 @@
     // bonds: the three closest partners, and how near each is to a combination
     const near = P.members(p).filter(o => o !== id && !P.hasCombo(id, o)).map(o => [o, (p.bonds || {})[P.bondKey(id, o)] || 0]).filter(x => x[1] > 0).sort((u, v) => v[1] - u[1]).slice(0, 3);
     if (near.length) txt(ctx, 'Bonds: ' + near.map(([o, n]) => B.PARTY[o].name + (P.bonded(p, id, o) ? ' \u2726' : ' ' + Math.min(n, B.GROWTH.bond.at) + '/' + B.GROWTH.bond.at)).join('   '), x0 + 150, y + 146, 19, '#e6d2ff');
-    const stats = [['HP', st.hp], ['SP', st.maxSp], ['ATK', st.atk], ['MAG', st.mag], ['DEF', st.def], ['SPD', st.spd]];
-    stats.forEach(([k, v], i) => { const x = x0 + w - 330 + (i % 3) * 108, yy = y + 44 + Math.floor(i / 3) * 46; txt(ctx, k, x, yy, 18, COL.dim, { weight: 600 }); txt(ctx, String(v), x + 46, yy, 24, COL.text, { weight: 600 }); });
+    const stats = [['HP', st.hp], ['SP', st.maxSp], ['ATK', st.atk], ['MAG', st.mag], ['DEF', st.def], ['SPD', Math.round(st.spd * 10) / 10]];
+    stats.forEach(([k, v], i) => { const x = x0 + w - 350 + (i % 3) * 108, yy = y + 44 + Math.floor(i / 3) * 46; txt(ctx, k, x, yy, 18, COL.dim, { weight: 600 }); txt(ctx, String(v), x + 46, yy, 24, COL.text, { weight: 600 }); });
     if (J.info) { heroInfo(ctx, id, x0 + 30, y + 176, w - 60); return; }
     // what they can do
     (B.OWN[id] || []).slice(0, 5).forEach((k, i) => {
@@ -724,13 +731,15 @@
   // (the choice of the first hero, and the team before a mission): faces and buttons along the bottom
   J.stands = () => J.view === 'starter' || J.view === 'team';
   let hits = [];
+  const shades = {};   // a dimmed copy of a sheet (phones have no canvas filters)
+  function shade(id, im) { const q = shades[id]; if (q && q.im === im) return q.c; const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(12,8,28,0.62)'; x.fillRect(0, 0, c.width, c.height); shades[id] = { im, c }; return c; }
   function bigUnit(ctx, id, x, y, k, dark, flip) {
     const u = E.units[id], im = E.img['unit_' + id], idle = u && u.clips && u.clips.idle; if (!u || !im || !idle) return false;
     const fr = u.frames[idle[Math.floor(E.realT / 1000 * (u.fps || 8)) % idle.length]];
     ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = 'rgba(4,2,10,0.5)'; ctx.beginPath(); ctx.ellipse(0, 4, 70 * k / 2, 14 * k / 2, 0, 0, Math.PI * 2); ctx.fill();
-    if (flip) ctx.scale(-1, 1); if (dark) ctx.filter = 'brightness(' + dark + ')';
-    ctx.drawImage(im, fr[0], fr[1], fr[2], fr[3], fr[4] * k, fr[5] * k, fr[2] * k, fr[3] * k); ctx.restore(); return true;
+    if (flip) ctx.scale(-1, 1); const src = dark ? shade(id, im) : im;
+    ctx.drawImage(src, fr[0], fr[1], fr[2], fr[3], fr[4] * k, fr[5] * k, fr[2] * k, fr[3] * k); ctx.restore(); return true;
   }
   function button(ctx, i, x, y, w, h, label, gold) {
     if (!U.kit(ctx, gold ? 'btn_gold' : 'btn_dark', x, y, w, h, { k: 3 })) box(ctx, x, y, w, h, GOLD, gold ? '#e8a83c' : '#1a1428');
@@ -738,7 +747,7 @@
     hits.push({ i, x, y, w, h, go: true });
   }
   function land(ctx, key, foot) {
-    const im = E.img['bg_' + key + '_wide'] || E.img['bg_frontier_wide'] || E.img.bg_wide;
+    const im = E.img['bg_' + key + '_wide'] || (key === 'courtyard' && E.img.bg_wide) || E.img['bg_frontier_wide'] || E.img.bg_wide;
     if (im) ctx.drawImage(im, -E.PAD, 0);
     const x = -E.OX, w = W + 2 * E.OX; let g = ctx.createLinearGradient(0, 0, 0, 240); g.addColorStop(0, 'rgba(6,4,14,0.86)'); g.addColorStop(1, 'rgba(6,4,14,0)'); ctx.fillStyle = g; ctx.fillRect(x, 0, w, 240);
     g = ctx.createLinearGradient(0, foot - 130, 0, H); g.addColorStop(0, 'rgba(6,4,14,0)'); g.addColorStop(0.45, 'rgba(6,4,14,0.9)'); g.addColorStop(1, 'rgba(6,4,14,0.97)'); ctx.fillStyle = g; ctx.fillRect(x, foot - 130, w, H - foot + 130);
@@ -826,7 +835,7 @@
     // stats
     frame(ctx, x0, 196, w, 120);
     const por = E.img['por_' + id + '_card']; if (por) ctx.drawImage(por, x0 + 16, 201, 110, 110);
-    const stats = [['HP', st.hp], ['SP', st.maxSp], ['ATK', st.atk], ['MAG', st.mag], ['DEF', st.def], ['SPD', st.spd], ['BRK', Math.round(st.brkMul * 100) + '%']];
+    const stats = [['HP', st.hp], ['SP', st.maxSp], ['ATK', st.atk], ['MAG', st.mag], ['DEF', st.def], ['SPD', Math.round(st.spd * 10) / 10], ['BRK', Math.round(st.brkMul * 100) + '%']];
     const sw = (w - 160) / stats.length;
     stats.forEach(([k, v], i) => { txt(ctx, k, x0 + 146 + i * sw, 236, 20, COL.dim, { weight: 600 }); txt(ctx, String(v), x0 + 146 + i * sw, 276, 28, COL.text, { weight: 600 }); });
     // the tree: two branches, nodes as diamonds
@@ -853,8 +862,7 @@
     frame(ctx, x0, 200, w, 300);
     if (it && it.item) {
       const im = B.ITEMS[it.item];
-      const m = E.fxm[ITEM_IC[it.item]], fi = E.img['fx_' + ITEM_IC[it.item]];
-      if (m && fi) { const f = Math.floor(E.realT / 1000 * m.fps) % m.frames, sc = 150 / Math.max(m.w, m.h); ctx.drawImage(fi, f * m.w, 0, m.w, m.h, x0 + 40, 270, m.w * sc, m.h * sc); }
+      const ic = E.img.ui_icon_items || E.img.icon_items; if (ic) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(ic, x0 + 44, 270, ic.width * 4, ic.height * 4); ctx.restore(); }
       txt(ctx, im.name, x0 + 220, 262, 40, COL.text, { weight: 600 });
       let y = 318; for (const l of im.desc) { U.rich(ctx, l, x0 + 220, y, 28, '#d9cfe2', COL.pink); y += 34; }
       txt(ctx, 'Held: ' + (p.items[it.item] || 0) + '   ·   ' + P.SHOP[it.item] + ' gold each', x0 + 220, y + 20, 24, COL.gold);
@@ -890,7 +898,7 @@
     const p = prog(), st = P.heroStats(p, id);
     frame(ctx, x0, y, w, 120);
     const por = E.img['por_' + id + '_card']; if (por) ctx.drawImage(por, x0 + 16, y + 5, 110, 110);
-    const stats = [['HP', st.hp], ['SP', st.maxSp], ['ATK', st.atk], ['MAG', st.mag], ['DEF', st.def], ['SPD', st.spd], ['BRK', Math.round(st.brkMul * 100) + '%']];
+    const stats = [['HP', st.hp], ['SP', st.maxSp], ['ATK', st.atk], ['MAG', st.mag], ['DEF', st.def], ['SPD', Math.round(st.spd * 10) / 10], ['BRK', Math.round(st.brkMul * 100) + '%']];
     const sw = (w - 160) / stats.length;
     stats.forEach(([k, v], i) => { txt(ctx, k, x0 + 146 + i * sw, y + 40, 20, COL.dim, { weight: 600 }); txt(ctx, String(v), x0 + 146 + i * sw, y + 80, 28, COL.text, { weight: 600 }); });
   }
@@ -1019,6 +1027,8 @@
       const last = M && M.stages[M.stages.length - 1], who = J.hero || it.hero || (last && (last.boss || last.foes[last.foes.length - 1])), u = who && E.units[who];
       if (u && E.img['unit_' + who]) { const room = L.y - 30, k = Math.min(3, room / Math.max(90, u.body ? u.body.top * 1.12 : 180)); if (room > 170) bigUnit(ctx, who, L.x + L.w / 2, L.y - 14, k, 0, !!last); }
     }
+    const big = E.large && (J.view === 'region' || J.view === 'party' || J.view === 'shop' || (J.view === 'gear' && P.members(prog()).length < 4)) ? 1.2 : 1;
+    J.zoom = big; if (big > 1) { ctx.translate((-E.OX + 40) * (1 - big), 170 * (1 - big)); ctx.scale(big, big); }
     if (J.view === 'starter') drawStarter(ctx);
     else if (J.view === 'map') drawMap(ctx);
     else if (J.view === 'region') drawRegion(ctx);
@@ -1033,6 +1043,8 @@
     else if (J.view === 'slot') drawSlot(ctx);
     else if (J.view === 'depths') drawDepths(ctx);
     else if (J.view === 'newmoon') drawNewMoon(ctx);
+    if (big > 1) { if (J.infoHit) { const q = J.infoHit; q.x = -E.OX + 40 + (q.x + E.OX - 40) * big; q.y = 170 + (q.y - 170) * big; q.r *= big; } }
+    ctx.restore(); ctx.save(); J.zoom = 1;
     drawNotice(ctx);
     ctx.restore();
   };

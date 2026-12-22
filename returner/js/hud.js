@@ -750,7 +750,7 @@
     // one short caption at the top centre: what is coming, and what to do about it
     const f = E.large ? 1.25 : 1, cx = W / 2 + (E.large ? 0 : 20), body = (c.lines || []).join(' '), maxW = E.large ? 520 : 560;
     ctx.save(); ctx.globalAlpha = k; ctx.translate(cx, (1 - k) * -30); ctx.scale(f, f);
-    let size = 24, lines = body ? fitLines(ctx, body, maxW, size) : []; if (lines.length > 2) { size = 21; lines = fitLines(ctx, body, maxW, size).slice(0, 3); }
+    let size = 24, lines = body ? fitLines(ctx, body, maxW, size) : []; ctx.font = `600 24px ${FONT}`; const own = (c.title === 'Rewards' && c.sub ? [c.sub] : []).concat(c.lines || []); if (c.title === 'Rewards') lines = own; else if (own.length <= 4 && own.length > 1 && lines.length > 1 && own.every(l => ctx.measureText(l).width <= maxW + 40)) lines = own; else if (lines.length > 2) { size = 21; lines = fitLines(ctx, body, maxW, size).slice(0, 3); }
     const h = 58 + lines.length * (size + 5), g = ctx.createLinearGradient(-330, 0, 330, 0);
     g.addColorStop(0, 'rgba(6,4,14,0)'); g.addColorStop(0.2, 'rgba(6,4,14,0.78)'); g.addColorStop(0.8, 'rgba(6,4,14,0.78)'); g.addColorStop(1, 'rgba(6,4,14,0)');
     ctx.fillStyle = g; ctx.fillRect(-330, 8, 660, h);

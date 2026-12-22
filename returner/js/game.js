@@ -747,6 +747,7 @@
           }
           // a tap on a foe strikes it with the chosen action
           const f = U.foeAt(p);
+          if (f && mode === 'root' && !U.aim(G.st)) { sel = 0; show(); }   // nothing aimed: a tap on a foe is a plain attack
           if (f && U.aim(G.st)) { strike(f); return true; }
           const i = U.hitMenu(p);
           if (i >= 0) { if (i === U.menu.sel) confirm(); else { sel = i; E.audio.play('ui_move', { vol: 0.35 }); show(); } return true; }

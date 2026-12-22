@@ -8,3 +8,8 @@ light passes by Blender (`bpy`) and turned into pixel art by `ink.py` (hand-pick
 
 `heroes.py` and `folk.py` hold the figures, `moves.py` the fighting styles, `cast.py` who uses which.
 Units not listed in `cast.py` still come from `tools/forge`.
+
+## Cutscene shots
+
+`storyboard.py` lists every close shot (who, pose, camera); `python shots.py <out> [names]` films them from the same
+figures into strips that go in `assets/shots/`. `js/shots.js` cuts them together over the painted lands.

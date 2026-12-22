@@ -10,7 +10,7 @@
   const snd = (n, o) => E.audio.play(n, o);
   const wait = ms => C.skip ? Promise.resolve() : E.wait(ms);
   const T = (o, p, ms, e) => C.skip ? (Object.assign(o, p), Promise.resolve()) : E.tween(o, p, ms, e);
-  const SERIF = "'Cormorant Garamond', Georgia, serif";
+  const SERIF = '"Playfair Display", Georgia, serif';
 
   // a place card: the name large, a rule, a small line under it
   function placeCard(name, sub, hex, ms) {
@@ -46,7 +46,7 @@
   }
 
   // who appears in a beat besides the party (their sheets are loaded with the fight)
-  const EXTRA = { frontier_3: ['veteran'], courtyard_2: ['wounded_knight', 'ashen_squire', 'fallen_adventurer', 'banner_shade'], courtyard_3: ['wounded_knight', 'veteran', 'royal_soldier', 'royal_inquisitor'], courtyard_4: ['royal_soldier'] };
+  const EXTRA = {};
   C.beatUnits = id => EXTRA[id] || [];
   const party = G => G.st.party.filter(id => !G.st.actors[id].guest).map(id => S.actors[id]).filter(Boolean);
   const foes = G => G.st.enemies.map(id => S.actors[id]).filter(Boolean);
@@ -62,38 +62,14 @@
   async function hideFoes(G) { for (const a of foes(G)) a.alpha = 0; }
 
   const BEATS = {
-    async frontier_1(G) {
-      const card = chapterCard('Chapter One', 'The Forgotten Courtyard', 3000);
-      await wait(2600);
-      Object.assign(S.cam, { cx: 1000, cy: 330, z: 1.25 });
-      await wait(400); C.drop(card);
-      snd('bell', { vol: 0.5 });
-      const pc = placeCard('The Frontier', 'The Adventurer’s Gathering', '#ffc04a', 3200);
-      await T(S.cam, { cx: 640, cy: 470, z: 1.15 }, 3000, 'inout');
-      C.drop(pc);
-      await walkIn(party(G), 260, 1100);
-    },
+    async frontier_1(G) { const X = root.Shots; if (!C.skip) await X.play(X.road(X.leadOf(G))); await walkIn(party(G), 260, 900); },
     async frontier_2(G) {
       const pc = placeCard('The Frontier', 'Small contracts', '#ffc04a', 2600);
       Object.assign(S.cam, { cx: 700, cy: 480, z: 1.2 });
       await walkIn(party(G), 200, 1000);
       await wait(1400); C.drop(pc);
     },
-    async frontier_3(G) {
-      const ps = party(G), lead = ps[0];
-      const v = S.addActor('veteran_npc', { unit: 'veteran', home: [lead.x - 230 > 40 ? lead.x - 230 : 60, lead.y - 40], mir: 1, baseSc: 0.92 });
-      v.alpha = 0;
-      Object.assign(S.cam, { cx: lead.x - 80, cy: lead.y - 150, z: 1.45 });
-      const pc = placeCard('The Expedition Forms', 'The Frontier', '#ffc04a', 3000);
-      T(v, { alpha: 1 }, 500);
-      await walkIn([v], 220, 1300);
-      v.play('swing', { fps: 9 }); snd('whoosh', { vol: 0.5 });
-      await wait(900);
-      await T(S.cam, { cx: 700, cy: 470, z: 1.1 }, 1200, 'inout');
-      C.drop(pc);
-      await T(v, { alpha: 0 }, 600);
-      delete S.actors.veteran_npc;
-    },
+    async frontier_3(G) { const X = root.Shots; if (!C.skip) await X.play(X.expedition(X.leadOf(G))); await walkIn(party(G), 200, 900); },
     async courtyard_1(G) {
       Object.assign(S.cam, { cx: 1100, cy: 330, z: 1.3 });
       const pc = placeCard('The Forgotten Courtyard', 'Into the fortress', '#d9cfe2', 3000);
@@ -101,104 +77,10 @@
       C.drop(pc);
       await walkIn(party(G), 220, 1000);
     },
-    async courtyard_2(G) {
-      // a battlefield that looks minutes old: the fallen where they dropped, smoke still rising;
-      // among them a knight in the armour of a lost civilization stirs, and gets up
-      const lead = party(G)[0], extra = [];
-      const dead = [['ashen_squire', 960, 610], ['fallen_adventurer', 1180, 700], ['banner_shade', 1350, 620], ['ashen_squire', 1460, 735], ['fallen_adventurer', 900, 745]];
-      dead.forEach(([u, x, y], i) => { if (!E.units[u]) return; const d = S.addActor('dead' + i, { unit: u, home: [x, y], mir: i % 2 ? -1 : 1, baseSc: 0.86 }); d.down = 1; d.alpha = 0.92; extra.push(d); });
-      const k = S.addActor('wounded_knight_npc', { unit: 'wounded_knight', home: [1100, 650], mir: -1, baseSc: 0.92 });
-      k.down = 1;
-      S.scr.dark = 0.3;
-      Object.assign(S.cam, { cx: 1150, cy: 560, z: 1.5 });
-      snd('wind', { vol: 0.5 });
-      if (!C.skip) for (const [x, y] of [[980, 600], [1250, 690], [1420, 620]]) S.play('smoke', x, y - 30, { scale: 1.6, alpha: 0.6, layer: 'back' });
-      const pc = placeCard('The Battlefield', 'The Forgotten Courtyard', '#d9cfe2', 2800);
-      walkIn(party(G), 200, 1400);
-      await T(S.cam, { cx: 980, cy: 560, z: 1.25 }, 2600, 'inout');
-      C.drop(pc);
-      // something moves among the dead
-      snd('thud', { vol: 0.5 }); S.shake(0.3);
-      await wait(500);
-      say(lead.id, 'gasp');
-      k.glowColor = '#8fe6ff'; k.glow = 0.5;
-      await T(S.cam, { cx: k.x, cy: k.y - 140, z: 1.8 }, 900, 'inout');
-      k.down = 0; snd('clang', { vol: 0.3, rate: 0.6 });
-      await wait(1300);
-      const l = spoken(k, 'Wounded knight', 'Did we win?', '#c9a96a', 3200);
-      await wait(3200); C.drop(l);
-      await T(S.cam, { cx: 900, cy: 480, z: 1.2 }, 900, 'inout');
-      await Promise.all([T(k, { alpha: 0 }, 700)].concat(extra.map(d => T(d, { alpha: 0 }, 700))));
-      delete S.actors.wounded_knight_npc; extra.forEach(d => delete S.actors[d.id]);
-      S.scr.dark = 0;
-    },
-    async courtyard_3(G) {
-      // royal soldiers march in and demand the knight's death; the expedition's leader stands in their way
-      const ps = party(G), lead = ps[0], tmp = [];
-      const k = S.addActor('wounded_knight_npc', { unit: 'wounded_knight', home: [820, 700], mir: -1, baseSc: 0.9 }); tmp.push(k);
-      k.play('kneel', { hold: 60000 });
-      const vet = S.addActor('veteran_npc', { unit: 'veteran', home: [lead.x - 160, lead.y - 60], mir: 1, baseSc: 0.92 }); tmp.push(vet);
-      const sol = [[1330, 630], [1450, 700], [1330, 760], [1560, 640]].map(([x, y], i) => { const a = S.addActor('rs' + i, { unit: 'royal_soldier', home: [x, y], mir: -1, baseSc: 0.86 }); a.x += 520; tmp.push(a); return a; });
-      const inq = S.addActor('rs_inq', { unit: 'royal_inquisitor', home: [1470, 580], mir: -1, baseSc: 0.9 }); inq.x += 520; tmp.push(inq);
-      const marchers = sol.concat([inq]);
-      Object.assign(S.cam, { cx: 900, cy: 500, z: 1.15 });
-      const pc = placeCard('The Order', 'The Forgotten Courtyard', '#ffc04a', 2600);
-      // in step: a drum, a tramp, the floor shaking a little more each time
-      for (const a of marchers) a.play('run', { loop: true, fps: 6 });
-      const march = Promise.all(marchers.map(a => T(a, { x: a.x - 520 }, 2600, 'linear')));
-      for (let i = 0; i < 5 && !C.skip; i++) { snd('boom', { vol: 0.35 + i * 0.06, rate: 0.75 }); S.shake(0.15 + i * 0.06); await wait(520); }
-      await march; for (const a of marchers) a.stopClip();
-      C.drop(pc);
-      // the order: the inquisitor points at the knight
-      await T(S.cam, { cx: inq.x - 60, cy: inq.y - 160, z: 1.7 }, 700, 'inout');
-      inq.play('swing', { fps: 8, hold: 900 }); snd('whoosh', { vol: 0.6 });
-      await wait(900);
-      // the leader refuses: steps between them and the knight, sword up
-      await T(S.cam, { cx: 900, cy: 520, z: 1.3 }, 700, 'inout');
-      vet.play('run', { loop: true, fps: 12 }); snd('dash');
-      await T(vet, { x: 1000, y: 690 }, 700, 'out'); vet.stopClip(); vet.mir = 1;
-      vet.play('block', { hold: 4000 }); snd('clang', { vol: 0.6 }); S.shake(0.3);
-      await wait(800);
-      // the soldiers turn on the expedition
-      inq.play('cast', { fps: 8 });
-      for (const a of sol) a.play('swing', { fps: 10 });
-      snd('slash'); snd('clang');
-      say(lead.id, 'no');
-      await T(S.cam, { cx: 760, cy: 470, z: 1.12 }, 900, 'inout');
-      await Promise.all(tmp.map(a => T(a, { alpha: 0 }, 500)));
-      for (const a of tmp) delete S.actors[a.id];
-    },
-    async courtyard_4(G) {
-      // cornered on the way out; Varric falls out of the sky among the soldiers
-      const v = S.actors.varric, ps = party(G), tmp = [];
-      if (v) v.alpha = 0;
-      const sol = [[1000, 640], [1120, 720], [1240, 650]].map(([x, y], i) => { const a = S.addActor('rs' + i, { unit: 'royal_soldier', home: [x, y], mir: -1, baseSc: 0.86 }); tmp.push(a); return a; });
-      const pc = placeCard('Escape', 'The Forgotten Courtyard', '#d9cfe2', 2400);
-      Object.assign(S.cam, { cx: 760, cy: 470, z: 1.15 });
-      await walkIn(ps, 200, 900);
-      for (const a of sol) a.play('run', { loop: true, fps: 10 });
-      await Promise.all(sol.map(a => T(a, { x: a.x - 140 }, 900, 'in')));
-      for (const a of sol) a.play('swing', { fps: 9, hold: 400 });
-      C.drop(pc);
-      if (!v) { for (const a of tmp) delete S.actors[a.id]; return; }
-      const c = { x: (sol[0].x + sol[2].x) / 2, y: sol[1].y };
-      v.x = c.x; v.y = c.y;
-      await T(S.cam, { cx: c.x, cy: c.y - 120, z: 1.45 }, 500, 'inout');
-      if (!C.skip) { E.slowmo = 0.3; S.flash('#ffc04a', 0.3, 300); snd('boom'); snd('impact_big'); S.shake(1.3); S.punch && S.punch(0.1);
-        S.play('pillar_gold', c.x, c.y + 6, { ay: 1, scale: 1.4, light: { c: 'gold', r: 420, i: 1, floor: c.y } }); S.play('shockwave_gold', c.x, c.y, { scale: 2.6, layer: 'back' }); }
-      v.alpha = 1;
-      // the soldiers thrown back
-      sol.forEach((a, i) => { T(a, { ox: (i - 1 || 0.6) * 170, air: 60 }, 380, 'out').then(() => T(a, { air: 0 }, 260, 'in')).then(() => { a.down = 1; }); a.hurt = 1; });
-      await wait(450); E.slowmo = 1;
-      v.play('swing', { fps: 9 }); snd('whoosh');
-      if (!C.skip) E.audio.voice('varric', 'taunt', {});
-      const pc2 = placeCard(root.Battle.PARTY.varric.trueName || root.Battle.PARTY.varric.name, 'The Returner', '#ffc04a', 2400);
-      await wait(1300);
-      await Promise.all(tmp.map(a => T(a, { alpha: 0 }, 600)));
-      for (const a of tmp) delete S.actors[a.id];
-      v.x = v.home().x; v.y = v.home().y;
-      await wait(500); C.drop(pc2);
-    },
+    // (filmed in close shots, js/shots.js: the battlefield and the knight; the royal soldiers; Varric)
+    async courtyard_2(G) { const X = root.Shots; if (!C.skip) await X.play(X.knight(X.leadOf(G))); },
+    async courtyard_3(G) { const X = root.Shots; if (!C.skip) await X.play(X.soldiers(X.leadOf(G))); },
+    async courtyard_4(G) { const X = root.Shots; if (!C.skip) await X.play(X.varric(X.leadOf(G))); },
     async courtyard_5(G) {
       const pc = placeCard('The Way Out', 'The Forgotten Courtyard', '#d9cfe2', 2400);
       Object.assign(S.cam, { cx: 700, cy: 470, z: 1.15 });
@@ -307,7 +189,7 @@
     const off = E.input.on(type => { if (type === 'down' || type === 'key') { C.skip = true; return true; } });
     try { if (f) await f(G); } finally { off(); }
     // what the story asks now (the author's words): stays until a tap
-    if (goal && !quick) { C.skip = false; await root.Lore.goal(goal); }
+    if (goal && !quick && !f) { C.skip = false; await root.Lore.goal(goal); }
     for (const id2 of Object.keys(S.actors)) if (/^(veteran_npc|wounded_knight_npc|other_self_npc|varric_npc|dead\d|rs\d|rs_inq)$/.test(id2)) delete S.actors[id2];
     E.slowmo = 1;
     for (const a of party(G)) { a.stopClip(); const h = a.home(); a.x = h.x; a.y = h.y; a.alpha = 1; }

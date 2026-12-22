@@ -133,7 +133,7 @@
     // a boss that was only this stage's end falls first
     if (G.st.boss && B.BOSSES[G.st.boss].unit) await unitBossFalls(G);
     snd('ting'); snd('whoosh', { rate: 0.7, vol: 0.5 });
-    const R = B.REST, ms = 1900;
+    const R = B.REST, ms = 1400;
     const card = C.layer((ctx, t) => {
       const k = Math.min(1, t / 300), out = Math.max(0, (t - (ms - 300)) / 300);
       ctx.fillStyle = `rgba(5,4,12,${Math.min(1, 0.6 * k + out)})`; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
@@ -144,7 +144,7 @@
         ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2 + (i - (total - 1) / 2) * 56, H * 0.4 + 70); ctx.rotate(Math.PI / 4);
         ctx.fillStyle = i < next ? '#ffd27a' : '#1c1730'; ctx.fillRect(-11, -11, 22, 22); ctx.strokeStyle = '#f4e6ff'; ctx.lineWidth = 2; ctx.strokeRect(-11, -11, 22, 22); ctx.restore();
       }
-      C.caText(ctx, 'THE PARTY CATCHES ITS BREATH  ·  +' + Math.round(R.hp * 100) + '% HEALTH  ·  +' + Math.round(R.sp * 100) + '% SP', W / 2, H * 0.4 + 136, 24, '#d9cfe2', { font: 'Cinzel', weight: 700, spread: 0, alpha: a });
+      C.caText(ctx, 'THE PARTY CATCHES ITS BREATH  ·  +' + Math.round(R.hp * 100) + '% HEALTH  ·  +' + Math.round(R.sp * 100) + '% SP', W / 2, H * 0.4 + 140, 34, '#d9cfe2', { font: 'Cinzel', weight: 700, spread: 0, alpha: a });
     }, ms + 400);
     await E.wait(ms);
     E.tween(HUD.show, { top: 0, turn: 0, cards: 0 }, 200);
