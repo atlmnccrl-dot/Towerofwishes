@@ -89,7 +89,7 @@
     ctx.drawImage(img, crop[0], crop[1], crop[2], crop[3], x, y, w, h);
     if (tint) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = tint; ctx.fillStyle = '#ff2050'; ctx.fillRect(x, y, w, h); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
   }
-  const VARRIC_EYES = [42, 38, 36, 22];   // the face in the shadow of the hood, in the forge's 81x72 panel portrait
+  const VARRIC_EYES = [33, 28, 36, 22];   // his eyes in the shadow of the hood, in the 81x72 panel portrait
 
   // red horizontal lens streak
   function streak(ctx, y, k, color) {

@@ -86,11 +86,11 @@
     if (c.run && Math.abs(this.speed || 0) > 90 && this.air < 2 && !(this.trail && this.stx > 0.05)) return c.run[Math.floor(this.stride / 26) % c.run.length];
     if (c.hold && u.holdRot) {
       const w = this.wRot;
-      if (c.swing && E.t - this.smearT < 80) return w < -0.3 ? c.swing[0] : c.swing[c.swing.length - 1];
+      if (c.swing && E.t - this.smearT < 80) return u.swingRot ? c.swing[nearest(u.swingRot, w)] : w < -0.3 ? c.swing[0] : c.swing[c.swing.length - 1];
       if (Math.abs(w) > 0.1) {
         const i = nearest(u.holdRot, Math.max(-1.3, Math.min(0.9, w)));
-        // holdRot lists wind, half, guard, back, hit; the guard itself is the idle loop
-        if (u.holdRot[i] !== 0) return c.hold[i > 2 ? i - 1 : i];
+        // holdRot runs from the wind-up to the hit; its 0 is the guard, which is the idle loop
+        if (u.holdRot[i] !== 0) return c.hold[u.holdRot[i] > 0 ? i - 1 : i];
       }
     }
     if (this.casting && c.cast) { const i = Math.floor((E.t - this.casting) / 110); return c.cast[Math.min(c.cast.length - 1, i < c.cast.length ? i : c.cast.length - 2 + (Math.floor(i / 2) % 2))]; }
@@ -218,7 +218,7 @@
     let best = null, bi = 0;
     const c = this.center();
     for (const L of S.lights) {
-      const d = Math.hypot(L.x - c.x, L.y - c.y); const i = L.i * Math.max(0, 1 - d / L.r);
+      const d = Math.hypot(L.x - c.x, L.y - c.y); const i = L.i * (L.amb ? 0.2 : 1) * Math.max(0, 1 - d / L.r);
       if (i > bi) { bi = i; best = L; }
     }
     if (best && bi > 0.04) {
@@ -636,7 +636,7 @@
 
   S.draw = function (ctx, dt) {
     S.lights.length = 0;
-    for (const L of S.persistentLights) { const l = L(); if (l) S.lights.push(l); }
+    for (const L of S.persistentLights) { const l = L(); if (l) { l.amb = true; S.lights.push(l); } }
     const c = S.cam;
     ctx.save();
     ctx.fillStyle = '#0b0a16'; ctx.fillRect(-E.OX, 0, W + 2 * E.OX, H);
