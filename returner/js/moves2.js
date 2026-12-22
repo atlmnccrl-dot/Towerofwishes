@@ -108,6 +108,11 @@
 
   async function melee(plan, a, F) {
     const act = plan.act, n = plan.hits.length, big = act.ult ? 1.5 : 1;
+    const role = B.PARTY[plan.actor] && B.PARTY[plan.actor].unitRole, combo = n === 1 && !plan.sweep && !act.ult && M.COMBO && (M.COMBO[role] || M.COMBO.blade);
+    if (combo) {
+      await combo(plan, a, M.BOSS(), F, { hitOpt: last => hitOpt(F, act, last), light, wind, cut, rest });
+      marks(plan, F); rest(a, 260); await X.goHome(a, 330, true); return;
+    }
     const v = M.BOSS(), f = X.front(act.sweep && plan.sweep ? 190 : 150);
     M.cam((a.x + v.x) / 2 + 120, 540, 1.1, 360);
     await wind(a, 190);
@@ -154,6 +159,11 @@
     } else {
       for (let i = 0; i < n; i++) {
         const t = A(plan.hits[i].target) || M.BOSS(), last = i === n - 1;
+        // one arrow is loosed as three: two quick, then a full draw
+        if (n === 1 && !act.ult && M.chip) {
+          for (let q = 0; q < 2; q++) { cut(a); snd('whoosh', { rate: 1.6, vol: 0.5 }); await bolt(F, tipOf(a), t.center(), 130, 0.45); await M.chip(t, F, q, { fx: false, gap: 30 }); await tw(a, { wRot: -1.2 }, 70, 'out'); }
+          tw(a, { ox: -16 }, 200, 'out'); await wait(200);
+        }
         if (i) await tw(a, { wRot: -1.2 }, 90, 'out');
         cut(a); snd('whoosh', { rate: 1.4, vol: 0.6, vary: 0.1 });
         await bolt(F, tipOf(a), t.center(), n > 2 ? 170 : 250, 0.7 * big);
@@ -187,7 +197,8 @@
     } else {
       for (let i = 0; i < n; i++) {
         const t = A(plan.hits[i].target) || M.BOSS(), last = i === n - 1;
-        await bolt(F, tipOf(a), t.center(), n > 2 ? 190 : 300, 0.8 * big);
+        if (n === 1 && !act.ult && M.chip) for (let q = 0; q < 2; q++) { await bolt(F, tipOf(a), t.center(), 170, 0.5); await M.chip(t, F, q, { fx: false, gap: 40 }); }
+        await bolt(F, tipOf(a), t.center(), n > 2 ? 190 : 300, (n === 1 ? 1.15 : 0.8) * big);
         const c = t.center();
         S.play('impact_ring', c.x, c.y, { scale: 1.8 * big });
         if (last && (act.ult || n === 1)) S.play(F.big, c.x, c.y, { scale: 1.1 * big, light: light(F, 360, 1) });
@@ -280,17 +291,18 @@
     for (let i = 0; i < plan.hits.length; i++) {
       const h = plan.hits[i], t = A(h.target), lead = (mv.rhythm && mv.rhythm[i]) || (h.fast ? 420 : 650);
       const def = M.defend(h, lead);
-      tw(a, { wRot: -1.25, sq: 0.05 }, lead * 0.7, 'out');
-      await wait(lead - 70);
-      snd('slash', { vary: 0.12 });
-      tw(a, { wRot: 0.8, sq: -0.03 }, 70, 'in');
+      // steps back and coils, then comes through with its weight
+      tw(a, { wRot: -1.25, sq: 0.08, ox: 34 }, lead * 0.6, 'out');
+      await wait(lead - 90);
+      snd('slash', { vary: 0.12 }); a.trail = true;
+      tw(a, { wRot: 0.8, sq: -0.04, ox: -30 }, 90, 'in').then(() => { a.trail = false; });
       const dd = await def, c = t.center();
       S.play(F.slash, c.x, c.y - 10, { scale: 1.4, flip: i % 2 ? 1 : -1, light: light(F, 240, 0.7) });
       h._res = await X.land(plan, i, dd, { spark: F.spark });
     }
     await wait(220);
     M.camHome(450);
-    tw(a, { wRot: 0, sq: 0 }, 300);
+    tw(a, { wRot: 0, sq: 0, ox: 0 }, 300);
     await X.foeHome(a, 440);
   };
 

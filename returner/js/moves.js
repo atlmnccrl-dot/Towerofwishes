@@ -55,13 +55,14 @@
     if (res.ko) G.voice(vid, 'ko'); else G.voice(vid, 'hurt', { chance: 0.3 });
     const p = hitPoint(v);
     const crit = res.dmg > 260;
-    S.pop(res.dmg, p.x + (Math.random() - 0.5) * 60, p.y - 40, { size: crit ? 54 : 42, color: crit ? '#ffd27a' : '#fff4f8', shake: crit ? 12 : 0 });
+    S.pop(res.dmg, p.x + (Math.random() - 0.5) * 60, p.y - 40, { size: crit ? 58 : opt.heavy ? 52 : 42, color: crit ? '#ffd27a' : '#fff4f8', shake: crit ? 12 : 0 });
     v.flash = 0.9; v.hurt = 1;
     if (opt.fx !== false) S.play(opt.spark || 'spark_white', p.x + (opt.dx || 0), p.y + (opt.dy || 0), { scale: opt.sparkScale || 1.2, light: { c: opt.light || 'white', r: 260, i: 0.8 } });
     snd(opt.sfx || 'impact', { vary: 0.12, vol: 0.9 });
     E.stop(opt.stop || (crit ? 110 : 60));
     S.shake(opt.shake || (crit ? 0.6 : 0.3));
-    M.juice(v, { crit, ko: res.ko, last: st.over === 'win', color: opt.light });
+    if (S.burst) S.burst(p.x, p.y, opt.dir || 1, crit || res.ko ? 26 : opt.heavy ? 18 : 9, opt.light);
+    M.juice(v, { crit, heavy: opt.heavy, dir: opt.dir, ko: res.ko, last: st.over === 'win', color: opt.light });
     if (res.broke) M.breakFx(v);
     if (res.phaseShift) G.pendingPhase = true;
     if (res.ko && st.group) M.foeFalls(v.id);
@@ -89,12 +90,13 @@
   };
   M.juice = function (v, o) {
     if (!v) return;
-    const push = (o.ko ? 46 : o.crit ? 30 : 14) * (v.rig && v.rig.size && v.rig.size[1] > 330 ? 0.4 : 1);
-    if (!v._kb) { v._kb = true; tw(v, { ox: push }, 70, 'out').then(() => tw(v, { ox: 0 }, 320, 'inout')).then(() => { v._kb = false; }); }
+    const push = (o.dir || 1) * (o.ko ? 60 : o.crit ? 46 : o.heavy ? 38 : 18) * (v.rig && v.rig.size && v.rig.size[1] > 330 ? 0.4 : 1);
+    if (!v._kb) { v._kb = true; if (o.heavy || o.crit) { S.play('dust_ring', v.x, v.y + 4, { scale: 0.8 * v.sc, layer: 'back', alpha: 0.7 }); if (!o.ko) tw(v, { rot: 0.09 * (o.dir || 1) }, 70, 'out').then(() => tw(v, { rot: 0 }, 300, 'inout')); }
+      tw(v, { ox: push }, 80, 'out').then(() => wait(o.heavy || o.crit ? 90 : 0)).then(() => tw(v, { ox: 0 }, 320, 'inout')).then(() => { v._kb = false; }); }
     const col = RINGC[o.color] || RINGC.white;
     if (o.crit || o.ko) { S.ring(v.x, v.y, col, o.ko ? 1.3 : 0.9); S.punch(o.ko ? 0.06 : 0.035); }
-    if (o.last) { M.slow(0.22, 900); S.punch(0.09); S.ring(v.x, v.y, col, 1.8); setTimeout(() => S.ring(v.x, v.y, col, 1.2), 160); }
-    else if (o.ko) M.slow(0.4, 380);
+    if (o.last) { M.slow(0.28, 620); S.punch(0.12); S.ring(v.x, v.y, col, 1.8); setTimeout(() => S.ring(v.x, v.y, col, 1.2), 160); }
+    else if (o.ko) M.slow(0.45, 260);
     else if (o.crit) M.slow(0.5, 180);
   };
 
@@ -665,7 +667,9 @@
       S.play('spark_gold', tp.x + 20, tp.y, { scale: 1 });
       S.pop('PARRY', c.x, t.top() - 10, { size: 34, color: '#ffd27a', font: 'Cinzel', weight: 900 });
       tw(t, { ox: -16, wRot: -0.4 }, 70, 'out').then(() => tw(t, { ox: 0, wRot: 0 }, 220));
-      E.stop(90); S.shake(0.3);
+      E.stop(110); S.shake(0.4); S.punch(0.05); S.burst(tp.x + 20, tp.y, 1, 20, 'gold'); M.slow(0.4, 150);
+      // the blow is thrown back: whoever struck it reels
+      { const f = A(plan.actor || G.st.boss); if (f && Math.abs(f.x - t.x) < 360) { f.hurt = 0.7; tw(f, { ox: 54, rot: 0.1 }, 90, 'out').then(() => wait(120)).then(() => tw(f, { ox: 0, rot: 0 }, 220, 'inout')); } }
       if (res.broke) M.breakFx();
     } else if (res.result === 'dodge') {
       snd('whoosh', { vary: 0.2, vol: 0.7 });
@@ -673,7 +677,8 @@
       t.trail = true;
       S.pop(res.moonstep ? 'MOONSTEP' : 'DODGE', c.x, t.top() - 10, { size: res.moonstep ? 34 : 30, color: res.moonstep ? '#e6d2ff' : '#8fe6ff', font: res.moonstep ? 'Playfair Display' : undefined, weight: res.moonstep ? 900 : undefined });
       if (res.moonstep) { S.play('motes_cyan', c.x, c.y, { scale: 1.6 }); if (!B.foeOf(G.st, plan.actor).ko) G.queueCounter = h.target; }
-      await tw(t, { ox: -70, air: 34 }, 120, 'out');
+      S.play('dust_ring', t.x, t.y + 4, { scale: 0.9, layer: 'back', alpha: 0.8 }); M.slow(0.5, 130);
+      await tw(t, { ox: -92, air: 40 }, 120, 'out');
       tw(t, { ox: 0, air: 0 }, 260, 'inout').then(() => { t.trail = false; });
     } else if (res.result === 'hit') {
       if (res.winded) S.pop('WINDED', c.x, t.top() - 50, { size: 26, color: '#c9b8d8' });
@@ -685,8 +690,8 @@
       if (res.absorbed) S.play('barrier_cyan', t.x, t.y - 40, { scale: 1.3 * t.sc, ay: 1, life: 400, alpha: 0.9 });
       S.pop(res.dmg || (res.absorbed ? 'WARDED' : 0), c.x + (Math.random() - 0.5) * 40, c.y - 50, { color: res.dmg ? '#ff7fa6' : '#8fe6ff', size: 40 });
       snd(opt.sfx || 'impact', { vary: 0.15 });
-      E.stop(60); S.shake(0.4);
-      tw(t, { ox: -24 }, 80, 'out').then(() => tw(t, { ox: 0 }, 300));
+      E.stop(80); S.shake(0.5); if (res.dmg) S.burst(c.x, c.y, -1, 14, 'crimson'); S.punch(0.03);
+      tw(t, { ox: -46, rot: -0.08 }, 80, 'out').then(() => wait(90)).then(() => tw(t, { ox: 0, rot: 0 }, 300));
       if (res.ko) { snd('thud'); M.fall(t); S.ring(t.x, t.y, '255,120,150', 1); S.punch(0.04); M.slow(0.45, 320); }
       if (res.undertow) { S.play('wave_cyan', c.x, t.y - 10, { scale: 0.8, life: 500, layer: 'back' }); S.pop('SLOWED', c.x, t.top() - 40, { size: 24, color: '#8fe6ff' }); }
       if (res.sealed) { S.play('sigil_ink', c.x, c.y, { scale: 1.2, life: 700 }); S.play('pages_burst', c.x, c.y, { scale: 1.0 }); S.pop(res.sealName ? res.sealName.toUpperCase() : G.st.boss === 'unreturned' ? 'FORGOTTEN' : 'UNWRITTEN', c.x, t.top() - 40, { size: 26, color: '#8ff0ff' }); }

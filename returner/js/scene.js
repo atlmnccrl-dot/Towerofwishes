@@ -210,7 +210,7 @@
     if (this.sil) { tinted(this, f, this.sil, this.alpha, ctx, mode === 'reflect'); return; }
     ctx.save();
     this.transform(ctx, mode === 'reflect');
-    ctx.globalAlpha = this.alpha * (mode === 'reflect' ? 0.34 : 1);
+    ctx.globalAlpha = this.alpha * (this.fade == null ? 1 : this.fade) * (mode === 'reflect' ? 0.34 : 1);
     this.drawPuppet(ctx, f);
     ctx.restore();
     if (mode === 'reflect') return;
@@ -221,13 +221,19 @@
       const d = Math.hypot(L.x - c.x, L.y - c.y); const i = L.i * (L.amb ? 0.2 : 1) * Math.max(0, 1 - d / L.r);
       if (i > bi) { bi = i; best = L; }
     }
-    if (best && bi > 0.04) {
+    if (best && bi > 0.04 && !(this.fade < 0.9)) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       const col = best.c; tinted(this, f, `rgb(${col[0]},${col[1]},${col[2]})`, Math.min(0.55, bi * 0.6), ctx, false);
       ctx.restore();
     }
     if (this.glow > 0 && this.glowColor) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; tinted(this, f, this.glowColor, this.glow, ctx, false); ctx.restore(); }
-    if (this.flash > 0) tinted(this, f, this.flashColor, Math.min(1, this.flash), ctx, false);
+    // the flash of a blow is short in real time, whatever slow motion or hit-stop is doing
+    if (this.flash > 0) {
+      if (!this._flR || this.flash > this._fl) this._flR = E.realT;   // a new blow starts it again
+      this._fl = this.flash;
+      const k = 1 - (E.realT - this._flR) / 150;
+      if (k > 0) tinted(this, f, this.flashColor, Math.min(0.7, this.flash) * k, ctx, false);
+    } else this._flR = 0;
   };
 
   Actor.prototype.update = function () {
@@ -304,6 +310,8 @@
     const m = E.fxm[name];
     const inst = Object.assign({ name, m, x, y, t0: E.t, scale: 1, rot: 0, flip: 1, alpha: 1, glow: 1, ax: 0.5, ay: 0.5, loop: m.loop, fps: m.fps,
       layer: 'front', light: null, life: null, follow: null, vx: 0, vy: 0, done: false, tint: null }, opt);
+    // a looping sheet played as a passing effect (no loop asked for, nothing to end it) lasts about one round
+    if (m.loop && opt.loop == null && opt.life == null && !opt.follow) inst.life = Math.max(450, m.frames / inst.fps * 1000);
     S.fx.push(inst);
     return inst;
   };
@@ -339,6 +347,12 @@
   // ---- popups (damage numbers, words) -----------------------------------------
   S.pop = function (text, x, y, opt) {
     opt = opt || {};
+    // never on top of another: a new number clears an older one away, and sits below a word
+    for (const o of S.pops) {
+      const t = E.t - o.t0; if (t > o.life - 160 || Math.abs(o.x - x) > 130 || Math.abs(o.y - o.rise * 0.6 - y) > 90) continue;
+      if (/^\d+$/.test(o.text) && /^\d+$/.test(String(text))) { if (t > 40) o.life = t + 140; else x += 70; }
+      else y = Math.max(y, o.y + (o.size + (opt.size || 40)) * 0.55);
+    }
     S.pops.push(Object.assign({ text: String(text), x, y, t0: E.t, life: 1100, size: 40, color: '#fff4f8', stroke: '#1a1026', rise: 70, shake: 0 }, opt));
   };
   function drawPops(ctx) {
@@ -349,7 +363,10 @@
       const y = p.y - p.rise * E.EASE.out(Math.min(1, k * 1.4));
       ctx.save();
       ctx.globalAlpha = k > 0.75 ? (1 - k) / 0.25 : 1;
-      ctx.translate(p.x + (p.shake ? (Math.random() - 0.5) * p.shake * (1 - k) : 0), y);
+      // a word near the edge of the picture is kept inside it
+      ctx.font = `${p.weight || 700} ${p.size}px "${p.font || 'Chakra Petch'}"`;
+      let px = p.x; const v = S.view; if (v) { const hw = (W / 2 + E.OX) / v.z - ctx.measureText(p.text).width / 2 - 14; if (hw > 0) px = Math.max(v.cx - hw, Math.min(v.cx + hw, px)); }
+      ctx.translate(px + (p.shake ? (Math.random() - 0.5) * p.shake * (1 - k) : 0), y);
       ctx.scale(pop * (S.mirror ? -1 : 1), pop);
       ctx.font = `${p.weight || 700} ${p.size}px "${p.font || 'Chakra Petch'}"`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -646,10 +663,12 @@
     // camera (clamped to the plate)
     // S.baseZoom brings the camera closer on phones (the large interface); S.baseDy lowers it
     // a little so the fighters, not the sky, fill the frame
-    const z = Math.max(1, c.z) * (S.baseZoom || 1) * (1 + (c.punch || 0));
+    let view = { cx: c.cx + (S.baseDx || 0), cy: c.cy + (S.baseDy || 0), z: Math.max(1, c.z) * (S.baseZoom || 1) };
+    if (root.Director) view = root.Director.view(c, view);   // in a fight: js/combat.js frames the fighters
+    const z = view.z * (1 + (c.punch || 0));
     // clamp to the widened plate: the view reaches E.OX past the reference on each side
     const hw = (W / 2 + E.OX) / z, hh = H / 2 / z, px = plate ? E.PAD : E.OX;
-    const cx = Math.min(W + px - hw, Math.max(hw - px, c.cx + (S.baseDx || 0))), cy = Math.min(H - hh, Math.max(hh, c.cy + (S.baseDy || 0)));
+    const cx = Math.min(W + px - hw, Math.max(hw - px, view.cx)), cy = Math.min(H - hh, Math.max(hh, view.cy));
     const sh = c.shake * 14;
     ctx.translate(W / 2 + (Math.random() - 0.5) * sh, H / 2 + (Math.random() - 0.5) * sh);
     if (c.rot) ctx.rotate(c.rot);
@@ -694,6 +713,7 @@
       drawLeaves(ctx, dt);
       if (root.Weather) { ctx.save(); if (S.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); } root.Weather.front(ctx, dt); ctx.restore(); }
     }
+    if (S.drawBits) S.drawBits(ctx, dt);
     drawPops(ctx);
     S.fx = S.fx.filter(f => !f.done);
     ctx.restore();
@@ -721,7 +741,7 @@
     if (a.hidden || a.alpha <= 0) return;
     const w = a.rig.size[0] * 0.36 * a.sc * a.shadow, k = Math.max(0.25, 1 - a.air / 400);
     ctx.save();
-    ctx.globalAlpha = 0.42 * k * a.alpha;
+    ctx.globalAlpha = 0.42 * k * a.alpha * (a.fade == null ? 1 : a.fade);
     const g = ctx.createRadialGradient(a.x + a.ox, a.y + a.oy, 0, a.x + a.ox, a.y + a.oy, w);
     g.addColorStop(0, 'rgba(10,6,24,1)'); g.addColorStop(1, 'rgba(10,6,24,0)');
     ctx.translate(a.x + a.ox, a.y + a.oy); ctx.scale(1, 0.22); ctx.translate(-(a.x + a.ox), -(a.y + a.oy));

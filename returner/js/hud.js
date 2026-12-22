@@ -760,52 +760,36 @@
   }
 
   // ---- reactive defence prompt ------------------------------------------------------------------------
-  U.DEF_BTNS = { dodge: { x: 980, y: 640, w: 210, h: 64 }, parry: { x: 1210, y: 640, w: 210, h: 64 } };
-  // large interface: two tall buttons stacked on the right edge, parry at the bottom
+  // two round buttons under the right thumb, where Attack sits on the hero's own turn: Parry in the
+  // corner, Dodge beside it. The camera keeps the fighters clear of them (js/combat.js)
   U.defBtns = function () {
-    if (!E.large) return U.DEF_BTNS;
-    const w = LG.w, h = 150, x = W + E.OX - 16 - w;
-    return { dodge: { x, y: H - 14 - 2 * h - 16, w, h }, parry: { x, y: H - 14 - h, w, h } };
+    const g = E.large ? 1.3 : 0.92, x = W + E.OX, c = (cx, cy, r) => ({ x: cx - r, y: cy - r, w: 2 * r, h: 2 * r, cx, cy, r });
+    return { parry: c(x - 104 * g, H - 100 * g, 82 * g), dodge: c(x - 268 * g, H - 82 * g, 66 * g) };
   };
-  function drawDefenseLarge(ctx) {
-    const d = U.defense, k = U.show.defense, B = U.defBtns();
-    for (const [key, b] of Object.entries(B)) {
-      const lit = d.pressed === key && E.realT - d.pressedAt < 200;
-      const off = (key === 'parry' && d.noParry) || (key === 'dodge' && d.noDodge);
-      ctx.save(); ctx.globalAlpha = k * (off ? 0.35 : 1);
-      if (kitPiece('frame')) {
-        kitFrame(ctx, key === 'parry' || lit ? 'hi' : 'normal', b.x, b.y, b.w, b.h, { k: 3 });
-        if (lit) { ctx.globalCompositeOperation = 'lighter'; kitFrame(ctx, 'hi', b.x, b.y, b.w, b.h, { k: 3 }); ctx.globalCompositeOperation = 'source-over'; }
-      } else {
-        nine(ctx, img('menu_panel'), b.x, b.y, b.w, b.h, 18, 2);
-        if (key === 'parry' || lit) hbar(ctx, img('menu_highlight'), b.x + 14, b.y + 14, b.w - 28, b.h - 28);
-        if (lit) { ctx.globalCompositeOperation = 'lighter'; hbar(ctx, img('menu_highlight'), b.x + 14, b.y + 14, b.w - 28, b.h - 28); ctx.globalCompositeOperation = 'source-over'; }
-      }
-      const ic = img(key === 'parry' ? 'icon_defend' : 'icon_skills');
-      if (ic) ctx.drawImage(ic, b.x + 46, b.y + b.h / 2 - 32, 68, 64);
-      txt(ctx, key === 'parry' ? 'PARRY' : 'DODGE', b.x + 138, b.y + b.h / 2 + 2, 54, key === 'parry' ? COL.text : COL.cyan, { weight: 700 });
-      ctx.restore();
-    }
-    if (d.label) txt(ctx, d.label, B.dodge.x + B.dodge.w, B.dodge.y - 28, 26, d.label === 'WINDED' ? '#c9b8d8' : '#ff9a9a', { align: 'right', weight: 600 });
-  }
   function drawDefense(ctx) {
     const k = U.show.defense; if (k <= 0.01) return;
-    const d = U.defense;
-    ctx.save(); ctx.globalAlpha = k;
-    if (E.large) { drawDefenseLarge(ctx); ctx.restore(); return; }
-    for (const [key, b] of Object.entries(U.DEF_BTNS)) {
-      const lit = d.pressed === key && E.realT - d.pressedAt < 200;
-      const off = (key === 'parry' && d.noParry) || (key === 'dodge' && d.noDodge);
-      ctx.save(); ctx.globalAlpha = k * (off ? 0.35 : 1);
-      if (!kitFrame(ctx, key === 'parry' ? 'hi' : 'normal', b.x, b.y, b.w, b.h, { k: 1 })) ctx.drawImage(img('menu_highlight'), b.x, b.y, b.w, b.h);
-      if (lit) { ctx.globalCompositeOperation = 'lighter'; if (!kitFrame(ctx, 'hi', b.x, b.y, b.w, b.h, { k: 1 })) ctx.drawImage(img('menu_highlight'), b.x, b.y, b.w, b.h); ctx.globalCompositeOperation = 'source-over'; }
-      const ic = img(key === 'parry' ? 'icon_defend' : 'icon_skills');
-      if (ic) ctx.drawImage(ic, b.x + 14, b.y + b.h / 2 - 16);
-      txt(ctx, key === 'parry' ? 'PARRY' : 'DODGE', b.x + 56, b.y + b.h / 2, 26, COL.text, { weight: 700 });
-      txt(ctx, key === 'parry' ? '[J / Space]' : '[K / Shift]', b.x + b.w - 10, b.y + b.h / 2 + 1, 13, '#ffd6e4', { align: 'right' });
-      ctx.restore();
+    const d = U.defense, B = U.defBtns(), win = root.G && root.G.defWin;
+    ctx.save();
+    for (const [key, b] of Object.entries(B)) {
+      const lit = d.pressed === key && E.realT - d.pressedAt < 200, off = (key === 'parry' && d.noParry) || (key === 'dodge' && d.noDodge);
+      const col = key === 'parry' ? '#ffd27a' : '#8fe6ff', r = b.r * (lit ? 0.92 : 1);
+      ctx.globalAlpha = k * (off ? 0.25 : 1);
+      ctx.fillStyle = 'rgba(16,10,28,0.88)'; ctx.beginPath(); ctx.arc(b.cx, b.cy, r * 0.9, 0, 6.29); ctx.fill();
+      const kb = kitPiece('btn_round');
+      if (kb) kitAt(ctx, lit ? 'btn_round_sel' : 'btn_round', b.cx, b.cy, 2 * r / kb.w);
+      if (lit) { ctx.fillStyle = col; ctx.globalAlpha = k * 0.35; ctx.beginPath(); ctx.arc(b.cx, b.cy, r * 0.9, 0, 6.29); ctx.fill(); ctx.globalAlpha = k; }
+      // the time left until the blow lands, running round the button
+      if (win && !off && !win.press) {
+        const left = Math.max(0, Math.min(1, (win.impact - E.t) / 900));
+        ctx.lineWidth = r * 0.09; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(b.cx, b.cy, r * 1.03, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2); ctx.stroke();
+      }
+      const ic = img(key === 'parry' ? 'icon_defend' : 'icon_skills'), s = r / 36;
+      if (ic) { ctx.imageSmoothingEnabled = false; ctx.drawImage(ic, b.cx - 17 * s, b.cy - 27 * s, 34 * s, 32 * s); }
+      txt(ctx, key === 'parry' ? 'PARRY' : 'DODGE', b.cx, b.cy + r * 0.42, Math.round(r * 0.34), col, { align: 'center', weight: 700 });
+      if (!E.large) txt(ctx, key === 'parry' ? 'J / Space' : 'K / Shift', b.cx, b.cy + r * 0.66, 13, '#d9cfe2', { align: 'center' });
     }
-    if (d.label) txt(ctx, d.label, 1200, 610, 18, COL.dim, { align: 'center' });
+    ctx.globalAlpha = k;
+    if (d.label) txt(ctx, d.label, W + E.OX - 24, B.parry.y - 26, E.large ? 26 : 18, d.label === 'WINDED' ? '#c9b8d8' : '#ff9a9a', { align: 'right', weight: 600 });
     ctx.restore();
   }
 
