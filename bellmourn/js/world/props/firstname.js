@@ -19,7 +19,7 @@ const grey = (v, w = 0) => { const k = Math.max(0, Math.min(255, Math.round(v)))
 // the floor: chalk slabs two metres by one and a half, ruled in ink (a line every half metre), the lines' numbers as ticks
 const pageTex = () => tex('fn-page', 64, 48, (g, W, H) => {
   const R = T.rng(8101); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const ex = x % 32, ey = y % 24; let v = 214 + Math.floor(R() * 3) * 3 + ((Math.floor(x / 32) * 7 + Math.floor(y / 24) * 5) % 4) * 5; if (ex === 0 || ey === 0) v = 138; else if (ex === 1 || ey === 1) v += 16;
+    const ex = x % 32, ey = y % 24; let v = 148 + Math.floor(R() * 3) * 3 + ((Math.floor(x / 32) * 7 + Math.floor(y / 24) * 5) % 4) * 5; if (ex === 0 || ey === 0) v = 92; else if (ex === 1 || ey === 1) v += 14; // (a white floor, in shade: everything written on it is brighter)
     g.fillStyle = grey(v); g.fillRect(x, y, 1, 1);
   }
   for (let y = 6; y < H; y += 8) { g.fillStyle = 'rgba(90,60,54,0.3)'; g.fillRect(0, y, W, 1); g.fillStyle = 'rgba(120,40,34,0.6)'; g.fillRect(3, y - 3, 1, 3); g.fillRect(5, y - 3, 1 + (y >> 3) % 3, 1); }

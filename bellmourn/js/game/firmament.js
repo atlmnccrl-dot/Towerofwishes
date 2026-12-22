@@ -84,6 +84,18 @@ export function huntDef(base, n) {
 }
 const titleCase = (s) => String(s).toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 
+// ---- an old place met early. The areas of the last acts were built for a warden forty boons deep: seven rooms, sixty to
+// seventy foes, where an area of Act II has twenty. Behind an early door they keep every room, gate and kind of foe, and
+// lose the crowd: two waves of three to a room, three foes in the rooms off the way, two waves of four at the end.
+export const THIN_GAP = 5; // how far below its own depth an area must stand before this applies
+export function thinned(def, own = 0) {
+  if (own - (def.tier || 0) < THIN_GAP || !(def.encounters || []).length) return def;
+  const few = (foes, n) => { const out = [], kinds = new Set(); for (const f of foes) if (!kinds.has(f.t)) { kinds.add(f.t); out.push(f); } for (const f of foes) if (!out.includes(f)) out.push(f); return foes.filter((f) => out.slice(0, n).includes(f)); };
+  const last = def.encounters.length - 1;
+  const encounters = def.encounters.map((e, i) => { const aside = i < last && (e.opens || []).every((g) => (e.gates || []).includes(g)); return { ...e, waves: e.waves.slice(0, aside ? 1 : 2).map((w) => ({ ...w, foes: few(w.foes, i === last ? 4 : 3) })) }; });
+  return { ...def, encounters };
+}
+
 // --------------------------------------------------------------- the clues
 // What a warden can find out about the seven before a door is opened, and how far to trust it: PROOF is a thing you
 // can put your hand on, RUMOUR is what people say, OPINION is what someone with a reason to say it says. `at`: the

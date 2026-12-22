@@ -1,6 +1,6 @@
 // The story's flow by script, in the browser, with real key presses for the lines and the bell:
-//  1. a new game: the training road -> the Old Road scene -> (the training is cut short) the gate scene ->
-//     the Haven with Sister Ash -> ONWARD into Gallows Gate;
+//  1. a new save: the opening -> the tutorial (cut short here; tutorial-play.js plays it) -> the new road's map ->
+//     Gallows Gate;
 //  2. ?level=gate&boss=1&god=1&scenes=1 (debug params skip scenes unless scenes=1): the Gaoler's entrance and line, he falls (struck down by the test), his last
 //     words, then Kestrel's scene;
 //  3. ?level=belfry&boss=1&god=1&scenes=1: Saint Silence's scene, his fight, the bell scene (three strikes with J),
@@ -28,29 +28,17 @@ const fs = require('fs');
   await p.goto(base); await ready(); await p.evaluate(() => { localStorage.clear(); });
   await p.goto(base); await ready();
   await until((s) => s.state === 'title');
-  await p.evaluate(() => { const g = BM.game; g.selHero = 0; g.selStep = 0; g.go('select'); });
-  await p.waitForTimeout(300); await press(); await p.waitForTimeout(300); await press(); // CHOOSE, then THE TRAINING ROAD
-  await until((s) => s.state === 'story'); check(true, 'the opening cards');
-  await p.keyboard.press('Escape'); // past the cards
-  let s = await until((x) => x.state === 'cutscene' && x.scene === 'prologue.road', 60000);
-  check(true, 'the Old Road scene plays on entering the prologue');
-  await until((x) => x.line === 'THE CROW-MASKED WARDEN', 30000, 150, async () => { await fast(); await press(); });
-  await shot('1-prologue-road'); check(true, 'the crow-masked warden speaks');
-  await until((x) => x.state === 'play', 30000, 150, async () => { await press(); });
-  check((await st()).level === 'prologue', 'back to the training after the scene');
-  // the training is cut short: straight to its last step, then out through the gate
-  await p.evaluate(() => { const g = BM.game; const T = g.tutorial; T.i = T.total - 1; T.doneT = 0; const z = g.level.def.exit.zone; const h = g.world.hero; h.x = (z[0] + z[2]) / 2; h.z = (z[1] + z[3]) / 2; });
-  await until((x) => x.state === 'cutscene' && x.scene === 'prologue.meet', 20000);
-  check(true, 'the wardens meet at the gate');
-  await until((x) => x.line === 'BRAM', 30000, 150, async () => { await fast(); await press(); }); await shot('1-prologue-meet');
-  await until((x) => x.scene === 'haven.ash', 40000, 200, async () => { await press(); });
-  check(true, 'Sister Ash at the first Haven visit');
-  await until((x) => x.line === 'SISTER ASH', 30000, 150, async () => { await fast(); await press(); }); await shot('1-haven-ash');
-  await until((x) => x.state === 'haven', 40000, 200, async () => { await press(); });
-  await p.waitForTimeout(800);
-  await p.evaluate(() => { const g = BM.game; if (g.haven) { g.haven.intro = -1; g.haven.menuK = 1; g.haven.onward(); } });
-  await until((x) => x.state === 'play' && x.level === 'gate', 40000);
-  check(true, 'ONWARD into Gallows Gate'); await p.waitForTimeout(600); await shot('1-gate');
+  await p.evaluate(() => { const g = BM.game; g.roadNext = 'seven'; g.beginRun('warden'); }); // NEW RUN, past the two screens before it (run-flow.js walks those)
+  let s = await until((x) => x.state === 'cutscene' && x.scene === 'opening', 90000);
+  check(true, 'the opening plays on a new save'); await shot('1-opening');
+  await until((x) => x.state === 'play' && x.level === 'prologue', 90000, 150, async () => { await fast(); await press(); });
+  check(await p.evaluate(() => !!BM.game.tutorial), 'the tutorial after it, with the Crow-Masked Warden'); await p.waitForTimeout(600); await shot('1-tutorial');
+  await p.evaluate(() => BM.game.tutorial.skip());
+  for (let t0 = Date.now(); Date.now() - t0 < 90000 && !(await p.evaluate(() => BM.game.state === 'screen' && BM.game.screenName === 'MapScreen')); await p.waitForTimeout(150)) { await fast(); if ((await st()).state === 'cutscene') await press(); } // (the wardens meet at the gate on the way)
+  check(await p.evaluate(() => BM.game.screenName === 'MapScreen' && BM.game.run.road === 'seven'), 'the map of the new road'); await p.waitForTimeout(1200); await shot('1-map');
+  await p.evaluate(() => { const g = BM.game; g.goNode(g.run.map.nodes.find((n) => n.area === 'gate').id); });
+  await until((x) => x.state === 'play' && x.level === 'gate', 60000, 200, async () => { await press(); });
+  check(true, 'into Gallows Gate'); await p.waitForTimeout(600); await shot('1-gate');
 
   // ---- 2. the Gaoler, his entrance, his fall and Kestrel
   await p.goto(base + '?level=gate&boss=1&god=1&scenes=1'); await ready();
@@ -73,6 +61,8 @@ const fs = require('fs');
   check(true, 'Saint Silence speaks before his fight');
   await until((x) => x.line === 'SAINT SILENCE', 20000, 150, async () => { await fast(); }); await p.waitForTimeout(400); await shot('3-silence-pre');
   await until((x) => x.state === 'play' && x.boss === 'fight', 60000, 200, async () => { await press(); });
+  // (a run opened by ?level= stands nowhere on its map: put it at the Belfry, so that the act ends)
+  await p.evaluate(() => { const g = BM.game, r = g.run, n = r.map.nodes.find((x) => x.kind === 'boss'); r.at = n.id; r.visited.push(n.id); g.node = n; });
   await p.evaluate(() => { const g = BM.game, w = g.world, b = g.boss; w._kill(b, w.hero, {}); });
   s = await until((x) => x.state === 'cutscene' && x.scene === 'belfry.bell', 90000);
   check(true, 'the bell scene after Silence falls');
@@ -88,7 +78,10 @@ const fs = require('fs');
   await until((x) => x.line === 'SAINT SILENCE', 60000, 150, async () => { await fast(); await press(); }); await shot('3-bell-crack');
   await until((x) => x.scene === 'act1.end', 60000, 200, async () => { await press(); });
   check(true, 'the end of Act I'); await p.waitForTimeout(1600); await shot('3-act1-end');
-  await until((x) => x.scene === 'act2.open', 60000, 200, async () => { await press(); });
+  // the map of Act II, then its first stop: the Haven, where the act opens
+  for (let t0 = Date.now(); Date.now() - t0 < 60000 && !(await p.evaluate(() => BM.game.state === 'screen' && BM.game.screenName === 'MapScreen')); await p.waitForTimeout(200)) if ((await st()).state !== 'screen') await press();
+  await p.evaluate(() => { const g = BM.game; g.goNode(g.run.map.nodes.find((n) => n.start).id); });
+  await until((x) => x.scene === 'act2.open', 60000, 200);
   check((await st()).level === 'haven', 'the Haven opens Act II'); await until((x) => !!x.line, 30000, 150, async () => { await fast(); }); await shot('3-act2-open');
   await until((x) => x.state === 'haven', 60000, 200, async () => { await press(); });
   check(true, 'the Haven menu after the scene'); await p.waitForTimeout(1500); await shot('3-haven');

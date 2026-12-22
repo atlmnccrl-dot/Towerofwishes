@@ -76,6 +76,14 @@ const walk = (meta, run, at) => { for (let i = 0; i < 40; i++) { if (RU.actOver(
     ok(c.at.boss ? !!Object.values(RU.AREA_BOSS).includes(c.at.boss) || Object.values(F.HUNTS).some((h) => h.boss === c.at.boss) : c.at.area ? !!LEVELS[c.at.area] : evs.has(c.at.event), `clue ${id} can be found somewhere`);
     ok(F.findClues(meta, c.at).includes(id) && !F.findClues(meta, c.at).length && F.clueKnown(meta, id), `clue ${id} is found once`); }
 }
+// ---- old places met early: every room, gate and kind of foe, without the crowd
+{
+  const count = (d) => d.encounters.reduce((n, e) => n + e.waves.reduce((m, w) => m + w.foes.length, 0), 0);
+  for (const D of Object.values(F.DOORS)) for (const a of D.pool) { const L = LEVELS[a], own = L.tier ?? RU.AREA_TIER[a]; for (const tier of D.tiers.rows) { const d = F.thinned({ ...L, tier }, own);
+    ok(d.encounters.length === L.encounters.length && d.encounters.every((e, i) => e.id === L.encounters[i].id && e.gates === L.encounters[i].gates && e.opens === L.encounters[i].opens && e.waves.length && e.waves.every((w) => w.foes.length)), `${a}: every room keeps its fight and its gates`);
+    ok(count(d) >= 24 && count(d) <= 42, `${a}: ${count(d)} foes in its rooms (${count(L)} as built)`); const kinds = (x) => new Set(x.encounters.flatMap((e) => e.waves.flatMap((w) => w.foes.map((f) => f.t)))); ok(kinds(d).size >= kinds(L).size - 1, `${a}: its kinds of foe are still met`); console.log(`${a}: ${count(L)} foes in its rooms, ${count(d)} behind this door`); } ok(F.thinned(L, own) === L, `${a}: untouched at its own depth`); }
+  ok(F.thinned({ ...LEVELS.frostmarch, tier: 8 }, 8).encounters === LEVELS.frostmarch.encounters, 'an area of Act II is not thinned');
+}
 // ---- the hunts
 for (const Hn of Object.values(F.HUNTS)) { const L = LEVELS[Hn.area]; ok(L, `${Hn.id}: its place is built`); const d = F.huntDef(L, { hunt: Hn.id }); ok(d.boss && d.start, `${Hn.id}: a boss and somewhere to stand`); ok(L.foes === LEVELS[Hn.area].foes, `${Hn.id}: the area itself is untouched`); }
 console.log(fails ? `${fails} of ${checks} checks FAIL` : `all ${checks} checks pass`); process.exit(fails ? 1 : 0);

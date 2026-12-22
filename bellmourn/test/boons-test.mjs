@@ -67,7 +67,8 @@ const t0 = Date.now();
   { let seen = 0; for (let i = 0; i < 400; i++) { const R = { hero: 'warden', boons: i % 2 ? [{ id: 'ember_edge', rarity: 'common' }] : [] }; const a = offerBoons(R, mulberry(i + 1), 3), b = offerBoons({ ...R, gifts: ['voice'] }, mulberry(i + 1), 3);
     check(a.every((o) => !RES[BOONS[o.id].res].gift), 'a gift offered to a run without it'); if (b.some((o) => BOONS[o.id].res === 'voice')) seen++; }
     check(seen > 40, `First Voice answers a run that carries it (${seen} of 400 offers)`);
-    check(offerBoons({ hero: 'warden', boons: [], gifts: ['voice'] }, mulberry(5), 3, { res: 'voice' }).length === 3, 'three First Voice boons to choose from when Athoth first falls'); }
+    check(offerBoons({ hero: 'warden', boons: [], gifts: ['voice'] }, mulberry(5), 3, { res: 'voice' }).length === 3, 'three First Voice boons to choose from when Athoth first falls');
+    for (let i = 0; i < 60; i++) check(offerBoons({ hero: 'warden', boons: [], gifts: ['voice'] }, mulberry(i + 1), 3, { show: 'voice' }).some((o) => BOONS[o.id].res === 'voice'), 'the first choice of a run that carries First Voice shows it'); }
   // a warden without skills slotted is never offered a skill boon; a movement-skill boon only with a movement skill
   const none = { hero: 'warden', boons: [] }; for (let i = 0; i < 200; i++) for (const o of offerBoons(none, rng, 3, { abilities: [] })) check(BOONS[o.id].slot !== 'skill', 'a skill boon with no skills slotted');
   for (const h of ['lamplighter', 'hollis', 'wren']) check(!canUse('thunder_bolt', useCtx({ hero: h })), `${h} (no movement skill) cannot take LIVING BOLT`);

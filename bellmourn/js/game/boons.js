@@ -243,7 +243,7 @@ function rollRarity(rng, boost = 0, min = 'common') {
 }
 
 // ------------------------------------------------------------------ the offer
-// ctx: { heroId?, abilities?, exclude?: [ids], res?: resId (only this Resonance), rarityBoost?: 0..1, minRarity?, noDuo? }
+// ctx: { heroId?, abilities?, exclude?: [ids], res?: resId (only this Resonance), rarityBoost?: 0..1, minRarity?, noDuo?, gifts?: [resId], show?: resId }
 // Weighting: deeper tiers of a Resonance you already hold are favoured (the chain), a boon that opens the next
 // tier more so; Resonances you have none of keep a fair share (variety); at most one offer per Resonance when
 // enough are open; when you hold any, at least one offer continues a chain, and one opens something new.
@@ -275,6 +275,8 @@ export function offerBoons(run, rng = Math.random, n = 3, ctx = {}) {
   const inChain = (id) => { const d = BOONS[id]; return d.duo ? counts[d.duo[0]] > 0 && counts[d.duo[1]] > 0 : counts[d.res] > 0; };
   if (heldAny && out.length && !out.some(inChain)) { const alt = pool.filter((id) => inChain(id) && !out.includes(id)); if (alt.length) out[out.length - 1] = pickFrom(alt); }
   if (n >= 3 && out.length >= 3 && out.every(inChain)) { const alt = pool.filter((id) => !inChain(id) && !out.includes(id)); if (alt.length) out[0] = pickFrom(alt); }
+  // ctx.show: a gift that must be among them (the first choice of a run that carries one)
+  if (ctx.show && out.length && !out.some((id) => BOONS[id].res === ctx.show)) { const alt = pool.filter((id) => BOONS[id].res === ctx.show); if (alt.length) out[out.length - 1] = pickFrom(alt); }
   return out.map((id) => {
     const d = BOONS[id]; const min = ctx.minRarity || (d.kind === 'crown' ? 'rare' : 'common');
     return { id, rarity: rollRarity(rng, ctx.rarityBoost || 0, min), def: d, chain: chainOf(run, id, c) };

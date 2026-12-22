@@ -98,3 +98,10 @@ Built, in the repository and in the separate test build only; the current link i
 
 The other six doors, the Unborn Heir and the finale are designed and not built: with one door built, a run on the new
 road is the city and that door.
+
+### The test page
+
+`node bellmourn/tools/test-build.mjs <folder>` copies the game and sets `TEST_BUILD` in the copy (`js/version.js`). Only
+there: the title says TEST, STRAIGHT TO THE FIRST DOOR sets a warden down as they would stand after the city (its depth,
+seven boons, 400 embers; no boss is marked as beaten), and the saves use their own keys, so the real game's save is never
+touched. In the repository `TEST_BUILD` stays false (`test/platform-test.mjs` checks it).

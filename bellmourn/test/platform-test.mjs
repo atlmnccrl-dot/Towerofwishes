@@ -64,9 +64,10 @@ ok(rewardedOffer('boonReroll', 0) && !rewardedOffer('boonReroll', 1), 'one ad re
 ok(!rewardedOffer('nothing', 0), 'an unknown placement is never offered');
 
 { // the title screen and the Android build show the same version
-  const { readFileSync } = await import('node:fs'); const { VERSION } = await import('../js/version.js');
+  const { readFileSync } = await import('node:fs'); const { VERSION, TEST_BUILD } = await import('../js/version.js');
   const g = /VERSION_NAME=(\S+)/.exec(readFileSync(new URL('../android/gradle.properties', import.meta.url), 'utf8'));
   ok(g && g[1] === VERSION, 'js/version.js (' + VERSION + ') matches VERSION_NAME (' + (g && g[1]) + ')');
+  ok(TEST_BUILD === false, 'the test page\'s switch is off in the repository (tools/test-build.mjs sets it in its copy)');
 }
 
 console.log(bad ? bad + ' of ' + n + ' checks failed' : 'all ' + n + ' platform checks pass');

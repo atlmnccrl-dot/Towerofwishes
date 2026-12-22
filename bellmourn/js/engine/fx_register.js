@@ -26,11 +26,12 @@ function nameTex(text, D, kind) {
     for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) {
       const dx = x - m, dy = y - m, d = Math.hypot(dx, dy); if (d > m + 0.3) continue; const notch = dx > m * 0.45 && dy > m * 0.45; if (notch && d > m * 0.78) continue;
       if (d > m - 1) { g.fillStyle = col; g.fillRect(x, y, 1, 1); } else if (d > m - 4 && d <= m - 3) { g.fillStyle = dim; g.fillRect(x, y, 1, 1); }
-      else { g.fillStyle = kind === 'bait' ? 'rgba(60,8,14,0.62)' : 'rgba(34,26,18,0.66)'; g.fillRect(x, y, 1, 1); }
+      else { g.fillStyle = kind === 'bait' ? 'rgba(60,8,14,0.62)' : 'rgba(26,19,14,0.8)'; g.fillRect(x, y, 1, 1); }
       if (kind === 'bait' && d <= m - 1 && d > m - 7 && (Math.floor((Math.atan2(dy, dx) + Math.PI) / TAU * 18) % 2 === 0) && d > m - 1 - 6 * Math.abs(S((Math.atan2(dy, dx) + Math.PI) * 9))) { g.fillStyle = col; g.fillRect(x, y, 1, 1); }
     }
-    const w = cut.length * adv - 1; const x0 = Math.round((D - w) / 2), y0 = Math.round((D - gh) / 2); const put = (dy, c) => { g.fillStyle = c; [...cut].forEach((ch, k) => { const G = GLYPHS[ch] || GLYPHS[' '], u = big ? 2 : 1; for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) if (G[j] >> (4 - i) & 1) g.fillRect(x0 + k * adv + i * u, y0 + dy + j * u, u, u); }); }; put(1, 'rgba(0,0,0,0.85)'); put(0, kind === 'bait' ? '#ffb0a0' : '#fff6dc');
-    if (D > 50) { g.fillStyle = dim; g.fillRect(x0 + 8, y0 - 5, w - 16, 1); g.fillRect(x0 + 8, y0 + gh + 4, w - 16, 1); }
+    const w = cut.length * adv - 1; const x0 = Math.round((D - w) / 2), y0 = Math.round((D - gh) / 2);
+    if (big) { const px = Math.max(0, x0 - 4), pw = Math.min(D, w + 8); g.fillStyle = kind === 'bait' ? 'rgba(44,6,10,0.94)' : 'rgba(20,14,11,0.94)'; g.fillRect(px, y0 - 5, pw, gh + 10); g.fillStyle = dim; g.fillRect(px, y0 - 5, pw, 1); g.fillRect(px, y0 + gh + 4, pw, 1); } // the plate the name stands on: whole letters, whatever the ring does behind them
+    const put = (dy, c) => { g.fillStyle = c; [...cut].forEach((ch, k) => { const G = GLYPHS[ch] || GLYPHS[' '], u = big ? 2 : 1; for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) if (G[j] >> (4 - i) & 1) g.fillRect(x0 + k * adv + i * u, y0 + dy + j * u, u, u); }); }; put(1, 'rgba(0,0,0,0.85)'); put(0, kind === 'bait' ? '#ffb0a0' : '#fff6dc');
   });
 }
 // a closed row: lines of small writing, nobody's name legible
