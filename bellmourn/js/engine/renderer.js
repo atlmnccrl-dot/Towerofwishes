@@ -144,7 +144,8 @@ export class PixelRenderer {
           vec2 uv = (pix - 1.0 - sub) / view;
           vec2 q = uv - 0.5; float v = 1.0 - dot(q, q) * vignette * 2.2;
           c *= clamp(v, 0.0, 1.0);
-          c += hurt * vec3(0.35, 0.0, 0.0) * (1.0 - v + 0.25);
+          // a blow taken: blood at the edges of the picture only; the middle, where the next blow is read, stays clear
+          float he = smoothstep(0.3, 0.66, length(q * vec2(1.0, 0.92))) * hurt; c = mix(c, vec3(0.42, 0.012, 0.018), he * 0.85);
           c = mix(c, vec3(0.75, 0.82, 0.95), flash);
           vec3 s = toSRGB(c);
           s = clamp((s - 0.42) * 1.12 + 0.42, 0.0, 1.0);

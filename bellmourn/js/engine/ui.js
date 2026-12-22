@@ -110,6 +110,8 @@ export class UI {
   wrap(str, maxW) { const words = String(str).split(' '); const lines = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (this.measure(t) > maxW && cur) { lines.push(cur); cur = w; } else cur = t; } if (cur) lines.push(cur); return lines; }
 
   rect(x, y, w, h, c) { this.g.fillStyle = c; this.g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+  // a dark plate behind words over the picture: solid in the middle, stepping out to nothing at the sides
+  plate(cx, y, w, h, alpha = 0.7) { const g = this.g, a0 = g.globalAlpha; if (!(alpha > 0)) return; g.globalAlpha = a0 * alpha * 0.36; for (const k of [0, 8, 16]) this.rect(cx - w / 2 - 14 + k, y + (k ? 0 : 1), w + 28 - k * 2, h - (k ? 0 : 2), '#050609'); g.globalAlpha = a0; }
   frame(x, y, w, h, fill = COL.panel, edge = '#3a3428') { this.rect(x, y, w, h, fill); this.rect(x, y, w, 1, edge); this.rect(x, y + h - 1, w, 1, edge); this.rect(x, y, 1, h, edge); this.rect(x + w - 1, y, 1, h, edge); }
   bar(x, y, w, h, k, col, back = '#1a1014', ghost = null, ghostCol = '#e8d8c0') {
     this.rect(x - 1, y - 1, w + 2, h + 2, '#000'); this.rect(x, y, w, h, back);
@@ -120,7 +122,11 @@ export class UI {
   flask(x, y, full) { const c = full ? '#c8303a' : '#2a2026'; this.rect(x + 1, y, 2, 1, '#8a7a5a'); this.rect(x + 1, y + 1, 2, 1, full ? '#e8d8c0' : '#4a4038'); this.rect(x, y + 2, 4, 4, c); this.rect(x, y + 2, 1, 1, full ? '#ff6a6a' : '#3a3036'); }
   emberIcon(x, y) { this.rect(x + 1, y, 1, 1, '#ffd070'); this.rect(x, y + 1, 3, 2, '#ff9a40'); this.rect(x + 1, y + 3, 1, 1, '#c85020'); }
 
-  toast(msg, o = {}) { this.toasts.push({ msg, t: 0, life: o.life || 2.8, color: o.color || COL.text, big: o.big }); if (this.toasts.length > 4) this.toasts.shift(); }
+  // messages: two on the screen at once, the rest wait their turn (a waiting one hurries those before it); the same words never twice
+  toast(msg, o = {}) {
+    const old = this.toasts.find((t) => t.msg === msg); if (old) { old.t = Math.min(old.t, 0.3); return; }
+    this.toasts.push({ msg, t: 0, life: o.life || 2.8, color: o.color || COL.text, big: o.big }); if (this.toasts.length > 6) this.toasts.splice(2, 1);
+  }
   outline(x, y, w, h, c) { this.rect(x, y, w, 1, c); this.rect(x, y + h - 1, w, 1, c); this.rect(x, y + 1, 1, h - 2, c); this.rect(x + w - 1, y + 1, 1, h - 2, c); }
 
   // A text at a point in buffer pixels (a projected head, say) that rises about 10 px and fades over a second.
@@ -262,8 +268,9 @@ export class UI {
     let ty = this.toastY || 26, tw = w - 12; // below the training panel while it is up (game.js sets toastY)
     if (G.world && G.world.interlude && G.world.interlude.phase !== 'done') ty += 28; // under an interlude's banner
     if (touchL) { const p = touchL.find((b) => b.id === 'pause'); tw = Math.max(120, Math.min(tw, 2 * (Math.min(p.x - p.r, this.badgeX ?? p.x) - 5 - w / 2))); }
-    for (const t of G.noToasts ? [] : this.toasts) {
-      t.t += dt; const a = Math.min(1, t.t * 4, (t.life - t.t) * 2);
+    const hurry = this.toasts.length > 2 ? 1.6 : 1;
+    for (const t of G.noToasts || G.holdToasts ? [] : this.toasts.slice(0, 2)) {
+      t.t += dt * hurry; const a = Math.min(1, t.t * 4, (t.life - t.t) * 2);
       if (a > 0) {
         const sc = t.big && this.measure(t.msg, 2) <= tw ? 2 : 1;
         // a dark strip behind the words: they have to read on white marble too

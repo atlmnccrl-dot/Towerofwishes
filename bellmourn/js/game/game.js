@@ -824,6 +824,7 @@ export class Game {
     }
     const D = 3.2, t = N.t; const a = Math.max(0, Math.min(1, t * 4, (D - t) * 2.5));
     const y = Math.round(H * 0.2); const sc = ui.measure(it.name, 2) <= W - 40 ? 2 : 1;
+    ui.plate(W / 2, y - 5, Math.max(ui.measure(it.name, sc), it.desc ? ui.measure(it.desc) : 0) + 24, sc * 7 + (it.desc ? 32 : 20), a * 0.75);
     ui.text(it.kind, W / 2, y, { align: 'center', color: COL.gold, alpha: a });
     ui.text(it.name, W / 2, y + 11, { align: 'center', scale: sc, color: COL.white, alpha: a });
     const bw = Math.round(ui.measure(it.name, sc) * Math.min(1, t * 3)); ui.rect(Math.round(W / 2 - bw / 2), y + 11 + sc * 7 + 3, bw, 1, '#c8a040');
@@ -1999,8 +2000,8 @@ export class Game {
       const hs = this.hs || (this.hs = {}); if (hs.world !== this.world) { hs.hpGhost = undefined; hs.bossGhost = undefined; }
       const run = this.run; const lv = this.save.heroes[this.save.hero];
       const echo = !(this.boss && this.bossState === 'fight') && (this.miniLive || []).find((b) => !b.dead); const hb = this.boss && this.bossState === 'fight' ? this.boss : (echo || (this.tutorial && this.tutorial.boss) || null);
-      Object.assign(hs, { world: this.world, boss: hb, bossPhases: hb && hb.ticks ? hb.ticks : hb && !hb.mini ? (BOSS_AI[hb.type] || BOSS_AI2[hb.type] || {}).phases : null, toll: run ? runToll(run) : 0, embersShown: this.embersShown, prompt: S === 'play' ? this.prompt : null, coopMeter: S === 'coopc' && this.world.hero ? this.world.hero.meter : null, padMode: this.inputMode === 'pad', noToasts: S === 'pause', level: lv ? lv.level : 1, xpFrac: 0, points: 0, run, boons: run ? run.boons : [], act: run ? run.act : 0, duel: !!this.duelOn });
-      ui.toastY = S === 'play' && this.tutorial && this.tutBottom ? this.tutBottom + 3 : (S === 'play' && this.bark ? 52 : 0); // under the training panel, or under a spoken line
+      Object.assign(hs, { world: this.world, boss: hb, bossPhases: hb && hb.ticks ? hb.ticks : hb && !hb.mini ? (BOSS_AI[hb.type] || BOSS_AI2[hb.type] || {}).phases : null, toll: run ? runToll(run) : 0, embersShown: this.embersShown, prompt: S === 'play' ? this.prompt : null, coopMeter: S === 'coopc' && this.world.hero ? this.world.hero.meter : null, padMode: this.inputMode === 'pad', noToasts: S === 'pause', holdToasts: !!(this.gearNews && this.gearNews.t >= 0), level: lv ? lv.level : 1, xpFrac: 0, points: 0, run, boons: run ? run.boons : [], act: run ? run.act : 0, duel: !!this.duelOn });
+      ui.toastY = S === 'play' && this.tutorial && this.tutBottom ? this.tutBottom + 3 : (S === 'play' && this.bark && this.input.touchMode ? 62 : 0); // under the training panel, or under a spoken line
       if (S !== 'bossIntro' && !(this.tutorial && this.tutorial.hideHud && this.tutorial.hideHud())) ui.hud(hs, dt);
       if (this.coop) this.coopOverlay(ui, W, H);
       if (S === 'play' && this.gearNews) this.gearStep(dt, ui, W, H);
@@ -2010,7 +2011,7 @@ export class Game {
         // on touch the card keeps clear of the buttons (right) and, by symmetry, of the stick (left)
         let maxW = Math.min(W - 16, 260); if (!this.input.touchMode) maxW = Math.min(maxW, Math.max(140, 2 * (W - 90 - W / 2))); // clear of the ability badges
         if (this.input.touchMode) { const btns = (this.input.layout || []).filter((b) => !b.hidden && b.id !== 'pause' && b.id !== 'use'); const lim = btns.length ? Math.min(...btns.map((b) => b.x - b.r)) : W - 100; maxW = Math.min(maxW, Math.max(120, 2 * (lim - W / 2) - 6)); }
-        if (a > 0) { ui.text(c.sup, W / 2, y0, { align: 'center', color: COL.red, alpha: a }); ui.text(c.title, W / 2, y0 + 11, { align: 'center', color: COL.white, scale: ui.measure(c.title, 2) > Math.min(W - 16, 260) + 8 ? 1 : 2, alpha: a }); if (c.line) ui.wrapEven(c.line, maxW).forEach((l, k) => ui.text(l, W / 2, y0 + 31 + k * 9, { align: 'center', color: COL.dim, alpha: a })); }
+        if (a > 0) { const cw = Math.max(ui.measure(c.title, ui.measure(c.title, 2) > Math.min(W - 16, 260) + 8 ? 1 : 2), c.line ? Math.max(...ui.wrapEven(c.line, maxW).map((l) => ui.measure(l))) : 0); ui.plate(W / 2, y0 - 5, cw + 20, 34 + (c.line ? ui.wrapEven(c.line, maxW).length * 9 : 0), a * 0.7); ui.text(c.sup, W / 2, y0, { align: 'center', color: COL.red, alpha: a }); ui.text(c.title, W / 2, y0 + 11, { align: 'center', color: COL.white, scale: ui.measure(c.title, 2) > Math.min(W - 16, 260) + 8 ? 1 : 2, alpha: a }); if (c.line) ui.wrapEven(c.line, maxW).forEach((l, k) => ui.text(l, W / 2, y0 + 31 + k * 9, { align: 'center', color: COL.dim, alpha: a })); }
         if (c.t > 5) this.card = null;
       }
       if (S === 'play' && this.tutorial) this.tutorial.draw(ui, dt);
@@ -2037,7 +2038,7 @@ export class Game {
     if (S === 'pause') this.drawPause();
     if (S === 'dead') {
       // PROPOSAL: the run ends
-      const a = Math.min(1, this.stateT * 0.8); ui.text('YOU FELL', W / 2, Math.round(H * 0.36), { align: 'center', scale: 3, color: '#b01c22', alpha: a }); ui.text(this.duelOn ? 'RISE, WARDEN' : 'THE RUN ENDS HERE', W / 2, Math.round(H * 0.36) + 28, { align: 'center', color: COL.dim, alpha: Math.max(0, a - 0.3) });
+      const a = Math.min(1, this.stateT * 0.8); ui.plate(W / 2, Math.round(H * 0.36) - 7, 190, 48, a * 0.8); ui.text('YOU FELL', W / 2, Math.round(H * 0.36), { align: 'center', scale: 3, color: '#b01c22', alpha: a }); ui.text(this.duelOn ? 'RISE, WARDEN' : 'THE RUN ENDS HERE', W / 2, Math.round(H * 0.36) + 28, { align: 'center', color: COL.dim, alpha: Math.max(0, a - 0.3) });
       if (this.stateT > 1.6 && this.reviveItems) { const w = 170, gap = 4, y0 = Math.round(H * 0.36) + 44; const h = this.menuHeight(2, H - 8 - y0, gap); this.menuRects = ui.buttons(this.reviveItems, this.sel, Math.round(W / 2 - w / 2), y0, w, h, gap); }
       else if (this.stateT > 1.6) ui.text(this.inputMode === 'touch' ? 'TAP TO GO ON' : 'ENTER TO GO ON', W / 2, Math.round(H * 0.36) + 46, { align: 'center', color: '#7a7262', alpha: Math.min(1, (this.stateT - 1.6) * 2) * (0.7 + 0.3 * Math.sin(this.t * 4)) });
     }

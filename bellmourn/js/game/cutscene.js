@@ -58,6 +58,8 @@ export function drawNameCard(ui, text, sub, t, dur, at) {
     const R = at === 'right'; const words = String(text).split(' '); const head = words[0] === 'THE' ? words.shift() : ''; const rows = []; for (const w of words) { const l = rows[rows.length - 1]; if (l && (l + ' ' + w).length <= 9) rows[rows.length - 1] = l + ' ' + w; else rows.push(w); }
     const sc = Math.max(2, Math.min(4, Math.floor(W * 0.42 / Math.max(...rows.map((x) => ui.measure(x)))))); const hh = (head ? 11 : 0) + rows.length * (sc * 8 + 1) + 12; let y = Math.round(H * 0.52 - hh / 2);
     const m = Math.max(16, Math.round((R ? ui.safe.r : ui.safe.l) + 14)), push = Math.round(10 * Math.pow(1 - Math.min(1, t * 5), 3)); const x = R ? W - m + push : m - push; const al = R ? 'right' : 'left';
+    // the night deepens behind the words, darkest at the edge of the picture, so they read over any light
+    { const g = ui.g, a0 = g.globalAlpha, tw = Math.max(...rows.map((r) => ui.measure(r, sc)), sub ? ui.measure(sub) : 0) + m, n = 14; g.globalAlpha = a0 * a * 0.115; for (let i = 0; i < n; i++) { const w = Math.round((tw + 58) * (1 - i * 0.05)), iy = Math.round(y - 34 + i * 2.4); ui.rect(R ? W - w : 0, iy, w, Math.round(hh + 68 - i * 4.8), '#04050a'); } g.globalAlpha = a0; }
     ui.rect(R ? x + 4 : x - 6, y, 2, Math.round(hh * Math.min(1, t * 5)), '#c02028');
     if (head) { ui.text(head, x, y, { align: al, color: COL.gold, alpha: a }); y += 11; }
     for (const l of rows) { ui.text(l, x, y, { align: al, scale: sc, color: COL.white, alpha: a }); y += sc * 8 + 1; }
@@ -66,6 +68,7 @@ export function drawNameCard(ui, text, sub, t, dur, at) {
   }
   const fit = Math.max(2, Math.min(4, Math.floor((W - 30) / Math.max(1, ui.measure(text)))));
   const sc = fit + (t < 0.12 ? 1 : 0); const y = Math.round(H * 0.68) + (t < 0.12 ? -2 : 0);
+  ui.plate(W / 2, y - (sub ? 17 : 6), Math.max(ui.measure(text, sc), sub ? ui.measure(sub) : 0) + 30, sc * 7 + (sub ? 27 : 16), a * 0.7);
   if (sub) ui.text(sub, W / 2, y - 12, { align: 'center', color: COL.gold, alpha: a * 0.9 });
   ui.text(text, W / 2, y, { align: 'center', scale: sc, color: COL.white, alpha: a });
   const bw = Math.round(ui.measure(text, sc) * Math.min(1, t * 4)); ui.rect(Math.round(W / 2 - bw / 2), y + sc * 7 + 3, bw, 2, '#c02028');

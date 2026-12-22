@@ -54,6 +54,7 @@ export function makeAutoplay(seed = 3) {
       if (T === 'move' || T === 'walk') { inp.mx = Math.max(-1, Math.min(1, -h.x)); inp.mz = -1; return inp; }
       if (T === 'ult' && w.meter >= 100 && D.bt > 2.2) inp.ultPressed = true;
       if (D.down) { if (st.tT > 0.2) { st.tT = 0; inp.attackPressed = true; } return inp; }
+      if (D.lock && st.tT > 0.16) { st.tT = 0; inp.attackPressed = true; return inp; }
       if (T === 'title' && D.bt > 2.8) D.tap();
       if (['road', 'omen', 'toll', 'fall', 'title'].includes(T)) return inp;
     }

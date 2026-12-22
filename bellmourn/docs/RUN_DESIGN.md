@@ -150,6 +150,9 @@ A solitary place, lit by the bell's forge-flame. No other wardens sit around it.
 The first run's Old Road teaches by playing (`js/game/tutorial.js`), one word at a time with the button for it ringed on a phone:
 walk up the road (MOVE), four Hushed (STRIKE), an Executioner over the wall (DASH), a ghoul swarm (skills strike by themselves), a
 ring of Hushed (ULTIMATE), and a first boon. Then the crows come, and the Crow-Masked Warden with them (`js/game/crow.js`): a mini
-boss in three stages (shield, wings, storm) that is meant to win. A fall before the third stage can be answered (GET UP, twice at
-most); at the end, however well it goes, he rings the last toll. The warden wakes at the gate, whole again, with the boon and full
+boss in three stages (shield, wings, storm) that is meant to win. A fall in any stage can be answered (GET UP, twice at
+most); at the end, however well it goes, he rings the last toll, and it ends in a sword
+lock (HOLD: six taps break his mask; he wins all the same). He has 1150 health and four ways to be opened: his shield cracks as he is
+hurt and bursts before he takes wing; a thrust or dive that misses leaves him stuck; his feathers can be struck back at him (they
+stagger him); and his lightning, which follows the warden, can be led onto him. The warden wakes at the gate, whole again, with the boon and full
 tonics. No perfect dodge and no slow motion. SKIP TUTORIAL is in the pause menu; SETTINGS > TUTORIAL plays it again. Older saves get it once. Test: `node test/tutorial-play.js <heroes>`.
