@@ -11,7 +11,9 @@
 // PROPOSAL: every name, line and number below (RES names, boon names, desc, stat texts, the numbers).
 import { HEROES, ABILITIES } from './heroes.js';
 
-// ------------------------------------------------------------------ the seven Resonances
+// ------------------------------------------------------------------ the seven Resonances, and the gifts
+// A gift is a Resonance an Authority gives up when it falls (firmament.js AUTHORITIES.gift). It is only ever offered to
+// a run that carries it (run.gifts): a run without gifts is offered exactly what it always was.
 // col: the UI colour; rgb: the renderer's bright-additive colour; el: the element the sim works with;
 // status: what it leaves on a foe; pix: a 7x7 glyph for the screens (E draws it in its own style)
 export const RES = {
@@ -29,11 +31,14 @@ export const RES = {
     pix: ['#..#..#', '.#.#.#.', '..###..', '###.###', '..###..', '.#.#.#.', '#..#..#'] },
   silence: { id: 'silence', name: 'SILENCE', el: 'void', status: 'mark', col: '#b070ff', dark: '#24083a', rgb: [1.5, 0.45, 2.6], fantasy: 'MARK THE WEAK, UNMAKE THEM.',
     pix: ['..###..', '.#...#.', '#..#..#', '#.###.#', '#..#..#', '.#...#.', '..###..'] },
+  voice: { id: 'voice', name: 'FIRST VOICE', el: 'voice', status: 'named', col: '#f2dcb4', dark: '#3a2c18', rgb: [2.7, 2.3, 1.7], fantasy: 'CALL FOES BY NAME. FREE THE VOICE INSIDE THEM.', gift: true,
+    pix: ['.#####.', '#.....#', '#.###.#', '#.....#', '#.##..#', '.#####.', '..#....'] },
 };
-export const RES_ORDER = ['ember', 'rime', 'blight', 'thunder', 'crimson', 'dawn', 'silence'];
+export const RES_ORDER = ['ember', 'rime', 'blight', 'thunder', 'crimson', 'dawn', 'silence', 'voice'];
+export const isGift = (res) => !!(RES[res] && RES[res].gift);
 // element (sim / foes) -> Resonance
-export const EL_RES = { fire: 'ember', frost: 'rime', poison: 'blight', storm: 'thunder', blood: 'crimson', holy: 'dawn', void: 'silence' };
-export const ELEMENTS = Object.keys(EL_RES);
+export const EL_RES = { fire: 'ember', frost: 'rime', poison: 'blight', storm: 'thunder', blood: 'crimson', holy: 'dawn', void: 'silence', voice: 'voice' };
+export const ELEMENTS = Object.keys(EL_RES).filter((e) => e !== 'voice'); // no foe is made of voice
 
 export const RARITY = {
   common: { name: 'COMMON', w: 62, col: '#c8c4bc' },
@@ -135,6 +140,19 @@ const DEFS = {
     ['silence_shadow', 'dash', 3, 'SHADOWLESS', 'YOUR DASH PASSES THROUGH FOES AND CUTS THEM WITH THE VOID.', '{v} VOID DAMAGE', V(18, 24, 31, 42)],
     ['silence_crown', 'passive', 'crown', 'CROWN OF SILENCE', 'THE WEAKEST DIE AT YOUR TOUCH. GREAT FOES NEAR THEIR END TAKE FAR MORE.', 'BELOW {p} HEALTH', V(0.14, 0.17, 0.2, 0.24)],
   ],
+  // Athoth's gift (PROPOSAL). A named foe that falls frees its voice, and the voice strikes the nearest foe left.
+  voice: [
+    ['voice_edge', 'attack', 1, 'CALLING EDGE', 'NAMES FOES. SLAIN, THEIR VOICE STRIKES ANOTHER.', '{p} TO NAME', V(0.35, 0.45, 0.57, 0.72)],
+    ['voice_step', 'dash', 1, 'ANSWER TO NO ONE', 'YOUR DASH NAMES THE FOES YOU PASS.', '{v} DAMAGE', V(9, 12, 16, 22)],
+    ['voice_rite', 'skill', 1, 'SPOKEN RITE', 'SKILLS NAME FOES AND HURT THE NAMED MORE.', '+{p} SKILL DAMAGE TO THE NAMED', V(0.15, 0.2, 0.26, 0.34)],
+    ['voice_known', 'passive', 1, 'KNOWN TO YOU', 'NAMED FOES HURT YOU LESS.', '{p} LESS DAMAGE', V(0.1, 0.13, 0.17, 0.22)],
+    ['voice_choir', 'ult', 2, 'FORTY-TWO VOICES', 'YOUR ULTIMATE NAMES ALL. A VOICE STRIKES EACH.', '{v} DAMAGE A VOICE', V(24, 31, 40, 54)],
+    ['voice_roll', 'attack', 2, 'ROLL CALL', 'A COMBO\'S END, OR A FOURTH SHOT, STRIKES ALL THE NAMED.', '{v} DAMAGE', V(11, 15, 20, 27)],
+    ['voice_chorus', 'passive', 2, 'CHORUS', 'FREED VOICES HIT HARDER AND NAME WHAT THEY HIT.', '+{v} DAMAGE A VOICE', V(10, 14, 18, 25)],
+    ['voice_refuse', 'passive', 3, 'I WAS NEVER THAT', 'EVERY EIGHTH BLOW ON A NAMED GREAT FOE FREES A VOICE.', '{v} DAMAGE', V(26, 34, 44, 58)],
+    ['voice_call', 'skill', 3, 'CALL THEM HOME', 'SKILLS RAISE A VOICE FROM EACH NAMED FOE NEAR YOU.', '{v} DAMAGE A VOICE', V(16, 21, 28, 38)],
+    ['voice_crown', 'passive', 'crown', 'CROWN OF THE FIRST VOICE', 'FOES NEAR YOU ARE NAMED. FREED VOICES HEAL YOU.', '{v} HEALTH A VOICE', V(1.5, 2, 2.6, 3.5)],
+  ],
 };
 // [id, resA, resB, name, desc, stat, values]
 const DUOS = [
@@ -232,7 +250,8 @@ function rollRarity(rng, boost = 0, min = 'common') {
 export function offerBoons(run, rng = Math.random, n = 3, ctx = {}) {
   const c = useCtx(run, ctx); const counts = resCounts(run); const excl = new Set([...(ctx.exclude || []), ...(ctx.locked || [])]); // ctx.locked: challenges.lockedBoons(meta) (boons and crowns no challenge has opened yet; game.js passes it)
   const heldAny = held(run).length > 0;
-  const pool = BOON_LIST.filter((id) => !excl.has(id) && isOpen(run, id, counts) && canUse(id, c) && (!ctx.res || BOONS[id].res === ctx.res || (BOONS[id].duo || []).includes(ctx.res)) && !(ctx.noDuo && BOONS[id].kind === 'duo'));
+  const gifts = ctx.gifts || (run && run.gifts) || [];
+  const pool = BOON_LIST.filter((id) => !excl.has(id) && (!isGift(BOONS[id].res) || gifts.includes(BOONS[id].res)) && isOpen(run, id, counts) && canUse(id, c) && (!ctx.res || BOONS[id].res === ctx.res || (BOONS[id].duo || []).includes(ctx.res)) && !(ctx.noDuo && BOONS[id].kind === 'duo'));
   const weight = (id) => {
     const d = BOONS[id]; const have = d.duo ? Math.min(counts[d.duo[0]], counts[d.duo[1]]) : counts[d.res];
     let w = { 1: 10, 2: 8, 3: 7, 4: 9 }[d.tier] || 6;
@@ -295,6 +314,7 @@ export function boonMods(runOrList) {
   m.bleedMax = v.crimson_crown ? 5 : 3;
   m.freezeAt = v.rime_crown ? 2 : 3;
   m.chainJumps = 2 + (v.thunder_fork || 0); m.chainRange = v.thunder_fork ? 6.5 : 4.8; m.chainBonus = v.thunder_fork ? 0.1 : 0;
+  m.voice = v.voice_edge || v.voice_step || v.voice_rite || v.voice_known || v.voice_choir || v.voice_roll || v.voice_chorus || v.voice_refuse || v.voice_call || v.voice_crown ? 18 + (v.voice_chorus || 0) : 0; // what a freed voice strikes for
   m.shieldMax = (v.dawn_halo || 0) + ((v.dawn_step || v.dawn_rite || v.dawn_sunrise || v.dawn_crown || v.crimson_bound || v.duo_consecrate) ? 10 : 0);
   if (v.dawn_aegis) m.shieldMax = Math.round(Math.max(10, m.shieldMax) * 1.3);
   return m;

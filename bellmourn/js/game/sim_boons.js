@@ -77,6 +77,17 @@ export function installBoons(World) {
   };
   P._markMax = function (src) { return src && src.B && src.B.v.silence_unmake ? 3 : 5; };
 
+  // ---------------------------------------------------------------- First Voice (Athoth's gift)
+  // name a foe; a foe that is named and falls frees its voice (_boonKill), which goes to the nearest foe left
+  P._name = function (src, f, dur = 9) { if (!f || f.dead || f.state === 'spawn' || f.hidden) return; this.applyStatus(f, 'named', { dur, src }); };
+  P._voice = function (src, x, z, dmg, o = {}) {
+    const V = this.voices || (this.voices = []); if (V.length > 24 || !(dmg > 0)) return false;
+    let to = o.to; if (!to) { const near = this._foesNear(x, z, o.r || 9, o.not).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)); to = near[0]; }
+    if (!to) return false; V.push({ src, x, z, to, dmg, t: 0.34 + (o.delay || 0) }); this._fx({ k: 'voice', x, z, e: to, dur: 0.34 + (o.delay || 0) });
+    const v = src && src.B ? src.B.v : {}; if (v.voice_crown && this._cd(src, 'voiceMend', 0.12)) this._boonHeal(src, v.voice_crown, 'voice_crown', 'holy');
+    return true;
+  };
+
   // one element on a foe from the hero's side: power = the blow's damage (dps and bolts scale from it)
   P._el = function (src, dst, el, power, o = {}) {
     if (!dst || dst.dead || dst.element === el) return; // a foe of an element shrugs off its own
@@ -140,6 +151,7 @@ export function installBoons(World) {
     if (v.crimson_price && src.hp < src.maxHp * 0.5) k += v.crimson_price;
     if (v.dawn_aegis && src.aegis > 0) k += v.dawn_aegis;
     if (v.silence_crown && dst.boss && frac < 0.3) k += v.silence_crown * 2;
+    if (v.voice_rite && s.named && o && o.slot === 'skill') k += v.voice_rite;
     return k;
   };
 
@@ -178,12 +190,15 @@ export function installBoons(World) {
         delete dst.status.freeze; dst.stun = 0; this._fx({ k: 'shatter', x: dst.x, z: dst.z });
         this._blast(src, dst.x, dst.z, 2.1, v.rime_shatter, 'shards', { el: 'frost', onHit: (w, zn, f) => { if (f !== dst) w.applyStatus(f, 'chill', { stacks: 1, at: B.freezeAt, src }); } }); this._proc('rime_shatter');
       }
+      if (v.voice_edge && r() < v.voice_edge) { this._name(src, dst); this._proc('voice_edge'); }
+      if (fin && v.voice_roll && this._cd(src, 'roll', 0.4)) { let n = 0; for (const f of this._foesNear(src.x, src.z, 9)) { if (!f.status.named || n >= 6) continue; n++; this._fx({ k: 'arc', x0: dst.x, z0: dst.z, x1: f.x, z1: f.z, el: 'voice' }); this._damage(src, f, v.voice_roll, { boon: true, kind: 'voice', kb: 1, poise: 6 }); } if (n) this._proc('voice_roll'); }
       if (v.dawn_judge && src.bHits % 5 === 0) { this._smite(src, dst.x, dst.z, v.dawn_judge, { stun: 0.6 }); this._proc('dawn_judge'); }
     } else if (slot === 'skill') {
       if (v.ember_rite && r() < 0.5) { this._el(src, dst, 'fire', real); }
       if (v.rime_rite) { this._el(src, dst, 'frost', real, { stacks: v.rime_rite }); this._proc('rime_rite'); }
       if (v.rime_tomb && alive()) { if (dst.boss) this.applyStatus(dst, 'chill', { stacks: 2, at: 99, src }); else this.applyStatus(dst, 'freeze', { dur: v.rime_tomb, src }); this._proc('rime_tomb'); }
       if (v.silence_rite) { this._el(src, dst, 'void', real, { stacks: v.silence_rite }); this._proc('silence_rite'); }
+      if (v.voice_rite) { this._name(src, dst); this._proc('voice_rite'); }
       if (v.blight_bloom && dst.status.poison && alive()) {
         const p = dst.status.poison; const left = p.dps * (p.stacks || 1) * Math.max(0, p.t) * v.blight_bloom; delete dst.status.poison;
         this._fx({ k: 'burst', x: dst.x, z: dst.z, el: 'poison', r: 1.6 }); this._damage(src, dst, Math.max(4, left), { boon: true, kind: 'bloom' }); this._proc('blight_bloom');
@@ -197,6 +212,7 @@ export function installBoons(World) {
     }
     // every blow, whatever slot
     if (slot) {
+      if (v.voice_refuse && dst.boss && dst.status.named && (src.refuseN = (src.refuseN || 0) + 1) % 8 === 0) { if (this._voice(src, dst.x + (r() - 0.5) * 3, dst.z + (r() - 0.5) * 3, v.voice_refuse, { to: dst })) this._proc('voice_refuse'); }
       if (v.thunder_crown) { this.applyStatus(dst, 'shock', {}); this._proc('thunder_crown'); }
       if (v.dawn_crown && src.aegis > 0 && this._cd(src, 'crownSmite', 0.35)) { this._smite(src, dst.x, dst.z, v.dawn_crown); this._proc('dawn_crown'); }
       // executions (never the great foes)
@@ -235,6 +251,7 @@ export function installBoons(World) {
     if (src && src.status) {
       if (src.status.blind) real *= 0.6;
       if (v.blight_wither && src.status.poison) { real *= 1 - v.blight_wither; this._proc('blight_wither'); }
+      if (v.voice_known && src.status.named) { real *= 1 - v.voice_known; this._proc('voice_known'); }
     }
     if (!B) return real;
     real *= B.dmgTaken; if (v.rime_mail) this._proc('rime_mail');
@@ -254,6 +271,7 @@ export function installBoons(World) {
 
   P._boonKill = function (hero, e, st) {
     const B = hero.B; if (!B) return; const v = B.v;
+    if (B.voice && st.named && this._voice(hero, e.x, e.z, B.voice, { not: e })) this._proc(v.voice_chorus ? 'voice_chorus' : 'voice_freed');
     if (v.ember_funeral && st.burn) { this._fx({ k: 'burst', x: e.x, z: e.z, el: 'fire', r: 2.3 }); this._blast(hero, e.x, e.z, 2.3, v.ember_funeral, 'fire', { status: { burn: 1 }, kb: 4, el: 'fire' }); this._proc('ember_funeral'); }
     if (v.blight_contagion && st.poison) { this._blast(hero, e.x, e.z, 2.2, v.blight_contagion * 0.5, 'miasma', { warn: 0, life: 3, tick: 0.5, el: 'poison', onHit: (w, zn, f) => w.applyStatus(f, 'poison', { dps: v.blight_contagion * 0.6, stack: true, max: B.poisonMax }) }); this._proc('blight_contagion'); }
     if (v.thunder_over) { this._fx({ k: 'burst', x: e.x, z: e.z, el: 'storm', r: 2 }); this._chainBolt(hero, e, v.thunder_over, 3); this._proc('thunder_over'); }
@@ -309,9 +327,10 @@ export function installBoons(World) {
       if (v.ember_wake) { this._blast(e, e.x, e.z, 0.85, v.ember_wake * 0.4, 'emberwake', { warn: 0, life: 2.2, tick: 0.4, kb: 0.5, poise: 2, el: 'fire', onHit: (w, zn, f) => w.applyStatus(f, 'burn', { dps: v.ember_wake * 0.5 * B.burnMul }) }); this._proc('ember_wake'); }
       if (v.rime_step && D.n % 2 === 1) { this._blast(e, e.x, e.z, 1.1, v.rime_step, 'crystal', { warn: 0.5, el: 'frost', onHit: (w, zn, f) => w.applyStatus(f, 'chill', { stacks: 2, at: B.freezeAt, src: e }) }); this._proc('rime_step'); }
     }
-    if (v.crimson_rush || v.silence_shadow) for (const f of this.foes()) {
+    if (v.crimson_rush || v.silence_shadow || v.voice_step) for (const f of this.foes()) {
       if (D.hit.has(f.id) || f.state === 'spawn' || f.hidden || dist(e, f) > f.r + 0.9) continue; D.hit.add(f.id);
       if (v.crimson_rush) { this._damage(e, f, v.crimson_rush, { boon: true, kind: 'rushcut', kb: 1, poise: 8, slot: 'dash' }); this.applyStatus(f, 'bleed', { dps: 5, max: B.bleedMax }); this._fx({ k: 'burst', x: f.x, z: f.z, el: 'blood', r: 0.9 }); this._proc('crimson_rush'); }
+      if (v.voice_step) { this._name(e, f); this._damage(e, f, v.voice_step, { boon: true, kind: 'voice', kb: 1, poise: 8, slot: 'dash' }); this._fx({ k: 'burst', x: f.x, z: f.z, el: 'voice', r: 0.8 }); this._proc('voice_step'); }
       if (v.silence_shadow) { this._damage(e, f, v.silence_shadow, { boon: true, kind: 'voidcut', kb: 1, poise: 10, slot: 'dash' }); this.applyStatus(f, 'mark', { stacks: 1, max: this._markMax(e), src: e }); this._fx({ k: 'burst', x: f.x, z: f.z, el: 'void', r: 0.9 }); this._proc('silence_shadow'); }
     }
   };
@@ -355,6 +374,7 @@ export function installBoons(World) {
       near.forEach((f, i) => this._skyBolt(e, f.x, f.z, v.thunder_rite, { warn: 0.12 + i * 0.12 })); if (near.length) this._proc('thunder_rite');
     }
     if (v.dawn_rite) this._shield(e, v.dawn_rite, 'dawn_rite');
+    if (v.voice_call) { let n = 0; for (const f of this._foesNear(e.x, e.z, 9)) if (f.status.named && n < 6 && this._voice(e, f.x + (this.rand() - 0.5) * 2.4, f.z + (this.rand() - 0.5) * 2.4, v.voice_call, { to: f, delay: n * 0.07 })) n++; if (n) this._proc('voice_call'); }
     if (v.thunder_head) { this.addZone({ shape: 'circle', x: px, z: pz, r: 2.8, warn: 0.3, life: 4, tick: 0.6, dmg: v.thunder_head, kb: 1, poise: 8, kind: 'thunderhead', el: 'storm', boon: true, src: e, fxOwn: true, onHit: (w, zn, f) => { w._fx({ k: 'sky', x: f.x, z: f.z, el: 'storm', small: true }); w._stormHit(e, f, v.thunder_head); } }); this._proc('thunder_head'); }
     if (v.dawn_sanct) { this.addZone({ shape: 'circle', x: e.x, z: e.z, r: 2.8, life: 4, tick: 1, dmg: 6, kb: 0, poise: 4, kind: 'sanct', el: 'holy', boon: true, src: e, fxOwn: true }); this._proc('dawn_sanct'); }
     if (v.silence_gate) { this.addZone({ shape: 'circle', x: px, z: pz, r: 3.2, life: 1.3, dmg: 0, visual: true, kind: 'rift', el: 'void', boon: true, src: e, fxOwn: true, pull: 2.4, closeDmg: v.silence_gate }); this._proc('silence_gate'); }
@@ -369,6 +389,7 @@ export function installBoons(World) {
       if (v.thunder_tempest) { S.push({ kind: 'storm', src: e, t: 0, life: (D.dur || 1.5) + 1, rate: 0.2, acc: 0, dmg: v.thunder_tempest }); this._proc('thunder_tempest'); }
       if (v.rime_blizzard) { this.addZone({ shape: 'circle', follow: e, r: 6, life: (D.dur || 1.5) + 3, tick: 0.4, dmg: v.rime_blizzard, kb: 0.5, poise: 6, kind: 'blizzard', el: 'frost', boon: true, src: e, fxOwn: true, special: true, onHit: (w, zn, f) => w.applyStatus(f, 'chill', { stacks: 1, at: B.freezeAt, src: e }) }); this._proc('rime_blizzard'); }
       if (v.blight_pest) { this.addZone({ shape: 'circle', follow: e, r: 4.5, life: 6, tick: 0.5, dmg: v.blight_pest * 0.5, kb: 0, poise: 3, kind: 'plague', el: 'poison', boon: true, src: e, fxOwn: true, special: true, onHit: (w, zn, f) => w.applyStatus(f, 'poison', { dps: v.blight_pest * 0.5, stack: true, max: B.poisonMax }) }); this._proc('blight_pest'); }
+      if (v.voice_choir) { this._fx({ k: 'burst', x: e.x, z: e.z, el: 'voice', r: 8, big: true }); this._foesNear(e.x, e.z, 9).slice(0, 14).forEach((f, i) => { this._name(e, f); this._voice(e, e.x + Math.sin(i * 2.4) * 2, e.z + Math.cos(i * 2.4) * 2, v.voice_choir, { to: f, delay: i * 0.06 }); }); this._proc('voice_choir'); }
     } else if (phase === 'end') {
       if (v.dawn_sunrise) {
         this._fx({ k: 'burst', x: e.x, z: e.z, el: 'holy', r: 9, big: true });
@@ -394,6 +415,16 @@ export function installBoons(World) {
       }
       this.boonStorms = S.filter((s) => !s.dead);
     }
+    // freed voices: each reaches the foe it was going to, or the next one along if that has fallen
+    if (this.voices && this.voices.length) {
+      const L = this.voices; this.voices = [];
+      for (const q of L) {
+        if ((q.t -= h) > 0) { this.voices.push(q); continue; } if (!q.src || q.src.dead) continue;
+        let f = q.to; if (!f || f.dead || f.hidden) { f = this._foesNear(q.x, q.z, 9).sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0]; if (!f) continue; }
+        const v = q.src.B ? q.src.B.v : {}; if (v.voice_chorus) { this._name(q.src, f); this._proc('voice_chorus'); }
+        this._fx({ k: 'burst', x: f.x, z: f.z, el: 'voice', r: 1.1 }); this._damage(q.src, f, q.dmg, { boon: true, kind: 'voice', kb: 2, poise: 14 });
+      }
+    }
     // rifts pull, then close
     for (const z of this.zones) {
       if (!z.pull) continue; const inside = this._foesNear(z.x, z.z, z.r);
@@ -417,6 +448,7 @@ export function installBoons(World) {
     if (v.dawn_halo && this.t - (e.lastHurt ?? -99) > (v.dawn_crown ? 3 : 4)) { if ((e.aegis || 0) < v.dawn_halo) { const before = e.aegis || 0; this._shield(e, Math.min(v.dawn_halo - before, v.dawn_halo * h * (v.dawn_crown ? 1.5 : 1)), null); if (e.aegis > before && this._cd(e, 'halo', 1)) this._proc('dawn_halo'); } }
     if ((e.crownT = (e.crownT || 0) - h) > 0) return; e.crownT = 0.5;
     if (v.ember_crown) for (const f of this._foesNear(e.x, e.z, 2.6)) { this.applyStatus(f, 'burn', { dps: v.ember_crown * B.burnMul }); this._proc('ember_crown'); }
+    if (v.voice_crown) for (const f of this._foesNear(e.x, e.z, 5)) this._name(e, f, 4);
     if (v.rime_crown) for (const f of this._foesNear(e.x, e.z, 3.2)) this.applyStatus(f, 'frost', { dur: 0.8 });
     if (v.blight_crown) for (const f of this._foesNear(e.x, e.z, 2.8)) this.applyStatus(f, 'poison', { dps: 4, stack: true, max: B.poisonMax });
     if (v.thunder_crown && (e.stormT = (e.stormT || 0) + 0.5) >= 1.0) {

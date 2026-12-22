@@ -57,7 +57,7 @@ export class SummaryScreen extends Screen {
     // PROPOSAL titles
     const ending = String(S.outcome || '').startsWith('ending:') ? S.outcome.slice(7) : null;
     const title = S.title || (ending ? ({ dawn: 'THE DAWN', silence: 'SILENCE', song: 'THE NEW SONG' }[ending] || 'THE END') : 'THE RUN ENDS');
-    const sub = (HEROES[S.hero] ? HEROES[S.hero].name + '  ' : '') + (S.act ? 'ACT ' + (ROMAN[S.act] || S.act) : '');
+    const sub = (HEROES[S.hero] ? HEROES[S.hero].name + '  ' : '') + (S.place ? S.place : S.act ? 'ACT ' + (ROMAN[S.act] || S.act) : '');
     header(ui, B.L, B.T, title, sub, { color: ending ? PAL.goldHi : PAL.text, rule: ending ? PAL.gold : PAL.blood });
     const W = B.R - B.L; const lw = Math.round(W * 0.42); const top = B.T + 23;
     // the warden whose run it was, large on the right, in from the dark; they step back as what was earned comes in

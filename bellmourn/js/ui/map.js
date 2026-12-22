@@ -11,11 +11,17 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { Screen, hpOf, PAL, ease, clamp, mix, iron, parchment, backdrop, button, line, alpha, ROMAN, fit, hash } from './kit.js';
 import { icon, KIND, conditionOf } from './icons.js';
 import { drawBoonStrip } from './hud.js';
+import { onSeven, unmet, DOORS, DOOR_ORDER, DOORS_TOTAL, authorityBeaten } from '../game/firmament.js';
+const DOOR_ORDER7 = Array.from({ length: DOORS_TOTAL }, (_, i) => DOOR_ORDER[i] || null);
+const alphaCol = (t) => (Math.sin(t * 3) > 0 ? PAL.gold : '#8a6a30');
 
 const ACT_NAME = { 1: 'THE CITY', 2: 'BEYOND THE WALLS', 3: 'THE WHEEL', 4: 'THE DROWNED HEAVEN', 5: "THE GOD'S DREAM", 6: 'THE THRONE' }; // as in story.js ACT_NAMES (PROPOSAL)
 // PROPOSAL: one line per node kind for the confirm panel
 const INTRO = 4.6; // the act's opening sweep, seconds
-const KIND_LINE = { area: 'FIGHTS, ITS BOSS, A BOON.', event: 'SOMETHING WAITS ON THE ROAD.', shrine: 'REST. HEAL. SPEND EMBERS.', merchant: 'A TRADER IN THE DARK.', trial: 'AN ELITE ARENA. A GREATER REWARD.', quest: 'THE HINT YOU FOLLOWED LEADS HERE.', boss: 'THE ACT ENDS HERE.' };
+const KIND_LINE = { area: 'FIGHTS, ITS BOSS, A BOON.', event: 'SOMETHING WAITS ON THE ROAD.', shrine: 'REST. HEAL. SPEND EMBERS.', merchant: 'A TRADER IN THE DARK.', trial: 'AN ELITE ARENA. A GREATER REWARD.', quest: 'THE HINT YOU FOLLOWED LEADS HERE.', boss: 'THE ACT ENDS HERE.',
+  hunt: 'ONE GREAT BEAST. YOU CAN WALK PAST IT.', duel: 'ONE SWORDSMAN. HE WAITS FOR YOU, OR HE DOES NOT.' };
+const UNMET = 'SOMEONE HERE WILL JOIN YOU.'; // a district whose own boss has never fallen holds a warden (firmament.js)
+const lineOf = (n, map) => (n.kind === 'boss' && map.door ? 'BEYOND THIS DOOR, WHOEVER KEEPS IT.' : n.kind === 'boss' && map.seven ? 'THE BELL, AND WHO STANDS IN FRONT OF IT.' : KIND_LINE[n.kind] || '');
 
 export class MapScreen extends Screen {
   onOpen(d) {
@@ -28,6 +34,16 @@ export class MapScreen extends Screen {
   }
   onClose() { if (this.game) this.game.mapCam = null; }
   get run() { return this.data.run || {}; }
+  // the heads: an act of the old campaign, or a door on the new road (map.head / map.name, game/run.js)
+  head(act) { return this.map.head || 'ACT ' + (ROMAN[act] || act); }
+  road(act) { return this.map.name || ACT_NAME[act] || ''; }
+  // does someone wait in this district who has never been met? (the first-visit rule, new road only)
+  waits(n) { if (!n || n.kind !== 'area' || !onSeven(this.run) || !n.boss) return false; return !!unmet(this.data.meta || {}, this.run, n.boss); }
+  // the seven doors, small, under the head: lit when what kept it has fallen
+  drawDoors(ui, x, y) {
+    if (!onSeven(this.run)) return; const M = this.data.meta || {}; const here = this.map.door;
+    DOOR_ORDER7.forEach((id, i) => { const won = id && authorityBeaten(M, DOORS[id].authority), at = id && id === here; const c = won ? PAL.goldHi : at ? PAL.text : '#3a3a48'; const X = x + i * 8; ui.rect(X, y, 5, 1, c); ui.rect(X, y, 1, 7, c); ui.rect(X + 4, y, 1, 7, c); if (won || at) ui.rect(X + 2, y + 2, 1, 5, won ? PAL.gold : alphaCol(this.t)); });
+  }
   nextIds() { const at = this.byId.get(this.run.at); if (!at) { const st = this.map.start; return (Array.isArray(st) ? st : st ? [st] : []).filter((id) => this.byId.has(id)); } return (at.next || []).filter((id) => this.byId.has(id)); }
   // which way the route runs: the screen is landscape, so the axis from the start to the boss is laid out
   // left to right whichever axis the map uses (A's maps climb in y; the sample runs in x)
@@ -71,13 +87,13 @@ export class MapScreen extends Screen {
     const L = this.layout(ui); const { B } = L;
     // header: the act, then health, tonics, embers and the boons held
     const act = this.map.act || run.act || 1;
-    ui.text('ACT ' + (ROMAN[act] || act), B.L, B.T + 1, { color: PAL.text, scale: 2 }); const aw = ui.measure('ACT ' + (ROMAN[act] || act), 2);
-    ui.text(ACT_NAME[act] || '', B.L + aw + 6, B.T + 7, { color: PAL.dim }); ui.rect(B.L, B.T + 16, Math.min(60, aw), 1, PAL.blood);
+    ui.text(this.head(act), B.L, B.T + 1, { color: PAL.text, scale: 2 }); const aw = ui.measure(this.head(act), 2);
+    const dw = onSeven(run) ? 60 : 0, rn = dw ? '' : this.road(act); ui.text(rn, B.L + aw + 6, B.T + 7, { color: PAL.dim }); ui.rect(B.L, B.T + 16, Math.min(60, aw), 1, PAL.blood); if (dw) this.drawDoors(ui, B.L + aw + 9, B.T + 6);
     let rx = B.R;
     const stat = (name, col, txt, tc) => { const w = ui.measure(txt); ui.text(txt, rx, B.T + 5, { align: 'right', color: tc }); icon(ui, name, rx - w - 10, B.T + 5, col); rx -= w + 18; };
     stat('ember', PAL.ember, String(run.embers ?? 0), PAL.goldHi); stat('tonic', PAL.tonic, String(run.tonics ?? '-'), PAL.text);
     const H = hpOf(run); stat('hp', PAL.hp, H.hp + '/' + H.max, H.k < 0.3 ? PAL.bad : PAL.text);
-    const stripX = B.L + aw + 12 + ui.measure(ACT_NAME[act] || ''); const sw = rx - stripX - 4; if (sw > 30) drawBoonStrip(ui, run, stripX, B.T + 4, { t });
+    const stripX = B.L + aw + 12 + ui.measure(rn) + dw; const sw = rx - stripX - 4; if (sw > 30) drawBoonStrip(ui, run, stripX, B.T + 4, { t });
     // the sheet, in an iron frame
     iron(ui, L.x - 3, L.y - 3, L.w + 6, L.h + 6, { fill: '#0c0a08', rivets: true });
     parchment(ui, L.x, L.y, L.w, L.h, 7 + act);
@@ -104,6 +120,7 @@ export class MapScreen extends Screen {
       icon(ui, K.icon, x, y, ic, { center: true, outline: false });
       // the district's condition, a small mark at the top right
       const cond = n.condition || n.cond; if (cond) { const C = conditionOf(cond); ui.circle(x + r - 1, y - r + 1, 4, PAL.ink); icon(ui, C.icon, x + r - 1, y - r + 1, C.col, { center: true, outline: false }); }
+      if (!isVis && this.waits(n)) this.waitMark(ui, x - r, y - r + 1);
       if (isNext) this.hit('node:' + n.id, x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 12, { tick: true });
       else this.hit('node:' + n.id, x - r, y - r, r * 2, r * 2, { nav: false, tick: false, small: true });
       if (isSel) { for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const ox = x + dx * (r + 4), oy = y + dy * (r + 4); ui.rect(ox - (dx > 0 ? 2 : 0), oy, 3, 1, PAL.inkRed); ui.rect(ox, oy - (dy > 0 ? 2 : 0), 1, 3, PAL.inkRed); } }
@@ -175,8 +192,9 @@ export class MapScreen extends Screen {
       const it = this.intro.t; const a = clamp(Math.min(it * 1.5, (INTRO + 0.4 - it) * 2)); const bh = Math.round(H * 0.11);
       ui.rect(0, 0, W, bh, '#000'); ui.rect(0, H - bh, W, bh, '#000');
       alpha(ui, a, () => {
-        ui.text('ACT ' + (ROMAN[act] || act), W / 2, Math.round(H * 0.3), { align: 'center', scale: 2, color: PAL.goldHi });
-        const nm = this.map.name || ACT_NAME[act] || ''; const sc = ui.measure(nm, 3) <= W - 30 ? 3 : 2; ui.text(nm, W / 2, Math.round(H * 0.3) + 18, { align: 'center', scale: sc, color: '#ffffff' });
+        if (this.map.door) for (let q = 0; q < 6; q++) ui.rect(0, Math.round(H * 0.3) - 14 + q * 3, W, 68 - q * 6, 'rgba(6,5,10,0.2)');
+        ui.text(this.head(act), W / 2, Math.round(H * 0.3), { align: 'center', scale: 2, color: PAL.goldHi });
+        const nm = this.road(act); const sc = ui.measure(nm, 3) <= W - 30 ? 3 : 2; ui.text(nm, W / 2, Math.round(H * 0.3) + 18, { align: 'center', scale: sc, color: '#ffffff' });
         const lw = Math.round(ui.measure(nm, sc) * clamp(it * 1.2)); ui.rect(Math.round(W / 2 - lw / 2), Math.round(H * 0.3) + 18 + sc * 7 + 3, lw, 2, PAL.blood);
         const boss = (this.map.nodes || []).find((n) => n.kind === 'boss'); if (boss && it > 1.0) ui.text('AT ITS END: ' + (boss.label || ''), W / 2, Math.round(H * 0.3) + 18 + sc * 7 + 10, { align: 'center', color: PAL.dim });
       });
@@ -185,13 +203,13 @@ export class MapScreen extends Screen {
     }
     // the header over a dark band: the act, then health, tonics, embers and the boons held
     ui.rect(0, 0, W, B.T + 19, 'rgba(4,5,8,0.62)'); ui.rect(0, B.T + 19, W, 1, 'rgba(120,90,50,0.35)');
-    ui.text('ACT ' + (ROMAN[act] || act), B.L, B.T + 1, { color: PAL.text, scale: 2 }); const aw = ui.measure('ACT ' + (ROMAN[act] || act), 2);
-    ui.text(this.map.name || ACT_NAME[act] || '', B.L + aw + 6, B.T + 7, { color: PAL.dim }); ui.rect(B.L, B.T + 16, Math.min(60, aw), 1, PAL.blood);
+    ui.text(this.head(act), B.L, B.T + 1, { color: PAL.text, scale: 2 }); const aw = ui.measure(this.head(act), 2);
+    const dw = onSeven(run) ? 60 : 0, rn = dw ? '' : this.road(act); ui.text(rn, B.L + aw + 6, B.T + 7, { color: PAL.dim }); ui.rect(B.L, B.T + 16, Math.min(60, aw), 1, PAL.blood); if (dw) this.drawDoors(ui, B.L + aw + 9, B.T + 6);
     let rx = B.R;
     const stat = (name, col, txt, tc) => { const w = ui.measure(txt); ui.text(txt, rx, B.T + 5, { align: 'right', color: tc }); icon(ui, name, rx - w - 10, B.T + 5, col); rx -= w + 18; };
     stat('ember', PAL.ember, String(run.embers ?? 0), PAL.goldHi); stat('tonic', PAL.tonic, String(run.tonics ?? '-'), PAL.text);
     const Hh = hpOf(run); stat('hp', PAL.hp, Hh.hp + '/' + Hh.max, Hh.k < 0.3 ? PAL.bad : PAL.text);
-    const stripX = B.L + aw + 12 + ui.measure(this.map.name || ACT_NAME[act] || ''); const sw = rx - stripX - 4; if (sw > 30) drawBoonStrip(ui, run, stripX, B.T + 4, { t });
+    const stripX = B.L + aw + 12 + ui.measure(rn) + dw; const sw = rx - stripX - 4; if (sw > 30) drawBoonStrip(ui, run, stripX, B.T + 4, { t });
     // over each stop: its seal; over the ones open now, its name, and a tap area round the whole landmark
     const next = new Set(this.nextIds()); const vis = new Set(run.visited || []); const V3 = THREE.Vector3; const marks = [];
     for (const n of this.map.nodes || []) {
@@ -212,6 +230,7 @@ export class MapScreen extends Screen {
         const name = fit(ui, n.label || K.name, 120); const ty = y + bob - rr - 11; const tw = ui.measure(name);
         ui.rect(Math.round(x - tw / 2 - 3), ty - 2, tw + 6, 10, 'rgba(6,6,10,0.72)'); ui.text(name, x, ty, { align: 'center', color: isSel ? PAL.goldHi : PAL.text, shadow: false });
         const cond = n.condition || n.cond; if (cond) { const C = conditionOf(cond); icon(ui, C.icon, Math.round(x + tw / 2 + 8), ty, C.col); }
+        if (this.waits(n)) this.waitMark(ui, x + rr + 3, y + bob - rr + 1);
         const hx0 = Math.min(x - 18, sBase.x - 22), hx1 = Math.max(x + 18, sBase.x + 22), hy0 = ty - 4, hy1 = Math.max(sBase.y + 10, y + 14);
         this.hit('node:' + n.id, Math.round(hx0), Math.round(hy0), Math.round(hx1 - hx0), Math.round(hy1 - hy0), { tick: true });
         if (isSel) { for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const ox = x + dx * (rr + 4), oy = y + bob + dy * (rr + 4); ui.rect(ox - (dx > 0 ? 2 : 0), oy, 3, 1, PAL.inkRed); ui.rect(ox, oy - (dy > 0 ? 2 : 0), 1, 3, PAL.inkRed); } }
@@ -232,17 +251,19 @@ export class MapScreen extends Screen {
       let sub = n.label && String(n.label).toUpperCase() !== K.name ? K.name : ''; const cond = n.condition || n.cond;
       if (cond) { const C = conditionOf(cond); icon(ui, C.icon, tx, py + 18, C.col); ui.text(fit(ui, C.name, tw - 10), tx + 10, py + 18, { color: C.col }); }
       else ui.text(fit(ui, sub || '', tw), tx, py + 18, { color: PAL.dim });
-      ui.text(fit(ui, KIND_LINE[n.kind] || '', tw), tx, py + 27, { color: PAL.faint, shadow: false });
+      ui.text(fit(ui, this.waits(n) ? UNMET : lineOf(n, this.map), tw), tx, py + 27, { color: this.waits(n) ? PAL.goldHi : PAL.faint, shadow: false });
       const st = this.hit('go', px + pw - gw - 6, py + 6, gw, ph - 12, {}); button(ui, { x: px + pw - gw - 6, y: py + 6, w: gw, h: ph - 12 }, 'GO', st, { primary: true }); // PROPOSAL
     });
   }
+  // a small gold figure: head and shoulders, someone standing there
+  waitMark(ui, x, y) { x = Math.round(x); y = Math.round(y); ui.rect(x - 4, y - 5, 9, 10, PAL.ink); const c = Math.sin(this.t * 3.4) > -0.4 ? PAL.goldHi : PAL.gold; ui.rect(x - 1, y - 4, 3, 3, c); ui.rect(x - 2, y, 5, 1, c); ui.rect(x - 3, y + 1, 7, 3, c); }
   drawDecor(ui, L) {
     // a compass rose bottom left, cross-hatched hills, and the act's name lettered in ink
     const cx = L.x + 16, cy = L.y + L.h - 16; const ink = mix(PAL.inkSoft, PAL.parch, 0.35);
     for (let i = -8; i <= 8; i++) { ui.rect(cx + i, cy, 1, 1, ink); ui.rect(cx, cy + i, 1, 1, ink); } for (let i = -4; i <= 4; i++) { ui.rect(cx + i, cy + i, 1, 1, ink); ui.rect(cx + i, cy - i, 1, 1, ink); }
     ui.ring(cx, cy, 5, ink); ui.text('N', cx, cy - 17, { align: 'center', color: ink, shadow: false });
     for (let i = 0; i < 9; i++) { const hx = L.x + 30 + hash(i * 17 + 3) * (L.w - 60), hy = L.y + 10 + hash(i * 29 + 1) * (L.h - 20); for (let k = 0; k < 4; k++) ui.rect(hx + k * 2, hy + (k % 2), 1, 2, mix(PAL.parchLo, PAL.parch, 0.3)); }
-    const nm = ACT_NAME[this.map.act || this.run.act || 1] || ''; ui.text(nm, L.x + L.w - 10, L.y + L.h - 14, { align: 'right', color: mix(PAL.inkSoft, PAL.parch, 0.45), shadow: false });
+    const nm = this.road(this.map.act || this.run.act || 1); ui.text(nm, L.x + L.w - 10, L.y + L.h - 14, { align: 'right', color: mix(PAL.inkSoft, PAL.parch, 0.45), shadow: false });
   }
   // the confirm panel: slides up over the sheet's foot
   drawPanel(ui, L) {
@@ -259,7 +280,7 @@ export class MapScreen extends Screen {
       let sub = n.label && String(n.label).toUpperCase() !== K.name ? K.name : ''; let col = PAL.dim; const cond = n.condition || n.cond;
       if (cond) { const C = conditionOf(cond); sub = C.name; col = C.col; icon(ui, C.icon, tx, py + 18, C.col); ui.text(fit(ui, sub, tw - 10), tx + 10, py + 18, { color: col }); }
       else ui.text(fit(ui, sub || '', tw), tx, py + 18, { color: col });
-      ui.text(fit(ui, KIND_LINE[n.kind] || '', tw), tx, py + 27, { color: PAL.faint, shadow: false });
+      ui.text(fit(ui, this.waits(n) ? UNMET : lineOf(n, this.map), tw), tx, py + 27, { color: this.waits(n) ? PAL.goldHi : PAL.faint, shadow: false });
       const st = this.hit('go', px + pw - gw - 6, py + 6, gw, ph - 12, {}); button(ui, { x: px + pw - gw - 6, y: py + 6, w: gw, h: ph - 12 }, 'GO', st, { primary: true }); // PROPOSAL
     });
   }

@@ -18,6 +18,9 @@ const B = {
   shrine: ['....#....', '...#+#...', '...+o+...', '..#+o+#..', '...#+#...', '..#####..', '...#-#...', '..#####..', '.#######.'],
   merchant: ['...#.#...', '....#....', '..#####..', '.#+++++#.', '#++#-#++#', '#+++#+++#', '#++#-#++#', '.#+++++#.', '..#####..'],
   trial: ['#.......#', '+#.....#+', '.+#...#+.', '..+#.#+..', '...+#+...', '..##.##..', '.#-...-#.', '#.......#', '.........'],
+  // a hunt: a great claw; a duel: two crossed blades over one line
+  hunt: ['.##...##.', '##.....##', '##.....##', '###...###', '.##...##.', '.###.###.', '..#####..', '...###...', '...###...'],
+  duel: ['#.......#', '##.....##', '.##...##.', '..##.##..', '...###...', '..##.##..', '#+#...#+#', '.#.....#.', '#.#...#.#'],
   quest: ['.#######.', '#+++++++#', '.#+++#+#.', '.#++#++#.', '.#++#++#.', '.#+++++#.', '.#++#++#.', '#+++++++#', '.#######.'],
   boss: ['..#####..', '.#+++++#.', '#+++++++#', '#+..+..+#', '#+..+..+#', '#+++#+++#', '.##+++##.', '..#+#+#..', '..#####..'],
   start: ['....#....', '...###...', '..#+++#..', '.#++o++#.', '#++ooo++#', '.#++o++#.', '..#+++#..', '...###...', '....#....'],
@@ -85,7 +88,7 @@ export function conditionOf(c) {
 export const KIND = {
   area: { icon: 'area', col: '#d8cfbc', name: 'DISTRICT' }, event: { icon: 'event', col: '#e8b860', name: 'EVENT' },
   shrine: { icon: 'shrine', col: '#ffb060', name: 'SHRINE' }, merchant: { icon: 'merchant', col: '#e8c860', name: 'MERCHANT' },
-  trial: { icon: 'trial', col: '#e05048', name: 'TRIAL' }, quest: { icon: 'quest', col: '#8fd0ff', name: 'QUEST' },
+  trial: { icon: 'trial', col: '#e05048', name: 'TRIAL' }, quest: { icon: 'quest', col: '#8fd0ff', name: 'QUEST' }, hunt: { icon: 'hunt', col: '#ff9a50', name: 'HUNT' }, duel: { icon: 'duel', col: '#d8e0f0', name: 'DUEL' },
   boss: { icon: 'boss', col: '#ff4a40', name: 'BOSS' }, start: { icon: 'start', col: '#e8dfcc', name: 'START' },
 };
 export const SLOT = { attack: 'ATTACK', dash: 'DASH', skill: 'SKILL', ult: 'ULTIMATE', passive: 'PASSIVE' };

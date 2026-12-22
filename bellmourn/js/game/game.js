@@ -11,7 +11,7 @@ import { buildLevel, K } from '../world/level.js';
 import { CREDITS, ACT_OF, ROAD_GOES_ON } from './story.js';
 import { Cutscene, drawLineBox, drawNameCard } from './cutscene.js';
 import { buildVista, STAND } from '../world/vista.js';
-import { takePortrait } from '../actors/photo.js';
+import { takePortrait, takeBossPortrait } from '../actors/photo.js';
 import { CAMERA } from '../ui/portraits.js';
 import { SCENES, AFTER_BOSS, BEFORE_BOSS, ON_ENTER, STAGE } from './scenes/index.js';
 const RECRUIT_OF = { 'recruit.kestrel': 'kestrel', 'recruit.hollis': 'hollis', 'recruit.wren': 'wren' }; // a meeting is skipped when its warden is the lead
@@ -37,8 +37,9 @@ import {
   merchantStock, buyItem, healRun, upgradeCost, rerollCost, shrineHeal, priceK, towerLevel, buyTower, toggleTalent, availableTalents, masteryOf, matchXp, talentsOf, towerAffordable,
   rngOf, hashSeed, AREA_NAMES, AREA_BOSS, AREA_TIER, RUN_VERSION, TOWER, curseMod,
   ACTS, actRoman, setPlayable, roadEnd, actUnlocked, actPlayable, foeScale, bossScale, crowdChance, bossHealFrac, lampHealFrac, arrivalFloor, emberMul, eliteChance, notePace, paceMul,
-  boonChoices, tollMods, runToll, DIFF, TOLLS, miniPlan, miniScale, buildMap, EXPEDITION_ACT, EXPEDITIONS, expeditionOf,
+  boonChoices, tollMods, runToll, DIFF, TOLLS, miniPlan, miniScale, buildMap, EXPEDITION_ACT, EXPEDITIONS, expeditionOf, placeName, isActBoss, openHunt,
 } from './run.js';
+import { SEVEN, onSeven, roadBoss, HUNTS, isSide, huntDef, findClues, CLUES, CLUE_KIND, AUTHORITIES, authorityBeaten, bankFall, bossName, firmament, ROAD_PAGES } from './firmament.js'; // the new road: THE SEVENFOLD PRISON
 import { Duel } from './tutorial.js';
 import { buildMapScene } from '../world/mapscene.js';
 import { WEAPON_FX } from '../actors/arms.js';
@@ -68,6 +69,8 @@ const BUTTON_LABEL = { 1.15: 'SMALL', 1.3: 'MEDIUM', 1.5: 'LARGE' };
 const ABILITY_MODES = [{ id: 'attack', label: 'ON ATTACK' }, { id: 'auto', label: 'AUTO' }];
 const PRIVACY_URL = ''; // the game's privacy policy (a public web page): set it before the store listing goes public
 const SAVE_KEY = 'bellmourn.save.v2', SET_KEY = 'bellmourn.settings.v1', META_KEY = 'bellmourn.meta.v3', RUN_KEY = 'bellmourn.run.v3';
+const RUN_KEY7 = 'bellmourn.run.v4'; // a run on the new road: version 25 and before do not know its maps, so the two never share a key
+const runKey = (run) => (onSeven(run) ? RUN_KEY7 : RUN_KEY);
 function load(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
 function store(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* private mode */ } }
 const loadRun = (r) => (r && r.v === RUN_VERSION && r.map && Array.isArray(r.map.nodes) && HEROES[r.hero] && !r.over ? r : null);
@@ -119,7 +122,7 @@ const SPECS = {
     items: [...TOWER_LIST().map((t) => ({ label: t.name + ' ' + towerLevel(d.meta, t.id) + '/' + t.max, sub: towerLevel(d.meta, t.id) >= t.max ? 'BUILT' : t.desc + ' ' + t.cost[towerLevel(d.meta, t.id)] + ' SHARDS', on: () => h.buy(t.id) })), { label: '< BACK', on: () => h.back() }] }),
   ChallengesScreen: (g, d, h) => { const CH = (OPT.challenges && OPT.challenges.CHALLENGES) || []; const list = Array.isArray(CH) ? CH : Object.values(CH); return { title: 'CHALLENGES', lines: list.length ? list.slice(0, 8).map((c) => ((d.meta.done || []).includes(c.id) ? 'DONE  ' : '      ') + String(c.title || c.id).toUpperCase()) : ['NO CHALLENGES YET.'], items: [{ label: '< BACK', on: () => h.back() }] }; },
   CodexScreen: (g, d, h) => ({ title: 'THE CODEX', lines: ['FOES MET: ' + Object.keys(d.meta.codex.foes || {}).length, 'BOSSES FELLED: ' + Object.keys(d.meta.codex.bosses || {}).length, 'BOONS FOUND: ' + Object.keys(d.meta.codex.boons || {}).length, 'ECHOES HEARD: ' + Object.keys(d.meta.codex.echoes || {}).length, 'ENDINGS: ' + ((d.meta.codex.endings || []).join(', ') || 'NONE').toUpperCase()], items: [{ label: '< BACK', on: () => h.back() }] }),
-  MapScreen: (g, d, h) => { const run = d.run; const nx = nextNodes(run); return { title: 'ACT ' + actRoman(run.act) + ': ' + (d.map.name || ''), lines: ['HEALTH ' + (run.hp ?? '-') + '/' + (run.maxHp ?? '-') + '   EMBERS ' + run.embers + '   TONICS ' + (run.tonics ?? '-') + '   BOONS ' + run.boons.length, 'WHERE NEXT?'],
+  MapScreen: (g, d, h) => { const run = d.run; const nx = nextNodes(run); return { title: (d.map.head || 'ACT ' + actRoman(run.act)) + ': ' + (d.map.name || ''), lines: ['HEALTH ' + (run.hp ?? '-') + '/' + (run.maxHp ?? '-') + '   EMBERS ' + run.embers + '   TONICS ' + (run.tonics ?? '-') + '   BOONS ' + run.boons.length, 'WHERE NEXT?'],
     items: nx.map((n) => ({ label: n.label + (n.cond ? ' (' + n.cond + ')' : ''), sub: n.kind === 'area' || n.kind === 'boss' ? (n.kind === 'boss' ? 'THE ACT\'S END' : 'AN AREA') : n.kind.toUpperCase(), on: () => h.pick(n.id) })) }; },
   BoonScreen: (g, d, h) => ({ title: 'A VOICE OFFERS ITS STRENGTH', lines: ['CHOOSE ONE.'], items: [...(d.offers || []).map((o) => ({ label: ((o.def && o.def.name) || o.id) + ' (' + String(o.rarity || 'common').toUpperCase() + ')', sub: (o.def && o.def.desc) || '', on: () => h.pick(o.id) })), (d.run.rerolls | 0) > 0 ? { label: 'REROLL (' + d.run.rerolls + ')', on: () => h.reroll() } : null].filter(Boolean) }),
   EventScreen: (g, d, h) => ({ title: String(d.event.title || 'AN EVENT').toUpperCase(), lines: [String(d.event.text || '').toUpperCase()], items: (d.event.choices || []).map((c, i) => ({ label: String(c.label).toUpperCase(), sub: [c.cost && Object.entries(c.cost).map(([k, v]) => '-' + v + ' ' + k.toUpperCase()).join(' '), c.risk ? String(c.risk).toUpperCase() : ''].filter(Boolean).join('  '), disabled: !!c.disabled, on: () => h.choose(i) })) }),
@@ -185,7 +188,7 @@ export class Game {
     Object.assign(this, sys); // r, atmos, fx, view, ui, input, sound
     // the permanent save (meta v3; the old v2 save migrates once) and the run in progress, if any
     this.meta = upgradeMeta(load(META_KEY)) || (load(SAVE_KEY) ? migrateSave(load(SAVE_KEY)) : freshMeta()); store(META_KEY, this.meta);
-    this.run = loadRun(load(RUN_KEY));
+    this.run = this.storedRun();
     this.settings = { sound: true, music: 0.55, shake: true, quality: 0, touchScale: 1.3, abilityMode: 'attack', numbers: true, haptics: true, ...(load(SET_KEY) || {}), ...(this.meta.settings || {}) }; CALM.on = !!this.settings.calm;
     if (!BUTTONS.includes(this.settings.touchScale)) this.settings.touchScale = 1.3;
     if (!ABILITY_MODES.some((m) => m.id === this.settings.abilityMode)) this.settings.abilityMode = 'attack';
@@ -431,12 +434,13 @@ export class Game {
   }
 
   // the meta and the run are saved separately: closing the app mid-run resumes it (RUN_KEY), dying clears it
-  persist() { this.keepHero(); if (this.run && !this.run.coop) store(RUN_KEY, this.run); store(META_KEY, this.meta); this.planReminders(); } // a co-op run never touches the single-player save
+  storedRun() { return loadRun(load(RUN_KEY7)) || loadRun(load(RUN_KEY)); }
+  persist() { this.keepHero(); if (this.run && !this.run.coop) store(runKey(this.run), this.run); store(META_KEY, this.meta); this.planReminders(); } // a co-op run never touches the single-player save
   // the alerts the phone may send while the game is closed (Android only; reminders.js, platform/notify.js)
   planReminders() { try { const N = Platform.notify; if (!N || !N.on) return; const run = this.run && !this.run.coop ? this.run : null;
-    N.plan(planReminders(this.meta, run, Date.now(), { curseName: (k) => { const c = dailyCurse(k, CURSES); return c && CURSES[c] ? CURSES[c].name : null; }, where: (r) => 'Act ' + actRoman(r.act || 1) + ', ' + titleCase((ACTS[r.act] || {}).name || '') })); } catch (e) { console.error('bellmourn: reminders', e); } }
+    N.plan(planReminders(this.meta, run, Date.now(), { curseName: (k) => { const c = dailyCurse(k, CURSES); return c && CURSES[c] ? CURSES[c].name : null; }, where: (r) => (onSeven(r) ? titleCase(placeName(r)) : 'Act ' + actRoman(r.act || 1) + ', ' + titleCase((ACTS[r.act] || {}).name || '')) })); } catch (e) { console.error('bellmourn: reminders', e); } }
   persistMeta() { store(META_KEY, this.meta); }
-  clearRun() { const coop = this.run && this.run.coop; this.run = null; if (!coop) { try { localStorage.removeItem(RUN_KEY); } catch (e) { /* */ } } this.syncSave(); this.planReminders(); }
+  clearRun() { const coop = this.run && this.run.coop, key = runKey(this.run); this.run = null; if (!coop) { try { localStorage.removeItem(key); } catch (e) { /* */ } } this.syncSave(); this.planReminders(); }
   // a buzz on a blow that matters (HAPTICS setting): never more than one every 90 ms, a heavy one wins
   buzz(kind = 'light') { if (this.settings.haptics === false) return; const now = performance.now(); if (now - (this.buzzAt || 0) < (kind === 'heavy' ? 60 : 90)) return; this.buzzAt = now; Platform.haptic(kind); }
   saveSettings() { store(SET_KEY, this.settings); this.meta.settings = { ...this.settings }; this.persistMeta(); }
@@ -445,24 +449,25 @@ export class Game {
   go(state) { this.state = state; this.stateT = 0; this.sel = 0; this.menuRects = []; if (this.world && state !== 'play') this.world.idle(); }
 
   async start() {
-    CAMERA.take = (id, w, h) => takePortrait(this.r.gl, id, w, h);
+    CAMERA.take = (id, w, h) => takePortrait(this.r.gl, id, w, h); CAMERA.boss = (type, w, h) => takeBossPortrait(this.r.gl, type, w, h);
     await loadOptional();
     // an area plays when its level is built and, for an act's last area, its boss exists (the new acts arrive
     // over time: a missing area is left off the map, a missing act ends the run at the one before)
-    setPlayable((id) => { const L = LEVELS[id]; if (!L) return false; const bossArea = Object.values(ACTS).some((A) => A.boss === id); return !bossArea || knownBoss((L.boss && L.boss.type) || AREA_BOSS[id]); });
+    setPlayable((id) => { const L = LEVELS[id]; if (!L) return false; const bossArea = isActBoss(id); return !bossArea || knownBoss((L.boss && L.boss.type) || AREA_BOSS[id]); });
     const q = new URLSearchParams(location.search);
-    if (q.get('auto') && !this.auto) { this.auto = makeAutoplay(+q.get('auto') || 3); this.timeScale = +(q.get('speed') || 1); this.debug = { god: q.get('god') === '1' }; this.autoHero = q.get('hero') || null; this.autoRuns = +(q.get('runs') || 1); this.turbo = Math.max(1, Math.min(30, +(q.get('turbo') || 1))); }
+    if (q.get('auto') && !this.auto) { this.auto = makeAutoplay(+q.get('auto') || 3); this.timeScale = +(q.get('speed') || 1); this.debug = { god: q.get('god') === '1' }; this.autoHero = q.get('hero') || null; this.autoRoad = q.get('road') === SEVEN ? SEVEN : null; this.autoRuns = +(q.get('runs') || 1); this.turbo = Math.max(1, Math.min(30, +(q.get('turbo') || 1))); }
     if (q.get('scene') && !this.debugDone) { this.debugDone = true; this.debug = { god: true }; if (!this.run) { this.run = newRun(this.meta, q.get('hero') || 'warden', 7); this.syncSave(); } await this.debugScene(q.get('scene'), { party: q.get('party') !== '0', auto: q.get('fast') === '1', speed: +(q.get('speed') || 1) }); return; }
     if (q.get('level') && !this.debugDone) {
       // debug: ?level=id [&boss=1] [&god=1] [&hero=id] [&variant=id] — straight into an area of a fresh run
       this.debugDone = true; this.debug = { god: q.get('god') === '1' };
       this.noScenes = q.get('scenes') !== '1'; // straight into an area for tests: no cutscenes unless ?scenes=1
       const hero = q.get('hero') && HEROES[q.get('hero')] ? q.get('hero') : 'warden';
-      this.run = newRun(this.meta, hero, +(q.get('seed') || 7)); this.syncSave();
+      this.run = newRun(this.meta, hero, +(q.get('seed') || 7), { road: q.get('road') === SEVEN ? SEVEN : null }); this.syncSave(); // &road=seven: a run on the new road
+      if (onSeven(this.run) && q.get('door')) { this.run.doors = [q.get('door')]; this.run.act = 2; this.run.map = buildMap(this.run.seed, 2, this.meta, this.run); }
       if (q.get('level') === 'haven' || q.get('level') === 'shrine') { await this.enterShrine({ id: 'debug-shrine', kind: 'shrine', act: 1 }); return; }
       if (q.get('level') === 'map') { this.openMap(); return; }
       const id = q.get('level'); const T = AREA_TIER[id] ?? 0; this.run.tier = T;
-      const node = { id: 'debug-' + id, kind: id === 'prologue' ? 'road' : (Object.values(ACTS).some((A) => A.boss === id) ? 'boss' : 'area'), act: ACT_OF(id) || 1, area: id, tier: T, boss: AREA_BOSS[id], variant: q.get('variant') || undefined, short: q.get('short') === '1' };
+      const node = { id: 'debug-' + id, kind: id === 'prologue' ? 'road' : (isActBoss(id) ? 'boss' : 'area'), act: ACT_OF(id) || 1, area: id, tier: T, boss: AREA_BOSS[id], variant: q.get('variant') || undefined, short: q.get('short') === '1' };
       this.run.at = node.id; this.duelOn = id === 'prologue' && q.get('duel') === '1';
       await this.enterArea(node);
       if (q.get('boss') === '1' && this.level.def.boss) { const B = this.level.def.boss; const h = this.world.hero; h.x = (B.zone[0] + B.zone[2]) / 2; h.z = B.zone[3] - 0.5; }
@@ -534,7 +539,7 @@ export class Game {
   // wares, fights with the bot, and goes through death and the summary (game.autoRunsDone counts the runs)
   autoInput(inp, dt) {
     const S = this.state;
-    if (S === 'title' && this.stateT > 0.5) { if ((this.autoRunsDone | 0) >= (this.autoRuns || 1)) return; if (this.run) this.resumeRun(); else this.newRunFlow(); }
+    if (S === 'title' && this.stateT > 0.5) { if ((this.autoRunsDone | 0) >= (this.autoRuns || 1)) return; if (this.run) this.resumeRun(); else { this.roadNext = this.autoRoad || null; this.newRunFlow(); } }
     else if (S === 'screen' && this.screen && this.stateT > 0.35) { if (this.autoScr !== this.screen) { this.autoScr = this.screen; this.autoScrT = 0; } this.autoScrT += dt; if (!this.autoNoScreens && this.autoScrT >= (this.autoPace || 0)) this.autoScreen(); } // autoPace: hold each screen this long first (footage)
     else if (S === 'story') this.storyIdx = (this.storyLines || []).length;
     else if (S === 'haven' && this.haven && this.haven.ready() && this.stateT > Math.max(0.3, this.autoPace || 0)) this.autoShrine();
@@ -591,7 +596,9 @@ export class Game {
   title(dt, inp) {
     this.sound.setMusic('title');
     // PROPOSAL: the title's items
-    this.titleItems = [this.run ? { label: 'CONTINUE RUN', id: 'cont' } : null, { label: 'NEW RUN', id: 'new' }, this.dailyItem(), (this.meta.runs | 0) > 0 ? { label: 'BOSS RUSH', id: 'rush', note: this.meta.rush && this.meta.rush.best ? 'BEST ' + this.meta.rush.best : '' } : null, this.carillonOpen() ? { label: 'THE DROWNED CARILLON', id: 'carillon', note: this.carillonNote() } : null, this.expOpen('vault') ? { label: 'THE GILDED VAULT', id: 'vault', note: this.expNote('vault') } : null, { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, this.coopOffered() ? { label: 'CO-OP', id: 'coop' } : null, Platform.mode !== 'none' ? { label: 'SHOP', id: 'shop' } : null, { label: 'CREDITS', id: 'credits' }, Platform.dev.on ? { label: 'DEVELOPER', id: 'dev' } : null].filter(Boolean);
+    if (!this.run) this.run = this.storedRun(); // the other road's run, if one was left open there
+    const oldOpen = this.run && !onSeven(this.run) && !this.run.daily && !this.run.rush && !this.run.expedition;
+    this.titleItems = [this.run ? { label: 'CONTINUE RUN', id: 'cont', note: onSeven(this.run) ? placeName(this.run) : (oldOpen ? 'THE OLD CAMPAIGN' : '') } : null, { label: 'NEW RUN', id: 'new' }, this.dailyItem(), (this.meta.runs | 0) > 0 ? { label: 'BOSS RUSH', id: 'rush', note: this.meta.rush && this.meta.rush.best ? 'BEST ' + this.meta.rush.best : '' } : null, this.carillonOpen() ? { label: 'THE DROWNED CARILLON', id: 'carillon', note: this.carillonNote() } : null, this.expOpen('vault') ? { label: 'THE GILDED VAULT', id: 'vault', note: this.expNote('vault') } : null, oldOpen ? null : { label: 'THE OLD CAMPAIGN', id: 'classic', note: 'ACTS I TO VI' }, { label: 'CONTROLS', id: 'controls' }, { label: 'SETTINGS', id: 'settings' }, this.coopOffered() ? { label: 'CO-OP', id: 'coop' } : null, Platform.mode !== 'none' ? { label: 'SHOP', id: 'shop' } : null, { label: 'CREDITS', id: 'credits' }, Platform.dev.on ? { label: 'DEVELOPER', id: 'dev' } : null].filter(Boolean);
     // a tapped notification: its item, if it is still there (otherwise the title as usual); nothing starts by itself
     if (Platform.notify && Platform.notify.wantOpen) { const t = openTarget(Platform.notify.take(), !!this.run); const i = t ? this.titleItems.findIndex((it) => it.id === t) : -1; if (i >= 0) { this.sel = i; this.ui.logoKick(); } }
     const s0 = this.sel; const p = this.menuInput(inp, this.titleItems); if (this.sel !== s0 || p >= 0) this.ui.logoKick(); // the bell under the name swings as the menu moves
@@ -600,7 +607,7 @@ export class Game {
       if (id === 'shop') { this.openShop(); return; }
       if (id === 'coop') { this.openCoop(); return; }
       if (id === 'dev') { this.openDev(); return; }
-      if (id === 'new' || id === 'daily' || id === 'rush' || EXPEDITIONS[id]) { this.dailyNext = id === 'daily' ? dailyKey() : null; this.rushNext = id === 'rush'; this.expNext = EXPEDITIONS[id] ? id : null; if (this.run) { this.finishRun('quit', () => this.newRunFlow()); return; } this.newRunFlow(); }
+      if (id === 'new' || id === 'classic' || id === 'daily' || id === 'rush' || EXPEDITIONS[id]) { this.roadNext = id === 'new' ? SEVEN : null; /* NEW RUN is the new road; the old campaign has its own entry */ this.dailyNext = id === 'daily' ? dailyKey() : null; this.rushNext = id === 'rush'; this.expNext = EXPEDITIONS[id] ? id : null; if (this.run) { const again = () => { this.run = this.run || this.storedRun(); if (this.run) this.finishRun('quit', again); else this.newRunFlow(); }; again(); return; } this.newRunFlow(); }
       else if (id === 'cont') this.resumeRun();
       else { this.back = 'title'; this.go(id); }
     }
@@ -792,8 +799,8 @@ export class Game {
   expNote(id) { const R = this.meta.expedition && this.meta.expedition[id]; return R && R.cleared ? 'CLEARED ' + R.cleared : 'NEW'; }
   beginRun(heroId) {
     this.closeScreen();
-    const dk = this.dailyNext; this.dailyNext = null; const rush = !!this.rushNext; this.rushNext = false; const exp = this.expNext; this.expNext = null;
-    this.run = newRun(this.meta, heroId, dk ? dailySeed(dk) : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
+    const dk = this.dailyNext; this.dailyNext = null; const rush = !!this.rushNext; this.rushNext = false; const exp = this.expNext; this.expNext = null; const road = dk || rush || exp ? null : this.roadNext;
+    this.run = newRun(this.meta, heroId, dk ? dailySeed(dk) : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0, { road });
     // The Tolling: the day's seed (set above) and the day's curse on top of any the toll brings
     if (dk) { this.run.daily = dk; const c = dailyCurse(dk, CURSES); if (c && !this.run.curses.includes(c)) this.run.curses.push(c); this.ui.toast('THE TOLLING  ' + dk + (c ? '  ' + CURSES[c].name : ''), { color: COL.gold, life: 3.2, big: true }); }
     this.syncSave(); const st = this.heroStats(); this.run.maxHp = st.maxHp; this.run.hp = st.maxHp; this.run.tonics = Math.max(1, st.maxTonics - (DIFF.baseTonics - DIFF.startTonics)); // the flask starts short of full
@@ -887,7 +894,7 @@ export class Game {
     // A BLESSING (the Bell Tower's FAITH): the run begins with a boon of three
     if (run.blessing && !run.blessed && run.act === 1 && !run.at) { run.blessed = true; this.offerBoon('start', () => this.openMap(), { minRarity: run.blessing === 'rare' ? 'rare' : undefined }); return; }
     if (run.rush) { const nx = nextNodes(run); const pick = nx.find((x) => x.kind === 'boss') || nx.find((x) => x.kind === 'area') || nx[0]; if (pick) { this.goNode(pick.id); return; } }
-    const show = () => { if (this.run !== run) return; this.openScreen('MapScreen', { run, map: run.map, scene: this.levelId === 'map' ? this.level : null }, { pick: (id) => this.goNode(id) }); };
+    const show = () => { if (this.run !== run) return; this.openScreen('MapScreen', { run, map: run.map, meta: this.meta, scene: this.levelId === 'map' ? this.level : null }, { pick: (id) => this.goNode(id) }); };
     if (this.mapFlat) { show(); return; }
     // the route as a place: the act's road built as a diorama, the warden standing at their stop (world/mapscene.js)
     // while it builds (a few frames) nothing else runs: not the Haven that was just left, not the area just won
@@ -913,7 +920,7 @@ export class Game {
     const run = this.run; const why = roadEnd(run, this.meta) || 'locked';
     if (why === 'end') { this.finishRun('ending:' + (run.choice === 'sing' ? 'song' : 'dawn')); return; }
     this.closeScreen(); this.leaveHaven();
-    this.storyLines = (ROAD_GOES_ON[why] || ROAD_GOES_ON.locked).slice(); this.storyNext = () => this.finishRun('victory');
+    this.storyLines = (ROAD_GOES_ON[why] || ROAD_GOES_ON.locked).slice(); if (why === SEVEN && authorityBeaten(this.meta, 'athoth')) this.storyLines.unshift('ONE DOOR STANDS OPEN.'); this.storyNext = () => this.finishRun('victory');
     this.sound.play('bigBell', { vol: 0.6 }); this.go('story');
   }
   // the final choice and the ending belong to God's fight at the Throne; until the Throne is built (and while the
@@ -931,7 +938,7 @@ export class Game {
   }
   runNode(n, o = {}) {
     this.node = n; this.variant = null;
-    if (n.kind === 'area' || n.kind === 'boss') this.enterArea(n, o);
+    if (n.kind === 'area' || n.kind === 'boss' || isSide(n)) this.enterArea(n, o);
     else if (n.kind === 'event') this.doEvent(n);
     else if (n.kind === 'shrine') this.enterShrine(n);
     else if (n.kind === 'merchant') this.doMerchant(n);
@@ -943,8 +950,8 @@ export class Game {
   nodeDone(extra = {}) {
     const run = this.run; if (!run) return;
     // a match won: mastery at once (run.js matchXp), shown over the map; a trait learned shows its name
-    const cn = currentNode(run); if (cn && (cn.kind === 'area' || cn.kind === 'boss') && !run.cleared.includes(cn.id) && !this.duelOn) {
-      try { const ws = this.world && this.world.stats; const r = matchXp(this.meta, run, { boss: cn.kind === 'boss', kills: ws ? ws.kills : 0, perfects: ws ? ws.perfects : 0 }); this.xpNews = { ...r, hero: run.hero, t: -0.5 }; } catch (err) { console.error('bellmourn: matchXp', err); }
+    const cn = currentNode(run); if (cn && (cn.kind === 'area' || cn.kind === 'boss' || isSide(cn)) && !run.cleared.includes(cn.id) && !this.duelOn) {
+      try { const ws = this.world && this.world.stats; const r = matchXp(this.meta, run, { boss: cn.kind === 'boss' || isSide(cn), kills: ws ? ws.kills : 0, perfects: ws ? ws.perfects : 0 }); this.xpNews = { ...r, hero: run.hero, t: -0.5 }; } catch (err) { console.error('bellmourn: matchXp', err); }
     }
     this.keepHero(); completeNode(run, extra); run.prog = null; this.persist();
     this.closeScreen(); this.openMap();
@@ -952,7 +959,7 @@ export class Game {
 
   // ---- areas: the level as this run plays it
   levelFor(n) {
-    const base = LEVELS[n.area]; if (!base) return null;
+    const base = isSide(n) ? huntDef(LEVELS[n.area], n) : LEVELS[n.area]; if (!base) return null;
     let def = base; let variant = null;
     if (n.variant) { variant = (base.variants || []).find((v) => v.id === n.variant) || null; const gv = opt('variants', 'getVariant'); if (!variant && gv) { try { variant = gv(n.area, n.variant); } catch (e) { /* */ } } }
     const av = opt('variants', 'applyVariant'); if (variant && av) { try { def = av(base, variant, { short: n.short === true, seed: hashSeed((this.run && this.run.seed) || 1, n.id) % 100000, meta: this.meta, run: this.run }) || base; } catch (err) { console.error('bellmourn: applyVariant', err); def = base; } }
@@ -962,6 +969,8 @@ export class Game {
       let type = def.boss.type; const bp = opt('bosses5', 'bossPool'); let pool = null;
       if (bp) { try { pool = bp(n.area, variant); } catch (e) { pool = null; } } if ((!pool || !pool.length) && variant && Array.isArray(variant.bossPool)) pool = variant.bossPool;
       if (pool && pool.length) { const t = pool[hashSeed((this.run && this.run.seed) || 1, n.id, 'boss') % pool.length]; if (knownBoss(t)) type = t; }
+      // the new road: an area shows its own keeper until they have fallen once; hunts and duels have theirs (firmament.js)
+      if (onSeven(this.run)) type = isSide(n) ? HUNTS[n.hunt].boss : roadBoss(def.boss.type, (pool || []).filter(knownBoss), this.meta, this.run, hashSeed(this.run.seed, n.id, 'boss'));
       { const fq = new URLSearchParams(location.search).get('bossType'); if (fq && knownBoss(fq)) type = fq; } // debug: ?bossType=<type> fields that boss (tests, trailers)
       def.boss = { ...def.boss, type, baseTier: base.tier ?? 0 };
     }
@@ -976,7 +985,7 @@ export class Game {
     await this.loadLevel(n.area, { fromStart: true, def });
     this.persist();
     const a = ACT_OF(n.area); const cond = def.conditionName || n.cond || (this.variant && (this.variant.name || this.variant.condition)) || '';
-    this.card = { t: 0, sup: n.kind === 'road' || n.area === 'prologue' ? 'PROLOGUE' : (n.kind === 'boss' ? 'ACT ' + actRoman(a || 1) + '  THE LAST OF IT' : 'ACT ' + actRoman(a || 1) + (cond ? '  ' + String(cond).toUpperCase() : '')), title: def.name.toUpperCase(), line: (def.variantName ? String(def.variantName).toUpperCase() + '. ' : '') + (def.tagline || '') };
+    this.card = { t: 0, sup: n.kind === 'road' || n.area === 'prologue' ? 'PROLOGUE' : onSeven(this.run) ? this.placeLine(n, cond) : (n.kind === 'boss' ? 'ACT ' + actRoman(a || 1) + '  THE LAST OF IT' : 'ACT ' + actRoman(a || 1) + (cond ? '  ' + String(cond).toUpperCase() : '')), title: def.name.toUpperCase(), line: (def.variantName ? String(def.variantName).toUpperCase() + '. ' : '') + (def.tagline || '') };
     if (this.duelOn) this.card = null;
     this.go('play'); this.fadeIn = 0;
     // a scene on the way in, the first time only
@@ -984,12 +993,37 @@ export class Game {
     const sid = this.noAutoScenes || o.road || (this.run && this.run.rush) ? null : (ON_ENTER[n.area] && !this.seen(ON_ENTER[n.area]) ? ON_ENTER[n.area] : null);
     if (sid) this.playScene(sid, {}, () => { this.go('play'); this.fadeIn = 1; if (this.card) this.card.t = 0; });
     if (n.kind !== 'road') this.track({ type: 'areaEnter', area: n.area, node: n });
+    if (onSeven(this.run) && n.kind !== 'road') this.sevenSeen(n.area);
+  }
+  // ---- the new road (firmament.js)
+  // the small line over an area's name: where on the road it stands, and its condition
+  placeLine(n, cond = '') { const A = n.kind === 'boss' && AUTHORITIES[n.boss]; return (A ? placeName(this.run, n.act) + '  THE KEEPER OF ' + A.keeps : n.kind === 'hunt' ? 'A HUNT' : n.kind === 'duel' ? 'A DUEL' : n.kind === 'boss' ? placeName(this.run, n.act) + '  THE LAST OF IT' : placeName(this.run, n.act)) + (cond && !A ? '  ' + String(cond).toUpperCase() : ''); }
+  // an area looked at for the first time may open a hunt, on this run's map if there is still a row ahead for it
+  sevenSeen(area) {
+    const F = firmament(this.meta); if (F.seen[area]) return; F.seen[area] = true;
+    for (const H of Object.values(HUNTS)) if (H.opens === area) { const nd = openHunt(this.run, this.meta, H.id); if (nd) this.after(5, () => { this.ui.toast(H.news, { color: COL.gold, life: 5 }); this.sound.play('bigBell', { vol: 0.4 }); }); }
+    this.persist();
+  }
+  // a clue found: saved at once, read out over the map (drawClue)
+  clue(where) {
+    if (!onSeven(this.run)) return; const got = findClues(this.meta, where); if (!got.length) return;
+    this.run.clues = [...(this.run.clues || []), ...got]; this.clueNews = { ids: [...((this.clueNews && this.clueNews.ids.slice(this.clueNews.i)) || []), ...got], i: 0, t: -0.4 }; this.persist();
+  }
+  // the clue as a slip of paper under the map's header: what kind it is (proof, rumour, opinion), its title, its words
+  drawClue(ui, dt) {
+    const N = this.clueNews; if (!N) return; const C = CLUES[N.ids[N.i]]; if (!C) { this.clueNews = null; return; }
+    N.t += dt; if (N.t < 0) return; const K = CLUE_KIND[C.kind]; const D = 9; if (N.t > D) { N.i++; N.t = -0.3; return; }
+    if (!N.rang || N.rang !== N.i + 1) { N.rang = N.i + 1; this.sound.play('pen', { vol: 0.7 }); }
+    const a = Math.max(0, Math.min(1, N.t * 3, (D - N.t) * 2)); const W = ui.w; const w = Math.min(W - 24, 300), ls = ui.wrap(C.text, w - 16).slice(0, 5), h = 24 + ls.length * 9; const x = Math.round(W / 2 - w / 2), y = Math.round(ui.safe.t) + 26 - Math.round((1 - Math.min(1, N.t * 4)) * 8);
+    ui.rect(x, y, w, h, 'rgba(12,10,8,' + (0.9 * a).toFixed(2) + ')'); ui.rect(x, y, 2, h, K.col); ui.rect(x, y + h - 1, Math.round(w * Math.max(0, 1 - N.t / D)), 1, 'rgba(200,170,110,' + (0.5 * a).toFixed(2) + ')');
+    ui.text(C.title, x + 8, y + 5, { color: '#ffe9c8', alpha: a }); ui.text(K.name, x + w - 6, y + 5, { align: 'right', color: K.col, alpha: a });
+    ls.forEach((l, i) => ui.text(l, x + 8, y + 18 + i * 9, { color: COL.text, alpha: a, shadow: false }));
   }
   // out through the exit after the boss: health and tonics kept, the node done
   finishArea() {
     if (this.run && this.run.coop) { this.coopEnd('victory'); return; } // co-op: the expedition's one area
     if (this.leaving) return; this.leaving = true; this.fadeOut = 0; this.keepHero();
-    const n = this.node; this.track({ type: 'areaClear', area: n && n.area, node: n });
+    const n = this.node; this.track({ type: 'areaClear', area: n && n.area, node: n }); if (n && !isSide(n)) this.clue({ area: n.area });
     this.after(0.65, () => { this.leaving = false; if (!n || n.kind === 'road') { this.openMap(); return; } this.nodeDone({ boss: this.areaBoss, echo: this.areaBoss }); this.areaBoss = null; });
   }
 
@@ -1035,7 +1069,7 @@ export class Game {
         let res = null;
         try { res = ev.fallback ? ev.resolve(run, i) : (re ? re(run, meta, ev.id, i, rng) : null); } catch (err) { console.error('bellmourn: resolveEvent', err); }
         res = res || { lines: ['NOTHING HAPPENS.'], changes: {} };
-        const after = this.applyChanges(res.changes || {}, n); this.persist(); this.track({ type: 'event', id: ev.id, choice: i, changes: res.changes });
+        const after = this.applyChanges(res.changes || {}, n); this.clue({ event: ev.id }); this.persist(); this.track({ type: 'event', id: ev.id, choice: i, changes: res.changes });
         const done = () => {
           if (after.fight) { this.doTrial({ ...n, area: after.fight.area || n.area || this.questArea(), tier: n.tier ?? run.tier ?? 0 }, { ambush: true, encounter: after.fight.foes ? after.fight : null, elite: after.fight.elite, then: after.boon ? 'boon' : null }); return; }
           if (after.boon) this.eventBoon(after.boon, () => this.nodeDone()); else this.nodeDone();
@@ -1293,7 +1327,7 @@ export class Game {
     this.atmos.setLevel(L.def.ambience, L.lights); this.groundAt = L.roofAt; this.atmos.heroLight.intensity = 1.2;
     this.sound.setRain(0.6); this.r.post.dawn = 0;
     const act = n.act || (this.run && this.run.act) || 1;
-    const open = 'act' + act + '.open'; const sid = opts.noScene ? null : (n.start && act >= 2 && SCENES[open] && !this.seen(open) ? open : (SCENES['haven.ash'] && !this.seen('haven.ash') && !(this.run && (this.run.rush || this.run.coop)) ? 'haven.ash' : null)); // Sister Ash at the first Haven
+    const open = onSeven(this.run) ? 'seven.' + ((this.run.doors || [])[act - 2] || 'none') : 'act' + act + '.open'; const sid = opts.noScene ? null : (n.start && act >= 2 && SCENES[open] && !this.seen(open) ? open : (SCENES['haven.ash'] && !this.seen('haven.ash') && !(this.run && (this.run.rush || this.run.coop)) ? 'haven.ash' : null)); // Sister Ash at the first Haven
     const w = this.world = new World({ solids: L.solids, bounds: L.def.bounds, seed: 5, abilityMode: this.settings.abilityMode }); w.abilityMode = this.settings.abilityMode;
     this.encs = []; this.boss = null; this.bossState = 'idle'; this.hints = []; this.qhints = []; this.tutorial = null; this.prompt = null; this.leaving = false; this.card = null; this.flares = [];
     this.inHaven = true; this.shrineUsed = false; this.shrineAuto = 0;
@@ -1573,10 +1607,11 @@ export class Game {
     // a boss fights to its row's strength against its district's own (bossOpts covers a boss from another district)
     const tier = this.level.def.tier ?? 0, own = B.baseTier ?? AREA_TIER[this.levelId] ?? tier; const hpK = (1 + tier * 0.32) / (1 + own * 0.32), dK = (1 + tier * 0.16) / (1 + own * 0.16);
     const bo = opt('bosses5', 'bossOpts'); let O = {}; if (bo) { try { O = bo(B.type, this.levelId) || {}; } catch (e) { O = {}; } }
-    const BS = run ? bossScale(run) : { hp: 1, dmg: 1 }; const asc = !!B.ascended || !!(run && tollMods(runToll(run)).ascended && Object.values(ACTS).some((A) => A.boss === this.levelId));
+    const BS = run ? bossScale(run) : { hp: 1, dmg: 1 }; const asc = !!B.ascended || !!(run && tollMods(runToll(run)).ascended && isActBoss(this.levelId));
     this.boss = this.world.spawnBoss(B.type, B.x, B.z, { ...O, face: B.face ?? 0, hpMul: (B.hpMul || 1) * (O.hpMul || 1) * Math.max(0.45, Math.min(1.6, hpK)) * BS.hp, dmgMul: (B.dmgMul || 1) * (O.dmgMul || 1) * Math.max(0.6, Math.min(1.3, dK)) * BS.dmg, ascended: asc, choice: run ? run.choice : null, trueForm: (B.type === 'wheel' || B.type === 'god') && run && run.choice === 'sing' });
-    { const pm = paceMul(run, this.boss.maxHp, B.type === 'god' ? 'god' : Object.values(ACTS).some((A) => A.boss === this.levelId) ? 'act' : 'boss'); if (pm > 1) this.boss.hp = this.boss.maxHp = Math.round(this.boss.maxHp * pm); }
+    { const pm = paceMul(run, this.boss.maxHp, B.type === 'god' ? 'god' : isActBoss(this.levelId) ? 'act' : 'boss'); if (pm > 1) this.boss.hp = this.boss.maxHp = Math.round(this.boss.maxHp * pm); }
     if (B.rect) this.boss.rect = B.rect; // the floor a boss may write on (athoth.js)
+    { const nm = AUTHORITIES[B.type] && bossName(this.meta, { type: B.type }); if (nm) this.boss.def = { ...this.boss.def, ...nm }; } // an Authority is known by its title until its name has been won
     this.boss.entry = (B.entries && B.entries[B.type]) || B.breakout || null; this.entCut = -1; this.entLook = null; // the level's own way in for this boss (props/sites.js; Gallows Gate: out of the gaol-house)
     if (typeof B4.ascendDef === 'function' && asc) { try { B4.ascendDef(this.boss); } catch (err) { console.error(err); } }
     this.bossTonics0 = run ? run.stats.tonics : 0; this.track({ type: 'bossStart', boss: B.type });
@@ -1634,7 +1669,10 @@ export class Game {
     if (run) { run.embers += emb; lines.push('+' + emb + ' EMBERS'); if (ECHOES[type] && !run.echoes.includes(type)) { run.echoes.push(type); lines.push('ECHO: ' + ECHOES[type].name); } if (!run.stats.bosses.includes(type)) run.stats.bosses.push(type); }
     // the toll mends the warden: a boss down gives back 40% health and a tonic, so a close fight is not a death sentence in the next area
     if (run && w.hero && !w.hero.dead) { const h = w.hero; const before = h.hp; h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * bossHealFrac(run, this.meta))); if (bossHealFrac(run, this.meta) > 0) h.tonics = Math.min(h.stats.maxTonics, (h.tonics || 0) + 1); const got = Math.round(h.hp - before); if (got > 0) { lines.push('THE TOLL MENDS YOU  +' + got); this.fx.tonicBurst && this.fx.tonicBurst(h.x, h.z, got); this.ui.healGain && this.ui.healGain(got); } }
-    this.areaBoss = type; this.keepHero(); this.persist();
+    this.areaBoss = type; const firstFall = run && !run.rush && !run.coop && (onSeven(run) || AUTHORITIES[type]) ? bankFall(this.meta, type) : false; this.clue({ boss: type }); // an Authority once beaten stays beaten, whatever becomes of the run
+    if (firstFall) this.authorityWon = type;
+    const gift = run && onSeven(run) && AUTHORITIES[type] ? AUTHORITIES[type].gift : null; const giftNew = gift && !(run.gifts || []).includes(gift); if (giftNew) run.gifts = [...(run.gifts || []), gift]; // its boon family can answer from now on
+    this.keepHero(); this.persist();
     this.track({ type: 'bossDown', boss: type, area: this.levelId, tonicsUsed: run ? run.stats.tonics - (this.bossTonics0 | 0) : 0, hp: w.hero ? w.hero.hp / w.hero.maxHp : 1 });
     // the boss's last words, then the scene this fall opens (a revelation, the bell, an ending)
     const BL = bossLines(type); if (BL && BL.fall) this.bark = { name: speaker(type).name || this.boss.def.name.toUpperCase(), color: speaker(type).color || COL.gold, text: BL.fall, t: 0, life: 3.6 };
@@ -1643,7 +1681,7 @@ export class Game {
     this.after(3.4, () => {
       if (this.state === 'dead') { this.pendingScene = null; return; }
       if (sid === 'end') { this.playEnding(run && run.choice === 'sing' ? 'song' : 'dawn'); return; }
-      const next = () => this.offerBoon('boss', () => { this.pendingScene = null; if (run && run.rush) { this.finishArea(); return; } this.afterBossScene(type); }, { minRarity: 'rare' });
+      const next = () => this.offerBoon('boss', () => { this.pendingScene = null; if (run && run.rush) { this.finishArea(); return; } this.afterBossScene(type); }, { minRarity: 'rare', res: giftNew ? gift : undefined });
       if (sid && !(run && run.rush)) this.playScene(sid, {}, () => { this.go('play'); next(); }); else next();
     });
     this.sound.play('bigBell', { delay: 0.4 }); this.after(0.6, () => this.ui.bossFalls(this.boss.def.name));
@@ -1683,10 +1721,11 @@ export class Game {
   // what follows a boss's boon: an act's end (the bell after Saint Silence, the Wheel turning after the Archon:
   // the next act's map), else the walk to the area's exit
   afterBossScene(type) {
-    const n = this.node;
+    const n = this.node, run7 = this.run;
     if (n && n.kind === 'boss') {
       const go = () => { this.r.post.dawn = 0; this.keepHero(); this.nodeDone({ boss: type, echo: type }); this.areaBoss = null; };
-      if (type === 'silence' || n.area === 'belfry') { this.playScene('act1.end', {}, go); return; }
+      if (type === 'silence' || n.area === 'belfry') { if (onSeven(run7)) { const cx = this.meta.codex = this.meta.codex || {}; cx.lore = cx.lore || {}; for (const pg of ROAD_PAGES) cx.lore[pg] = true; } this.playScene(onSeven(run7) ? 'seven.cross' : 'act1.end', {}, go); return; } // on the new road Orrin's fall always opens a door
+      if (AUTHORITIES[type]) { go(); return; }
       // the end of a later act (Act III's Wheel when it is not the last fight, the Seraph, the First Founder)
       const end = 'act' + (n.act || (this.run && this.run.act) || 0) + '.end'; if (n.act > 1 && SCENES[end]) { this.playScene(end, {}, go); return; }
       go(); return;
@@ -1824,7 +1863,7 @@ export class Game {
         case 'beam': r.shake(0.3, 0.4); snd.play('fire'); break;
         case 'hook': fx.slashLine((ev.e.x + ev.x) / 2, 1.4, (ev.e.z + ev.z) / 2, Math.hypot(ev.x - ev.e.x, ev.z - ev.e.z), [1.4, 1.5, 1.6], 0.3); snd.play(ev.hit ? 'clang' : 'swing'); break;
         case 'hazardGo': { if (this.hazSnd === this.t) break; this.hazSnd = this.t; const k = ev.h.kind; if (k === 'fire' || k === 'wax') snd.play('fire'); else if (k === 'water' || k === 'poison') snd.play('splash'); else if (k === 'toll') snd.play('toll'); else if (k === 'lightning') { snd.play('thunder', { vol: 0.8 }); this.atmos.flashT = 0.2; } else snd.play('boom', { vol: 0.8 }); if (k !== 'fire' && k !== 'poison') r.shake(0.25, 0.25); break; }
-        case 'phase': if (ev.e && (ev.e.type === 'wheel' || ev.e.type === 'god') && !ev.e.mini && !this.alliesCalled) this.callAllies(); snd.play('roar'); this.ui.toast(ev.e.def.name.toUpperCase() + ' RAGES', { color: COL.red, life: 2 }); fx.shockRing(ev.e.x, ev.e.z, 6, [2.4, 0.4, 0.3], 0.6); break;
+        case 'phase': if (ev.e && (ev.e.type === 'wheel' || ev.e.type === 'god') && !ev.e.mini && !this.alliesCalled) this.callAllies(); if (ev.e.def.authority) { r.shake(this.settings.shake !== false ? 0.4 : 0, 0.4); break; } /* it speaks for itself (athoth.js) */ snd.play('roar'); this.ui.toast(ev.e.def.name.toUpperCase() + ' RAGES', { color: COL.red, life: 2 }); fx.shockRing(ev.e.x, ev.e.z, 6, [2.4, 0.4, 0.3], 0.6); break;
         case 'blink': fx.mist(ev.fx, 1, ev.fz, 12, [0.6, 0.15, 0.2]); fx.mist(ev.x, 1, ev.z, 12, [0.6, 0.15, 0.2]); snd.play('vanish'); break;
         case 'vanish': fx.mist(ev.e.x, 1, ev.e.z, 30, [0.8, 0.8, 0.85]); snd.play('vanish'); break;
         case 'appear': fx.mist(ev.e.x, 1, ev.e.z, 20, [0.8, 0.8, 0.85]); snd.play('vanish'); break;
@@ -2039,6 +2078,7 @@ export class Game {
     if (S === 'cutscene' && this.cut) this.cut.draw(ui);
     if (S === 'screen' && this.screen) { try { this.screen.draw(ui, dt); } catch (err) { console.error('bellmourn: screen draw', err); } }
     if (this.xpNews && this.screenName === 'MapScreen' && !(this.screen && this.screen.intro)) this.drawXp(ui, dt); // over the map only, after its sweep
+    if (this.clueNews && !this.xpNews && this.screenName === 'MapScreen' && !(this.screen && this.screen.intro)) this.drawClue(ui, dt);
     // a boss's last words as it falls
     if (this.bark && S === 'play') { const B = this.bark; B.t += dt; const a = Math.min(1, B.t * 3, Math.max(0, (B.life - B.t) * 2)); if (a > 0) drawLineBox(ui, B.name, B.color, B.text, a, this.input.touchMode ? 'top' : 'bottom'); if (B.t > B.life) this.bark = null; }
     if (S === 'pause') this.drawPause();
@@ -2077,11 +2117,12 @@ export class Game {
     for (let i = 0; i < 5; i++) ui.rect(0, H - 6 - i * 6, W, 6 + i * 6, 'rgba(3,4,9,0.13)');
     const ly = short ? 6 : Math.round(H * 0.075); const drop = Math.round(10 * Math.pow(1 - Math.min(1, this.stateT * 1.4), 3));
     ui.logo(x + Math.round(lw / 2), ly - drop, a, sc);
+    if (!short) ui.text('THE SEVENFOLD PRISON', x + 1, ly + sc * 9 + 3, { color: COL.gold, alpha: a }); // PROPOSAL: the new road's name under the game's
     const items = this.titleItems || []; const SMALL = new Set(['controls', 'settings', 'coop', 'shop', 'credits', 'dev']);
     const main = [], foot = []; items.forEach((it, i) => (SMALL.has(it.id) ? foot : main).push({ it, i }));
     // the small print takes a second line where the screen is too narrow for one
     const ws = foot.map(({ it }) => ui.measure(it.label)), total = ws.reduce((p, q) => p + q, 0), room = W - x - sr - 6; const two = total + 8 * (foot.length - 1) > room, per = two ? Math.ceil(foot.length / 2) : foot.length;
-    const footY = H - 17 - (two ? 13 : 0); const y0 = ly + sc * 9 + (short ? 10 : 16), avail = footY - 5 - y0; this.menuRects = [];
+    const footY = H - 17 - (two ? 13 : 0); const y0 = ly + sc * 9 + (short ? 10 : 22), avail = footY - 5 - y0; this.menuRects = [];
     if (this.titleSel !== this.sel) { this.titleSel = this.sel; this.titleSelT = this.stateT; } const st = Math.min(1, (this.stateT - (this.titleSelT || 0)) * 7);
     const lead = 1.45; const rh = Math.max(12, Math.min(20, Math.floor(avail / (main.length + lead - 1)))); let y = y0; const a0 = g.globalAlpha;
     main.forEach(({ it, i }, n) => {

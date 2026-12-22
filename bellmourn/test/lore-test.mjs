@@ -8,6 +8,7 @@ const base = (await import(path.join(ROOT, 'docs/lore/baseline-2026-12-15.mjs'))
 const I = await inventory(); const now = I.ids;
 const L = await import('../js/game/lore.js');
 const Q = await import('../js/game/quests.js');
+const { ROAD_PAGES } = await import('../js/game/firmament.js');
 let fails = 0, checks = 0; const ok = (c, m) => { checks++; if (!c) { fails++; console.log('FAIL', m); } };
 
 // 1. preservation: every baseline id is still registered
@@ -35,7 +36,7 @@ for (const b of Object.keys(L.RETURN_LINES)) ok(now.bosses.includes(b), `RETURN_
 ok(L.RIVAL_LINES.length === I.RV.RIVAL.maxRank, 'one rival line per rank');
 // every page can be found somewhere (an event, a boss, the rival, or a random lore event)
 const fromChoices = Object.values(I.EV.EVENTS).flatMap((e) => e.choices.flatMap((c) => [c.do, ...(c.roll || [])].map((o) => o && o.changes && o.changes.lore))).filter((x) => x && x !== 'random');
-const reach = new Set([...Object.values(L.EVENT_LORE), ...Object.values(L.BOSS_PAGES).flat(), L.RIVAL_PAGE, ...fromChoices]);
+const reach = new Set([...Object.values(L.EVENT_LORE), ...Object.values(L.BOSS_PAGES).flat(), L.RIVAL_PAGE, ...ROAD_PAGES, ...fromChoices]);
 for (const pg of Object.keys(LORE)) ok(reach.has(pg) || base.lore.includes(pg), `page ${pg} cannot be found`);
 // 4. text fits the 5x7 font
 for (const [id, p] of Object.entries(LORE)) ok(String(p.text).length <= 200 && String(p.title).length <= 30, `page ${id} is too long`);

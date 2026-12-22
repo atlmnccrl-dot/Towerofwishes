@@ -14,9 +14,9 @@ import { installInterlude } from './fx_interlude.js';
 const TAU = Math.PI * 2;
 export const EL_COL = {
   fire: [3.0, 1.15, 0.22], frost: [1.2, 2.2, 3.1], poison: [0.85, 2.5, 0.3], storm: [2.8, 2.6, 1.2], blood: [2.8, 0.22, 0.3],
-  holy: [3.1, 2.7, 1.5], void: [1.6, 0.45, 2.8], steam: [1.9, 2.0, 2.1],
+  holy: [3.1, 2.7, 1.5], void: [1.6, 0.45, 2.8], steam: [1.9, 2.0, 2.1], voice: [2.7, 2.3, 1.7],
 };
-const HOT = { fire: [3.4, 2.4, 0.9], frost: [2.8, 3.0, 3.2], poison: [1.8, 3.0, 1.0], storm: [3.2, 3.2, 3.4], blood: [3.2, 1.0, 1.0], holy: [3.4, 3.2, 2.6], void: [2.6, 1.6, 3.2], steam: [2.6, 2.6, 2.6] };
+const HOT = { fire: [3.4, 2.4, 0.9], frost: [2.8, 3.0, 3.2], poison: [1.8, 3.0, 1.0], storm: [3.2, 3.2, 3.4], blood: [3.2, 1.0, 1.0], holy: [3.4, 3.2, 2.6], void: [2.6, 1.6, 3.2], steam: [2.6, 2.6, 2.6], voice: [3.3, 3.1, 2.8] };
 const add = (c, o = 0.9) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
 const dark = (c, o = 0.8) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), transparent: true, opacity: o, depthWrite: false, fog: false, side: THREE.DoubleSide });
 const flat = (m, y = 0.05) => { m.rotation.x = -Math.PI / 2; m.position.y = y; return m; };
@@ -57,6 +57,7 @@ const M = {
     else if (k === 'burst') this.elBurst(o.x, o.z, o.el, o.r || 2, o.big);
     else if (k === 'shatter') this.elShatter(o.x, o.z);
     else if (k === 'mote' && o.e) this.elMote(o.x, o.z, o.e);
+    else if (k === 'voice' && o.e) { this._E.motes.push({ x: o.x, z: o.z, y: 1.2, e: o.e, t: 0, life: o.dur || 0.34, sx: o.x, sz: o.z, side: rnd() < 0.5 ? 1 : -1, col: EL_COL.voice }); this.emit(o.x, 1.2, o.z, { n: 8, speed: 0.6, up: 1, life: 0.4, grav: -1, color: HOT.voice, size: 1, jit: 0.2 }); }
     else if (k === 'unmake') this.elUnmake(o.x, o.z, o.el);
     else if (k === 'unmakeBurst') this.elImplode(o.x, o.z, o.r || 2, o.big);
     else if (k === 'freeze' && o.e) this.elBurst(o.e.x, o.e.z, 'frost', 1.2, false);
@@ -272,7 +273,7 @@ const M = {
     const E = this._E;
     for (const e of world.ents) {
       if (e.dead) continue; const st = e.status || {}; const sc = (e.def && (e.def.scale || (e.def.look && e.def.look.scale))) || 1; const H = 1.7 * sc;
-      const need = st.freeze || st.mark || st.shock || st.chill || st.brittle || st.blind || st.sear || e.element || (e.team === 'hero' && (e.aegis > 0 || e.B));
+      const need = st.freeze || st.mark || st.shock || st.chill || st.brittle || st.blind || st.sear || st.named || e.element || (e.team === 'hero' && (e.aegis > 0 || e.B));
       if (!need && !E.ents.has(e.id)) continue;
       const s = this._elEnt(e); s.t += dt; const vis = !e.hidden; const y0 = e.leapH || 0;
       // frozen: a block of ice around the body, a white rim
@@ -297,6 +298,12 @@ const M = {
         if (marks && rnd() < dt * 4 * marks) this.emit(e.x + (rnd() - 0.5) * 0.6, y0 + 0.2 + rnd() * H, e.z + (rnd() - 0.5) * 0.6, { n: 1, speed: 0.05, vy: -0.6, life: 0.5, grav: 0, color: [0.8, 0.2, 1.5], size: 1 });
         if (!marks) s.marks = null;
       }
+      // named (First Voice): a thin ring of pale light held over the head, a mote rising through it now and then
+      if (st.named && vis) {
+        if (!s.name) { s.name = flat(new THREE.Mesh(geo('nameRing', () => new THREE.RingGeometry(0.22, 0.29, 20)), add([1.45, 1.15, 0.75], 0.85)), 0); this.group.add(s.name); }
+        const k = Math.min(1, st.named.t / 0.6); s.name.position.set(e.x, y0 + H + 0.22 + Math.sin(time * 2.2 + s.t) * 0.04, e.z); s.name.scale.setScalar((0.8 + 0.25 * sc) * (0.6 + 0.4 * k)); s.name.material.opacity = 0.85 * k;
+        if (rnd() < dt * 3) this.emit(e.x, y0 + H * 0.8, e.z, { n: 1, speed: 0.06, vy: 1.1, life: 0.6, grav: 0, color: HOT.voice, size: 1 });
+      } else if (s.name) { drop(s.name); s.name = null; }
       // shocked: little arcs crackle over the body
       if (st.shock && vis && (s.crk = (s.crk || 0) - dt) <= 0) { s.crk = 0.1 + rnd() * 0.12; const a = rnd() * TAU, y = 0.4 + rnd() * H * 0.8; this.elArcSmall(e.x + Math.sin(a) * e.r, y0 + y, e.z + Math.cos(a) * e.r, a); }
       if (st.chill && vis && rnd() < dt * 5 * st.chill.stacks) { const a = rnd() * TAU; this.emit(e.x + Math.sin(a) * (e.r + 0.15), y0 + 0.2 + rnd() * H, e.z + Math.cos(a) * (e.r + 0.15), { n: 1, speed: 0.1, life: 0.5, grav: 0.6, color: rnd() < 0.5 ? HOT.frost : EL_COL.frost, size: st.chill.stacks > 1 ? 2 : 1 }); }
@@ -308,7 +315,7 @@ const M = {
       // the warden's shield of light: a ring of panes turning at the waist, a flash where it is struck
       if (e.team === 'hero') this._elHero(e, s, dt, time, H, y0, vis);
     }
-    for (const [id, s] of E.ents) if (s.seen !== E.t || s.e.dead) { if (s.ice) { this.elShatter(s.e.x, s.e.z); drop(s.ice); } if (s.marks) s.marks.forEach(drop); if (s.ring) drop(s.ring); E.ents.delete(id); }
+    for (const [id, s] of E.ents) if (s.seen !== E.t || s.e.dead) { if (s.ice) { this.elShatter(s.e.x, s.e.z); drop(s.ice); } if (s.marks) s.marks.forEach(drop); if (s.ring) drop(s.ring); if (s.name) drop(s.name); E.ents.delete(id); }
   },
   _elAura(e, dt, time, H, y0) {
     const el = e.element; const c = EL_COL[el]; const r = e.r || 0.5; const rr = () => { const a = rnd() * TAU; return [e.x + Math.sin(a) * r * 0.8, e.z + Math.cos(a) * r * 0.8]; };
@@ -419,8 +426,8 @@ const M = {
       m.t += dt; const k = Math.min(1, m.t / m.life); const e = m.e; const tx = e.x, tz = e.z;
       const ex = 1 - (1 - k) * (1 - k); const px = -(tz - m.sz), pz = tx - m.sx; const L = Math.hypot(px, pz) || 1; const bow = Math.sin(k * Math.PI) * 1.2 * m.side;
       const x = m.sx + (tx - m.sx) * ex + px / L * bow, z = m.sz + (tz - m.sz) * ex + pz / L * bow, y = 1 + Math.sin(k * Math.PI) * 1.4;
-      this.emit(x, y, z, { n: 2, speed: 0.15, life: 0.22, grav: 0, color: rnd() < 0.5 ? [3, 0.3, 0.35] : [1.6, 0.05, 0.1], size: 2 });
-      if (k >= 1) { m.done = true; this.emit(tx, 1, tz, { n: 8, speed: 1.2, up: 0.6, life: 0.35, grav: 0, color: [3, 0.4, 0.45], size: 1 }); }
+      this.emit(x, y, z, { n: 2, speed: 0.15, life: 0.22, grav: 0, color: m.col ? (rnd() < 0.5 ? HOT.voice : m.col) : (rnd() < 0.5 ? [3, 0.3, 0.35] : [1.6, 0.05, 0.1]), size: 2 });
+      if (k >= 1) { m.done = true; this.emit(tx, 1, tz, { n: 8, speed: 1.2, up: 0.6, life: 0.35, grav: 0, color: m.col || [3, 0.4, 0.45], size: 1 }); }
     }
     E.motes = E.motes.filter((m) => !m.done);
     for (const fl of E.flames) { fl.t += dt; const k = fl.t / fl.life; this._flameStep(fl.f, time, fl.t < 0 ? 0 : (k < 0.2 ? k / 0.2 : 1 - (k - 0.2) / 0.8)); }

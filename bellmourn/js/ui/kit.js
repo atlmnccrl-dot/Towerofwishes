@@ -42,7 +42,7 @@ export const RARITY = {
 export const rarityOf = (r) => { const R = RARITY[r] || RARITY.common; const b = DATA.RARITY && DATA.RARITY[r]; return b && b.col && b.col !== R.col ? (RARITY[r] = { ...R, col: b.col }) : R; };
 
 // The Resonances: B's RES wins (colour, name, icon); this is the fallback until it lands.
-export const RES_ORDER = ['ember', 'rime', 'blight', 'thunder', 'crimson', 'dawn', 'silence'];
+export const RES_ORDER = ['ember', 'rime', 'blight', 'thunder', 'crimson', 'dawn', 'silence', 'voice'];
 const RES_FALLBACK = {
   ember: { name: 'EMBER', col: '#ff7a30', el: 'FIRE' },
   rime: { name: 'RIME', col: '#8fe2ff', el: 'FROST' },
@@ -51,8 +51,9 @@ const RES_FALLBACK = {
   crimson: { name: 'CRIMSON', col: '#e8283e', el: 'BLOOD' },
   dawn: { name: 'DAWN', col: '#fff0c4', el: 'HOLY' },
   silence: { name: 'SILENCE', col: '#a464ff', el: 'VOID' },
+  voice: { name: 'FIRST VOICE', col: '#f2dcb4', el: 'VOICE' },
 };
-const ELEMENT_RES = { fire: 'ember', frost: 'rime', poison: 'blight', storm: 'thunder', blood: 'crimson', holy: 'dawn', void: 'silence' };
+const ELEMENT_RES = { fire: 'ember', frost: 'rime', poison: 'blight', storm: 'thunder', blood: 'crimson', holy: 'dawn', void: 'silence', voice: 'voice' };
 export const resOfElement = (el) => ELEMENT_RES[el] || el;
 const colStr = (c) => (typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c);
 const resCache = new Map();

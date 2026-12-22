@@ -63,6 +63,11 @@ const t0 = Date.now();
   check(heldOffers / withHeld > 0.95, `offers continue a held chain (${(heldOffers / withHeld * 100).toFixed(0)}%)`);
   check(freshOffers / withHeld > 0.6, `offers still bring something new (${(freshOffers / withHeld * 100).toFixed(0)}%)`);
   console.log(`offers: ${n} checked; continue a chain ${(heldOffers / withHeld * 100).toFixed(0)}%, something new ${(freshOffers / withHeld * 100).toFixed(0)}%, tier II+/duo ${(chainOffers / n / 3 * 100).toFixed(0)}% of cards`);
+  // a gift (First Voice) is offered only to a run that carries it, and a run without it is offered what it always was
+  { let seen = 0; for (let i = 0; i < 400; i++) { const R = { hero: 'warden', boons: i % 2 ? [{ id: 'ember_edge', rarity: 'common' }] : [] }; const a = offerBoons(R, mulberry(i + 1), 3), b = offerBoons({ ...R, gifts: ['voice'] }, mulberry(i + 1), 3);
+    check(a.every((o) => !RES[BOONS[o.id].res].gift), 'a gift offered to a run without it'); if (b.some((o) => BOONS[o.id].res === 'voice')) seen++; }
+    check(seen > 40, `First Voice answers a run that carries it (${seen} of 400 offers)`);
+    check(offerBoons({ hero: 'warden', boons: [], gifts: ['voice'] }, mulberry(5), 3, { res: 'voice' }).length === 3, 'three First Voice boons to choose from when Athoth first falls'); }
   // a warden without skills slotted is never offered a skill boon; a movement-skill boon only with a movement skill
   const none = { hero: 'warden', boons: [] }; for (let i = 0; i < 200; i++) for (const o of offerBoons(none, rng, 3, { abilities: [] })) check(BOONS[o.id].slot !== 'skill', 'a skill boon with no skills slotted');
   for (const h of ['lamplighter', 'hollis', 'wren']) check(!canUse('thunder_bolt', useCtx({ hero: h })), `${h} (no movement skill) cannot take LIVING BOLT`);
@@ -117,12 +122,12 @@ function fight({ hero = 'warden', boons = [], rarity = 'legendary', secs = 18, s
   console.log(`every boon on every warden: ${runs} fights, no errors${fail ? ' (see failures)' : ''}`);
 }
 
-// every boon does something you can count (with the elements it plays on primed: the seven attack boons and a shield)
+// every boon does something you can count (with the elements it plays on primed: every family's attack boon and a shield)
 {
-  const PRIME = ['ember_edge', 'rime_edge', 'blight_edge', 'thunder_edge', 'crimson_edge', 'dawn_step', 'dawn_edge', 'silence_edge'];
+  const PRIME = ['ember_edge', 'rime_edge', 'blight_edge', 'thunder_edge', 'crimson_edge', 'dawn_step', 'dawn_edge', 'silence_edge', 'voice_edge'];
   const LOW = new Set(['crimson_price']);
   // boons that answer blows on the hero: no freezing primer (foes must strike), and a bot that does not dodge
-  const STRUCK = new Set(['rime_mail', 'blight_wither', 'dawn_radiance', 'duo_eclipse', 'dawn_sanct']);
+  const STRUCK = new Set(['rime_mail', 'blight_wither', 'dawn_radiance', 'duo_eclipse', 'dawn_sanct', 'voice_known']);
   const EXTRA = { crimson_bound: ['crimson_thirst'], duo_consecrate: ['crimson_thirst'], duo_supercon: ['rime_tomb', 'thunder_rite'], dawn_radiance: ['dawn_rite', 'dawn_halo'], blight_bloom: ['blight_rite'] };
   // boons that wait on a rare moment of the bot's fights (a poisoned foe landing a blow) are also staged once
   const DIRECT = {
@@ -132,6 +137,12 @@ function fight({ hero = 'warden', boons = [], rarity = 'legendary', secs = 18, s
       const a = hit(false), b = hit(true); return b.n > 0 && b.lost < a.lost ? b.n : 0;
     },
   };
+  DIRECT.voice_known = () => {
+    const hit = (on) => { const w = new World({ ...FLAT, seed: 41 }); const h = w.spawnHero(0, 0, { heroId: 'warden', boons: boonMods(on ? [{ id: 'voice_known', rarity: 'legendary' }] : []) }); const f = w.spawnFoe('ghoul', 0, -1.2, { tier: 3, rise: false });
+      w._name(h, f); const hp = h.hp; w._damage(f, h, 40, { melee: true, src: f }); return { lost: hp - h.hp, n: (w.stats.boon || {}).voice_known || 0 }; };
+    const a = hit(false), b = hit(true); return b.n > 0 && b.lost < a.lost ? b.n : 0;
+  };
+  const GREAT = new Set(['voice_refuse']); // boons that only play on a great foe
   const LONG = { rime_still: 40, blight_bloom: 30, dawn_radiance: 40 };
   const quiet = [];
   for (const id of BOON_LIST) {
@@ -139,7 +150,7 @@ function fight({ hero = 'warden', boons = [], rarity = 'legendary', secs = 18, s
     let got = 0;
     for (const hero of heroes) {
       const prime = (id === 'rime_still' || id === 'dawn_radiance') ? ['dawn_step'] : (STRUCK.has(id) ? PRIME.filter((x) => x !== 'rime_edge') : PRIME);
-      const r = fight({ hero, boons: [...new Set([...prime, ...(EXTRA[id] || []), id])], secs: LONG[id] || 16, seed: 41, hpFix: LOW.has(id) ? 0.4 : (id === 'dawn_halo' ? null : 1), skill: STRUCK.has(id) ? 0 : 1 });
+      const r = fight({ hero, boons: [...new Set([...prime, ...(EXTRA[id] || []), id])], secs: LONG[id] || 16, seed: 41, hpFix: LOW.has(id) ? 0.4 : (id === 'dawn_halo' ? null : 1), skill: STRUCK.has(id) ? 0 : 1, foes: GREAT.has(id) ? 'boss' : 'pack' });
       if (r.err) bad(`${id} primed on ${hero}: ${r.err}`);
       got += (r.procs[id] || 0); if (got) break;
     }

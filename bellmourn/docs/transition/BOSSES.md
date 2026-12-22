@@ -1,6 +1,6 @@
 # The eight new bosses: design briefs
 
-**PROPOSAL, awaiting the creator’s review.** Nothing here is in the game. The concept bodies are in `prototype/authorities.js`, which the game never loads; `tools/shoot-authorities.js` photographs them. Names and faces come from *The Secret Book of John* (see [SYMBOLS.md](SYMBOLS.md)); everything they want, do and mean is invented for Bellmourn.
+**Approved by the creator on 22 December 2026.** Athoth is built (test build only); the other seven are not in the game. The concept bodies are in `prototype/authorities.js`, which the game never loads; `tools/shoot-authorities.js` photographs them. Names and faces come from *The Secret Book of John* (see [SYMBOLS.md](SYMBOLS.md)); everything they want, do and mean is invented for Bellmourn.
 
 Rules for every fight: each threat is shown by shape as well as colour and sound; nothing slows the game down; no flicker; no phase asks the player to read a menu.
 
@@ -15,7 +15,7 @@ Its robe is made of porcelain name tablets, one for every person it ever gave a 
 - **2. The pendulum.** The weight swings from its crook across the nave. Break the hanging tablets to win floor back; each one frees an echo that fights beside you for a moment.
 - **3. The fold.** The mask splits and its ribs open around you like a sheepfold. Now the safe names are bait, and the way out is through the gaps.
 - **Arena:** A white nave whose floor is an unfinished register. The rows fill with names as you fight.
-- **Clues to plant earlier (new, none is in the game yet):** The same notched tablet is on the Gaol’s register, the Wall of Names in the Undercroft, and the tag on Isolde’s wrist.
+- **Clues (in the test build):** The same notched tablet is on the Gaol’s register, the Wall of Names in the Undercroft, the ribs outside the city, and a child’s wrist tag.
 - **You learn:** Isolde carries forty-one stolen voices and her own. The register has room for one name, so the system can be wrong.
 - **Tied to:** Isolde, Kestrel, and the Dawnbringer it once served.
 - **Afterwards:** The Hushed in the Haven can be called by name. You gain First Voice, a new boon family.

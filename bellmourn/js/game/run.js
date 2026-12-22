@@ -8,6 +8,7 @@
 // file runs (and its test passes) without them. setProviders() can also hand them in.
 import { HEROES, HERO_ORDER, START_HEROES, WEAPONS, RELICS, START_WEAPON, weaponsOfType, ECHOES, MAX_LEVEL, MAX_ARMOR, armorName, ARMOR_DESC } from './heroes.js';
 import { BOSS_PAGES } from './lore.js';
+import { SEVEN, onSeven, DOORS, nextDoor, isDoorBoss, sideNodes, huntNode, huntOpen, HUNTS, CLUES, giftsOf } from './firmament.js';
 
 const P = {}; // optional providers: { quests, variants, challenges }
 async function tryImport(key, path) {
@@ -71,17 +72,25 @@ export const AREA_NAMES = {
   catacombs: 'THE CATACOMBS', abyss: 'THE ABYSS', marsh: 'THE WEEPING MARSH', spire: 'THE CLOCKWORK SPIRE', empyrean: 'THE EMPYREAN',
   choir: 'THE SUNKEN CHOIR', orchard: 'THE GLASS ORCHARD', echoes: 'THE HALL OF ECHOES', halo: 'THE BROKEN HALO',
   ribs: 'THE RIBCAGE CATHEDRAL', unborn: 'THE SEA OF UNBORN DAYS', wake: 'THE WAKING CITY', cradle: 'THE CRADLE OF BRONZE', throne: 'THE THRONE OF THE TOLL',
+  firstname: 'THE CATHEDRAL OF THE FIRST NAME', sunkencoast: 'THE SUNKEN COAST',
   tidestair: 'THE TIDE STAIR', bellreef: 'THE BELL REEF', carillon: 'THE DROWNED CARILLON', veyr: 'THE SUNKEN STREETS', counting: 'THE COUNTING HALLS', treasury: 'THE TREASURY OF YEARS',
 };
 // the level's own boss (an area variant may draw another from its pool: game.js asks D's bossPool). The new
 // acts' middle areas name no boss of their own here: their level defs carry it.
 export const AREA_BOSS = { gate: 'gaoler', market: 'tallow', docks: 'harbormaster', nave: 'deacon', undercroft: 'ossuary', foundry: 'founder', heights: 'regent', belfry: 'silence',
   frostmarch: 'frostgiant', ashdunes: 'sandwyrm', catacombs: 'lich', abyss: 'archon', marsh: 'bogmother', spire: 'clockmaster', empyrean: 'wheel',
-  halo: 'seraph', cradle: 'firstfounder', throne: 'god', carillon: 'carillonneur', treasury: 'chancellor' };
+  halo: 'seraph', cradle: 'firstfounder', throne: 'god', carillon: 'carillonneur', treasury: 'chancellor', firstname: 'athoth', sunkencoast: 'kingcrab' };
 export const AREA_TIER = { gate: 0, market: 1, docks: 2, nave: 3, undercroft: 4, foundry: 5, heights: 6, belfry: 7, frostmarch: 8, ashdunes: 9, catacombs: 10, abyss: 11, marsh: 12, spire: 13, empyrean: 14,
-  choir: 15.5, orchard: 16, echoes: 17, halo: 18.5, ribs: 20, unborn: 20.5, wake: 21.5, cradle: 23, throne: 26, tidestair: 8, bellreef: 9.5, carillon: 11, veyr: 9.5, counting: 6, treasury: 7 };
+  choir: 15.5, orchard: 16, echoes: 17, halo: 18.5, ribs: 20, unborn: 20.5, wake: 21.5, cradle: 23, throne: 26, tidestair: 8, bellreef: 9.5, carillon: 11, veyr: 9.5, counting: 6, treasury: 7, firstname: 11, sunkencoast: 2 };
 // the act of an area (0: none)
 export const actOfArea = (id) => { for (const [a, A] of Object.entries(ACTS)) if (A.first === id || A.boss === id || A.pool.includes(id)) return +a; return 0; };
+// the act this run is in, as the map maker and the summary read it: one of the acts above, or, on the new road, the
+// door the run stands behind (firmament.js)
+export const actDef = (run, act) => (onSeven(run) && act > 1 ? DOORS[(run.doors || [])[act - 2]] : ACTS[act]) || null;
+// an area whose boss closes an act or keeps a door
+export const isActBoss = (id) => Object.values(ACTS).some((A) => A.boss === id) || isDoorBoss(id);
+// where a run stands, in words: 'ACT II', or on the new road 'THE CITY' / 'THE FIRST DOOR'
+export const placeName = (run, act = (run && run.act) || 1) => { if (!onSeven(run)) return 'ACT ' + actRoman(act); const D = actDef(run, act); return D && act > 1 ? D.name : 'THE CITY'; };
 // The boss that closes each act, and which act's gate its first fall opens (meta.codex.bosses): Act IV after the
 // first Wheel, V after the first Seraph, VI after the first First Founder.
 export const ACT_GATE = { 4: 'wheel', 5: 'seraph', 6: 'firstfounder' };
@@ -102,6 +111,7 @@ export function lastOpenAct(meta) { let a = 1; while (a < LAST_ACT && actUnlocke
 export const NODE_KINDS = {
   area: { label: 'AREA', icon: 'area' }, boss: { label: 'BOSS', icon: 'boss' }, event: { label: 'EVENT', icon: 'event' }, shrine: { label: 'SHRINE', icon: 'shrine' },
   merchant: { label: 'MERCHANT', icon: 'merchant' }, trial: { label: 'TRIAL', icon: 'trial' }, quest: { label: 'QUEST', icon: 'quest' },
+  hunt: { label: 'HUNT', icon: 'hunt' }, duel: { label: 'DUEL', icon: 'duel' }, // the new road only (firmament.js)
 };
 const SMALL_W = [['event', 0.44], ['shrine', 0.16], ['merchant', 0.18], ['trial', 0.22]];
 function smallKind(rng, no) { const opts = SMALL_W.filter(([k]) => !no.includes(k)); const tot = opts.reduce((s, [, w]) => s + w, 0); let r = rng() * tot; for (const [k, w] of opts) { if ((r -= w) <= 0) return k; } return opts[0][0]; }
@@ -111,7 +121,7 @@ function smallKind(rng, no) { const opts = SMALL_W.filter(([k]) => !no.includes(
 // every node of a row after the first is reached from the row before it, so every node can be reached and
 // every route ends at the act's boss.
 export function buildMap(seed, act, meta = null, run = null) {
-  const A = ACTS[act]; if (!A) throw new Error('no act ' + act);
+  const A = actDef(run, act); if (!A) throw new Error('no act ' + act);
   const rng = rngOf(hashSeed(seed, 'act', act));
   const pool = shuffle(rng, A.pool);
   let areaRows;
@@ -154,9 +164,12 @@ export function buildMap(seed, act, meta = null, run = null) {
     try { const v = pv(n.area, rngOf(hashSeed(seed, n.id, 'variant')), run); if (v) { n.variant = v.id; if (v.condition) n.condition = v.condition; if (v.name || v.condition) n.cond = String(v.name || v.condition).toUpperCase(); } } catch (e) { /* a variant table still being built */ }
   }
   const map = { act, nodes, start: byRow[0].map((n) => n.id), rows: byRow.length, name: A.name };
+  if (onSeven(run)) { map.head = A.head || 'THE CITY'; map.name = A.road || 'UNDER THE SEVEN DOORS'; map.seven = true; map.doors = (run.doors || []).slice(); if (A.head) map.door = A.id; }
   // quest nodes (C): only when a hint was found; each sits in a row of small nodes
   const qn = fn('quests', 'questNodes');
   if (qn) { try { insertQuests(rng, map, byRow, rows, (qn(run || { act, seed }, meta || {}) || []).filter((q) => !q.act || q.act === act)); } catch (e) { /* quests still being built */ } }
+  // the new road's hunts and duels, dealt from their own dice so the road itself never changes
+  if (onSeven(run)) { const r2 = rngOf(hashSeed(seed, 'side', act)); sideNodes(meta, act, r2, areaPlayable).forEach((H, k) => insertSide(r2, map, byRow, rows.map((R) => R.kind), huntNode(H), 'h' + k)); }
   return map;
 }
 function linkRows(rng, A, B) {
@@ -185,6 +198,26 @@ function insertQuests(rng, map, byRow, rows, quests) {
     if (left) row.unshift(node); else row.push(node);
     map.nodes.push(node);
   });
+}
+// one more stop squeezed into a row of small nodes (a hunt, a duel): the emptiest row; reached from every stop of the
+// row before it and leading on to every stop after it, so no road is closed by taking it
+function insertSide(rng, map, byRow, kinds, spec, tag, from = 0) {
+  const small = kinds.map((k, i) => (k === 'small' && i > from && i < byRow.length - 1 ? i : -1)).filter((i) => i > 0); if (!small.length) return null;
+  const least = Math.min(...small.map((i) => byRow[i].length)); const open = small.filter((i) => byRow[i].length === least); const ri = open[Math.floor(rng() * open.length)];
+  const row = byRow[ri], prev = byRow[ri - 1], nxt = byRow[ri + 1]; const tiers = prev.map((n) => n.tier).filter((t) => t !== undefined);
+  const node = { ...spec, id: map.act + '-' + ri + '-' + tag, act: map.act, row: ri, next: nxt.map((n) => n.id), y: row[0].y, tier: (tiers.length ? Math.max(...tiers) : (nxt[0].tier || 1) - 1) + 0.5 };
+  const left = row[0].x > 1 - row[row.length - 1].x; if (left) row.unshift(node); else row.push(node);
+  row.forEach((n, i) => { n.x = +(0.08 + 0.84 * (row.length === 1 ? 0.5 : i / (row.length - 1))).toFixed(3); }); // the row spreads to make room
+  for (const p of prev) if (!p.next.includes(node.id)) p.next.push(node.id);
+  map.nodes.push(node); return node;
+}
+// A hunt opened in the middle of a run (the first look at the Docks opens the Sunken Coast): put on the map now, on a
+// row still ahead, if there is one. Returns the node or null (then it waits for the next run's map).
+export function openHunt(run, meta, id) {
+  const H = HUNTS[id]; if (!H || !onSeven(run) || !run.map || run.map.act !== H.act || !areaPlayable(H.area) || !huntOpen(H, meta) || run.map.nodes.some((n) => n.hunt === id)) return null;
+  const byRow = []; for (const n of run.map.nodes) (byRow[n.row] = byRow[n.row] || []).push(n); byRow.forEach((r) => r.sort((a, b) => a.x - b.x));
+  const cur = currentNode(run); const kinds = byRow.map((r) => (r.some((n) => n.kind === 'area' || n.kind === 'boss' || n.start) ? 'area' : 'small')); const last = kinds.lastIndexOf('small'); if (last === byRow.length - 2) kinds[last] = 'rest';
+  return insertSide(rngOf(hashSeed(run.seed, 'opened', id)), run.map, byRow, kinds, huntNode(H), 'o-' + id, cur ? cur.row : 0);
 }
 export const nodeById = (map, id) => (map && map.nodes ? map.nodes.find((n) => n.id === id) : null) || null;
 
@@ -540,7 +573,7 @@ export function pickMini(rng, from, meta, { exclude = [], known = null } = {}) {
 }
 
 // ------------------------------------------------------------------ the run
-export function newRun(meta, heroId, seed = (Date.now() >>> 0)) {
+export function newRun(meta, heroId, seed = (Date.now() >>> 0), o = {}) {
   if (!HEROES[heroId]) heroId = 'warden';
   const M = masteryOf(meta, heroId); const L = M.level;
   const talents = M.talents.filter((id) => talentsOf(heroId).some((t) => t.id === id && t.level <= L)).slice(0, talentSlots(L));
@@ -556,6 +589,7 @@ export function newRun(meta, heroId, seed = (Date.now() >>> 0)) {
   };
   // Toll 11: a run begins under a curse (C's events CURSES), seeded
   if (tollMods(run.toll).startCurse) { const CU = Object.keys((P.events && P.events.CURSES) || {}); if (CU.length) run.curses.push(CU[Math.floor(rngOf(hashSeed(seed, 'curse'))() * CU.length)]); }
+  if (o.road === SEVEN) { run.road = SEVEN; run.doors = []; run.gifts = giftsOf(meta); } // the new road (firmament.js); without it, the old campaign exactly as it was
   run.map = buildMap(run.seed, 1, meta, run);
   return run;
 }
@@ -588,12 +622,13 @@ export function completeNode(run, extra = {}) {
 // (an act still locked for this save, or not built yet, ends the run there: the road goes on, another time)
 export function advanceAct(run, meta) {
   const next = (run.act | 0) + 1; if (run.expedition) return false;
+  if (onSeven(run)) { const d = nextDoor(run, meta, areaPlayable); if (!d) return false; run.doors.push(d); run.act = next; run.map = buildMap(run.seed, run.act, meta, run); run.at = null; return true; }
   if (next > LAST_ACT || !actUnlocked(meta, next) || !actPlayable(next)) return false;
   run.act = next; run.map = buildMap(run.seed, run.act, meta, run); run.at = null;
   return true;
 }
 // why the road stops after this act: 'end' (the last act), 'locked' (the next act's gate is shut), 'unbuilt'
-export function roadEnd(run, meta) { const next = (run.act | 0) + 1; return next > LAST_ACT ? 'end' : (!actUnlocked(meta, next) ? 'locked' : (!actPlayable(next) ? 'unbuilt' : null)); }
+export function roadEnd(run, meta) { if (onSeven(run)) return nextDoor(run, meta, areaPlayable) ? null : SEVEN; const next = (run.act | 0) + 1; return next > LAST_ACT ? 'end' : (!actUnlocked(meta, next) ? 'locked' : (!actPlayable(next) ? 'unbuilt' : null)); }
 export const actOver = (run) => { const n = currentNode(run); return !!(n && n.kind === 'boss' && run.cleared.includes(n.id)); };
 
 // the armor tier a warden has earned by this depth: the first pieces in Act I's second area, the full harness deep in
@@ -745,7 +780,7 @@ export function endRun(meta, run, outcome = 'death') {
   run.over = outcome;
   // PROPOSAL: the summary's lines
   const lines = [
-    ending ? 'THE RUN ENDS IN ' + ({ dawn: 'DAWN', silence: 'SILENCE', song: 'THE NEW SONG' }[ending] || ending.toUpperCase()) : (outcome === 'quit' ? 'THE RUN WAS ABANDONED' : (run.expedition ? (outcome === 'victory' ? 'THE EXPEDITION IS DONE' : 'FALLEN ON THE EXPEDITION') : (outcome === 'victory' ? 'ACT ' + actRoman(run.act) + ' CLEARED. THE ROAD GOES ON' : 'FALLEN IN ACT ' + actRoman(run.act)))),
+    ending ? 'THE RUN ENDS IN ' + ({ dawn: 'DAWN', silence: 'SILENCE', song: 'THE NEW SONG' }[ending] || ending.toUpperCase()) : (outcome === 'quit' ? 'THE RUN WAS ABANDONED' : (run.expedition ? (outcome === 'victory' ? 'THE EXPEDITION IS DONE' : 'FALLEN ON THE EXPEDITION') : (onSeven(run) ? (outcome === 'victory' ? placeName(run) + (run.act > 1 ? ' IS CLOSED BEHIND YOU' : ' IS BEHIND YOU') : (run.act > 1 ? 'FALLEN BEHIND ' : 'FALLEN IN ') + placeName(run)) : (outcome === 'victory' ? 'ACT ' + actRoman(run.act) + ' CLEARED. THE ROAD GOES ON' : 'FALLEN IN ACT ' + actRoman(run.act))))),
     ...(toll ? ['TOLL ' + toll + ': ' + TOLLS[toll].name] : []),
     'AREAS CLEARED: ' + areas + '   BOSSES: ' + bosses, 'VOICES FREED: ' + S.kills + '   BOONS: ' + (run.boons || []).length,
     ...(TOWER_ON ? ['+' + shards + ' BELL SHARDS'] : []), '+' + masteryXp + ' MASTERY' + (lvUp ? '   MASTERY ' + m.level + '!' : ''),
@@ -754,6 +789,7 @@ export function endRun(meta, run, outcome = 'death') {
     ...actsOpened.map((a) => 'ACT ' + actRoman(a) + ' OPENS: ' + ACTS[a].name), ...(tollUp ? ['TOLL ' + tollUp + ' OPENS: ' + TOLLS[tollUp].name] : []),
   ];
   const mastery = { level: before.level, levelAfter: m.level, xp: m.xp, xpBefore: m.xp - masteryXp, prev: masteryNeed(m.level), next: m.level >= MASTERY_MAX ? null : masteryNeed(m.level + 1) };
-  return { outcome, ending, toll, tollUp, actsOpened, victory: outcome === 'victory' || !!ending, hero: run.hero, act: run.act, depth: run.depth, areas, bosses, kills: S.kills, boons: (run.boons || []).length, shards, masteryXp, masteryLevel: m.level, levelUp: lvUp, challengesDone, unlocks, lines, seed: run.seed,
+  const clues = (run.clues || []).filter((id) => CLUES[id]); if (clues.length) lines.push(clues.length + ' CLUE' + (clues.length > 1 ? 'S' : '') + ' FOUND');
+  return { place: onSeven(run) ? placeName(run) : null, outcome, ending, toll, tollUp, actsOpened, victory: outcome === 'victory' || !!ending, hero: run.hero, act: run.act, depth: run.depth, areas, bosses, kills: S.kills, boons: (run.boons || []).length, shards, masteryXp, masteryLevel: m.level, levelUp: lvUp, challengesDone, unlocks, lines, seed: run.seed,
     mastery, stats: { ...S }, run: { hero: run.hero, act: run.act, depth: run.depth, stats: { ...S }, boons: (run.boons || []).slice(), echoes: (run.echoes || []).slice(), relics: (run.relics || []).slice() } };
 }

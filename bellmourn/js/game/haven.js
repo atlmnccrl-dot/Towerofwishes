@@ -2,8 +2,13 @@
 // forge-flame (world/haven.js builds the place), kneels, and the ShrineScreen opens beside them (rest, raise a
 // boon, buy a reroll, leave); every choice is answered by the flame, the sound and the warden; LEAVE and they
 // rise and walk out into the rain, back to the route map. No other wardens are here: the Haven is a lonely place.
+// It changes as the seven doors open: once Athoth has fallen, a few of the people the register had filed sit by the
+// fire, and each can be read by name.
 import * as THREE from '../../vendor/three.module.min.js';
 import { COL } from '../engine/ui.js';
+import { puppet } from './cutscene.js';
+import { FILED } from './athoth.js';
+import { authorityBeaten } from './firmament.js';
 
 const WALK = 1.75;             // m/s, walking in and out
 const KNEEL = 0.6, RISE = 0.7; // the clips' lengths (anims.js)
@@ -12,6 +17,14 @@ const ease = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k
 const angTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 const turnTo = (a, b, max) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + Math.max(-max, Math.min(max, d)); };
 const ACT_SUP = { 1: 'A SHRINE IN THE CITY', 2: 'A SHRINE BEYOND THE WALLS', 3: 'A SHRINE ON THE WHEEL' }; // PROPOSAL
+
+// the freed: plain clothes, no blade, their hoods down (PROPOSAL)
+const FREED = [
+  { x: -2.95, z: -0.2, tunic: 0xa08058, cloak: 0xb0764a, hair: 0x7a4a2c },
+  { x: -1.7, z: -3.25, tunic: 0x8a987a, cloak: 0x829a78, hair: 0xc8b8a0 },
+  { x: 0.15, z: -1.0, tunic: 0x9a7c90, cloak: 0xa87894, hair: 0xa85a34 },
+];
+const freedLook = (F) => ({ eyes: null, cloak: true, colors: { skin: 0xd8b090, hair: F.hair, tunic: F.tunic, pants: 0x6a5c54, boots: 0x4a3a30, cloak: F.cloak, cloakDark: 0x6a5648, glove: 0x8a6a54, trim: 0x8a7650 } });
 
 export class Haven {
   // opts: resume (start already kneeling), act (for the card), onLeave (called once the warden has walked out)
@@ -27,7 +40,14 @@ export class Haven {
       const p0 = D.enter[0]; const h = w.spawnHero(p0.x, p0.z, { ...game.heroStats(), face: angTo(p0, D.enter[1]) });
       this.pose(h, 'walk'); this.phase = 'arrive'; this.path = [...D.enter.slice(1), D.kneel];
     }
-    this.panel = null;
+    this.panel = null; this.folk = [];
+    if (authorityBeaten(game.meta, 'athoth')) {
+      const n0 = ((game.run && game.run.seed) >>> 0) + ((game.run && game.run.depth) | 0) * 5;
+      FREED.forEach((F, i) => {
+        const name = FILED[(n0 + i * 5) % FILED.length]; const e = puppet(game, 'freed' + i, { look: freedLook(F), name, scale: name === 'A CHILD' ? 0.7 : 1 });
+        e.tintHex = F.cloak; e.x = F.x; e.z = F.z; e.face = angTo(e, D.fire); e.anim = i === 1 ? 'idle' : 'rest'; e.animT = i * 0.7; w.ents.push(e); this.folk.push({ e, name, sit: i !== 1, t: 0 });
+      });
+    }
   }
 
   get hero() { return this.g.world.hero; }
@@ -134,8 +154,20 @@ export class Haven {
   }
   pathLeft() { const h = this.hero; let d = 0, px = h.x, pz = h.z; for (const p of this.path || []) { d += Math.hypot(p.x - px, p.z - pz); px = p.x; pz = p.z; } return d; }
 
+  // the names of the freed, one after another, over their heads
+  drawNames(ui, dt) {
+    const g = this.g;
+    this.folk.forEach((f, i) => {
+      if (this.phase === 'arrive' ? this.phaseT < 1.2 + i * 0.7 : false) return; f.t = Math.min(1, f.t + dt * 1.4);
+      const p = g.r.project(new THREE.Vector3(f.e.x, (f.sit ? 1.35 : 2.05) * (f.e.def.scale || 1), f.e.z)); const w = ui.measure(f.name) / 2 + 3; if (p.y < 4) return;
+      const x1 = this.menuK > 0.2 ? this.free(ui).freeX1 : ui.w; p.x = Math.max(ui.safe.l + w, Math.min(x1 - w, p.x)); // never under the shrine's screen
+      ui.text(f.name, Math.round(p.x), Math.round(p.y - 6), { align: 'center', color: '#f2dcb4', alpha: 0.85 * ease(f.t) });
+    });
+  }
+
   draw(ui, dt, active) {
     const g = this.g, W = ui.w;
+    if (this.folk.length && active) this.drawNames(ui, dt);
     const lay = this.free(ui); const freeW = lay.freeX1 - lay.freeX0, freeC = Math.round((lay.freeX0 + lay.freeX1) / 2);
     if (this.cardT < 6) {
       const a = Math.min(1, this.cardT * 1.2, Math.max(0, (5.5 - this.cardT) * 1.2)); const cx = this.phase === 'arrive' ? Math.round(W / 2) : freeC;

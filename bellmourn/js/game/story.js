@@ -30,6 +30,8 @@ export const ACT_NAMES = { 1: 'THE CITY', 2: 'BEYOND THE WALLS', 3: 'THE WHEEL',
 // the card when a run stops at the last act this save has opened (PROPOSAL)
 export const ROAD_GOES_ON = {
   locked: ['THE ROAD GOES ON.', 'BEYOND THIS, SOMETHING STIRS THAT YOU ARE NOT YET READY TO MEET.', 'COME BACK STRONGER, WARDEN.'],
+  // the new road, past its last built door: said plainly, this is a test version
+  seven: ['SIX MORE ARE STILL DARK.', 'THE ROADS BEHIND THEM ARE NOT BUILT YET IN THIS TEST VERSION.', 'YOUR CLUES, YOUR HUNTS AND WHAT YOU HAVE BEATEN ARE KEPT.'],
   unbuilt: ['THE ROAD GOES ON.', 'THE WAY AHEAD IS STILL BEING WALKED.', 'COME BACK, WARDEN.'],
 };
 

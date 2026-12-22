@@ -71,6 +71,10 @@ them); mortals use titles. **Open:** each god's personal name.
 | The Veiled Queen | Dreams, desire, deception | Her face, her reflection and her shadow are three people who disagree | **Open** | **Unknown** |
 | The Starless One | Darkness, isolation, the unknown | Living darkness with distant moving stars inside it | None recorded | **Unknown.** Older than divine records. Other gods avoid its lands |
 
+**The Sovereign's other name** (the creator, 22 December 2026): the Sovereign is the public face of **Yaldabaoth, the
+Self-Crowned**, who claims to have made the enclosure the world lives in (docs/transition/BOSSES.md). The game never
+confirms the claim, and the Sovereign's fate stays **Unknown** to everyone in the world until the last road is built.
+
 ### The lesser gods
 
 They are not a list of future bosses. Each appears first through faith, places, relics and rumour.

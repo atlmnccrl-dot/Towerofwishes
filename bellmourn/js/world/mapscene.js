@@ -43,6 +43,8 @@ const STYLE = {
   unborn: { wall: '#6a5a7a', roof: '#3a2e4a', glow: '#ff90d0', shape: 'arches' },
   wake: { wall: '#5a5068', roof: '#2e2838', glow: '#b0a0ff', shape: 'ruin' },
   cradle: { wall: '#7a5a30', roof: '#4a3418', glow: '#ff9030', shape: 'forge' },
+  sunkencoast: { wall: '#4a4038', roof: '#2a2420', glow: '#8ad8ff', shape: 'wreck', water: true }, // the hunts and the doors (game/firmament.js)
+  firstname: { wall: '#d8cfc0', roof: '#b09a60', glow: '#ffe0a0', shape: 'temple' },
   throne: { wall: '#d8c070', roof: '#f0d890', glow: '#fff0c0', shape: 'temple' },
 };
 const styleOf = (area) => STYLE[area] || STYLE.town;
@@ -58,7 +60,7 @@ export async function buildMapScene(map, run) {
   // ------------------------------------------------ the ground: one long dark land under the road, a cliff at its edge
   const span = LEN / 2 + 15, side = WIDE / 2 + 8; const corners = [[-span, -side], [span, -side], [span, side], [-span, side]].map(([a, b]) => RIGHT.clone().multiplyScalar(a).add(DOWN.clone().multiplyScalar(b)));
   const xs = corners.map((c) => c.x), zs = corners.map((c) => c.z); const X0 = Math.min(...xs), X1 = Math.max(...xs), Z0 = Math.min(...zs), Z1 = Math.max(...zs);
-  const ground = M.flags(GROUND[act] || GROUND[1]);
+  const ground = M.flags(map.door ? '#4c4a52' : GROUND[act] || GROUND[1]);
   const slab = K.add(ctx, K.box(span * 2, 2.2, side * 2), ground, 0, -1.1, 0, { ry: Math.PI / 4, cast: false });
   K.add(ctx, K.box(span * 2 + 0.6, 0.3, side * 2 + 0.6), M.ashlar('#2a303a'), 0, -2.3, 0, { ry: Math.PI / 4, cast: false });
   // the land breaks off into the mist below: rocks round the rim
@@ -138,7 +140,8 @@ function landmark(ctx, n, x, z, r, fx, act) {
   const add = (geo, mat, dx, y, dz, o) => K.add(ctx, geo, mat, x + dx, y, z + dz, o);
   const glow = (c, k = 2.4) => M.glow(c, k); const light = (dx, y, dz, color, intensity = 6, dist = 7, flicker = 0.08) => ctx.lights.push({ x: x + dx, y, z: z + dz, color: new THREE.Color(color).getHex(), intensity, dist, halo: true, flicker });
   const S = styleOf(n.area);
-  if (n.kind === 'boss') return bossTower(ctx, n, x, z, S, add, glow, light, fx);
+  if (n.kind === 'boss') return DOOR_AREAS.has(n.area) ? doorStanding(add, glow, light, fx) : bossTower(ctx, n, x, z, S, add, glow, light, fx);
+  if (n.kind === 'hunt') return huntMark(n, S, add, glow, light, fx, x);
   if (n.kind === 'area' || (n.kind === 'trial' && false)) return district(n, S, add, glow, light, r, fx);
   if (n.kind === 'shrine') { // a brazier on a round step, its fire leaping
     add(K.cyl(1.0, 1.15, 0.25, 10), M.ashlar('#3a4250'), 0, 0.12, 0); add(K.cyl(0.35, 0.25, 0.7, 8), M.ironLit(), 0, 0.6, 0);
@@ -166,11 +169,46 @@ function landmark(ctx, n, x, z, r, fx, act) {
     for (const s of [-1, 1]) add(K.box(0.06, 1.3, 0.12), M.flat(0xc8ccd4), 0, 0.8, 0, { rz: s * 0.5 });
     light(0, 1.6, 0, '#ff6a30', 7, 7, 0.1); return 2.2;
   }
+  if (n.kind === 'duel') { // a sword standing in bare ground, a strip of cloth on it, a ring worn round it by somebody's feet
+    add(K.cyl(1.5, 1.6, 0.1, 14), M.ashlar('#5a5450'), 0, 0.05, 0); add(K.cyl(0.9, 0.9, 0.04, 14), M.ashlar('#3a3634'), 0, 0.12, 0);
+    add(K.box(0.07, 1.7, 0.16), M.flat(0xd8dce8), 0, 0.95, 0, { rz: 0.1 }); add(K.box(0.42, 0.06, 0.12), M.flat(0x8a7040), -0.08, 1.75, 0, { rz: 0.1 }); add(K.box(0.07, 0.5, 0.09), M.flat(0x3a1418), -0.11, 2.0, 0, { rz: 0.1 });
+    const c = add(K.box(0.03, 0.18, 0.8), M.flat(0xb02028), -0.1, 1.95, 0.42, { dynamic: true }); fx.push((dt, t) => { c.rotation.y = Math.sin(t * 2.6 + x) * 0.35; c.rotation.x = Math.sin(t * 3.4) * 0.12; });
+    light(0, 1.6, 0.5, '#c0d0ff', 6, 7, 0.03); return 2.7;
+  }
   if (n.kind === 'quest') { // a gold banner on a tall pole
     add(K.box(0.08, 2.8, 0.08), M.wood('#3a2a1a'), 0, 1.4, 0); const b = add(K.box(0.03, 0.9, 0.7), M.flat(0xd8a838), 0, 2.3, 0.38, { dynamic: true }); add(K.box(0.04, 0.2, 0.2), glow('#ffe080', 2.6), 0.03, 2.4, 0.4, { cast: false });
     fx.push((dt, t) => { b.rotation.y = Math.sin(t * 2 + x) * 0.25; }); light(0, 2.2, 0.3, '#ffd060', 5, 6, 0.05); return 3.0;
   }
   return 1.5;
+}
+
+// a hunt: what the beast left at the edge of its ground (the crab: a hulk in black water and one great claw; the wyrm: a
+// ribcage half swallowed by sand)
+function huntMark(n, S, add, glow, light, fx, x) {
+  if (n.area === 'ashdunes') {
+    add(K.cyl(1.0, 1.9, 0.5, 10), M.flat(0xa07c4c), 0, 0.2, 0); const bone = M.flat(0xe0d4b8);
+    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) add(K.box(0.12, 1.5 - Math.abs(i - 2) * 0.22, 0.14), bone, s * 0.62, 1.0 - Math.abs(i - 2) * 0.1, -1.1 + i * 0.5, { rz: s * 0.42 });
+    light(0, 1.1, 0.4, '#ffa050', 6, 7, 0.08); return 2.4;
+  }
+  add(K.box(3.6, 0.05, 3.2), M.glow('#16405a', 1.3), 0, 0.03, 0, { cast: false }); const oak = M.wood('#4a3a2c');
+  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) add(K.box(0.1, 1.5 - Math.abs(i - 2.5) * 0.16, 0.12), oak, s * 0.55 - 0.3, 0.7, -1.2 + i * 0.44, { rz: -s * 0.3 });
+  add(K.box(0.2, 0.2, 2.9), oak, -0.3, 0.14, 0); const red = M.flat(0xb0402a), tip = M.flat(0xf0dcc0);
+  const claw = [add(K.box(0.5, 1.5, 0.4), red, 1.0, 0.8, 0.5, { dynamic: true, rz: -0.2 }), add(K.box(0.24, 0.9, 0.3), red, 0.95, 1.9, 0.5, { dynamic: true }), add(K.box(0.24, 0.9, 0.3), red, 1.42, 1.85, 0.5, { dynamic: true }), add(K.box(0.14, 0.3, 0.2), tip, 1.0, 2.45, 0.5, { dynamic: true })];
+  const y0 = claw.map((q) => q.position.y); fx.push((dt, t) => { const d = Math.sin(t * 0.9 + x) * 0.16; claw.forEach((q, i) => { q.position.y = y0[i] + d; }); claw[2].rotation.z = -0.25 - Math.max(0, Math.sin(t * 1.8)) * 0.25; });
+  add(K.box(0.12, 0.16, 0.12), glow('#70ffe8', 3), -0.6, 0.35, 1.0, { cast: false }); add(K.box(0.12, 0.16, 0.12), glow('#70ffe8', 3), -0.1, 0.35, 1.0, { cast: false });
+  light(0, 1.0, 0.9, '#70e8e0', 6, 7, 0.06); return 2.9;
+}
+// one of the seven doors, standing on nothing at the end of its road: a flight of steps, a frame, a light behind it
+const DOOR_AREAS = new Set(['firstname']);
+function doorStanding(add, glow, light, fx) {
+  const st = M.ashlar('#d0c6b4'), dk = M.ashlar('#7a7264'), gold = M.flat(0xc09a48);
+  for (let i = 0; i < 5; i++) add(K.box(4.2 - i * 0.45, 0.4, 4.2 - i * 0.6), i % 2 ? dk : st, 0, 0.2 + i * 0.4, -0.2 - i * 0.12);
+  for (const s of [-1, 1]) { add(K.box(0.6, 6.4, 0.8), st, s * 1.5, 5.1, -0.6); add(K.box(0.18, 6.0, 0.1), gold, s * 1.14, 5.0, -0.16); }
+  add(K.box(4.2, 0.8, 1.0), st, 0, 8.6, -0.6); add(K.box(3.2, 0.5, 0.8), st, 0, 9.2, -0.6); add(K.box(4.4, 0.12, 1.1), gold, 0, 8.2, -0.6);
+  for (let i = 0; i < 7; i++) add(K.box(0.14, i === 0 ? 0.44 : 0.22, 0.12), glow('#ffe0a0', i === 0 ? 3 : 1.2), -0.9 + i * 0.3, 8.62, -0.06, { cast: false });
+  add(K.box(2.4, 6.2, 0.1), M.flat(0x0c0a10), 0, 5.0, -0.8, { cast: false }); const slit = add(K.box(1, 6.1, 0.08), glow('#ffe6b8', 1.6), 0, 5.0, -0.7, { cast: false, dynamic: true });
+  fx.push((dt, t) => { slit.scale.x = 0.55 + 0.12 * Math.sin(t * 0.8); });
+  light(0, 5.0, 0.8, '#ffe0a8', 14, 13, 0.02); light(0, 1.4, 2.0, '#ffd890', 6, 7, 0.02); return 10;
 }
 
 // an area as a small cluster of its own kind of buildings

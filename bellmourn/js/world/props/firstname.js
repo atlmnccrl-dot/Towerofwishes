@@ -96,12 +96,12 @@ export function register(ctx, x0, z, x1, h, type = 'athoth') {
   const last = N - 1; let n = -1, state = '', want = Math.round(N * 0.18), t = 0; const paint = (i) => mesh.setColorAt(i, gone[i] ? dark : i < n ? (i > n - 4 ? new1 : lit) : i === last ? new1 : dark);
   const glow = floorGlow(ctx, cx, z + 2.4, w, 5, 0xffdca0, 0.0); ctx.lights.push({ x: cx, y: 4, z: z + 1.6, color: 0xffe0a8, intensity: 6, dist: 13, flicker: 0.02 });
   ctx.anims.push({ update(dt) {
-    t += dt; if (t < 0.06) return false; const step = t; t = 0; const b = bossOf(type), G = gameOf(); const down = G && G.world && G.world.reg && G.world.reg.boss.dead;
+    t += dt; if (t < 0.06) return false; const step = t; t = 0; const b = bossOf(type), G = gameOf(); const down = G && ((G.world && G.world.reg && G.world.reg.boss.dead) || (type === 'athoth' && G.bossState === 'done'));
     if (down) { if (state !== 'down') { state = 'down'; } if (n !== 0) { const from = Math.max(0, n < 0 ? N : n), to = Math.max(0, from - Math.ceil(N * step / 2.2)); n = to; for (let i = to; i < from; i++) mesh.setColorAt(i, i === last ? new1 : cold); mesh.instanceColor.needsUpdate = true; } glow.material.color.setScalar(0.12); return false; }
     want = Math.round(N * (b ? 0.18 + 0.8 * (1 - b.hp / b.maxHp) : 0.18)); if (n !== want) { const o = Math.max(0, n); if (n < 0) { n = want; for (let i = 0; i < N; i++) paint(i); } else { n = Math.min(want, n + Math.max(1, Math.round((want - n) * 0.08))); for (let i = Math.max(0, o - 5); i <= Math.min(last, n); i++) paint(i); } mesh.instanceColor.needsUpdate = true; }
     glow.material.color.set(0xffdca0).multiplyScalar(0.12 + 0.3 * n / N); return false;
   } });
-  return { N };
+  return { N, last: { x: x0 + 0.72 + (cols - 1) * 0.46, y: h - 0.85 - (rows - 1) * 0.44, z: z + 0.1 } };
 }
 // a door standing in the air: a frame of dark stone round a slot of light (the seven doors behind the Bell)
 export function doorFrame(ctx, x, y, z, ry, s, lit) {

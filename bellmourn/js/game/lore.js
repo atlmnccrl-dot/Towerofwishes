@@ -87,6 +87,7 @@ export const TIPS_MORE = {
 };
 
 // --------------------------------------------------------------- the bosses' stories (the codex BOSSES tab)
+ORIGINS.nametablet = o('THE FIRST DOOR', 'A NAME, FILED AND HUNG UP. SOMEBODY ANSWERED TO IT ONCE.'); // PROPOSAL: Athoth's tablets
 export const BOSS_LORE = {
   gaoler: 'KESTREL\'S FATHER. HIS CELLS FED THE BELL, AND HE SOLD WHAT WAS LEFT OF HIS PRISONERS TO THE CHANCELLOR.',
   tallow: 'GLUTTONY. ONCE PRIORESS OF THE LAMPLIGHTERS. WHEN THE SANCTUARY FLAMES BEGAN TO DIE, SHE FED THEM VOICES. THEN SHE COULD NOT STOP.',
@@ -109,6 +110,7 @@ export const BOSS_LORE = {
   smiling: 'NOBODY KNOWS WHAT IT IS. SOMETHING THAT LEARNED PEOPLE FROM THE OUTSIDE.',
   pyresaint: 'THE LAST MARTYR OF THE FIRST FLAME\'S FAITH. SHE BURNED FOR THE TRUTH AND NOW DEMANDS THAT OTHERS BURN TOO.',
   seraph: 'GUARDIAN OF HEAVEN\'S LAST ORDINARY PEOPLE. SHE GUARDS THE DAWNBRINGER BECAUSE IT ONCE GUARDED HER.',
+  athoth: 'IT STANDS BEHIND THE FIRST DOOR, WRITING. IT HAS A PLACE FOR EVERYONE. IT CANNOT IMAGINE THAT YOU WOULD NOT WANT ONE.', // PROPOSAL
   firstfounder: 'PRIDE. HE OPENED HIS GATES TO EVERYONE. THEN HE CHAINED A GOD SO THE WORLD WOULD NEVER FORGET HIM. IS IT REALLY HIM?',
   god: 'THE DAWNBRINGER. IT STOOD WITH MORTALS IN THE WAR. MORTALS CAGED IT AND DRAINED IT FOR A THOUSAND YEARS.',
   carillonneur: 'VEYR\'S LAST BELL-PLAYER. HE PLAYED AS THE SEA TOOK HIS CITY, AND FOR EVERY BODY THAT HAS SUNK SINCE.',
@@ -120,6 +122,9 @@ export const BOSS_LORE = {
 // follows the new history.
 const p = (cat, title, text) => ({ cat, title, text });
 export const PAGES = {
+  // the Sevenfold Prison (docs/transition/): PROPOSAL
+  'lore.doors': p('THE SEVEN DOORS', 'BEHIND THE BELL', 'SEVEN DOORS STAND IN THE SKY WHERE ORRIN STOOD GUARD. HE NEVER SAID WHAT HE WAS GUARDING. PERHAPS HE THOUGHT WE WOULD ASK.'),
+  'lore.register': p('THE SEVEN DOORS', 'THE FIRST REGISTER', 'IT NAMED THE FIRST CITIZENS, AND WITH EACH NAME A PLACE TO STAND. FARMER. MOTHER. THIEF. IT MEANT THIS KINDLY. IT NEVER ASKED.'),
   // the twelve original pages, rewritten
   'lore.toll': p('ARTIFACTS', 'THE FIRST TOLL', 'IT RANG FIRST FOR PEACE, OVER THE GRAVES OF THE WAR. LATER IT LEARNED TO SAY ONE WORD: AGAIN.'),
   'lore.hushed': p('THE CITY', 'THE HUSHED', 'THEIR VOICES DID NOT DIE. THEY SLEEP IN THEM, LIKE SPARKS IN ASH. THE FIRST HUSHED WERE PRISONERS.'),
@@ -200,7 +205,7 @@ export const EVENT_LORE = {
 // which pages a boss's first fall adds
 export const BOSS_PAGES = {
   gaoler: ['lore.hushed'], tallow: ['lore.sin.gluttony'], harbormaster: ['lore.veyr'], deacon: ['lore.choir'], ossuary: ['lore.testimony'],
-  founder: ['lore.second', 'lore.founder'], regent: ['lore.sin.lust', 'lore.regent'], silence: ['lore.statue', 'lore.wardens'],
+  founder: ['lore.second', 'lore.founder'], regent: ['lore.sin.lust', 'lore.regent'], silence: ['lore.statue', 'lore.wardens'], athoth: ['lore.register'],
   frostgiant: ['lore.vaelgard'], sandwyrm: ['lore.oldcity'], lich: ['lore.sin.sloth', 'lore.scripture'], archon: ['lore.revision', 'lore.unremembered', 'lore.war'],
   bogmother: ['lore.unmarked'], clockmaster: ['lore.sin.envy', 'lore.ortheon'], wheel: ['lore.weaver', 'lore.wheel'], hollowmother: ['lore.mother'],
   ronin: ['lore.sin.wrath', 'lore.shinkara'], smiling: ['lore.guest'], pyresaint: ['lore.firstflame'], seraph: ['lore.accord', 'lore.caelorum'],

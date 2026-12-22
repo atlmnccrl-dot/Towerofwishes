@@ -51,7 +51,7 @@ The master story set of 15 December stays until the creator replaces it. Places 
 | Current lore | Handoff | Recommended |
 |---|---|---|
 | No god knows how creation began; every origin story contradicts the others | Yaldabaoth made the enclosure | Keep both. He **claims** it; Sophia's fragments dispute it; the game never confirms |
-| The Sovereign: head of the gods, ringed by crowns, no face, fate unknown | Yaldabaoth crowned himself | The Sovereign is the mask mortals were shown. **Needs the creator's yes** |
+| The Sovereign: head of the gods, ringed by crowns, no face, fate unknown | Yaldabaoth crowned himself | The Sovereign is the mask mortals were shown. **Approved by the creator, 22 December 2026** |
 | The Pale Shepherd, god of death, cannot reach the souls Bellmourn keeps | Athoth, the First Shepherd | Make the echo mean something: the Pale Shepherd cannot call them because Athoth never gave their names back |
 | Who forged the evidence that began the war is **Open** | Astaphaios censors history | It hid the forgery. Who asked for it stays Open |
 | The Weaver built the Wheel | Eloaios owns time | The Weaver made the machine; Eloaios charges for it |
@@ -70,10 +70,31 @@ The master story set of 15 December stays until the creator replaces it. Places 
 Not started, and not designed beyond the handoff's own words: the five new apex beasts, Abrasax, Paimon, Buer, Chnoubis
 and the Unborn Heir. They come after the slice is approved.
 
-## Decisions for the creator
+## Decided by the creator (22 December 2026)
 
-1. **The eight designs:** which ones to change before Athoth is built.
-2. **Three doors a run:** yes, or another shape.
-3. **Names earned, not given:** titles on the boss bar until you win (see SYMBOLS.md).
-4. **The Sovereign is Yaldabaoth's public face:** yes or no.
-5. **The boss camera pulls back a little** for these fights only (see BOSSES.md).
+1. **The eight designs** are approved as they are.
+2. **Three doors a run**: approved. A run is the city, then up to three doors, each ending with an Authority; the first
+   door nobody has opened is always the one that lights.
+3. **Names are earned**: the boss bar shows only the title until the fight has been won once. The codex then gives the
+   name, where it comes from, and says that the character is invented.
+4. **The Sovereign is Yaldabaoth's public face**: yes. Canon now (docs/lore/MYTHOLOGY.md).
+5. **The boss camera may pull back a little** for these eight fights, and no others.
+
+## State of the slice
+
+Built, in the repository and in the separate test build only; the current link is still version 25.
+
+| Part | Where |
+|---|---|
+| The road's rules: doors, first visits, hunts, the duel, clues, gifts | `js/game/firmament.js`, `run.js`; `test/firmament-test.mjs` |
+| Athoth: body, brain, three stages, entrance, sounds, codex portrait | `beasts8.js`, `athoth.js`, `fx_register.js`, `entrances.js`, `photo.js` |
+| The Cathedral of the First Name | `levels/firstname.js`, `props/firstname.js`, `kit4.js` |
+| Three new scenes: the seven doors, the night before the first, the register going dark | `scenes/seven.js` |
+| The King-Crab's hunt on the Sunken Coast; Ashmaw's on the Ash Wastes; the Ronin's duel at the Crown Heights | `levels/sunkencoast.js`, `firmament.js` HUNTS |
+| Clues in the codex, as proof, rumour or opinion | `codex.js` |
+| First Voice, an eighth boon family, offered only on the new road and only once Athoth has fallen | `boons.js`, `sim_boons.js` |
+| The Haven afterwards: three of the freed by the fire, each with a name | `haven.js` |
+| THE OLD CAMPAIGN, its own entry on the title | `game.js` |
+
+The other six doors, the Unborn Heir and the finale are designed and not built: with one door built, a run on the new
+road is the city and that door.

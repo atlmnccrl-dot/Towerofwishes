@@ -23,7 +23,17 @@ export function portrait(ui, id, x, y, w, h, o = {}) {
 
 // The portrait is a photograph: the warden's own body (actors/rig.js), lit and taken by the game's renderer (game.js
 // sets CAMERA.take once it has one). paint() below, the old drawn bust, is only the stand-in where there is no renderer.
-export const CAMERA = { take: null };
+export const CAMERA = { take: null, boss: null };
+// a boss's own face, for the codex: a photograph or nothing (the caller has a drawn mark to fall back on)
+export function bossPortrait(ui, type, x, y, w, h) {
+  const key = 'boss|' + type + '|' + w + 'x' + h; let c = cache.get(key);
+  if (c === undefined) {
+    c = null; let px = null; try { px = CAMERA.boss && CAMERA.boss(type, w, h); } catch (e) { console.error('bellmourn: boss portrait', e); CAMERA.boss = null; }
+    if (px) { c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); for (let q = 0; q < h; q++) { g.fillStyle = mix('#2a2430', '#08080c', q / h); g.fillRect(0, q, w, 1); } const t = document.createElement('canvas'); t.width = w; t.height = h; t.getContext('2d').putImageData(new ImageData(px, w, h), 0, 0); g.drawImage(t, 0, 0); }
+    cache.set(key, c);
+  }
+  if (c) ui.g.drawImage(c, Math.round(x), Math.round(y)); return !!c;
+}
 function photo(id, W, H, o) {
   if (!CAMERA.take || !HEROES[id]) return null; let px; try { px = CAMERA.take(id, W, H); } catch (e) { console.error('bellmourn: portrait', e); CAMERA.take = null; } if (!px) return null;
   const c = paint(id, W, H, { ...o, back: true }); const g = c.getContext('2d'); const img = g.getImageData(0, 0, W, H), D = img.data; const sig = heroColour(id); const n = parseInt(sig.slice(1), 16), S = [n >> 16, (n >> 8) & 255, n & 255];
