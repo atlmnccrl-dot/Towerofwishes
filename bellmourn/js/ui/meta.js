@@ -181,15 +181,16 @@ export class TalentScreen extends Screen {
   mastery() { return masteryInfo(this.meta, this.data.hero); }
   render(ui) {
     const t = this.t, hero = this.data.hero; const B = this.box(ui); const col = heroColour(hero); const D = HEROES[hero] || { name: hero, title: '' }; const m = this.mastery();
-    backdrop(ui, t, { veil: this.data.veil, tint: mix(col, '#000', 0.5), cx: 0.2 });
+    // the warden stands in the world behind (game.js: the lens close on them); only the list's side is shaded, and the foot of theirs
+    const world = !!(this.game && this.game.world && this.game.world.hero && this.game.levelId === 'gate'); const W = ui.w, H = ui.h; const pw = Math.round((B.R - B.L) * 0.38);
+    if (!world) backdrop(ui, t, { veil: this.data.veil, tint: mix(col, '#000', 0.5), cx: 0.2 });
+    else { const x0 = B.L + pw - 26; for (let i = 0; i < 9; i++) ui.rect(x0 + i * 6, 0, W - x0 - i * 6, H, 'rgba(5,6,10,0.16)'); for (let i = 0; i < 6; i++) ui.rect(0, H - 50 + i * 8, W, 50 - i * 8, 'rgba(4,5,8,0.18)'); for (let i = 0; i < 4; i++) ui.rect(0, 0, W, 26 - i * 6, 'rgba(4,5,8,0.16)'); }
     header(ui, B.L, B.T, 'TRAITS', 'LEARNED BY FIGHTING. CHOOSE UP TO ' + this.slots(), { maxW: B.R - B.L }); // PROPOSAL
-    const top = B.T + 22; const pw = Math.round(Math.min((B.R - B.L) * 0.3, (B.B - top - 24) * 0.75));
-    // the warden
-    glow(ui, B.L, top, pw, B.B - top - 24, col, 0.6, 4); iron(ui, B.L, top, pw, B.B - top - 24, { fill: mix(col, '#07080b', 0.86) });
-    const ph = B.B - top - 24 - 40; portrait(ui, hero, B.L + 4, top + 4, pw - 8, ph);
-    ui.text(fit(ui, D.name, pw - 8), B.L + pw / 2, top + ph + 8, { align: 'center', color: '#ffffff' });
-    ui.text('MASTERY ' + m.level, B.L + pw / 2, top + ph + 18, { align: 'center', color: col, shadow: false }); // PROPOSAL
-    bar(ui, B.L + 6, top + ph + 29, pw - 12, 3, m.frac, col);
+    const top = B.T + 22;
+    const ns = ui.measure(D.name, 2) <= pw - 12 ? 2 : 1, ny = B.B - 24 - ns * 8;
+    ui.text(fit(ui, D.name, Math.floor(pw / ns)), B.L, ny, { scale: ns, color: '#ffffff' });
+    ui.text('MASTERY ' + m.level, B.L, B.B - 18, { color: col }); // PROPOSAL
+    bar(ui, B.L, B.B - 7, Math.min(110, pw - 20), 3, m.frac, col);
     // the talents
     const T = talentsOf(hero); const x = B.L + pw + 8, w = B.R - x; const viewH = B.B - top - 24; const rh = 33; // two lines of what it does (the list scrolls when it is longer than the screen)
     const max = Math.max(0, T.length * (rh + 3) - 3 - viewH); this.scroll = clamp(this.scroll || 0, 0, max);

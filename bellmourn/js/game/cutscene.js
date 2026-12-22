@@ -39,18 +39,33 @@ export const music = (mode) => ({ k: 'call', fn: (cs) => cs.g.sound.setMusic(mod
 export const call = (fn, o = {}) => ({ k: 'call', fn, keep: !!o.keep });
 export const flag = (name, value = true) => ({ k: 'call', keep: true, fn: (cs) => { const S = cs.g.save; (S.flags || (S.flags = {}))[name] = value; } });
 export const tween = (fn, dur, o = {}) => ({ k: 'tween', fn, dur, wait: o.wait ?? true });
-export const title = (text, sub = '', dur = 3.2, o = {}) => ({ k: 'title', text, sub, dur, style: o.style }); // o.style: 'name' (a boss's name slammed in low), 'logo' (the game's title)
+export const title = (text, sub = '', dur = 3.2, o = {}) => ({ k: 'title', text, sub, dur, style: o.style, at: o.at }); // o.style: 'name' (a boss's name slammed in low), 'logo' (the game's title)
 export const choice = (key, options, o = {}) => ({ k: 'choice', key, options, prompt: o.prompt || '', onPick: o.onPick });
 export const strike = (n, onStrike, o = {}) => ({ k: 'strike', n, onStrike, prompt: o.prompt });
 export const place = (id, o = {}) => ({ k: 'place', id, o });
 export const par = (...steps) => ({ k: 'par', steps: steps.flat().filter(Boolean) });
+// steps one after another inside a par() (a plain list there is flattened: all of it at once)
+export const seq = (...steps) => ({ k: 'seq', steps: steps.flat().filter(Boolean) });
 // a cinematic angle: the camera swings to look from yaw/pitch (degrees; the game's own view is 45/40) over dur
 // seconds (0: a cut). The game puts its own angle back when the scene ends.
 // a great enemy's name: slammed in on the lower third, a beat bigger at first, a red bar drawn out under it, its
 // ground in gold over it (the opening's boss shots, the crow's arrival on the Old Road)
-export function drawNameCard(ui, text, sub, t, dur) {
-  const W = ui.w, H = ui.h; const fit = Math.max(2, Math.min(4, Math.floor((W - 30) / Math.max(1, ui.measure(text)))));
-  const sc = fit + (t < 0.12 ? 1 : 0); const y = Math.round(H * 0.68) + (t < 0.12 ? -2 : 0); const a = Math.max(0, Math.min(1, t * 8, (dur - t) * 3));
+// at: where it stands (none: the lower third, centred; 'left', 'right': set against that side, the words stacked)
+export function drawNameCard(ui, text, sub, t, dur, at) {
+  const W = ui.w, H = ui.h; const a = Math.max(0, Math.min(1, t * 8, (dur - t) * 3));
+  if (at === 'left' || at === 'right') {
+    // stacked large against one side: THE small over the rest, a red rule down the edge, the ground under it
+    const R = at === 'right'; const words = String(text).split(' '); const head = words[0] === 'THE' ? words.shift() : ''; const rows = []; for (const w of words) { const l = rows[rows.length - 1]; if (l && (l + ' ' + w).length <= 9) rows[rows.length - 1] = l + ' ' + w; else rows.push(w); }
+    const sc = Math.max(2, Math.min(4, Math.floor(W * 0.42 / Math.max(...rows.map((x) => ui.measure(x)))))); const hh = (head ? 11 : 0) + rows.length * (sc * 8 + 1) + 12; let y = Math.round(H * 0.52 - hh / 2);
+    const m = Math.max(16, Math.round((R ? ui.safe.r : ui.safe.l) + 14)), push = Math.round(10 * Math.pow(1 - Math.min(1, t * 5), 3)); const x = R ? W - m + push : m - push; const al = R ? 'right' : 'left';
+    ui.rect(R ? x + 4 : x - 6, y, 2, Math.round(hh * Math.min(1, t * 5)), '#c02028');
+    if (head) { ui.text(head, x, y, { align: al, color: COL.gold, alpha: a }); y += 11; }
+    for (const l of rows) { ui.text(l, x, y, { align: al, scale: sc, color: COL.white, alpha: a }); y += sc * 8 + 1; }
+    if (sub) ui.text(sub, x, y + 3, { align: al, color: COL.gold, alpha: a * Math.max(0, Math.min(1, (t - 0.25) * 4)) });
+    return;
+  }
+  const fit = Math.max(2, Math.min(4, Math.floor((W - 30) / Math.max(1, ui.measure(text)))));
+  const sc = fit + (t < 0.12 ? 1 : 0); const y = Math.round(H * 0.68) + (t < 0.12 ? -2 : 0);
   if (sub) ui.text(sub, W / 2, y - 12, { align: 'center', color: COL.gold, alpha: a * 0.9 });
   ui.text(text, W / 2, y, { align: 'center', scale: sc, color: COL.white, alpha: a });
   const bw = Math.round(ui.measure(text, sc) * Math.min(1, t * 4)); ui.rect(Math.round(W / 2 - bw / 2), y + sc * 7 + 3, bw, 2, '#c02028');
@@ -58,6 +73,10 @@ export function drawNameCard(ui, text, sub, t, dur) {
 
 export const angle = (yaw, pitch, dur = 0, o = {}) => ({ k: 'tween', dur: Math.max(0.0001, dur), wait: o.wait ?? (dur > 0), start: (cs) => ({ y0: cs.g.r.view.yaw, p0: cs.g.r.view.pitch }),
   fn: (k, cs, st) => { const e = dur > 0 ? ease(k) : 1; const Y = yaw * Math.PI / 180, P = pitch * Math.PI / 180; cs.g.r.setView(st.y0 + (Y - st.y0) * e, st.p0 + (P - st.p0) * e); } });
+// the cinema's lens: a real camera in the world (renderer.js setLens). fn(k, cs, t) gives { pos, look, fov, roll, fog, sky }
+// for each frame of the shot (k 0..1, t in seconds); the last frame holds until the next lens or place. noLens() goes back to the game's view.
+export const lens = (fn, dur = 0, o = {}) => ({ k: 'tween', lens: true, dur: Math.max(0.0001, dur), wait: o.wait ?? (dur > 0), start: (cs) => ({ t0: cs.t }), fn: (k, cs, st) => { cs.lens = fn(k, cs, st ? cs.t - st.t0 : dur); } });
+export const noLens = () => ({ k: 'call', fn: (cs) => { cs.lens = null; } });
 // an effect burst at an actor (or a point): fx(kind, at, n, color, y)
 export const fx = (kind, at, n = 20, color, y = 1) => ({ k: 'call', fn: (cs) => { const p = cs.pos(at); if (!p) return; const F = cs.g.fx; if (kind === 'mist') F.mist(p.x, y, p.z, n, color); else if (kind === 'ring') F.shockRing(p.x, p.z, n, color || [2.6, 2.2, 1.4], 0.6); else if (kind === 'dust') F.dust(p.x, p.z, n); else if (kind === 'sparks') F.sparks(p.x, y, p.z, 0, n, color); else F.embers(p.x, y, p.z, n, color); } });
 // the dawn: the night lifts, the rain thins, the moon turns warm (k 0..1 over dur)
@@ -152,7 +171,7 @@ export class Cutscene {
       case 'fade': st.f0 = this.fade; break;
       case 'call': { try { s.fn(this, g, this.S); } catch (err) { console.error('cutscene call', err); } st.done = true; break; }
       case 'tween': st.data = s.start ? s.start(this) : null; break;
-      case 'title': this.titleCard = { text: s.text, sub: s.sub, t: 0, dur: s.dur, style: s.style }; break;
+      case 'title': this.titleCard = { text: s.text, sub: s.sub, t: 0, dur: s.dur, style: s.style, at: s.at }; break;
       case 'choice': {
         const opts = s.options.filter((o) => o.when === undefined || (typeof o.when === 'function' ? o.when(this.S) : o.when));
         this.pick = { key: s.key, options: opts, sel: 0, prompt: s.prompt, onPick: s.onPick, t: 0 }; this.line = null; break;
@@ -164,11 +183,13 @@ export class Cutscene {
           // the stage is new: keep borrowed actors only if they still exist, hide the new world
           this.S.staged = true; this.S.world = g.world; this.S.level = g.level; this.S.def = g.level && g.level.def;
           this.hidden = []; if (g.world) for (const e of g.world.ents) { this.hidden.push([e, e.hidden]); e.hidden = true; }
+          this.lens = null;
           this.camPos.copy(g.camFocus); st.done = true; this.waiting--;
         }).catch((err) => { console.error('cutscene place', err); st.done = true; this.waiting--; });
         break;
       }
       case 'par': st.subs = s.steps.map((x) => this.startStep(x)); break;
+      case 'seq': st.j = 0; st.cur = null; break;
     }
     return st;
   }
@@ -195,6 +216,13 @@ export class Cutscene {
       case 'choice': return !this.pick;
       case 'strike': return !this.strikeS;
       case 'place': return st.done;
+      case 'seq': {
+        for (let g0 = 0; g0 < 40; g0++) {
+          if (!st.cur) { if (st.j >= s.steps.length) { st.done = true; return true; } st.cur = this.startStep(s.steps[st.j++]); dt = 0; }
+          const c = st.cur, mover = c.s.k === 'walk' || c.s.k === 'cam' || c.s.k === 'tween'; const over = this.runStep(c, dt, inp); if (mover ? !c.done : !over) return false; st.cur = null;
+        }
+        return false;
+      }
       case 'par': { let all = true; for (const sub of st.subs) { const r = this.runStep(sub, dt, inp); const mover = sub.s.k === 'walk' || sub.s.k === 'cam' || sub.s.k === 'tween'; if (mover ? !sub.done : !r) all = false; } return all; }
     }
     return true;
@@ -288,15 +316,16 @@ export class Cutscene {
   skip() { this.skipping = true; if (!this.waiting) this.skipCore(); }
   skipCore() {
     this.line = null; this.titleCard = null; this.strikeS = null;
-    const keep = (s) => { if (!s) return false; if (s.k === 'call' && s.keep) { try { s.fn(this, this.g, this.S); } catch (err) { console.error(err); } } if (s.k === 'spawn') this.makeActor(s.id, typeof s.spec === 'function' ? s.spec(this.S) : s.spec); if (s.k === 'remove') this.drop(s.id); if (s.k === 'par') for (const x of s.steps) if (keep(x)) return true; if (s.k === 'choice' || s.k === 'place') return true; return false; };
+    const keep = (s) => { if (!s) return false; if (s.k === 'call' && s.keep) { try { s.fn(this, this.g, this.S); } catch (err) { console.error(err); } } if (s.k === 'spawn') this.makeActor(s.id, typeof s.spec === 'function' ? s.spec(this.S) : s.spec); if (s.k === 'remove') this.drop(s.id); if (s.k === 'par' || s.k === 'seq') for (const x of s.steps) if (keep(x)) return true; if (s.k === 'choice' || s.k === 'place') return true; return false; };
     // the steps under way: finish them
     for (const st of this.active) { if (st.s.k === 'walk' && st.e) { const last = st.path[st.path.length - 1]; if (last) { st.e.x = last.x; st.e.z = last.z; } this.endWalk(st); } if (st.s.k === 'fade') this.fade = st.s.to; if (st.s.k === 'tween') { try { st.s.fn(1, this, st.data); } catch (err) { /* */ } } }
     this.active = this.active.filter((st) => st.s.k === 'place' && !st.done);
     while (this.i < this.queue.length) {
       const s = this.queue[this.i];
       if (s.k === 'choice') { this.skipping = false; break; } // a choice must be made
-      if (s.k === 'place') break; // a new stage must load first (the skip carries on after it)
+      if (s.k === 'place' && !this.scene.quickSkip) break; // a new stage must load first (the skip carries on after it)
       this.i++;
+      if (s.k === 'place') continue; // quickSkip: whoever follows the scene loads their own place
       if (s.k === 'par') { if (keep(s)) break; continue; }
       if (s.k === 'fade') this.fade = s.to;
       if (s.k === 'tween' && s.skipTo !== false) { try { const d = s.start ? s.start(this) : null; s.fn(1, this, d); } catch (err) { /* */ } }
@@ -341,7 +370,9 @@ export class Cutscene {
     // a title card (an act ends, a time passes)
     if (this.titleCard) {
       const T = this.titleCard; const a = Math.min(1, T.t * 1.6, Math.max(0, (T.dur - T.t) * 2));
-      if (T.style === 'name') drawNameCard(ui, T.text, T.sub, T.t, T.dur); else if (T.style === 'logo' && ui.logo) {
+      if (T.style === 'name') drawNameCard(ui, T.text, T.sub, T.t, T.dur, T.at);
+      else if (T.style === 'low') ui.text(T.text, W / 2, Math.round(H * 0.77), { align: 'center', scale: ui.measure(T.text, 2) <= W - 24 ? 2 : 1, color: COL.white, alpha: a });
+      else if (T.style === 'logo' && ui.logo) {
         // the game's title, as big as fits, a beat bigger the instant it lands; the line under it comes after
         const sc = Math.max(3, Math.min(7, Math.floor((W - 40) / Math.max(1, ui.measure('BELLMOURN'))))); const ly = Math.round(H * 0.42 - sc * 4);
         ui.logo(W / 2, ly, a, sc + (T.t < 0.1 ? 1 : 0));

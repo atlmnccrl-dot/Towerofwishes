@@ -5,6 +5,7 @@
 // Post: bloom for lamps, colour grade, vignette, ordered dither, lightning flash, fades.
 import { CALM } from './calm.js';
 import * as THREE from '../../vendor/three.module.min.js';
+import { Sky } from './sky.js';
 
 export const PPU = 16;              // buffer pixels per world unit
 let TARGET_H = 200;
@@ -32,6 +33,8 @@ export class PixelRenderer {
     this.camera.position.set(Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(YAW) * Math.cos(PITCH)).multiplyScalar(DIST);
     this.camera.lookAt(0, 0, 0);
     this.camera.updateMatrixWorld();
+    this.ortho = this.camera; this.persp = new THREE.PerspectiveCamera(50, 2, 0.12, 260); this.lens = null; // the cinema's lens (setLens)
+    this.sky = new Sky(); this.scene.add(this.sky.mesh);
     this.right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
     this.up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
     this.fwd = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 2).negate();
@@ -58,11 +61,31 @@ export class PixelRenderer {
   // Swing the camera to look from another angle (radians; cutscenes only): the ortho camera turns about the focus,
   // and the screen axes the pixel snapping uses turn with it. setView() with no arguments puts the default back.
   setView(yaw = YAW, pitch = PITCH) {
-    if (Math.abs(yaw - this.view.yaw) < 1e-5 && Math.abs(pitch - this.view.pitch) < 1e-5) return;
+    if (this.lens) return; if (Math.abs(yaw - this.view.yaw) < 1e-5 && Math.abs(pitch - this.view.pitch) < 1e-5) return;
     this.view.yaw = yaw; this.view.pitch = pitch;
-    this.camera.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(DIST);
-    this.camera.up.set(0, 1, 0); this.camera.lookAt(0, 0, 0); this.camera.updateMatrixWorld();
-    this.right.setFromMatrixColumn(this.camera.matrixWorld, 0); this.up.setFromMatrixColumn(this.camera.matrixWorld, 1); this.fwd.setFromMatrixColumn(this.camera.matrixWorld, 2).negate();
+    this.ortho.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(DIST);
+    this.ortho.up.set(0, 1, 0); this.ortho.lookAt(0, 0, 0); this.ortho.updateMatrixWorld();
+    this.right.setFromMatrixColumn(this.ortho.matrixWorld, 0); this.up.setFromMatrixColumn(this.ortho.matrixWorld, 1); this.fwd.setFromMatrixColumn(this.ortho.matrixWorld, 2).negate();
+  }
+  // The cinema's lens: a true perspective camera, set anywhere in the world (cutscenes and the title only). L: { pos,
+  // look ([x, y, z]), fov (vertical, degrees), roll (degrees), fog [near, far] in metres from the lens, sky (sky.js set) }.
+  // setLens(null) gives the game its own camera back.
+  setLens(L) {
+    if (!L) { if (!this.lens) return; this.lens = null; this.camera = this.ortho; this.sky.mesh.visible = false; this.view.yaw = 99; this.setView(); return; }
+    const first = !this.lens; this.lens = L; this.camera = this.persp; if (first || L.sky !== this._skyOf || this.scene.background !== this._bgOf) { this._skyOf = L.sky; this._bgOf = this.scene.background; this.sky.set(this.scene, L.sky || {}); }
+  }
+  _aimLens(dt) {
+    const L = this.lens, c = this.persp; c.fov = L.fov || 45; c.aspect = (this.bw + 2) / (this.bh + 2);
+    c.position.set(L.pos[0], L.pos[1], L.pos[2]); c.up.set(0, 1, 0);
+    if (Math.abs(L.look[0] - L.pos[0]) + Math.abs(L.look[2] - L.pos[2]) < 1e-3) c.up.set(0, 0, -1); // straight up or down
+    c.lookAt(L.look[0], L.look[1], L.look[2]); if (L.roll) c.rotateZ(L.roll * Math.PI / 180);
+    if (this.shakeT > 0) {
+      this.shakeT -= dt; this.shakeClock += dt; const k = Math.max(0, this.shakeT / (this.shakeT0 || 0.25)), a = this.shakeAmt * k * 0.022, q = this.shakeClock;
+      c.rotateX((Math.sin(q * 47.3) * 0.6 + Math.sin(q * 83.1 + 1.7) * 0.4) * a); c.rotateY((Math.sin(q * 53.9 + 0.6) * 0.6 + Math.sin(q * 91.7 + 2.9) * 0.4) * a); if (this.shakeT <= 0) this.shakeAmt = 0;
+    }
+    c.updateProjectionMatrix(); c.updateMatrixWorld(); this.sub.set(0, 0);
+    this.right.setFromMatrixColumn(c.matrixWorld, 0); this.up.setFromMatrixColumn(c.matrixWorld, 1); this.fwd.setFromMatrixColumn(c.matrixWorld, 2).negate();
+    const S = this.sky; S.mesh.visible = true; S.mesh.position.copy(c.position); S.u.time.value = this.post.time; S.u.bolt.value = CALM.on ? 0 : this.post.flash;
   }
   viewIsDefault() { return Math.abs(this.view.yaw - YAW) < 1e-5 && Math.abs(this.view.pitch - PITCH) < 1e-5; }
   _rt(w, h, depth, linear) {
@@ -155,7 +178,7 @@ export class PixelRenderer {
   _updateFrustum() {
     const ppu = this.ppu * this.zoom;
     const hw = (this.bw + 2) / 2 / ppu, hh = (this.bh + 2) / 2 / ppu;
-    const c = this.camera; c.left = -hw; c.right = hw; c.top = hh; c.bottom = -hh; c.updateProjectionMatrix();
+    const c = this.ortho; c.left = -hw; c.right = hw; c.top = hh; c.bottom = -hh; c.updateProjectionMatrix();
   }
 
   setZoom(z) { if (Math.abs(z - this.zoom) > 1e-4) { this.zoom = z; this._updateFrustum(); } }
@@ -175,15 +198,16 @@ export class PixelRenderer {
   unproject(bx, by, y = 0) {
     const nx = (bx + 1 + this.sub.x) / (this.bw + 2) * 2 - 1;
     const ny = ((this.bh - by) + 1 + this.sub.y) / (this.bh + 2) * 2 - 1;
-    const o = new THREE.Vector3(nx, ny, -1).unproject(this.camera); const d = this.fwd;
+    const o = new THREE.Vector3(nx, ny, -1).unproject(this.camera); const d = this.lens ? o.clone().sub(this.camera.position).normalize() : this.fwd;
     const t = (y - o.y) / d.y; return o.addScaledVector(d, t);
   }
 
   render(dt) {
     const P = this.post; P.time += dt;
     // camera: snap focus to whole buffer pixels along the view plane, keep the remainder for the final pass
-    let f = this.focus.clone();
-    if (this.shakeT > 0) {
+    let f = this.focus.clone(); const fog = this.scene.fog; let fogN = 0, fogF = 0;
+    if (this.lens) { this._aimLens(dt); if (fog) { fogN = fog.near; fogF = fog.far; const F = this.lens.fog || [10, 62]; fog.near = F[0]; fog.far = F[1]; } } // the place's fog is measured for a camera 80 m away
+    else if (this.shakeT > 0) {
       // smooth noise (two sines per axis) instead of a new random spot each frame: a rumble, not a jitter; it fades
       // out with the square of the time left, so a blow lands hard and settles quickly
       this.shakeT -= dt; this.shakeClock += dt; const k = Math.max(0, this.shakeT / (this.shakeT0 || 0.25)); const a = this.shakeAmt * Math.min(1, k * 1.6) * (0.35 + 0.65 * k);
@@ -192,12 +216,15 @@ export class PixelRenderer {
       if (this.shakeT <= 0) this.shakeAmt = 0;
     }
     if (this.kickV.lengthSq() > 1e-6) { f.add(this.kickV); this.kickV.multiplyScalar(Math.exp(-dt * 16)); }
+    let sx = 0, sy = 0;
+    if (!this.lens) {
     const ppu = this.ppu * this.zoom;
     const fx = f.dot(this.right), fy = f.dot(this.up), fz = f.dot(this.fwd);
-    const sx = Math.round(fx * ppu) / ppu, sy = Math.round(fy * ppu) / ppu;
+    sx = Math.round(fx * ppu) / ppu; sy = Math.round(fy * ppu) / ppu;
     this.sub.set((fx - sx) * ppu, (fy - sy) * ppu);
     this.camera.position.copy(this.right).multiplyScalar(sx).addScaledVector(this.up, sy).addScaledVector(this.fwd, fz - DIST);
     this.camera.updateMatrixWorld();
+    }
     if (this.onBeforeRender) this.onBeforeRender(sx, sy);
 
     const gl = this.gl;
@@ -205,6 +232,7 @@ export class PixelRenderer {
     const sm = gl.shadowMap; this._frame = (this._frame || 0) + 1;
     sm.autoUpdate = false; sm.needsUpdate = (this.shadowEvery || 1) <= 1 || this._frame % this.shadowEvery === 0;
     gl.setRenderTarget(this.rt); gl.render(this.scene, this.camera);
+    if (this.lens && fog) { fog.near = fogN; fog.far = fogF; }
     // keep every shader program once built: three.js frees a program when its last material goes (an attack's
     // telegraph, a burst) and builds it again on the next one, a visible hitch on phones
     const ps = gl.info.programs;
@@ -219,7 +247,7 @@ export class PixelRenderer {
     const u = this.finalMat.uniforms; this.quad.material = this.finalMat;
     u.tex.value = this.rt.texture; u.bloomTex.value = this.bA.texture; u.rtSize.value.set(this.rt.width, this.rt.height); u.scale.value = this.scale;
     u.sub.value.set(this.sub.x, this.sub.y); u.view.value.set(this.bw, this.bh);
-    u.flash.value = CALM.on ? P.flash * 0.2 : P.flash; u.fade.value = P.fade; u.hurt.value = P.hurt; u.vignette.value = P.vignette; u.saturation.value = P.saturation * (1 - P.desat);
+    u.flash.value = CALM.on ? P.flash * 0.2 : P.flash; u.fade.value = Math.max(P.fade, P.veil || 0); u.hurt.value = P.hurt; u.vignette.value = P.vignette; u.saturation.value = P.saturation * (1 - P.desat);
     u.exposure.value = P.exposure; u.bloom.value = P.bloom; u.dawn.value = P.dawn; u.time.value = P.time;
     gl.setRenderTarget(null); gl.render(this.quadScene, this.quadCam);
   }

@@ -17,8 +17,23 @@ export function heroColour(id) {
 export function portrait(ui, id, x, y, w, h, o = {}) {
   const key = id + '|' + w + 'x' + h + '|' + (o.locked ? 'L' : '') + (o.dim ? 'D' : '');
   let c = cache.get(key);
-  if (!c) { c = paint(id, w, h, o); if (cache.size > 40) cache.clear(); cache.set(key, c); }
+  if (!c) { c = photo(id, w, h, o) || paint(id, w, h, o); if (cache.size > 40) cache.clear(); cache.set(key, c); }
   ui.g.drawImage(c, Math.round(x), Math.round(y));
+}
+
+// The portrait is a photograph: the warden's own body (actors/rig.js), lit and taken by the game's renderer (game.js
+// sets CAMERA.take once it has one). paint() below, the old drawn bust, is only the stand-in where there is no renderer.
+export const CAMERA = { take: null };
+function photo(id, W, H, o) {
+  if (!CAMERA.take || !HEROES[id]) return null; let px; try { px = CAMERA.take(id, W, H); } catch (e) { console.error('bellmourn: portrait', e); CAMERA.take = null; } if (!px) return null;
+  const c = paint(id, W, H, { ...o, back: true }); const g = c.getContext('2d'); const img = g.getImageData(0, 0, W, H), D = img.data; const sig = heroColour(id); const n = parseInt(sig.slice(1), 16), S = [n >> 16, (n >> 8) & 255, n & 255];
+  const on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && px[(y * W + x) * 4 + 3] > 127;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (on(x, y)) {
+    const i = (y * W + x) * 4; const rim = !on(x + 1, y) || (!on(x, y - 1) && y > 0); // a line of the warden's colour down the lit edge
+    for (let k = 0; k < 3; k++) { const v = o.locked ? [7, 8, 10][k] : px[i + k]; D[i + k] = rim ? (o.locked ? v * 0.3 + S[k] * 0.6 : v * 0.55 + S[k] * 0.45 + 18) : v; } D[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0); if (o.dim) { g.fillStyle = 'rgba(4,5,8,0.45)'; g.fillRect(0, 0, W, H); }
+  return c;
 }
 
 function paint(id, W, H, o) {
@@ -35,6 +50,7 @@ function paint(id, W, H, o) {
   for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { const d = Math.hypot(xx - hx, (yy - hy) * 1.1) / (w * 0.55); if (d < 1 && hash(xx * 31 + yy * 7) < (1 - d) * 0.5) R(xx, yy, 1, 1, mix(sig, '#000000', lock ? 0.85 : 0.45)); }
   // rain streaks
   for (let i = 0; i < 12; i++) { const rx = hash(i * 3 + id.length) * w, ry = hash(i * 7) * h; R(rx, ry, 1, 3, mix(sig, '#000000', 0.55)); }
+  if (o.back) return c;
   fig = true;
   const sk = lock ? '#07080a' : hex(C.skin, '#d0b090'), hair = lock ? '#07080a' : hex(C.hair, '#302820');
   const cloak = lock ? '#07080a' : hex(C.cloak ?? C.hood ?? C.shoulder ?? C.tunic, '#403830'), cloakD = lock ? '#07080a' : mix(cloak, '#000000', 0.35);

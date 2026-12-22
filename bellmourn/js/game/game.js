@@ -10,6 +10,9 @@ import { World, angTo } from './sim.js';
 import { buildLevel, K } from '../world/level.js';
 import { CREDITS, ACT_OF, ROAD_GOES_ON } from './story.js';
 import { Cutscene, drawLineBox, drawNameCard } from './cutscene.js';
+import { buildVista, STAND } from '../world/vista.js';
+import { takePortrait } from '../actors/photo.js';
+import { CAMERA } from '../ui/portraits.js';
 import { SCENES, AFTER_BOSS, BEFORE_BOSS, ON_ENTER, STAGE } from './scenes/index.js';
 const RECRUIT_OF = { 'recruit.kestrel': 'kestrel', 'recruit.hollis': 'hollis', 'recruit.wren': 'wren' }; // a meeting is skipped when its warden is the lead
 import { BOSS_LINES } from './scenes/lines.js';
@@ -441,6 +444,7 @@ export class Game {
   go(state) { this.state = state; this.stateT = 0; this.sel = 0; this.menuRects = []; if (this.world && state !== 'play') this.world.idle(); }
 
   async start() {
+    CAMERA.take = (id, w, h) => takePortrait(this.r.gl, id, w, h);
     await loadOptional();
     // an area plays when its level is built and, for an act's last area, its boss exists (the new acts arrive
     // over time: a missing area is left off the map, a missing act ends the run at the one before)
@@ -466,6 +470,17 @@ export class Game {
     await this.loadLevel('gate', { fromStart: true });
     this.titleScene();
     this.go('title');
+  }
+
+  // the title stands on a rooftop over the city (world/vista.js); the gate waits behind it for the screens that show the
+  // warden up close. Built the first time the title is drawn, then kept.
+  vistaFrame(dt) {
+    const V = this.vista; if (!V) { if (!this.vistaMaking) { this.vistaMaking = true; buildVista().then((v) => { this.vista = v; this.vistaT = 0; v.show(false); v.onToll = () => { if (this.state === 'title' && this.stateT > 1) this.sound.play('toll', { f: 55, vol: 0.4 }); }; this.r.scene.add(v.group); }).catch((err) => console.error('bellmourn: the vista', err)); } return null; }
+    this.vistaT = (this.vistaT || 0) + dt; V.update(dt); if (!this.atmos.sources.includes(V.light)) this.atmos.sources.push(V.light);
+    const w = this.world, h = w && w.hero; const list = { ents: [], projs: [], hazards: [], zones: [] };
+    if (h) { const e = this.vistaHero && Object.getPrototypeOf(this.vistaHero) === h ? this.vistaHero : (this.vistaHero = Object.create(h)); e.x = STAND.x; e.z = STAND.z; e.face = Math.PI * 0.965; e.wind = 0.75; e.silhouette = false; h.animT += dt; list.ents.push(e); }
+    this.view.update(list, dt);
+    return V.lens(this.vistaT / 6.5);
   }
 
   // The title: the courtyard as it was first seen, the warden among the hushed in the rain.
@@ -1846,18 +1861,26 @@ export class Game {
   // ------------------------------------------------------------------ frame
   renderFrame(dt) {
     const r = this.r, w = this.world;
-    let target = null; let zt = 1; let tView = null; // tView: the tutorial's camera angle [yaw, pitch] in degrees, in its cinematic beats
+    let target = null; let zt = 1; let tView = null, wantLens = null, vistaOn = false; // tView: the tutorial's camera angle [yaw, pitch] in degrees, in its cinematic beats
     const titleish = this.state === 'title' || (this.state === 'screen' && (!this.run || this.screenName === 'StoreScreen' || this.screenName === 'DevScreen') && this.levelId === 'gate') || (this.state === 'controls' || this.state === 'settings') && this.back === 'title' || (this.state === 'credits' && this.back === 'title') || (this.state === 'story' && (this.storyNext === 'prologue' || this.storyNext === 'gate'));
     if (this.state === 'cutscene' && this.cut) {
       // a scene runs the camera; its puppets are drawn with the world (which stands still, breathing)
-      const cs = this.cut; target = cs.camPos.clone(); zt = cs.zoom; this.camFocus.copy(target); this.zoom = zt;
+      const cs = this.cut; if (cs.lens) cs.camPos.set(cs.lens.look[0], 0, cs.lens.look[2]); target = cs.camPos.clone(); zt = cs.zoom; wantLens = cs.lens || null; this.camFocus.copy(target); this.zoom = zt;
       if (w) for (const e of w.ents) if (e.state !== 'cut') e.animT += dt;
       this.view.update(cs.viewList(w), dt);
+    } else if (titleish && this.levelId === 'gate' && !['SelectScreen', 'StoreScreen', 'TalentScreen'].includes(this.state === 'screen' ? this.screenName : '') && this.state !== 'story' && (wantLens = this.vistaFrame(dt))) {
+      vistaOn = true; this.titleCam = (this.titleCam || 0) + dt; target = new THREE.Vector3(STAND.x, 0, STAND.z); this.camFocus.copy(target); this.zoom = 1;
     } else if (titleish) {
       this.titleCam = (this.titleCam || 0) + dt; target = new THREE.Vector3(-0.8 + Math.sin(this.titleCam * 0.12) * 0.8, 0, -1.6 + Math.cos(this.titleCam * 0.1) * 0.5);
       // the select screen: close and low on the warden standing at the gate, turning slowly round them
       if (this.screenName === 'SelectScreen' && w && w.hero) { const h = w.hero; target = new THREE.Vector3(h.x, 0.95, h.z); zt = 2.9; tView = [45 + Math.sin(this.titleCam * 0.35) * 14, 16]; }
       if (this.screenName === 'StoreScreen' && w && w.hero) { const h = w.hero; target = new THREE.Vector3(h.x, 0.95, h.z).addScaledVector(r.right, -1.15); zt = 2.6; tView = [45 + Math.sin(this.titleCam * 0.3) * 12, 15]; } // the warden stands right of the list
+      const key = this.keyLight || (this.keyLight = { x: 0, y: 1.9, z: 0, color: 0xffd2a8, intensity: 0, dist: 6 }); if (!this.atmos.sources.includes(key)) this.atmos.sources.push(key); key.intensity = 0;
+      // the traits: the lens at the warden's shoulder height, close, on their left; the list has the rest of the screen
+      if (this.screenName === 'TalentScreen' && this.state === 'screen' && w && w.hero) {
+        const h = w.hero, a = h.face - 0.35 + Math.sin(this.titleCam * 0.3) * 0.16, d = 3.4; const s = Math.sin(a), c = Math.cos(a); key.x = h.x + s * 1.5 - c * 1.1; key.z = h.z + c * 1.5 + s * 1.1; key.intensity = 5.5; target = new THREE.Vector3(h.x, 0, h.z); const tall = ((HEROES[h.heroId] || {}).look || {}).scale || 1; // (c, -s): the lens's right
+        wantLens = { pos: [h.x + s * d + c * 0.75, 1.3, h.z + c * d - s * 0.75], look: [h.x + c * 0.78, 1.3 * tall + Math.sin(this.titleCam * 0.5) * 0.02, h.z - s * 0.78], fov: 27, fog: [5, 34], sky: { moon: { yaw: (a * 180 / Math.PI + 196) % 360, pitch: 13, r: 8, color: [1.2, 1.28, 1.5] } } };
+      }
       if (w) { this.view.update(w, dt); for (const e of w.ents) e.animT += dt; }
     } else if (this.levelId === 'map' && this.mapCam && w) {
       // the route (world/mapscene.js): the map screen directs the camera; the warden's walk is its own
@@ -1910,7 +1933,11 @@ export class Game {
     if (this.state !== 'cutscene') this.zoom += (zt - this.zoom) * Math.min(1, dt * (this.inHaven ? 1.6 : 5)); r.setZoom(Math.abs(this.zoom - 1) < 0.004 ? 1 : this.zoom);
     if (this.state !== 'cutscene' && tView && r.setView) r.setView(tView[0] * Math.PI / 180, tView[1] * Math.PI / 180);
     else if (this.state !== 'cutscene' && r.viewIsDefault && !r.viewIsDefault()) r.setView(); // a cinematic's angle ends with it
-    r.focus.copy(this.camFocus);
+    // the title's vista and the place: one is drawn, the other is not; the change is a blink of black
+    if (vistaOn !== !!this.vistaOn) { this.vistaOn = vistaOn; r.post.veil = 1; this.camFocus.copy(target || this.camFocus); this.zoom = zt; if (this.vista) this.vista.show(vistaOn); this.atmos.heroLight.intensity = vistaOn ? 1.6 : 5; }
+    if (this.level && this.level.group && this.level.group.visible === vistaOn) this.level.group.visible = !vistaOn;
+    if (r.post.veil > 0) r.post.veil = Math.max(0, r.post.veil - dt * 2.2);
+    r.setLens(wantLens); r.focus.copy(this.camFocus);
     if (this.dashGhosts > 0 && w && w.hero) { this.ghostT -= dt; if (this.ghostT <= 0) { this.dashGhosts--; this.ghostT = 0.05; const rig = this.view.get(w.hero); if (rig) this.fx.ghost(rig); } }
     const P = r.post; P.hurt = Math.max(0, P.hurt - dt * 1.6); if (this.state !== 'dead') P.desat = Math.max(0, P.desat - dt * (this.specialT > 0 ? 0.2 : 1.5)); this.specialT = (this.specialT || 0) - dt;
     if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) P.flash = 0; }
@@ -1924,11 +1951,12 @@ export class Game {
     // what stands between the camera and the warden is cut away; in a boss's entrance film, what stands between it and its subject
     if (this.state === 'bossIntro' && this.entLook) { shared.cutFocus.value.copy(this.entLook); shared.cutDir.value.copy(r.fwd); shared.cutR.value = this.entClear || 6; }
     else if (w && w.hero) { shared.cutFocus.value.set(w.hero.x, 1, w.hero.z); shared.cutDir.value.copy(r.fwd); shared.cutR.value = 2.6; }
+    if (wantLens) shared.cutR.value = 0; // the lens stands where it likes: nothing is cut away for it
     // a lamp that was just used leaps up for a moment
     for (const f of this.flares) { f.t += dt; f.s.intensity = f.base * (1 + 1.6 * Math.max(0, 1 - f.t / 0.9)); }
     this.flares = this.flares.filter((f) => { if (f.t < 0.9) return true; f.s.intensity = f.base; return false; });
     // the rain stops where a roof still holds (the Haven); elsewhere on the stones
-    this.atmos.update(dt, r.focus, this.groundAt || (() => 0));
+    this.atmos.update(dt, r.focus, vistaOn ? this.vista.groundAt : this.groundAt || (() => 0));
     const hl = this.world && this.world.hero; if (hl && !hl.dead) this.atmos.heroLight.position.set(hl.x + 0.5, 2.6, hl.z + 0.8);
     if (this.level) for (const a of this.level.anims) a.update(dt);
     if (w) { this.fx.updateTeles(w.ents, this.t); this.fx.updateHazards(w.hazards, dt, this.t); this.fx.updateProjs(w.projs, this.t); this.fx.updateZones(w.zones, dt); }
@@ -2029,16 +2057,36 @@ export class Game {
   // phone), clear of the notch, a dim veil over the scene where a screen sits on top of it
   menuHeight(n, avail, gap) { return Math.max(16, Math.min(22, Math.floor((avail - gap * (n - 1)) / n))); }
 
+  // The title: the wordmark and the ways to play stand on the left, words cut into the night with no boxes; the small
+  // print (controls, settings, shop...) runs along the foot. The right of the screen belongs to the Belfry.
   drawTitle() {
-    const ui = this.ui, W = ui.w, H = ui.h; const a = Math.min(1, this.stateT * 0.8); const sl = Math.round(ui.safe.l), sr = Math.round(ui.safe.r);
-    const short = H < 170; const ly = short ? 6 : Math.round(H * 0.07);
-    ui.logo(W / 2, ly, a);
-    if (!short) ui.text('RING THE BELL. BRING THE DAWN.', W / 2, ly + 34, { align: 'center', color: COL.dim, alpha: a });
-    const items = this.titleItems || []; const gap = 4; const y0 = ly + (short ? 34 : 48); const h = this.menuHeight(items.length, H - 6 - y0, gap);
-    const x = sl + 12, w = 140; const g = ui.g, a0 = g.globalAlpha; g.globalAlpha = a0 * a;
-    this.menuRects = ui.buttons(items, this.sel, x, y0, w, h, gap, { align: 'left' });
-    g.globalAlpha = a0;
-    ui.text('V' + VERSION, W - 4 - sr, H - 10, { align: 'right', color: '#4a463e' });
+    const ui = this.ui, W = ui.w, H = ui.h, g = ui.g; const a = Math.min(1, this.stateT * 1.2); const sl = Math.round(ui.safe.l), sr = Math.round(ui.safe.r); const x = sl + 14;
+    const short = H < 170; const sc = W >= 360 && !short ? 4 : 3, lw = ui.measure('BELLMOURN', sc);
+    const sh = Math.round(W * 0.56); for (let i = 0; i < 14; i++) ui.rect(0, 0, Math.round(sh * (1 - i / 14)), H, 'rgba(3,4,9,0.075)'); // the dark the words stand on
+    for (let i = 0; i < 5; i++) ui.rect(0, H - 6 - i * 6, W, 6 + i * 6, 'rgba(3,4,9,0.13)');
+    const ly = short ? 6 : Math.round(H * 0.075); const drop = Math.round(10 * Math.pow(1 - Math.min(1, this.stateT * 1.4), 3));
+    ui.logo(x + Math.round(lw / 2), ly - drop, a, sc);
+    const items = this.titleItems || []; const SMALL = new Set(['controls', 'settings', 'coop', 'shop', 'credits', 'dev']);
+    const main = [], foot = []; items.forEach((it, i) => (SMALL.has(it.id) ? foot : main).push({ it, i }));
+    // the small print takes a second line where the screen is too narrow for one
+    const ws = foot.map(({ it }) => ui.measure(it.label)), total = ws.reduce((p, q) => p + q, 0), room = W - x - sr - 6; const two = total + 8 * (foot.length - 1) > room, per = two ? Math.ceil(foot.length / 2) : foot.length;
+    const footY = H - 17 - (two ? 13 : 0); const y0 = ly + sc * 9 + (short ? 10 : 16), avail = footY - 5 - y0; this.menuRects = [];
+    if (this.titleSel !== this.sel) { this.titleSel = this.sel; this.titleSelT = this.stateT; } const st = Math.min(1, (this.stateT - (this.titleSelT || 0)) * 7);
+    const lead = 1.45; const rh = Math.max(12, Math.min(20, Math.floor(avail / (main.length + lead - 1)))); let y = y0; const a0 = g.globalAlpha;
+    main.forEach(({ it, i }, n) => {
+      const on = i === this.sel, big = n === 0 && rh >= 13; const h = big ? Math.round(rh * lead) : rh, s = big ? 2 : 1; const k = Math.max(0, Math.min(1, this.stateT * 3 - 0.25 - n * 0.16)); const e = 1 - Math.pow(1 - k, 3);
+      g.globalAlpha = a0 * e; const xx = x - Math.round((1 - e) * 14) + (on ? Math.round(5 * st) : 0), ty = y + Math.round((h - 7 * s) / 2);
+      if (on) { const bw = Math.round((lw + 26) * st); for (let q = 0; q < 8; q++) ui.rect(0, y, Math.round((x + bw) * (1 - q / 8)), h - 1, 'rgba(150,20,28,0.10)'); ui.rect(sl + 6, y + 1, 2, h - 3, '#e8b060'); }
+      ui.text(it.label, xx, ty, { scale: s, color: it.disabled ? '#5a564e' : (on ? '#ffffff' : (big ? COL.white : '#c9c2b2')) });
+      if (it.note) ui.text(it.note, xx + ui.measure(it.label, s) + 8, ty + (big ? 4 : 0), { color: it.noteColor || COL.gold });
+      g.globalAlpha = a0; this.menuRects.push({ x: 0, y, w: x + lw + 26, h, i }); y += h;
+    });
+    g.globalAlpha = a0 * a;
+    for (let row = 0; row * per < foot.length; row++) {
+      const L = foot.slice(row * per, row * per + per); const gap = Math.max(8, Math.min(18, Math.floor((room - L.reduce((p, q, n) => p + ws[row * per + n], 0)) / Math.max(1, L.length)))); let fx = x; const fy = footY + row * 13;
+      L.forEach(({ it, i }, n) => { const on = i === this.sel, w = ws[row * per + n]; ui.text(it.label, fx, fy + 4, { color: on ? '#ffffff' : '#a39c8c' }); if (on) ui.rect(fx, fy + 12, Math.round((w - 1) * st), 1, '#e8b060'); this.menuRects.push({ x: fx - Math.floor(gap / 2), y: fy - (row ? 0 : 4), w: w + gap, h: two ? (row ? 17 : 17) : 21, i }); fx += w + gap; });
+    }
+    g.globalAlpha = a0; ui.text('V' + VERSION, W - 5 - sr, 5, { align: 'right', color: '#5a564e' });
   }
 
   drawPause() {

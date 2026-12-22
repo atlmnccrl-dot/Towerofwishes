@@ -4,6 +4,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import * as T from '../engine/textures.js';
 import { buildWeapon, dressArmor } from './arms.js';
+import { dressPerson } from './person.js';
 
 const box = (() => { const c = new Map(); return (w, h, d) => { const k = `${w},${h},${d}`; if (!c.has(k)) c.set(k, new THREE.BoxGeometry(w, h, d)); return c.get(k); }; })();
 const matCache = new Map();
@@ -61,7 +62,7 @@ export class Rig {
       this._part('head', box(hs, hs, hs), C.skin, 0, hs / 2, 0);
       if (C.hair && !d.noHair) { this._part('head', box(hs + 0.04, hs * 0.42, hs + 0.04), C.hair, 0, hs * 0.86, -0.01); this._part('head', box(hs + 0.04, hs * 0.75, 0.08), C.hair, 0, hs * 0.55, -hs / 2 - 0.02); if (d.longHair) this._part('head', box(hs * 0.9, 0.3, 0.07), C.hair, 0, 0.02, -hs / 2 - 0.04); }
       if (d.hood) { this._part('head', box(hs + 0.08, hs + 0.06, hs + 0.08), C.hood || C.cloak || C.tunic, 0, hs / 2 + 0.03, -0.03); this._part('head', box(hs * 0.8, hs * 0.55, 0.02), 0x050608, 0, hs * 0.48, hs / 2 + 0.03); }
-      if (d.eyes) { for (const sx of [-1, 1]) this._part('head', box(0.08, 0.09, 0.03), d.eyes, sx * hs * 0.24, hs * 0.52, hs / 2 + 0.05, { glow: 2.6 }); }
+      if (d.eyes && !('armor' in d)) { for (const sx of [-1, 1]) this._part('head', box(0.08, 0.09, 0.03), d.eyes, sx * hs * 0.24, hs * 0.52, hs / 2 + 0.05, { glow: 2.6 }); }
       if (d.mask) this._part('head', box(hs * 0.9, hs * 0.6, 0.03), d.mask, 0, hs * 0.45, hs / 2 + 0.03);
       if (d.hat === 'brim') { this._part('head', box(hs + 0.24, 0.04, hs + 0.24), C.hat || 0x15161a, 0, hs + 0.02, 0); this._part('head', box(hs * 0.85, 0.18, hs * 0.85), C.hat || 0x15161a, 0, hs + 0.12, 0); }
       if (d.horns) for (const sx of [-1, 1]) this._part('head', box(0.05, 0.22, 0.05), d.horns, sx * hs * 0.45, hs + 0.08, -0.02, { rz: -sx * 0.5 });
@@ -76,6 +77,7 @@ export class Rig {
       this._part('ha' + side, box(aw * 0.9, 0.08, aw * 0.9), C.glove || C.skin, 0, -0.03, 0);
       if (d.claws) for (let i = -1; i <= 1; i++) this._part('ha' + side, box(0.02, 0.14, 0.02), d.claws, i * 0.03, -0.12, 0.02, { glow: d.clawGlow ? 2 : 0 });
     }
+    if ('armor' in d && C.skin !== undefined) dressPerson(this, d, box); // a warden (view.js lookFor, cutscene.js puppet)
     // legs
     const lw = 0.13 * bulk;
     for (const side of ['L', 'R']) {
@@ -220,14 +222,14 @@ export class Rig {
   }
 
   // Cloak physics: segments trail behind motion and settle under gravity, with a rain-wind flutter.
-  updateCloak(dt, speed, turn) {
+  updateCloak(dt, speed, turn, wind = 0) {
     if (!this.cloak) return;
     this.time += dt;
-    const target = 0.06 + Math.min(0.62, speed * 0.07) + Math.sin(this.time * 2.3) * 0.04 + Math.min(0.3, Math.abs(turn) * 0.2);
+    const target = 0.06 + Math.min(0.62, speed * 0.07) + Math.sin(this.time * 2.3) * 0.04 + Math.min(0.3, Math.abs(turn) * 0.2) + (wind ? wind * (0.75 + 0.3 * Math.sin(this.time * 1.3) * Math.sin(this.time * 0.47 + 1)) : 0);
     const k = 40, damp = 8;
     this.cloakVel += ((target - this.cloakAng) * k - this.cloakVel * damp) * dt; this.cloakAng += this.cloakVel * dt;
     const a = this.cloakAng;
-    this.cloak.forEach((g, i) => { g.rotation.x = (i === 0 ? a * 0.7 : a * 0.35) + Math.sin(this.time * 3 + i) * 0.03 * (i + 1); g.rotation.z = Math.sin(this.time * 1.7 + i * 0.7) * 0.03 + turn * 0.15 * i; });
+    this.cloak.forEach((g, i) => { g.rotation.x = (i === 0 ? a * 0.7 : a * 0.35) + Math.sin(this.time * (wind ? 5.2 : 3) - i * (wind ? 0.9 : -1)) * (0.03 + wind * 0.09) * (i + 1); g.rotation.z = Math.sin(this.time * 1.7 + i * 0.7) * 0.03 + turn * 0.15 * i + wind * 0.1 * i; });
   }
 
   // White hit flash: temporarily swap emissive on every part. A coloured tint (the tonic's green glow,

@@ -138,7 +138,7 @@ export class ActorView {
       if (e.buffs && e.buffs.veil > 0 && !e.dead && (v.veilT = (v.veilT || 0) - dt) <= 0 && this.fx.ghost) { v.veilT = 0.09; this.fx.ghost(rig, [0.7, 0.18, 1.3], 0.3); }
       // cloak follows motion
       const sp = Math.hypot(e.x - v.lastX, e.z - v.lastZ) / Math.max(dt, 1e-4); v.lastX = e.x; v.lastZ = e.z;
-      rig.updateCloak(dt, Math.min(sp, 14), df);
+      rig.updateCloak(dt, Math.min(sp, 14), df, e.wind || 0);
       // struck: a white blink (a boss, struck all the time, only pales); a paler glint the instant before its blow
       rig.flash(e.flash > 0 ? (e.boss ? 0.25 : 0.75) * (CALM.on ? 0.3 : 1) : wu > 0.86 ? 0.5 : 0);
       // statuses show as particles (burning, poisoned, bleeding) and a tint (chilled)

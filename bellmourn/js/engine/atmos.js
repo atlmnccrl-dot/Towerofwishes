@@ -64,6 +64,7 @@ export class Atmos {
     this.moon.color.set(amb.moonColor ?? 0x9db4d8); this.moon.intensity = (amb.moon ?? 1.5) * 1.5;
     this.fill.color.set(amb.fillColor ?? 0x8292b4); this.fill.intensity = amb.fill !== undefined ? amb.fill * 0.45 : 0.6;
     if (amb.moonDir) this.moonDir.set(...amb.moonDir).normalize();
+    this.still = false; // the rain hangs in the air (the opening's silence)
     this.rainOn = amb.rain ?? 1; this.lightning = amb.lightning ?? true; this.boltEvery = amb.boltEvery ?? 1;
     // the run variants: rain of another colour (a blood moon's), lightning more often (a storm's)
     this.rain.material.color.setHex(amb.rainColor ?? 0x9aaac4); this.splash.material.color.setHex(amb.rainColor ?? 0xa8b8d0);
@@ -222,7 +223,7 @@ export class Atmos {
     // rain
     const d = this.drops, pos = this.rain.geometry.attributes.position.array; const wind = 0.18;
     const rainVis = this.rainOn > 0; this.rain.visible = rainVis; this.splash.visible = rainVis;
-    if (rainVis) {
+    if (rainVis && !this.still) {
       for (let i = 0; i < this.rainN; i++) {
         const k = i * 4; d[k + 1] -= d[k + 3] * dt; d[k] += wind * d[k + 3] * dt * 0.3;
         const gy = groundAt ? groundAt(d[k], d[k + 2]) : 0;
