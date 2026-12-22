@@ -913,6 +913,7 @@ export class World {
     }
     real = Math.round(real);
     if (dst.shield > 0) { const ab = Math.min(dst.shield, real); dst.shield -= ab; real -= ab; if (dst.shield <= 0) this.emit('shieldBreak', { e: dst }); }
+    if (dst.boss && dst.struckAt === undefined) dst.struckAt = this.t; // the fight's clock (run.js notePace)
     dst.hp -= real; dst.flash = 0.12; if (byMain) this.stats.hits++;
     if (byHero && !o.special) this._gain(src, METER.onHit);
     const kb = (o.kb || 2) / Math.max(0.6, dst.mass) * (dst.boss ? 0.15 : 1);

@@ -4,7 +4,7 @@
 // one, and unlocks turned over with rays. A tap hurries it to the end; DONE calls done().
 // summary: endRun's { shards, masteryXp, challengesDone, unlocks, lines } plus, when A passes them, outcome,
 // hero, act, depth, run (its stats and boons) and mastery { level, xp, next, levelAfter }.
-import { Screen, PAL, ease, clamp, iron, backdrop, button, lines, alpha, fit, bar, rays, ROMAN, header, glow } from './kit.js';
+import { Screen, PAL, ease, clamp, iron, backdrop, button, lines, alpha, fit, bar, rays, ROMAN, header, glow, brackets } from './kit.js';
 import { icon, sigil } from './icons.js';
 import { portrait, heroColour } from './portraits.js';
 import { HEROES } from '../game/heroes.js';
@@ -60,6 +60,11 @@ export class SummaryScreen extends Screen {
     const sub = (HEROES[S.hero] ? HEROES[S.hero].name + '  ' : '') + (S.act ? 'ACT ' + (ROMAN[S.act] || S.act) : '');
     header(ui, B.L, B.T, title, sub, { color: ending ? PAL.goldHi : PAL.text, rule: ending ? PAL.gold : PAL.blood });
     const W = B.R - B.L; const lw = Math.round(W * 0.42); const top = B.T + 23;
+    // the warden whose run it was, large on the right, in from the dark; they step back as what was earned comes in
+    if (HEROES[S.hero]) {
+      const ph = Math.min(B.B - top - 22, 130), pw = Math.round(ph * 0.92), px = B.R - Math.round((W - lw) / 2) - Math.round(pw / 2), py = B.B - 22 - ph; const busy = (this.chal.length || this.unl.length) && t > this.tChal ? 1 - 0.75 * clamp((t - this.tChal) * 2) : 1; const col = heroColour(S.hero);
+      if (!busy || t > 0.1) alpha(ui, 0.8 * ease.out(clamp((t - 0.1) / 0.8)) * busy, () => { rays(ui, px + pw / 2, py + ph * 0.42, pw * 0.95, ending ? PAL.gold : col, t * 0.25, 14, 0.1); portrait(ui, S.hero, px, py, pw, ph); ui.outline(px - 1, py - 1, pw + 2, ph + 2, PAL.bronze1); ui.outline(px - 2, py - 2, pw + 4, ph + 4, PAL.ironK); brackets(ui, px - 4, py - 4, pw + 8, ph + 8, PAL.bronze3, 6); });
+    }
     // ---- the story in numbers
     iron(ui, B.L, top, lw, B.B - top, { fill: '#0d0f14' });
     let y = top + 7; const rh = Math.min(13, Math.floor((B.B - top - 14) / (this.rows.length + 2)));
@@ -74,6 +79,8 @@ export class SummaryScreen extends Screen {
       y += rh;
     });
     if (t > this.tShards) { y += 3; for (const l of this.lines.flatMap((l) => lines(ui, l, lw - 14, 3))) { if (y > B.B - 10) break; ui.text(l, B.L + 7, y, { color: PAL.dim, shadow: false, alpha: clamp((t - this.tShards) * 2) }); y += 9; } }
+    // the boons the run held, as their Resonances' sigils, along the foot of the panel (they come in with the count)
+    const held = (S.run && S.run.boons) || S.boons; if (Array.isArray(held) && held.length) { const per = Math.floor((lw - 12) / 11), rowsN = Math.min(2, Math.ceil(held.length / per)), y0 = B.B - 6 - rowsN * 11; if (y0 > y) held.slice(0, per * rowsN).forEach((b, i) => { const t1 = 0.35 + 2 * ROW + i * 0.06; if (t < t1) return; const d = boonDef(b.id || b); if (d) sigil(ui, d.res, B.L + 11 + (i % per) * 11, y0 + 5 + Math.floor(i / per) * 11, { center: true }); }); }
     // ---- what it earned
     const rx = B.L + lw + 8, rw = W - lw - 8; let ry = top;
     if (S.shards && t > this.tShards - 0.1) { // (no shards since the Bell Tower went: the box only shows for an old summary)

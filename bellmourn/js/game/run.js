@@ -468,6 +468,17 @@ export function foeScale(run, depth = depthOf(run)) {
   const T = tollMods(runToll(run)); const late = Math.max(0, depth - 11), mid = Math.max(0, depth - 4);
   return { hp: DIFF.foeHp * T.foeHp * (1 + depth * DIFF.depthHp + mid * DIFF.midHp + late * DIFF.lateHp), dmg: DIFF.foeDmg * T.foeDmg * (1 + depth * DIFF.depthDmg + mid * DIFF.midDmg + late * DIFF.lateDmg) };
 }
+// A boss is a fight, not a doorstop. By the last acts a finished build hits a hundred times harder than it did at the
+// gate while the bosses' health only creeps up: measured, the First Founder fell in 3 s and God in 6.5. So the run
+// remembers how fast its last bosses went down (bossDps, seconds from the first blow), and a boss that would melt
+// at that pace gets the health to stand PACE seconds of it, at most PACE_MAX times its own. A warden whose fights are
+// already long (everyone in Act I, most people after it) meets exactly the health the design gives: the factor is 1.
+export const PACE = { boss: 16, act: 25, god: 40 }, PACE_MAX = 6;
+export function notePace(run, hp, secs) { if (!run || !run.stats || !(hp > 0) || !(secs > 0.5)) return; run.stats.bossDps = [...(run.stats.bossDps || []), Math.round(hp / secs)].slice(-3); }
+export function paceMul(run, hp, kind = 'boss') {
+  const L = run && !run.rush && run.stats && run.stats.bossDps; if (!L || !L.length || !(hp > 0)) return 1;
+  return Math.max(1, Math.min(PACE_MAX, Math.max(...L) * 1.15 * (PACE[kind] || PACE.boss) / hp));
+}
 export function bossScale(run, depth = depthOf(run)) { const T = tollMods(runToll(run)); const mid = Math.max(0, depth - 4); return { hp: DIFF.bossHp * T.bossHp * (1 + mid * DIFF.bossMidHp), dmg: DIFF.bossDmg * T.bossDmg * (1 + mid * DIFF.bossMidDmg) }; }
 // the chance that a wave brings one more foe (above 1: one more for sure, and the rest as a chance)
 export function crowdChance(run, depth = depthOf(run)) { return DIFF.crowd + depth * DIFF.crowdDepth + tollMods(runToll(run)).crowdAdd; }

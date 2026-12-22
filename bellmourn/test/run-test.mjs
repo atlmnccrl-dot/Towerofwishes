@@ -225,6 +225,15 @@ R.setProviders({ quests: null });
   ok(bad && Array.isArray(bad.unlocked) && bad.codex.endings && bad.story.seen, 'upgradeMeta repairs a broken meta');
   ok(R.upgradeMeta({ v: 2 }) === null, 'upgradeMeta refuses another version');
 }
+{ // the bosses' pace: untouched while fights are long, more health once a build melts them, never past PACE_MAX
+  const run = { stats: {} };
+  ok(R.paceMul(run, 38000, 'god') === 1 && R.paceMul(null, 5000) === 1, 'no record, no change');
+  R.notePace(run, 2145, 40); R.notePace(run, 3632, 44); ok(R.paceMul(run, 4160) === 1 && R.paceMul(run, 8840, 'act') === 1, 'a warden in long fights meets the design health');
+  R.notePace(run, 24000, 3.2); const m = R.paceMul(run, 38000, 'god'); ok(m > 5 && m <= R.PACE_MAX, 'a build that melts bosses meets a longer God (x' + m.toFixed(1) + ')');
+  R.notePace(run, 1e6, 1); ok(R.paceMul(run, 5000) === R.PACE_MAX, 'never past the cap'); ok(run.stats.bossDps.length === 3, 'only the last three fights count');
+  ok(R.paceMul({ ...run, rush: true }, 5000) === 1, 'a boss rush keeps its own health');
+  R.notePace(run, 100, 0); ok(run.stats.bossDps.every(Number.isFinite), 'a boss gone at once leaves no nonsense behind');
+}
 for (const id of HERO_ORDER) ok(!!HEROES[id], id + ' exists');
 
 console.log(fail ? `${fail} of ${checks} checks FAILED` : `all ${checks} checks pass`);

@@ -250,8 +250,8 @@ export class UI {
         // the plate: name, then the title if there is room; the bar pours in when the fight begins, its stages marked
         if (this._boss !== boss) { this._boss = boss; this._bossIn = 0; } this._bossIn = Math.min(1, this._bossIn + dt * 1.4); const pour = 1 - Math.pow(1 - this._bossIn, 3);
         const nm = String(boss.def.name).toUpperCase(), nw = this.measure(nm); const ti = boss.def.title ? String(boss.def.title).toUpperCase() : ''; const room = ti && nw + 10 + miniW(ti) <= bw; const mid = bx + Math.round(bw / 2); const tw = room ? nw + 8 + miniW(ti) : nw;
-        this.rect(bx - 3, by - 14, bw + 6, 21, 'rgba(6,7,10,0.42)');
-        this.text(nm, mid - Math.round(tw / 2), by - 13, { color: '#ffe9c8' }); if (room) mini(this, ti, mid - Math.round(tw / 2) + nw + 8, by - 11, '#b89a70');
+        this.rect(bx - 3, by - 14, bw + 6, 21, 'rgba(6,7,10,0.62)');
+        this.text(nm, mid - Math.round(tw / 2), by - 13, { color: '#ffe9c8' }); if (room) mini(this, ti, mid - Math.round(tw / 2) + nw + 8, by - 11, '#e2c48e');
         if (boss.hp < (this._bossHp ?? boss.hp) - 0.5) this._bossHit = 1; this._bossHp = boss.hp; this._bossHit = Math.max(0, (this._bossHit || 0) - dt * 8);
         gauge(this, bx, by, bw, 5, boss.hp / boss.maxHp * pour, this._bossHit > 0.5 ? '#e8484a' : '#b01e28', { ghost: G.bossGhost / boss.maxHp * pour, ticks: G.bossPhases || [], diamonds: true });
       }

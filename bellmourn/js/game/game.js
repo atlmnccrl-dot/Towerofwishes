@@ -31,7 +31,7 @@ import {
   freshMeta, upgradeMeta, migrateSave, newRun, nextNodes, enterNode, completeNode, advanceAct, actOver, currentNode, endRun, statSave, applyRunStats,
   merchantStock, buyItem, healRun, upgradeCost, rerollCost, shrineHeal, priceK, towerLevel, buyTower, toggleTalent, availableTalents, masteryOf, matchXp, talentsOf, towerAffordable,
   rngOf, hashSeed, AREA_NAMES, AREA_BOSS, AREA_TIER, RUN_VERSION, TOWER, curseMod,
-  ACTS, actRoman, setPlayable, roadEnd, actUnlocked, actPlayable, foeScale, bossScale, crowdChance, bossHealFrac, lampHealFrac, arrivalFloor, emberMul, eliteChance,
+  ACTS, actRoman, setPlayable, roadEnd, actUnlocked, actPlayable, foeScale, bossScale, crowdChance, bossHealFrac, lampHealFrac, arrivalFloor, emberMul, eliteChance, notePace, paceMul,
   boonChoices, tollMods, runToll, DIFF, TOLLS, miniPlan, miniScale, buildMap, EXPEDITION_ACT, EXPEDITIONS, expeditionOf,
 } from './run.js';
 import { Duel } from './tutorial.js';
@@ -1551,6 +1551,7 @@ export class Game {
     const bo = opt('bosses5', 'bossOpts'); let O = {}; if (bo) { try { O = bo(B.type, this.levelId) || {}; } catch (e) { O = {}; } }
     const BS = run ? bossScale(run) : { hp: 1, dmg: 1 }; const asc = !!B.ascended || !!(run && tollMods(runToll(run)).ascended && Object.values(ACTS).some((A) => A.boss === this.levelId));
     this.boss = this.world.spawnBoss(B.type, B.x, B.z, { ...O, face: B.face ?? 0, hpMul: (B.hpMul || 1) * (O.hpMul || 1) * Math.max(0.45, Math.min(1.6, hpK)) * BS.hp, dmgMul: (B.dmgMul || 1) * (O.dmgMul || 1) * Math.max(0.6, Math.min(1.3, dK)) * BS.dmg, ascended: asc, choice: run ? run.choice : null, trueForm: (B.type === 'wheel' || B.type === 'god') && run && run.choice === 'sing' });
+    { const pm = paceMul(run, this.boss.maxHp, B.type === 'god' ? 'god' : Object.values(ACTS).some((A) => A.boss === this.levelId) ? 'act' : 'boss'); if (pm > 1) this.boss.hp = this.boss.maxHp = Math.round(this.boss.maxHp * pm); }
     this.boss.entry = (B.entries && B.entries[B.type]) || B.breakout || null; this.entCut = -1; this.entLook = null; // the level's own way in for this boss (props/sites.js; Gallows Gate: out of the gaol-house)
     if (typeof B4.ascendDef === 'function' && asc) { try { B4.ascendDef(this.boss); } catch (err) { console.error(err); } }
     this.bossTonics0 = run ? run.stats.tonics : 0; this.track({ type: 'bossStart', boss: B.type });
@@ -1600,6 +1601,7 @@ export class Game {
   bossDown() {
     const B = this.level.def.boss; this.bossState = 'done'; this.nodeProg().boss = true;
     const w = this.world; const type = this.boss && this.boss.type; const run = this.run;
+    if (this.boss && this.boss.struckAt !== undefined) notePace(run, this.boss.maxHp, w.t - this.boss.struckAt);
     for (const f of w.foes()) { if (f.ally || f.team !== 'foe') continue; if (f.mini) f.noPay = true; f.hp = 0; w._kill(f, w.hero, {}); }
     w.hazards.length = 0; w.projs = w.projs.filter((p) => p.team === 'hero');
     // the run's rewards: embers, the boss's Echo for this run, then a boon of three
