@@ -30,4 +30,5 @@ import carillon from './carillon.js';
 import veyr from './veyr.js';
 import counting from './counting.js';
 import treasury from './treasury.js';
-export default { prologue, gate, market, docks, nave, undercroft, foundry, heights, belfry, frostmarch, ashdunes, catacombs, abyss, marsh, spire, empyrean, choir, orchard, echoes, halo, ribs, unborn, wake, cradle, throne, tidestair, bellreef, carillon, veyr, counting, treasury };
+import firstname from './firstname.js'; // the Sevenfold Prison: the first door
+export default { firstname, prologue, gate, market, docks, nave, undercroft, foundry, heights, belfry, frostmarch, ashdunes, catacombs, abyss, marsh, spire, empyrean, choir, orchard, echoes, halo, ribs, unborn, wake, cradle, throne, tidestair, bellreef, carillon, veyr, counting, treasury };

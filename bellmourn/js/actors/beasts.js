@@ -14,6 +14,7 @@ import { makeBeast4 } from './beasts4.js'; // the run's new bosses: the King-Cra
 import { makeBeast6 } from './beasts6.js'; // Act V: the god's thought, the nightmare hound, the unrisen dawn, the First Founder
 import { makeBeast5 } from './beasts5.js'; // Act IV: the bell-jelly, the glass hound, the shard swarm
 import { makeBeast7 } from './beasts7.js'; // Act VI: God and His two bells
+import { makeBeast8 } from './beasts8.js'; // the Sevenfold Prison: Athoth, the First Shepherd
 import { makeMark } from './interlude_props.js'; // interlude targets
 
 // ------------------------------------------------------------------ four legs (the hound and the rat)
@@ -245,5 +246,5 @@ export function makeBeast(look) {
   if (look.rig === 'frostwolf') return new Quadruped(look, FROSTWOLF);
   if (look.rig === 'hellhound') return new Quadruped(look, HELLHOUND);
   if (look.rig === 'imark') return makeMark(look); // an interlude's target (interlude_props.js)
-  return makeBeast2(look) || makeBeast3(look) || makeBeast4(look) || makeBeast5(look) || makeBeast6(look) || makeBeast7(look);
+  return makeBeast2(look) || makeBeast3(look) || makeBeast4(look) || makeBeast5(look) || makeBeast6(look) || makeBeast7(look) || makeBeast8(look);
 }

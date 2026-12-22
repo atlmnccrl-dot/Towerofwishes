@@ -11,6 +11,8 @@ const PALETTES = {
   4: { shift: -5, bell: 0.75, bellEvery: 40, tempo: -6, lead: 1 },                            // the drowned deep: A minor, low and slow
   5: { shift: 1, bell: 1.25, bellEvery: 20, tempo: 6, glass: true, lead: 2 },                 // the machine heaven: Eb minor, restless
   6: { shift: -1, bell: 0.5, bellEvery: 48, tempo: -2, lead: 1, prog: [[146.8, 174.6, 207.7], [138.6, 164.8, 207.7], [116.5, 146.8, 174.6], [110, 138.6, 164.8]] }, // the unmade: Phrygian, the lowest bell
+  // the Cathedral of the First Name: G minor, a pendulum's tick under everything, the Shepherd's three notes for a theme
+  8: { shift: 5, bell: 1, bellEvery: 16, tempo: -8, glass: true, lead: 1, tick: true, theme: [3, null, 2, null, 0, null, null, null, 3, null, 2, null, 1, null, 0, null], prog: [[146.8, 174.6, 220], [138.6, 174.6, 207.7], [116.5, 146.8, 174.6], [110, 138.6, 164.8]] },
   7: { shift: -3, bell: 1.25, bellEvery: 12, tempo: 2, glass: true, lead: 2 },                 // the drowned carillon: B minor, bells everywhere
 };
 // the Bellmourn theme: degrees of the chord (0-2 low, 3-5 an octave up), null a rest; a bell figure that falls
@@ -131,6 +133,22 @@ export class Sound {
       case 'fire': this._nz(t, 0.6, 0.18 * v, 'bandpass', 600, 1400, 0.8, null, 0.05); break;
       case 'splash': this._nz(t, 0.4, 0.25 * v, 'bandpass', 1200, 400, 1, null, 0.01); break;
       case 'vanish': this._nz(t, 0.6, 0.2, 'highpass', 6000, 1000, 1, null, 0.2); break;
+      // the First Shepherd (fx_register.js). His sign is three notes of a crook-bell going down like steps: G, E flat, D
+      case 'shepherd': [[392, 0], [311.1, 0.42], [293.7, 0.84]].forEach(([f, d], i) => { this.bell(t + d, f, 3.2, (0.13 + (i === 2 ? 0.05 : 0)) * v); this._osc('triangle', f / 2, f / 2, t + d, 0.7, 0.06 * v, this.sfx, 0.02); }); break;
+      case 'pen': for (let i = 0; i < 4; i++) this._nz(t + i * 0.07 + Math.random() * 0.02, 0.045, 0.16 * v, 'bandpass', 3200 + Math.random() * 1500, 2200, 5, null, 0.004); break;
+      case 'nameWrite': for (let i = 0; i < 7; i++) this._nz(t + i * 0.075, 0.05, 0.15 * v, 'bandpass', 2600 + i * 260, 2000, 5, null, 0.004); this.bell(t + 0.5, 587.3, 2.2, 0.08 * v); break;
+      case 'nameBait': for (let i = 0; i < 5; i++) this._nz(t + i * 0.05, 0.05, 0.17 * v, 'bandpass', 2400 - i * 200, 1500, 5, null, 0.004); this.bell(t + 0.25, 554.4, 1.4, 0.08 * v); this.bell(t + 0.25, 587.3, 1.4, 0.07 * v); break;
+      case 'judge': this.bell(t, 98, 5, 0.3 * v); this.bell(t, 147, 4, 0.12 * v); this._nz(t + 0.1, 1.5, 0.28 * v, 'bandpass', 380, 1500, 1.1, null, 0.35); break;
+      case 'kept': this.bell(t, 293.7, 2, 0.13 * v); this._osc('sine', 220, 146.8, t, 0.7, 0.12 * v, this.sfx, 0.01); this._nz(t, 0.4, 0.07 * v, 'lowpass', 900, 200, 0.8); break;
+      case 'refused': this._nz(t, 0.12, 0.5 * v, 'highpass', 3000, 1600, 1, null, 0.002); this._osc('square', 220, 90, t, 0.12, 0.07 * v); [440, 587.3, 880].forEach((f, i) => this.bell(t + 0.04 + i * 0.06, f, 1.8, 0.1 * v)); break;
+      case 'rowClose': this._nz(t, 1.5, 0.13 * v, 'bandpass', 700, 2600, 2.4, null, 0.4); for (let i = 0; i < 9; i++) this._nz(t + 0.1 + i * 0.16, 0.05, 0.07 * v, 'bandpass', 3000, 2300, 5, null, 0.004); this._osc('sine', 65, 58, t, 1.4, 0.12 * v, this.sfx, 0.3); break;
+      case 'rowOpen': this._nz(t, 0.7, 0.16 * v, 'bandpass', 2600, 700, 1.6, null, 0.03); this.bell(t + 0.1, 784, 1.8, 0.05 * v); break;
+      case 'freed': this._nz(t, 0.16, 0.4 * v, 'highpass', 2400, 1800, 1, null, 0.002); this._osc('sine', 150, 60, t, 0.2, 0.35 * v); this._choir(t + 0.05, [293.7, 370, 440], 1.7, 0.035 * v); this.bell(t + 0.08, 587.3, 2.4, 0.07 * v); break;
+      case 'chainHaul': for (let i = 0; i < 8; i++) { const d = t + i * 0.1; this._osc('sine', 1300 + Math.random() * 500, 1200, d, 0.07, 0.06 * v, this.sfx, 0.001); this._nz(d, 0.04, 0.12 * v, 'highpass', 3000, 2500, 1, null, 0.001); } this._osc('sawtooth', 50, 42, t, 0.9, 0.04 * v, this.sfx, 0.1); break;
+      case 'weightPass': this._nz(t, 0.85, 0.3 * v, 'lowpass', 160, 900, 1.2, null, 0.38); this._osc('sine', 48, 62, t, 0.85, 0.26 * v, this.sfx, 0.35); break;
+      case 'maskSplit': this._nz(t, 0.1, 0.6 * v, 'highpass', 2600, 1500, 1, null, 0.001); for (let i = 0; i < 5; i++) this._nz(t + 0.15 + i * 0.13, 0.05, 0.3 * v, 'bandpass', 2400 + i * 300, 1500, 3, null, 0.001); this._choir(t + 0.3, [146.8, 155.6, 220, 311.1], 2.2, 0.06 * v); this._nz(t + 0.75, 0.5, 0.5 * v, 'lowpass', 900, 90, 0.8); break;
+      case 'ribsRise': for (let i = 0; i < 9; i++) this._osc('sawtooth', 120 + i * 14, 90 + i * 12, t + i * 0.05, 0.1, 0.05 * v, this.sfx, 0.004); this._nz(t, 0.6, 0.3 * v, 'lowpass', 500, 180, 0.9, null, 0.05); break;
+      case 'foldShut': for (let i = 0; i < 6; i++) this._nz(t + i * 0.012, 0.06, 0.4 * v, 'bandpass', 1500 + Math.random() * 1200, 700, 2.5, null, 0.001); this._osc('sine', 120, 40, t, 0.35, 0.6 * v); break;
       case 'death': this.bell(t, 110, 5, 0.15); this._choir(t, [110, 130.8, 164.8], 3, 0.04); break;
     }
   }
@@ -197,8 +215,10 @@ export class Sound {
       if (this.mode === 'explore' && P.glass && b % 8 === 6 && Math.random() < 0.5) this.bell(t, chord[Math.floor(Math.random() * 3)] * 4, 2.5, 0.012, this.mus); // the act's high colour: glass, wind, choir
       // the theme over a fight: four bars of a falling bell figure each eight, in the chord's notes (THEME degrees)
       if ((this.mode === 'boss' || (this.mode === 'combat' && I > 0.35)) && Math.floor(b / 64) % 2 === 1 && b % 4 === 0) {
-        const deg = THEME[(b / 4) % THEME.length]; if (deg !== null) { const f = chord[deg % 3] * (deg >= 3 ? 4 : 2) * (P.lead || 1); this.bell(t, f, 1.6, this.mode === 'boss' ? 0.03 : 0.022, this.mus); this._pluck(t, f, spb * 3, 0.018, 'sine'); }
+        const Th = P.theme || THEME; const deg = Th[(b / 4) % Th.length]; if (deg !== null) { const f = chord[deg % 3] * (deg >= 3 ? 4 : 2) * (P.lead || 1); this.bell(t, f, 1.6, this.mode === 'boss' ? 0.03 : 0.022, this.mus); this._pluck(t, f, spb * 3, 0.018, 'sine'); }
       }
+      // the pendulum: a dry wooden tick, then a tock, whatever else is playing (its own tempo is the bar's)
+      if (P.tick && b % (this.mode === 'boss' || this.mode === 'combat' ? 8 : 4) === 0) { const tock = Math.floor(b / (this.mode === 'boss' || this.mode === 'combat' ? 8 : 4)) % 2; this._nz(t, 0.025, this.mode === 'explore' ? 0.09 : 0.12, 'bandpass', tock ? 1100 : 1700, tock ? 900 : 1400, 7, this.mus, 0.001); this._osc('sine', tock ? 330 : 440, tock ? 300 : 400, t, 0.05, 0.05, this.mus, 0.001); }
       // danger: a heartbeat under everything while the warden is low (two beats a bar, quicker the lower)
       if (Dg > 0.05 && this.mode !== 'title' && b % (Dg > 0.6 ? 4 : 8) === 0) { this._osc('sine', 62, 38, t, 0.16, 0.22 * Dg, this.mus, 0.004); this._osc('sine', 58, 36, t + 0.17, 0.14, 0.15 * Dg, this.mus, 0.004); }
       if (this.mode === 'dawn' && b % 4 === 0) this.bell(t, chord[(b / 4) % 3] * 4, 3, 0.03, this.mus);

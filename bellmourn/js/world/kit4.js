@@ -294,6 +294,10 @@ export function barrier4(ctx, x, z, width = 3.6, axis = 'x', style = 'pipes', o 
       P(box(width / n - 0.06, hh, 0.06), glassM(c, 0.7, 0.7), u, hh / 2, 0, false);
       P(box(0.06, hh + 0.1, 0.1), M.flat(0x1c1a22), u - width / n / 2 + 0.03, hh / 2, 0); P(box(width / n, 0.06, 0.1), M.flat(0x1c1a22), u, hh * 0.5, 0); P(box(width / n, 0.08, 0.12), M.flat(0x1c1a22), u, hh, 0); }
     add(ctx, box(width + 0.4, 0.16, 0.7), M.flat(0x24202a), x, 0.08, z, { ry: alongX ? 0 : Math.PI / 2, cast: false });
+  } else if (style === 'tablets') { // a row of blank tablets as tall as a door, shoulder to shoulder, their corners notched (the first door)
+    const n = Math.max(3, Math.round(width / 0.72)); const c = cutout(new THREE.MeshLambertMaterial({ color: 0xd8d2c4 })), k = M.flat(0x3a2e30), gd = goldM4();
+    for (let i = 0; i < n; i++) { const w = width / n - 0.06, u = -width / 2 + (i + 0.5) * width / n; const hh = h * (0.86 + 0.14 * (i % 2)); P(box(w, hh - 0.3, 0.16), c, u, (hh + 0.3) / 2, 0); P(box(w * 0.66, 0.3, 0.16), c, u - w * 0.17, 0.15, 0); for (let j = 0; j < 4; j++) P(box(w * (0.66 - (j % 2) * 0.14), 0.05, 0.02), k, u - 0.03, hh * 0.78 - j * 0.34, 0.09, false); P(box(w, 0.06, 0.2), gd, u, hh + 0.03, 0); }
+    add(ctx, box(width + 0.4, 0.14, 0.7), M.flat(0x4a4448), x, 0.07, z, { ry: alongX ? 0 : Math.PI / 2, cast: false });
   } else if (style === 'mirror') {
     const n = Math.max(2, Math.round(width / 1.2)); const mm = once('k4-mirrorM', () => cutout(new THREE.MeshPhongMaterial({ color: 0x0c0a12, specular: 0xe0d8ff, shininess: 140, emissive: 0x06040c })));
     for (let i = 0; i < n; i++) { const u = -width / 2 + (i + 0.5) * width / n; const hh = h + 0.4;

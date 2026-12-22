@@ -1216,6 +1216,7 @@ export class World {
         else if (z.shape === 'ring') { const k = (z.t - z.warn) / z.life; const rr = z.r0 + (z.r1 - z.r0) * k; hit = Math.abs(d - rr) < 0.45 + hero.r; }
         else if (z.shape === 'line') { const fx = Math.sin(z.face), fz = Math.cos(z.face); const dx = hero.x - z.x, dz = hero.z - z.z; const al = dx * fx + dz * fz; hit = al > 0 && al < z.len && Math.abs(dx * fz - dz * fx) < z.width / 2 + hero.r; }
         if (!hit) continue;
+        if (z.safe && z.safe(hero, z)) { z.hitSet.add(hero.id); continue; } // a place the blow passes over (athoth.js: your own name)
         const st = z.status || (z.kind === 'fire' ? { burn: 1 } : (z.kind === 'poison' ? { poison: 1 } : null));
         if (z.pull && d > 0.3 && hero.state !== 'dash') { hero.kbx += (z.x - hero.x) / d * z.pull * h * 8; hero.kbz += (z.z - hero.z) / d * z.pull * h * 8; }
         if (z.tick) { // a pool: a little hurt and its status, every tick, and never a stagger
@@ -1227,6 +1228,7 @@ export class World {
         }
         const res = this._damage(z.src || null, hero, z.dmg, { kb: z.kb || 5, heavy: true, status: st, dps: 5 });
         if (res !== false || z.once) z.hitSet.add(hero.id);
+        else if (z.dodged) z.dodged(hero, z);
       }
     }
     this.hazards = this.hazards.filter((z) => !z.dead);

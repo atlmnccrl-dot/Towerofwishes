@@ -12,4 +12,5 @@ import './carillon.js';
 import './chancellor.js';
 import './veyr.js'; // the Sunken Streets of Veyr: the Reef Angler
 import './vault.js'; // the Gilded Vault's keepers (the Debt-Collector, the Tally Clerk)
+import './athoth.js'; // the Sevenfold Prison: Athoth, the First Shepherd (the Cathedral of the First Name)
 import './lore.js'; // the world's history: codex pages, origins, the lines bosses say (docs/lore/) // the Drowned Carillon (an expedition): the ringers and the Carillonneur

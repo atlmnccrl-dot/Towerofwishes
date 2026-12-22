@@ -273,6 +273,7 @@ export class FX {
   updateHazards(list, dt, time) {
     const seen = new Set();
     for (const h of list) {
+      if (h.quiet) continue; // drawn by its own hand (fx_register.js)
       seen.add(h); let v = this.hz.get(h);
       if (!v) { v = this._hazardMesh(h); this.hz.set(h, v); this.group.add(v); }
       const warn = h.t < h.warn; const k = warn ? h.t / Math.max(0.01, h.warn) : (h.t - h.warn) / h.life;
@@ -353,7 +354,7 @@ export class FX {
     const kinds = { fire: [3, 0.8, 0.15], poison: [0.5, 2.0, 0.3], beam: [3, 1.4, 0.3], bone: [2.2, 2.0, 1.6], slam: [1.6, 0.15, 0.1], water: [0.3, 1.6, 1.6], wax: [2, 1.8, 1.2], toll: [1.8, 1.8, 2.2], lightning: [1.6, 1.8, 3], shock: [1.8, 1.0, 0.6],
       frost: [0.9, 1.9, 2.8], ice: [1.3, 2.2, 3.0], sand: [2.2, 1.5, 0.6], venom: [0.9, 2.6, 0.3], acid: [0.9, 2.6, 0.35], hellfire: [3.4, 0.8, 0.15], holy: [3.0, 2.6, 1.4], eyebeam: [3.2, 2.9, 2.0], curse: [1.6, 0.5, 2.4],
       bog: [0.7, 1.4, 0.35], wispfire: [0.9, 2.8, 1.8], steam: [1.1, 1.2, 1.3], spark: [3.2, 1.9, 0.6], saw: [2.6, 2.4, 2.0], chrono: [0.55, 1.1, 2.1], radiant: [2.4, 2.2, 1.5], choir: [3.0, 1.6, 2.6], spear: [3.2, 3.0, 2.0], spoke: [2.2, 1.9, 1.0], discord: [2.4, 0.4, 2.8],
-      iai: [3.4, 3.4, 3.8], limb: [2.4, 2.3, 2.1], cage: [1.6, 1.3, 1.0], grin: [3, 3, 3], pyre: [3.4, 1.2, 0.2], brand: [3.4, 0.9, 0.15], holyfire: [3.4, 2.5, 0.9], tide: [0.6, 1.9, 2.1], petal: [3.0, 1.3, 1.8], chain: [1.6, 1.5, 1.4], drop: [1.4, 1.3, 1.2], glass: [2.4, 1.7, 3.2], deepsong: [0.6, 2.4, 2.0], gold: [3.2, 2.4, 0.6] };
+      iai: [3.4, 3.4, 3.8], limb: [2.4, 2.3, 2.1], cage: [1.6, 1.3, 1.0], grin: [3, 3, 3], pyre: [3.4, 1.2, 0.2], brand: [3.4, 0.9, 0.15], holyfire: [3.4, 2.5, 0.9], reading: [3.2, 2.7, 1.5], ink: [0.62, 0.4, 0.16], foldshut: [2.8, 2.6, 2.1], tide: [0.6, 1.9, 2.1], petal: [3.0, 1.3, 1.8], chain: [1.6, 1.5, 1.4], drop: [1.4, 1.3, 1.2], glass: [2.4, 1.7, 3.2], deepsong: [0.6, 2.4, 2.0], gold: [3.2, 2.4, 0.6] };
     const hot = kinds[h.kind] || kinds.slam;
     const g = new THREE.Group();
     const mat = (c, o, blend = THREE.AdditiveBlending) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), transparent: true, opacity: o, depthWrite: false, blending: blend, fog: false, side: THREE.DoubleSide });
@@ -516,7 +517,7 @@ export class FX {
     const g = new THREE.Group();
     const cols = { orb: [3, 0.25, 0.3], flame: [3.2, 1.6, 0.3], soul: [0.4, 2.6, 2.4], bolt: [2, 1.9, 1.7], wave: [3, 0.35, 0.3], hbolt: [2.4, 2.2, 1.8], hfire: [3.4, 1.5, 0.3], wisp: [2.6, 2.2, 1.0], flask: [3, 1.3, 0.3], spit: [0.7, 2.4, 0.4],
       frostbolt: [1.2, 2.4, 3.2], iceshard: [1.8, 2.6, 3.2], boulder: [1.8, 2.2, 2.6], wrap: [2.2, 2.0, 1.5], web: [2.4, 2.4, 2.3], fireball: [3.4, 1.4, 0.25], hex: [2.6, 0.4, 2.2], sandspit: [1.8, 1.3, 0.7],
-      wispbolt: [0.9, 2.8, 1.8], hexbolt: [1.0, 2.4, 0.9], weed: [0.6, 1.4, 0.5], mud: [0.5, 0.6, 0.3], fist: [3, 1.8, 0.6], saw: [2.6, 2.6, 2.6], halo: [3.2, 2.6, 1.0], gear: [2.8, 2.0, 0.8], bell: [1.8, 1.4, 0.7], bubble: [1.4, 2.2, 2.4] };
+      wispbolt: [0.9, 2.8, 1.8], hexbolt: [1.0, 2.4, 0.9], weed: [0.6, 1.4, 0.5], mud: [0.5, 0.6, 0.3], fist: [3, 1.8, 0.6], saw: [2.6, 2.6, 2.6], halo: [3.2, 2.6, 1.0], gear: [2.8, 2.0, 0.8], bell: [1.8, 1.4, 0.7], bubble: [1.4, 2.2, 2.4], slip: [2.4, 2.0, 1.1] };
     const c = cols[p.kind] || cols.orb;
     const basic = (col, o = {}) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...col), fog: false, ...o });
     const halo = (col, s) => { const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow('#ffffff', 32, 1.5), color: new THREE.Color(col[0] * 0.3, col[1] * 0.3, col[2] * 0.3), blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); h.scale.set(s, s, 1); return h; };
@@ -536,6 +537,8 @@ export class FX {
       saw: () => { const d = new THREE.Group(); for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.62), basic(c)); m.rotation.y = i / 8 * Math.PI; d.add(m); } g.add(d); g.userData.disc = d; return { disc: d, rich: true }; },
       halo: () => { const d = new THREE.Group(); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.05), basic(c)); m.position.set(Math.sin(a) * 0.4, 0, Math.cos(a) * 0.4); m.rotation.y = a + Math.PI / 2; d.add(m); } g.add(d); g.add(halo(c, 1.6)); return { disc: d, rich: true }; },
       gear: () => { const d = new THREE.Group(); d.add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.34), new THREE.MeshLambertMaterial({ color: 0xc8963a, emissive: 0x2a1404 }))); for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.56), new THREE.MeshLambertMaterial({ color: 0xc8963a, emissive: 0x2a1404 })); m.rotation.y = i / 6 * Math.PI; d.add(m); } g.add(d); return { disc: d }; },
+      // a slip torn off the Shepherd's sleeve: a pale tablet with lines of writing, tumbling flat
+      slip: () => { const d = new THREE.Group(); d.add(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.56), basic([1.9, 1.8, 1.55]))); for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.24 - i * 0.04, 0.07, 0.05), basic([0.25, 0.18, 0.12])); m.position.set(-0.02, 0, -0.14 + i * 0.13); d.add(m); } g.add(d); g.add(halo([2.4, 2, 1.1], 1.1)); return { disc: d, rich: true }; },
       // the Crow-Masked Warden's feathers: a black vane with a burning quill, point first
       plume: () => { for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.03, 0.62), basic([0.05, 0.05, 0.08])); m.position.set(s * 0.09, 0, -0.06); m.rotation.y = s * 0.2; g.add(m); } g.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 1.0), basic([3, 0.5, 0.35]))); g.add(halo([3, 0.3, 0.3], 1.5)); return { rich: true }; },
       bell: () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.36, 0.48, 8), new THREE.MeshLambertMaterial({ color: 0x8a6a2a, emissive: 0x1a1406 })); g.add(m); const v = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.04, 0.3), basic([0.8, 2.4, 1.6])); v.position.y = -0.24; g.add(v); return { spin: 3, rich: true }; },

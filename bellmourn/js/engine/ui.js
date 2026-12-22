@@ -21,6 +21,8 @@ const G = {
   '_': [0, 0, 0, 0, 0, 0, 31], '$': [4, 15, 20, 14, 5, 30, 4], '€': [7, 8, 30, 8, 30, 8, 7], '£': [6, 9, 8, 28, 8, 8, 31], '¥': [17, 10, 4, 31, 4, 31, 4], '₹': [31, 2, 31, 2, 28, 4, 2], '₩': [17, 17, 21, 31, 21, 10, 10], '\u00a0': [0, 0, 0, 0, 0, 0, 0], '\u202f': [0, 0, 0, 0, 0, 0, 0],
 };
 
+export { G as GLYPHS }; // the 5x7 font, for things that write on the world itself (fx_register.js)
+
 // three-letter codes for the abilities on badges and buttons
 const ABBR = { wave: 'WAV', rush: 'RSH', whirl: 'WRL', volley: 'VOL', smoke: 'SMK', snare: 'TRP', shockwave: 'SHK', charge: 'CHG', ward: 'WRD', pillar: 'PIL', lantern: 'LNT', wisps: 'WSP' };
 // an ability's own badge label (ABILITIES[id].short) comes first

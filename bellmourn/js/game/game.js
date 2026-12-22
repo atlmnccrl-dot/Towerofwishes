@@ -26,6 +26,7 @@ import LEVELS from '../world/levels/index.js';
 import { makeAutoplay } from './autoplay.js';
 import { BOSS_AI } from './ai.js';
 import { BOSS_AI2, BOSSES2 } from './bosses2.js';
+import { regFrame, regEvent } from '../engine/fx_register.js'; // the First Shepherd's register: names, rows, the weight, the fold
 import './content.js'; // add-on content (Acts IV-VI, interludes): self-registering modules
 import { FOES, BOSSES } from './defs.js';
 import { UNITS } from './units.js';
@@ -240,7 +241,7 @@ export class Game {
     this.loading = true; this.token++; this.timers = [];
     if (this.level) { this.r.scene.remove(this.level.group); }
     this.view.clear(); this.fx.clear(); this.leaveHaven(); this.clearNotes(); this.groundAt = null; this.wheelWakes = false; this.bark = null; this.pendingScene = null;
-    try { if (this.sound.setPalette) this.sound.setPalette(ACT_OF(id) || 1); } catch (e) { /* */ } // the act's key and colour
+    try { if (this.sound.setPalette) this.sound.setPalette((LEVELS[id] && LEVELS[id].palette) || ACT_OF(id) || 1); } catch (e) { /* */ } // the act's key and colour
     const L = await buildLevel(def);
     // lamps (a small heal, once) and chests are built by the game so they can change state
     const ctx = K.makeCtx(); L.lamps = (def.lamps || []).map((l) => ({ ...l, h: K.shrineLamp(ctx, l.x, l.z) }));
@@ -1575,6 +1576,7 @@ export class Game {
     const BS = run ? bossScale(run) : { hp: 1, dmg: 1 }; const asc = !!B.ascended || !!(run && tollMods(runToll(run)).ascended && Object.values(ACTS).some((A) => A.boss === this.levelId));
     this.boss = this.world.spawnBoss(B.type, B.x, B.z, { ...O, face: B.face ?? 0, hpMul: (B.hpMul || 1) * (O.hpMul || 1) * Math.max(0.45, Math.min(1.6, hpK)) * BS.hp, dmgMul: (B.dmgMul || 1) * (O.dmgMul || 1) * Math.max(0.6, Math.min(1.3, dK)) * BS.dmg, ascended: asc, choice: run ? run.choice : null, trueForm: (B.type === 'wheel' || B.type === 'god') && run && run.choice === 'sing' });
     { const pm = paceMul(run, this.boss.maxHp, B.type === 'god' ? 'god' : Object.values(ACTS).some((A) => A.boss === this.levelId) ? 'act' : 'boss'); if (pm > 1) this.boss.hp = this.boss.maxHp = Math.round(this.boss.maxHp * pm); }
+    if (B.rect) this.boss.rect = B.rect; // the floor a boss may write on (athoth.js)
     this.boss.entry = (B.entries && B.entries[B.type]) || B.breakout || null; this.entCut = -1; this.entLook = null; // the level's own way in for this boss (props/sites.js; Gallows Gate: out of the gaol-house)
     if (typeof B4.ascendDef === 'function' && asc) { try { B4.ascendDef(this.boss); } catch (err) { console.error(err); } }
     this.bossTonics0 = run ? run.stats.tonics : 0; this.track({ type: 'bossStart', boss: B.type });
@@ -1741,8 +1743,8 @@ export class Game {
           const WF = ev.src && ev.src.heroId && ev.src.stats ? WEAPON_FX[ev.src.stats.weapon] : null; const wc = WF && WF.swing ? WF.hit : null;
           fx.sparks(d.x, y, d.z, ev.ang, ev.heavy ? 14 : (ev.crit ? 16 : 8), ev.crit ? [3, 2.6, 0.8] : (wc || undefined));
           if (wc) fx.emit(d.x, y, d.z, { n: ev.heavy || ev.crit ? 12 : 6, speed: 2.2, life: 0.4, grav: WF.aura ? WF.aura.grav * 2 : 1, color: wc, size: 1 });
-          fx.blood(d.x, y, d.z, ev.ang, ev.heavy ? 26 : 12);
-          if (Math.random() < 0.6) fx.bloodPool(d.x, d.z, ev.heavy ? 1.2 : 0.8);
+          if (d.def && d.def.target) { if (fx.debris) fx.debris(d.x, 1.3, d.z, 3, [0.85, 0.82, 0.74]); } // a hanging tablet does not bleed
+          else { fx.blood(d.x, y, d.z, ev.ang, ev.heavy ? 26 : 12); if (Math.random() < 0.6) fx.bloodPool(d.x, d.z, ev.heavy ? 1.2 : 0.8); }
           if (ev.hero && d === hero) { snd.play('heroHurt'); r.post.hurt = 0.7; if (this.run && d === hero) { this.run.stats.damageTaken += ev.dmg || 0; this.track({ type: 'hit', hero: true, dst: d, dmg: ev.dmg }); } }
           else snd.play(ev.heavy || ev.crit ? 'hitHeavy' : 'hit', { vol: ev.kind === 'bolt' ? 0.5 : 1 });
           if (ev.special) fx.slashLine(d.x, 1.1, d.z, 2.6);
@@ -1763,7 +1765,8 @@ export class Game {
           break;
         }
         case 'kill': {
-          const e = ev.e; snd.play('kill'); snd.play('foeDie', { delay: 0.05 });
+          const e = ev.e; if (e.def && e.def.target) break; // a thing broken, not a foe slain (fx_register.js says the rest)
+          snd.play('kill'); snd.play('foeDie', { delay: 0.05 });
           fx.blood(e.x, 1, e.z, Math.random() * 6, 30); fx.mist(e.x, 0.8, e.z, 10, [0.15, 0.16, 0.2]); for (let i = 0; i < 3; i++) fx.bloodPool(e.x, e.z, 1.3);
           if (ev.drop && this.run && this.levelId !== 'prologue' && e.team === 'foe') { const mul = hero && hero.stats.relics.includes('coin') ? 1.3 : 1; this.run.embers += Math.round(ev.drop * mul * 0.8 * curseMod(this.run, 'emberMul') * emberMul(this.run, this.meta)); this.emberFly(e.x, e.z, ev.drop); }
           if (this.run && e.team === 'foe' && !e.ally) { this.run.stats.kills++; this.run.stats.freed++; if (ev.elite) this.run.stats.elites++; this.track({ type: 'kill', e, foe: e.type, elite: !!ev.elite, boss: !!ev.boss, element: e.element }); }
@@ -1854,7 +1857,7 @@ export class Game {
         case 'hush': snd.play('vanish', { vol: 0.6 }); break;
         case 'boneWard': snd.play('block'); if (ev.e) fx.shockRing(ev.e.x, ev.e.z, 1.4, [2.2, 2.1, 1.8], 0.35); break;
         // the new bosses' moves (D's bosses5.js) and the allies' arrivals: sounds from the ones the game has
-        default: { const sd = D_SOUNDS[ev.type]; if (sd) { if (this.dSnd && this.dSnd[ev.type] === this.t) break; (this.dSnd = this.dSnd || {})[ev.type] = this.t; snd.play(sd[0], { vol: sd[1] }); if (ev.type === 'shellBreak') this.ui.toast('THE SHELL BREAKS', { color: COL.gold, life: 1.6 }); } } // PROPOSAL
+        default: { if (regEvent(this, ev)) break; const sd = D_SOUNDS[ev.type]; if (sd) { if (this.dSnd && this.dSnd[ev.type] === this.t) break; (this.dSnd = this.dSnd || {})[ev.type] = this.t; snd.play(sd[0], { vol: sd[1] }); if (ev.type === 'shellBreak') this.ui.toast('THE SHELL BREAKS', { color: COL.gold, life: 1.6 }); } } // PROPOSAL
       }
     }
   }
@@ -1913,6 +1916,8 @@ export class Game {
       if (this.boss && !this.boss.dead && this.state === 'play') target.lerp(new THREE.Vector3(this.boss.x, 0, this.boss.z), 0.2);
       // a colossal boss (God): the camera pulls back and frames the two of them, its eye at His height
       if (this.boss && !this.boss.dead && this.boss.def.colossal && (this.state === 'play' || this.state === 'bossIntro')) { target.lerp(new THREE.Vector3(this.boss.x, (this.boss.def.scale || 1) * 1.1 + (this.boss.leapH || 0) * 0.4, this.boss.z), 0.35); zt = Math.min(zt, this.boss.def.colossal); }
+      // an Authority (def.pull): the camera stands a little further back, enough to see the floor it is changing
+      if (this.boss && !this.boss.dead && this.boss.def.pull && this.state === 'play') { target.lerp(new THREE.Vector3(this.boss.x, 2.4, this.boss.z), 0.3); zt = Math.min(zt, 1 - this.boss.def.pull * 0.8); }
       // the fights' own film moments (the angle eases back up into the fight's when they end):
       // a boss arrives: a hard cut low under it, sweeping slowly round while it enters and its name lands;
       // a boss falls: in the slow motion the camera drops and swings round the body; the warden falls: it sinks and turns
@@ -1964,6 +1969,7 @@ export class Game {
     this.atmos.update(dt, r.focus, vistaOn ? this.vista.groundAt : this.groundAt || (() => 0));
     const hl = this.world && this.world.hero; if (hl && !hl.dead) this.atmos.heroLight.position.set(hl.x + 0.5, 2.6, hl.z + 0.8);
     if (this.level) for (const a of this.level.anims) a.update(dt);
+    regFrame(this.fx, w, dt);
     if (w) { this.fx.updateTeles(w.ents, this.t); this.fx.updateHazards(w.hazards, dt, this.t); this.fx.updateProjs(w.projs, this.t); this.fx.updateZones(w.zones, dt); }
     this.fx.update(dt, this.t);
     this.embersShown += ((this.run ? this.run.embers : 0) - this.embersShown) * Math.min(1, dt * 6);
