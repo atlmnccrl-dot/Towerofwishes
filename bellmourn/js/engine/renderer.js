@@ -3,6 +3,7 @@
 // without smoothing. The camera moves in whole buffer pixels; the remainder is applied in the
 // final pass as a screen-pixel offset, so scrolling is smooth but nothing shimmers.
 // Post: bloom for lamps, colour grade, vignette, ordered dither, lightning flash, fades.
+import { CALM } from './calm.js';
 import * as THREE from '../../vendor/three.module.min.js';
 
 export const PPU = 16;              // buffer pixels per world unit
@@ -218,7 +219,7 @@ export class PixelRenderer {
     const u = this.finalMat.uniforms; this.quad.material = this.finalMat;
     u.tex.value = this.rt.texture; u.bloomTex.value = this.bA.texture; u.rtSize.value.set(this.rt.width, this.rt.height); u.scale.value = this.scale;
     u.sub.value.set(this.sub.x, this.sub.y); u.view.value.set(this.bw, this.bh);
-    u.flash.value = P.flash; u.fade.value = P.fade; u.hurt.value = P.hurt; u.vignette.value = P.vignette; u.saturation.value = P.saturation * (1 - P.desat);
+    u.flash.value = CALM.on ? P.flash * 0.2 : P.flash; u.fade.value = P.fade; u.hurt.value = P.hurt; u.vignette.value = P.vignette; u.saturation.value = P.saturation * (1 - P.desat);
     u.exposure.value = P.exposure; u.bloom.value = P.bloom; u.dawn.value = P.dawn; u.time.value = P.time;
     gl.setRenderTarget(null); gl.render(this.quadScene, this.quadCam);
   }

@@ -3,6 +3,7 @@
 // shrine (the solitary Haven), the merchant, a trial, a quest; a boon of three after each cleared fight; death
 // ends the run, then its summary. Owns the World (simulation) and turns its events into effects. The run's
 // rules are pure (run.js); the menus are screen objects (E's js/ui, plain stand-ins until they land).
+import { CALM } from '../engine/calm.js';
 import { VERSION } from '../version.js';
 import * as THREE from '../../vendor/three.module.min.js';
 import { World, angTo } from './sim.js';
@@ -181,7 +182,7 @@ export class Game {
     // the permanent save (meta v3; the old v2 save migrates once) and the run in progress, if any
     this.meta = upgradeMeta(load(META_KEY)) || (load(SAVE_KEY) ? migrateSave(load(SAVE_KEY)) : freshMeta()); store(META_KEY, this.meta);
     this.run = loadRun(load(RUN_KEY));
-    this.settings = { sound: true, music: 0.55, shake: true, quality: 0, touchScale: 1.3, abilityMode: 'attack', numbers: true, haptics: true, ...(load(SET_KEY) || {}), ...(this.meta.settings || {}) };
+    this.settings = { sound: true, music: 0.55, shake: true, quality: 0, touchScale: 1.3, abilityMode: 'attack', numbers: true, haptics: true, ...(load(SET_KEY) || {}), ...(this.meta.settings || {}) }; CALM.on = !!this.settings.calm;
     if (!BUTTONS.includes(this.settings.touchScale)) this.settings.touchScale = 1.3;
     if (!ABILITY_MODES.some((m) => m.id === this.settings.abilityMode)) this.settings.abilityMode = 'attack';
     this.applyQuality();
@@ -1320,6 +1321,7 @@ export class Game {
     this.setItems = [{ label: 'SOUND', value: s.sound ? 'ON' : 'OFF' }, { label: 'MUSIC', value: String(Math.round(s.music * 10)) }, { label: 'SCREEN SHAKE', value: s.shake ? 'ON' : 'OFF' }, { label: 'PIXELS', value: QUALITY[s.quality || 0].label },
       { label: 'BUTTONS', value: BUTTON_LABEL[s.touchScale] || 'MEDIUM' }, { label: 'ABILITIES', value: (ABILITY_MODES.find((m) => m.id === s.abilityMode) || ABILITY_MODES[0]).label },
       { label: 'NUMBERS', value: s.numbers !== false ? 'ON' : 'OFF' }, { label: 'HAPTICS', value: s.haptics !== false ? 'ON' : 'OFF' },
+      { label: 'REDUCE FLASHING', id: 'calm', value: s.calm ? 'ON' : 'OFF' }, // PROPOSAL
       // notifications (Android): the master switch, then one switch per kind this game can send (reminders.js CATEGORIES)
       ...(Platform.notify && Platform.notify.on ? [{ label: 'NOTIFICATIONS', id: 'nmaster', value: Platform.notify.master ? 'ON' : 'OFF' },
         Platform.notify.master && REMIND_CATS.play.length ? { label: 'PLAY REMINDERS', id: 'nplay', value: Platform.notify.setting('play') ? 'ON' : 'OFF' } : null,
@@ -1341,6 +1343,7 @@ export class Game {
     if (it && ['nmaster', 'nplay', 'nprogress'].includes(it.id)) { Platform.notify.toggle(it.id.slice(1)).then((r) => { if (r === 'blocked') this.ui.toast('NOTIFICATIONS ARE OFF FOR BELLMOURN IN ANDROID. THEY CAN BE TURNED ON THERE', { color: COL.dim, life: 3 }); this.planReminders(); }); return; } // PROPOSAL
     if (it && it.id === 'privacy') { Platform.showPrivacyOptions(); return; }
     if (it && it.id === 'policy') { Platform.openUrl(PRIVACY_URL); return; }
+    if (it && it.id === 'calm') { s.calm = !s.calm; CALM.on = s.calm; this.saveSettings(); return; }
     if (extra.includes(it)) return;
     if (pick === 0) { s.sound = !s.sound; this.sound.setEnabled(s.sound); }
     if (pick === 1) { const was = s.music; s.music = side ? Math.max(0, Math.min(1, was + d * 0.1)) : (was >= 0.95 ? 0 : was + 0.1); s.music = Math.round(s.music * 10) / 10; this.sound.setMusicVol(s.music); }
@@ -2066,7 +2069,7 @@ export class Game {
       if (!back) { const vx = bx + bw - 8; ui.text('>', vx, by + Math.round((h - 7) / 2), { align: 'right', color: '#8a6a3a', shadow: false }); ui.text(it.value, vx - 10, by + Math.round((h - 7) / 2), { align: 'right', color: COL.gold, shadow: false }); if (bx + 8 + ui.measure(it.label) + 10 < vx - 16 - ui.measure(it.value) - 5) ui.text('<', vx - 16 - ui.measure(it.value), by + Math.round((h - 7) / 2), { align: 'right', color: '#8a6a3a', shadow: false }); }
       this.menuRects.push({ ...r, i });
     });
-    const tip = ['SOUND EFFECTS AND MUSIC', 'MUSIC VOLUME, 0 TO 10', 'THE SCREEN SHAKES ON HEAVY BLOWS', 'BIGGER PIXELS RUN FASTER', 'THE SIZE OF THE TOUCH BUTTONS AND THE STICK', 'ON ATTACK: A READY SKILL FIRES FROM YOUR ATTACK. AUTO: ALSO ON ITS OWN', 'DAMAGE NUMBERS OVER EACH BLOW', 'THE PHONE BUZZES ON HEAVY BLOWS', ''][this.sel] || '';
+    const tip = ['SOUND EFFECTS AND MUSIC', 'MUSIC VOLUME, 0 TO 10', 'THE SCREEN SHAKES ON HEAVY BLOWS', 'BIGGER PIXELS RUN FASTER', 'THE SIZE OF THE TOUCH BUTTONS AND THE STICK', 'ON ATTACK: A READY SKILL FIRES FROM YOUR ATTACK. AUTO: ALSO ON ITS OWN', 'DAMAGE NUMBERS OVER EACH BLOW', 'THE PHONE BUZZES ON HEAVY BLOWS', 'SOFTER LIGHTNING, HITS AND BOSS FALLS'][this.sel] || '';
     if (tip) ui.text(fit(ui, tip, W - sl - sr - 12), W / 2, H - tipH, { align: 'center', color: COL.dim });
   }
 

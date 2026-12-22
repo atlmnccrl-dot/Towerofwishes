@@ -1,6 +1,7 @@
 // Effects: sword trails, pixel particles (sparks, blood, mist, embers), blood on the stones,
 // ground telegraphs for foe attacks and hazards, projectiles, dash afterimages, shock rings, and the
 // tonic's healing motes, rings and glow.
+import { CALM } from './calm.js';
 import * as THREE from '../../vendor/three.module.min.js';
 import { freeze } from '../actors/bake.js';
 import { softShaft } from './atmos.js';
@@ -474,11 +475,11 @@ export class FX {
   _falls(dt) {
     if (!this.falls || !this.falls.length) return; const cl = (v) => Math.max(0, Math.min(1, v));
     for (const f of this.falls) {
-      f.t += dt; const t = f.t; const up = cl(t / 0.18), gone = cl((t - 1.5) / 1.0); const flick = 0.88 + 0.12 * Math.sin(t * 47);
+      f.t += dt; const t = f.t; const calm = CALM.on; const up = cl(t / (calm ? 0.8 : 0.18)), gone = cl((t - 1.5) / 1.0); const flick = calm ? 0.16 : 0.88 + 0.12 * Math.sin(t * 47);
       f.shaft.material.opacity = 0.34 * up * (1 - gone) * flick; const w = (0.5 + f.h * 0.42) * (0.35 + 0.65 * (1 - Math.pow(1 - cl(t / 0.45), 3))) * (1 - gone * 0.85); f.shaft.scale.set(w, 1, w);
       f.core.material.opacity = 0.8 * up * (1 - gone) * flick; const c = w * (0.8 - 0.3 * cl(t / 1.2)); f.core.scale.set(c, 1, c);
-      const s = 1 - Math.pow(1 - cl(t / 0.5), 3); f.cracks.scale.setScalar(Math.max(0.01, s)); f.cracks.material.opacity = 0.9 * (1 - cl((t - 1.2) / 1.6)); f.scorch.scale.setScalar(Math.max(0.01, s)); f.scorch.material.opacity = 0.42 * s * (1 - cl((t - 2) / 2));
-      while (f.rings < 3 && t >= [0.02, 0.32, 0.7][f.rings]) { this.shockRing(f.x, f.z, [6, 9, 13][f.rings] + f.h, f.col, [0.5, 0.7, 1.0][f.rings]); if (f.rings) this.dust && this.dust(f.x, f.z, 10); f.rings++; }
+      const s = 1 - Math.pow(1 - cl(t / 0.5), 3); f.cracks.scale.setScalar(Math.max(0.01, s)); f.cracks.material.opacity = (calm ? 0.3 : 0.9) * (1 - cl((t - 1.2) / 1.6)); f.scorch.scale.setScalar(Math.max(0.01, s)); f.scorch.material.opacity = 0.42 * s * (1 - cl((t - 2) / 2));
+      while (f.rings < 3 && t >= [0.02, 0.32, 0.7][f.rings]) { this.shockRing(f.x, f.z, [6, 9, 13][f.rings] + f.h, calm ? f.col.map((v) => v * 0.28) : f.col, [0.5, 0.7, 1.0][f.rings]); if (f.rings) this.dust && this.dust(f.x, f.z, 10); f.rings++; }
       f.em += dt * 70 * (1 - gone) * (t < 2 ? 1 : 0); while (f.em >= 1) { f.em--; const a = Math.random() * 6.283, r = Math.random() * (0.4 + f.h * 0.5); this.emit(f.x + Math.sin(a) * r, 0.2 + Math.random() * f.h, f.z + Math.cos(a) * r, { n: 1, speed: 0.5, up: 1, vy: 2.5 + Math.random() * 4, life: 1.2 + Math.random(), grav: -1.2, color: f.col, size: Math.random() < 0.25 ? 2 : 1 }); }
     }
     this.falls = this.falls.filter((f) => { if (f.t >= 4) { free(this.group, f.g); return false; } return true; });

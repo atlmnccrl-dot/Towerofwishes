@@ -6,6 +6,7 @@
 // Bodies that are not people come from beasts.js: makeBeast(look) returns an object with the same
 // surface as Rig (root, flash, updateCloak, tip, handWorld, tipWorld) plus animate(e, t, dt), which
 // poses it itself; the view then skips poseFor/apply for it.
+import { CALM } from '../engine/calm.js';
 import * as THREE from '../../vendor/three.module.min.js';
 import { Rig } from './rig.js';
 import { poseFor, mix, FLASK_T } from './anims.js';
@@ -139,7 +140,7 @@ export class ActorView {
       const sp = Math.hypot(e.x - v.lastX, e.z - v.lastZ) / Math.max(dt, 1e-4); v.lastX = e.x; v.lastZ = e.z;
       rig.updateCloak(dt, Math.min(sp, 14), df);
       // struck: a white blink (a boss, struck all the time, only pales); a paler glint the instant before its blow
-      rig.flash(e.flash > 0 ? (e.boss ? 0.25 : 0.75) : wu > 0.86 ? 0.5 : 0);
+      rig.flash(e.flash > 0 ? (e.boss ? 0.25 : 0.75) * (CALM.on ? 0.3 : 1) : wu > 0.86 ? 0.5 : 0);
       // statuses show as particles (burning, poisoned, bleeding) and a tint (chilled)
       if (!e.dead && e.status) {
         const s = e.status;

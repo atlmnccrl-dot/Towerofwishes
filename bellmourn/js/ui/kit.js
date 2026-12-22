@@ -3,6 +3,7 @@
 // focus states, chips, bars, rays, sparks, and a Screen base class that turns the last frame's drawn
 // hit areas into hover, taps, keyboard and pad focus, and selection feedback (a flash, a shake, a sound).
 // Everything is drawn on the UI canvas (buffer pixels, scaled up without smoothing) in the 5x7 font.
+import { CALM } from '../engine/calm.js';
 import { DATA } from './data.js';
 import { HEROES } from '../game/heroes.js';
 
@@ -366,7 +367,7 @@ export class Screen {
   drawFx(ui) {
     for (const f of this.fx) {
       const k = f.t / f.life;
-      if (f.kind === 'flash') alpha(ui, (1 - k) * 0.85, () => ui.rect(f.x, f.y, f.w, f.h, f.col));
+      if (f.kind === 'flash') alpha(ui, (1 - k) * (CALM.on ? 0.25 : 0.85), () => ui.rect(f.x, f.y, f.w, f.h, f.col));
       else if (f.kind === 'deny') alpha(ui, 1 - k, () => ui.outline(f.x - 1, f.y - 1, f.w + 2, f.h + 2, PAL.bad));
       else if (f.kind === 'ring') alpha(ui, 1 - k, () => { const r = Math.round(2 + ease.out(k) * f.r1); ui.ring(f.x, f.y, r, f.col); if (r > 3) ui.ring(f.x, f.y, r - 1, f.col); });
       else if (f.kind === 'spark') alpha(ui, 1 - k * k, () => ui.rect(f.x, f.y, f.size, f.size, f.col));

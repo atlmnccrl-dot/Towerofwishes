@@ -6,6 +6,7 @@
 // drizzle of rain: amb.drizzle), 'steam' (sparks falling from the machinery, steam rising), 'feathers'
 // (motes of light rising, feathers drifting down), amb.background (a sky colour of its own instead of the
 // fog's) and grade.vignette / exposure / bloom.
+import { CALM } from './calm.js';
 import * as THREE from '../../vendor/three.module.min.js';
 import * as T from './textures.js';
 
@@ -248,13 +249,13 @@ export class Atmos {
     if (this.pulse && this.flashT <= 0) {
       const P = this.pulse; this.pulseFlare = Math.max(0, this.pulseFlare - dt * 1.6);
       if (Math.random() < dt / (P.flareEvery || 9)) this.pulseFlare = 1;
-      this.hemi.intensity = this.pulseHemi * (1 + (P.amp ?? 0.25) * (0.5 + 0.5 * Math.sin(this.t * (P.speed ?? 0.9))) + this.pulseFlare * (P.flare ?? 0.8));
+      this.hemi.intensity = this.pulseHemi * (1 + (P.amp ?? 0.25) * (0.5 + 0.5 * Math.sin(this.t * (P.speed ?? 0.9))) + this.pulseFlare * (P.flare ?? 0.8) * (CALM.on ? 0.25 : 1));
     }
     // lightning
     if (this.lightning) { this.nextBolt -= dt; if (this.nextBolt <= 0) { this.nextBolt = (9 + Math.random() * 16) * (this.boltEvery ?? 1); this.flash(0.6 + Math.random() * 0.4); } }
     if (this.flashT > 0) {
       this.flashT -= dt; const f = Math.max(0, this.flashT) / 0.5;
-      const flick = f > 0.6 ? 1 : (f > 0.45 ? 0.2 : f);
+      const flick = CALM.on ? 0.3 * Math.sin(Math.min(1, f) * Math.PI) : f > 0.6 ? 1 : (f > 0.45 ? 0.2 : f);
       r.post.flash = flick * 0.18; this.hemi.intensity = (this._hemiBase ?? (this._hemiBase = this.hemi.intensity)) * (1 + flick * 2.5);
     } else if (this._hemiBase !== undefined) { this.hemi.intensity = this._hemiBase; this._hemiBase = undefined; r.post.flash = 0; }
   }
