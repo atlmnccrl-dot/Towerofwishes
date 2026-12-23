@@ -87,13 +87,17 @@ const titleCase = (s) => String(s).toLowerCase().replace(/(^|\s)\S/g, (c) => c.t
 // ---- an old place met early. The areas of the last acts were built for a warden forty boons deep: seven rooms, sixty to
 // seventy foes, where an area of Act II has twenty. Behind an early door they keep every room, gate and kind of foe, and
 // lose the crowd: two waves of three to a room, three foes in the rooms off the way, two waves of four at the end.
+// Those foes are also heavier for their size (a blow of theirs takes 45-70 where Act II's takes 20-50, measured), so
+// they hit and stand a little less (EARLY); and at most two of the area's returning bosses come, none from Act III and none in the first room.
+export const EARLY = { hp: 0.85, dmg: 0.68 };
 export const THIN_GAP = 5; // how far below its own depth an area must stand before this applies
 export function thinned(def, own = 0) {
   if (own - (def.tier || 0) < THIN_GAP || !(def.encounters || []).length) return def;
   const few = (foes, n) => { const out = [], kinds = new Set(); for (const f of foes) if (!kinds.has(f.t)) { kinds.add(f.t); out.push(f); } for (const f of foes) if (!out.includes(f)) out.push(f); return foes.filter((f) => out.slice(0, n).includes(f)); };
   const last = def.encounters.length - 1;
   const encounters = def.encounters.map((e, i) => { const aside = i < last && (e.opens || []).every((g) => (e.gates || []).includes(g)); return { ...e, waves: e.waves.slice(0, aside ? 1 : 2).map((w) => ({ ...w, foes: few(w.foes, i === last ? 4 : 3) })) }; });
-  return { ...def, encounters };
+  const z = def.encounters[0].zone, inFirst = (m) => !!z && m.x >= z[0] && m.z >= z[1] && m.x <= z[2] && m.z <= z[3]; const back = (def.minibosses || []).filter((m) => m.from !== 'act3' && !inFirst(m)); const minibosses = back.length > 2 ? [back[0], back[back.length - 1]] : back;
+  return { ...def, encounters, minibosses, early: EARLY };
 }
 
 // --------------------------------------------------------------- the clues

@@ -99,6 +99,14 @@ Built, in the repository and in the separate test build only; the current link i
 The other six doors, the Unborn Heir and the finale are designed and not built: with one door built, a run on the new
 road is the city and that door.
 
+### Old places met early
+
+The areas of the last acts were built for a warden forty boons deep: seven rooms and 57 to 68 foes, where an area of Act II
+has about twenty. Measured with the bot, the first door was far harder than Act II. Behind an early door (`thinned` in
+`firmament.js`) such an area keeps every room, gate and kind of foe, and: two waves of three to a room (four at the end,
+one wave in the rooms off the way), foes at 85% health and 68% damage, at most two returning bosses, none from Act III and
+none in the first room. The old campaign plays these areas exactly as before.
+
 ### The test page
 
 `node bellmourn/tools/test-build.mjs <folder>` copies the game and sets `TEST_BUILD` in the copy (`js/version.js`). Only

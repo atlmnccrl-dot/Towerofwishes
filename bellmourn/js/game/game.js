@@ -305,7 +305,7 @@ export class Game {
     w.abilityMode = this.settings.abilityMode; this.flares = [];
     // the base challenge and the depth (run.js foeScale): every foe is tougher, and every area cleared makes the
     // next ones tougher still; waves and summons too. The Tolls stack on it.
-    if (run && this.levelId !== 'prologue') { const F = foeScale(run, this.runDepth()); const spawn = w.spawnFoe.bind(w); w.spawnFoe = (...a) => { const m = spawn(...a); if (m && !m.boss) { m.maxHp = Math.round(m.maxHp * F.hp); m.hp = Math.round(m.hp * F.hp); m.dmgMul = (m.dmgMul || 1) * F.dmg; } return m; }; }
+    if (run && this.levelId !== 'prologue') { const F = foeScale(run, this.runDepth()); const E = this.level.def.early; if (E) { F.hp *= E.hp; F.dmg *= E.dmg; } /* a last act's area met early (firmament.js thinned) */ const spawn = w.spawnFoe.bind(w); w.spawnFoe = (...a) => { const m = spawn(...a); if (m && !m.boss) { m.maxHp = Math.round(m.maxHp * F.hp); m.hp = Math.round(m.hp * F.hp); m.dmgMul = (m.dmgMul || 1) * F.dmg; } return m; }; }
     for (const [name, g] of Object.entries(L.marks)) if (g && g.set) { const startOpen = (def.gatesOpen || []).includes(name); g.set(startOpen); g.t = startOpen ? 1 : 0; g.update(0.0001); }
     let sx = def.start.x, sz = def.start.z, face = def.start.face ?? Math.PI;
     if (opts.at) { sx = opts.at.x; sz = opts.at.z; face = opts.at.face ?? face; }
