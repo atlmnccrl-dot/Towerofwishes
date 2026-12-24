@@ -625,12 +625,21 @@ export class Game {
   }
   // a screen object without changing the state (the shrine's panel inside the Haven)
   makeScreen(name, data, handlers) { const Cls = screenClass(name); let s; try { s = new Cls(this, name); s.open(data, handlers); } catch (err) { console.error('bellmourn: screen ' + name, err); s = new MiniScreen(this, name); s.open(data, handlers); } return s; }
+  // What the last place taught is told over the road, one thing at a time: a trait learned, then a clue found. A tap reads
+  // on, and only when all is read do the road's cards answer.
+  mapNews(inp) {
+    if (this.screenName !== 'MapScreen' || this.auto) return inp; const X = this.xpNews, C = this.clueNews; const go = inp.taps.length || inp.confirm || inp.back;
+    if (X) { if (!(X.learned || []).length) return inp; const k = X.t - 3.0, at = k % 3.2; if (go && X.t > 0.4 && (k < 0 || at > 0.4)) { X.t = k < 0 ? 3.001 : X.t + 3.2 - at; this.sound.play('ui'); } }
+    else if (C) { if (go && C.t > 0.4) { C.i++; C.t = -0.15; this.sound.play('ui'); if (!CLUES[C.ids[C.i]]) this.clueNews = null; } }
+    else return inp;
+    return { ...inp, taps: [], confirm: false, back: false, left: false, right: false, up: false, down: false };
+  }
   // a full-screen menu with its own background (screen.covers) once it has settled: there is nothing to see behind it
   covered() { const s = this.screen; return this.state === 'screen' && !!s && s.covers === true && (s.t || 0) > 0.5; }
   closeScreen() { const s = this.screen; this.screen = null; this.screenName = null; this.screenH = null; this.screenData = null; if (s && s.close) { try { s.close(); } catch (e) { /* */ } } }
   screenUpdate(dt, inp) {
     if (!this.screen) { this.go(this.world && this.world.hero && this.level && this.level.def && !this.inHaven ? 'play' : 'title'); return; }
-    try { this.screen.update(dt, inp); } catch (err) { console.error('bellmourn: screen error', err); }
+    try { this.screen.update(dt, this.mapNews(inp)); } catch (err) { console.error('bellmourn: screen error', err); }
   }
 
   // ------------------------------------------------------------------ the run's flow
@@ -858,8 +867,8 @@ export class Game {
     const N = this.xpNews; N.t += dt; if (N.t < 0) return; const W = ui.w, H = ui.h; const col = COL.gold;
     const L = N.learned || []; const D = 3.0 + L.length * 3.2; if (N.t > D) { this.xpNews = null; return; }
     const a = Math.max(0, Math.min(1, N.t * 4, (D - N.t) * 3));
-    const bw = Math.min(200, W - 40), bx = Math.round(W / 2 - bw / 2), by = 10;
-    ui.rect(bx - 6, by - 4, bw + 12, 26, 'rgba(6,6,10,' + (0.78 * a).toFixed(2) + ')');
+    const bw = Math.min(200, W - 40), bx = Math.round(W / 2 - bw / 2), bh = (ui.safe.t | 0) + 25, by = (ui.safe.t | 0) + 5 - Math.round((1 - a) * bh); // a band that comes down over the header and leaves again
+    ui.rect(0, by - 5 - (ui.safe.t | 0), W, bh, '#0b0d12'); ui.rect(0, by + 19, W, 1, col);
     const name = (HEROES[N.hero] || {}).name || ''; ui.text(name + '  MASTERY ' + (N.t > 1.2 ? N.levelAfter : N.level), bx, by, { color: COL.white, alpha: a });
     ui.text('+' + N.xp + ' XP', bx + bw, by, { align: 'right', color: col, alpha: a });
     const k = Math.min(1, Math.max(0, (N.t - 0.3) / 0.9)); const lvUp = N.levelAfter > N.level;
@@ -869,7 +878,7 @@ export class Game {
     const i = Math.floor((N.t - 3.0) / 3.2); const T = L[i];
     if (T && N.t > 3.0) {
       const tt = N.t - 3.0 - i * 3.2; if (N.shown !== i) { N.shown = i; this.sound.play('special', { vol: 0.6 }); this.sound.play('perfect', { delay: 0.15 }); }
-      const b = Math.max(0, Math.min(1, tt * 5, (3.2 - tt) * 3)); ui.veil(0.45 * b);
+      const b = Math.max(0, Math.min(1, tt * 5, (3.2 - tt) * 3)); ui.veil(0.9 * b);
       const sc = ui.measure(T.name, 3) <= W - 30 ? 3 : 2; const y = Math.round(H * 0.42) + (tt < 0.1 ? -2 : 0);
       ui.text('NEW TRAIT', W / 2, y - 14, { align: 'center', color: col, alpha: b });
       ui.text(T.name, W / 2, y, { align: 'center', scale: sc + (tt < 0.1 ? 1 : 0), color: COL.white, alpha: b });
@@ -908,7 +917,7 @@ export class Game {
     if (run.blessing && !run.blessed && run.act === 1 && !run.at) { run.blessed = true; this.offerBoon('start', () => this.openMap(), { minRarity: run.blessing === 'rare' ? 'rare' : undefined }); return; }
     if (run.rush) { const nx = nextNodes(run); const pick = nx.find((x) => x.kind === 'boss') || nx.find((x) => x.kind === 'area') || nx[0]; if (pick) { this.goNode(pick.id); return; } }
     this.closeScreen(); this.toRoad();
-    this.openScreen('MapScreen', { run, map: run.map, meta: this.meta }, { pick: (id) => this.goNode(id) });
+    this.openScreen('MapScreen', { run, map: run.map, meta: this.meta, tonics: run.tonics ?? this.maxTonics() }, { pick: (id) => this.goNode(id) });
   }
   // Between places the warden is on the road: nothing of the last place is kept, drawn or updated behind the road's own
   // screens (the choice of the next stop, a merchant, a meeting), so they are quiet, quick and easy on the phone.
@@ -1016,13 +1025,13 @@ export class Game {
     if (!onSeven(this.run)) return; const got = findClues(this.meta, where); if (!got.length) return;
     this.run.clues = [...(this.run.clues || []), ...got]; this.clueNews = { ids: [...((this.clueNews && this.clueNews.ids.slice(this.clueNews.i)) || []), ...got], i: 0, t: -0.4 }; this.persist();
   }
-  // the clue as a slip of paper under the map's header: what kind it is (proof, rumour, opinion), its title, its words
+  // the clue as a slip of paper over the road, until it is tapped away: what kind it is (proof, rumour, opinion), its title, its words
   drawClue(ui, dt) {
     const N = this.clueNews; if (!N) return; const C = CLUES[N.ids[N.i]]; if (!C) { this.clueNews = null; return; }
-    N.t += dt; if (N.t < 0) return; const K = CLUE_KIND[C.kind]; const D = 9; if (N.t > D) { N.i++; N.t = -0.3; return; }
+    N.t += dt; if (N.t < 0) return; const K = CLUE_KIND[C.kind]; const D = 9; if (this.auto && N.t > D) { N.i++; N.t = -0.3; return; }
     if (!N.rang || N.rang !== N.i + 1) { N.rang = N.i + 1; this.sound.play('pen', { vol: 0.7 }); }
-    const a = Math.max(0, Math.min(1, N.t * 3, (D - N.t) * 2)); const W = ui.w; const w = Math.min(W - 24, 300), ls = ui.wrap(C.text, w - 16).slice(0, 5), h = 24 + ls.length * 9; const x = Math.round(W / 2 - w / 2), y = Math.round(ui.safe.t) + 26 - Math.round((1 - Math.min(1, N.t * 4)) * 8);
-    ui.rect(x, y, w, h, 'rgba(12,10,8,' + (0.9 * a).toFixed(2) + ')'); ui.rect(x, y, 2, h, K.col); ui.rect(x, y + h - 1, Math.round(w * Math.max(0, 1 - N.t / D)), 1, 'rgba(200,170,110,' + (0.5 * a).toFixed(2) + ')');
+    const a = Math.max(0, Math.min(1, N.t * 4)); const W = ui.w; ui.veil(0.82 * a); const w = Math.min(W - 24, 300), ls = ui.wrap(C.text, w - 16).slice(0, 5), h = 24 + ls.length * 9; const x = Math.round(W / 2 - w / 2), y = Math.round((ui.h - h) / 2) - 8 - Math.round((1 - Math.min(1, N.t * 4)) * 8);
+    ui.rect(x, y, w, h, 'rgba(18,16,14,' + a.toFixed(2) + ')'); ui.rect(x, y, 2, h, K.col); if (N.t > 0.8) ui.text('TAP TO GO ON', W / 2, y + h + 8, { align: 'center', color: COL.dim, alpha: a }); // PROPOSAL
     ui.text(C.title, x + 8, y + 5, { color: '#ffe9c8', alpha: a }); ui.text(K.name, x + w - 6, y + 5, { align: 'right', color: K.col, alpha: a });
     ls.forEach((l, i) => ui.text(l, x + 8, y + 18 + i * 9, { color: COL.text, alpha: a, shadow: false }));
   }
@@ -2026,8 +2035,7 @@ export class Game {
     this.fx.update(dt, this.t);
     this.embersShown += ((this.run ? this.run.embers : 0) - this.embersShown) * Math.min(1, dt * 6);
     if (this.skipDraw) return;
-    if (this.covered()) return; // a full-screen menu hides the place entirely: it is not drawn behind it
-    r.render(dt);
+    if (!this.covered()) r.render(dt); // a full-screen menu hides the place entirely: it is not drawn behind it
     this.ui.clear();
     this.drawUI(dt);
     this.sound.update();
@@ -2091,8 +2099,8 @@ export class Game {
     }
     if (S === 'cutscene' && this.cut) this.cut.draw(ui);
     if (S === 'screen' && this.screen) { try { this.screen.draw(ui, dt); } catch (err) { console.error('bellmourn: screen draw', err); } }
-    if (this.xpNews && this.screenName === 'MapScreen' && !(this.screen && this.screen.intro)) this.drawXp(ui, dt); // over the map only, after its sweep
-    if (this.clueNews && !this.xpNews && this.screenName === 'MapScreen' && !(this.screen && this.screen.intro)) this.drawClue(ui, dt);
+    if (this.xpNews && this.screenName === 'MapScreen') this.drawXp(ui, dt); // over the road only
+    if (this.clueNews && !this.xpNews && this.screenName === 'MapScreen') this.drawClue(ui, dt);
     // a boss's last words as it falls
     if (this.bark && S === 'play') { const B = this.bark; B.t += dt; const a = Math.min(1, B.t * 3, Math.max(0, (B.life - B.t) * 2)); if (a > 0) drawLineBox(ui, B.name, B.color, B.text, a, this.input.touchMode ? 'top' : 'bottom'); if (B.t > B.life) this.bark = null; }
     if (S === 'pause') this.drawPause();

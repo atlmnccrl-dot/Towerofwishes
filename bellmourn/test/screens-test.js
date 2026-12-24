@@ -33,7 +33,10 @@ if (REAL) {
   const evs = Object.values(ev.EVENTS); const pickE = (i) => evs[i % evs.length];
   const metaEnd = JSON.parse(JSON.stringify(meta)); const r2 = JSON.parse(JSON.stringify(r)); r2.stats.areas = ['gate', 'market']; r2.stats.bosses = ['gaoler']; r2.stats.kills = 140; r2.act = 1;
   let summary = null; try { summary = run.endRun(metaEnd, r2, 'death'); } catch (e) { console.warn('endRun', e.message); }
-  R = { run: r, meta, offers: bo.offerBoons(r, rng, 3), events: [pickE(0), pickE(7), pickE(19)], stock: run.merchantStock ? run.merchantStock(r) : SAMPLE.STOCK, summary, metaEnd };
+  // the road map: a run's first stop (one place open), and the widest choice a run of a save full of hints meets
+  const roads = { one: run.newRun(meta, 'warden', 4242), many: null }; { const full = JSON.parse(JSON.stringify(meta)); for (const q of Object.values((await import('./js/game/quests.js')).QUESTS)) for (const s of q.steps) full.hints[s.hint] = true;
+    for (let sd = 1; sd < 200 && !(roads.many && run.nextNodes(roads.many).length >= 4); sd++) { roads.many = run.newRun(full, 'warden', sd * 31); run.enterNode(roads.many, run.nextNodes(roads.many)[0].id); run.completeNode(roads.many); } }
+  R = { roads, run: r, meta, offers: bo.offerBoons(r, rng, 3), events: [pickE(0), pickE(7), pickE(19)], stock: run.merchantStock ? run.merchantStock(r) : SAMPLE.STOCK, summary, metaEnd };
 }
 const cv = document.getElementById('ui');
 const r = { onResize: null, unproject: () => ({ x: 0, y: 0, z: 0 }) };
@@ -46,7 +49,9 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 let scr = null, name = '';
 const H = (keys) => Object.fromEntries(keys.map((k) => [k, (...a) => { calls.push(k + (a.length ? ':' + a.map((x) => typeof x === 'object' ? (x && x.id) : x).join(',') : '')); return undefined; }]));
 const DATA_FOR = REAL ? {
-  map: () => [SCR.MapScreen, { run: R.run, map: R.run.map }, H(['pick'])],
+  map: () => [SCR.MapScreen, { run: R.run, map: R.run.map, meta: R.meta }, H(['pick'])],
+  mapOne: () => [SCR.MapScreen, { run: R.roads.one, map: R.roads.one.map, meta: R.meta }, H(['pick'])],
+  mapMany: () => [SCR.MapScreen, { run: R.roads.many, map: R.roads.many.map, meta: R.meta }, H(['pick'])],
   boon: () => [SCR.BoonScreen, { run: R.run, offers: R.offers, rerollCost: 35, rerolls: 1 }, H(['pick', 'reroll'])],
   event: () => [SCR.EventScreen, { run: R.run, event: R.events[0] }, H(['choose'])],
   event2: () => [SCR.EventScreen, { run: R.run, event: R.events[1] }, H(['choose'])],
@@ -62,6 +67,8 @@ const DATA_FOR = REAL ? {
   shrineScene: () => [SCR.ShrineScreen, { run: R.run, meta: R.meta, inScene: true, veil: 0.42, prices: { heal: 0, upgrade: 60, reroll: 35, tonic: 45 } }, H(['heal', 'upgrade', 'reroll', 'tonic', 'leave'])],
 } : {
   map: () => [SCR.MapScreen, { run: clone(SAMPLE.RUN), map: SAMPLE.MAP }, H(['pick'])],
+  mapOne: () => [SCR.MapScreen, { run: { ...clone(SAMPLE.RUN), at: 'n13', visited: ['n0', 'n2', 'n4', 'n7', 'n9', 'n11', 'n13'] }, map: SAMPLE.MAP }, H(['pick'])],
+  mapMany: () => { const map = clone(SAMPLE.MAP); map.nodes.find((n) => n.id === 'n4').next = ['n6', 'n7', 'n8', 'n11']; return [SCR.MapScreen, { run: clone(SAMPLE.RUN), map }, H(['pick'])]; },
   boon: () => [SCR.BoonScreen, { run: clone(SAMPLE.RUN), offers: SAMPLE.offers(), rerollCost: 30, rerolls: 0, title: 'CHOOSE A BOON' }, H(['pick', 'reroll'])],
   event: () => [SCR.EventScreen, { run: clone(SAMPLE.RUN), event: SAMPLE.EVENTS[0] }, H(['choose'])],
   event2: () => [SCR.EventScreen, { run: clone(SAMPLE.RUN), event: SAMPLE.EVENTS[1] }, H(['choose'])],
@@ -85,7 +92,6 @@ const SH = window.SH = {
   // a hit area's centre in CSS pixels (for taps and clicks)
   at(id) { const it = scr.items.find((x) => x.id === id || (id.endsWith('*') && String(x.id).startsWith(id.slice(0, -1)))); if (!it) return null; const k = r.scale / r.dpr; return { x: (it.x + it.w / 2) * k, y: (it.y + it.h / 2) * k, w: it.w * k, h: it.h * k, id: it.id }; },
   ids() { return scr.items.map((x) => x.id); },
-  nextNode() { return scr.nextIds ? scr.nextIds()[0] : null; },
   info() { return { bw: r.bw, bh: r.bh, scale: r.scale, dpr: r.dpr, sample: DATA.sample.slice() }; },
   smallest() { const k = r.scale / r.dpr; let m = 1e9, id = ''; for (const it of scr.items) { if (it.small) continue; const s = Math.min(it.w, it.h) * k; if (s < m) { m = s; id = it.id; } } return { min: Math.round(m), id }; },
   // a page of the event vignettes (six at a time), each with its name
@@ -130,16 +136,37 @@ window.SH_READY = true;
       await step(1.2); await shot('boon-2-idle');
       if (touch) { await tap('card1'); await step(0.2); } else { await hover('card1'); await step(0.2); }
       await shot('boon-3-selected'); await minTarget('boon');
-      if (touch) await tap('take'); else await tap('card1'); // touch: the light was chosen by the first tap, TAKE takes it
+      if (touch) await tap('take'); else await tap('card1'); // touch: the card was chosen by the first tap, TAKE takes it
       await step(0.25); await shot('boon-4-picked'); await step(0.8);
       const c = await calls(); const want1 = await p.evaluate(() => SH.scr.offers[1].id); check(c.includes('pick:' + want1), dev.tag + ' boon pick handler: ' + c.join(' '));
-      await open('boon'); await step(1.6); await tap('reroll'); await step(0.2); await shot('boon-5-reroll'); await step(0.6);
+      await open('boon'); await step(1.6); await tap('reroll'); await step(0.1); await shot('boon-5-reroll'); await step(0.6);
       check((await calls()).includes('reroll'), dev.tag + ' reroll handler');
+      // a GROW card is the last of the hand when there is one: chosen, taken, handed over under its own id
+      const gi = await p.evaluate(() => SH.scr.offers.findIndex((o) => o.grow)); check(gi >= 0, dev.tag + ' a GROW card among the offers');
+      if (gi >= 0) { await open('boon'); await step(0.6); await tap('card' + gi); await step(0.3); await shot('boon-6-grow'); if (touch) await tap('card' + gi); await step(0.35); await shot('boon-7-grow-taken'); await step(0.6);
+        const gid = await p.evaluate((i) => SH.scr.offers[i].id, gi); check((await calls()).includes('pick:' + gid), dev.tag + ' GROW pick handler: ' + (await calls()).join(' ')); }
+      // TAKE does nothing before a card is chosen, and no reroll means no button
+      if (touch) { await open('boon'); await step(0.6); await tap('take'); await step(0.8); check(!(await calls()).length, dev.tag + ' TAKE took a card nobody chose'); }
+      await p.evaluate(() => { SH.scr.data = { ...SH.scr.data, rerolls: 0, rerollCost: null }; SH.step(0.05); }); check(!(await p.evaluate(() => SH.ids())).includes('reroll'), dev.tag + ' a reroll button without a reroll');
     }
     if (want('map')) {
-      await open('map'); await step(0.8); await shot('map-1-idle');
-      const nn = await p.evaluate(() => SH.nextNode()); await tap('node:' + nn); await step(0.4); await shot('map-2-confirm'); await minTarget('map');
-      await tap('go'); await step(1.0); const c = await calls(); check(c.some((x) => x.startsWith('pick:')), dev.tag + ' map pick: ' + c.join(' '));
+      const picks = async () => (await calls()).filter((x) => x.startsWith('pick:')); const sel = () => p.evaluate(() => SH.scr.sel); const places = () => p.evaluate(() => SH.scr.nextIds());
+      // several places: nothing is chosen for the player; the first tap chooses, GO leaves, once
+      await open('map'); await step(0.8); await shot('map-1-idle'); const ids = await places(); check(ids.length > 1 && (await sel()) === null, dev.tag + ' map: nothing chosen yet, of ' + ids.length);
+      await tap('go'); await step(0.6); check(!(await picks()).length, dev.tag + ' map: GO waits for a choice');
+      await tap('node:' + ids[0]); await step(0.4); await shot('map-2-chosen'); await minTarget('map'); check((await sel()) === ids[0] && !(await picks()).length, dev.tag + ' map: the first tap only chooses');
+      await tap('go'); await step(0.1); await shot('map-3-leaving'); await step(0.9); check((await picks()).join() === 'pick:' + ids[0], dev.tag + ' map GO: ' + (await picks()).join(' '));
+      // a tap on another card moves the choice, a second tap on it leaves
+      await open('map'); await step(0.6); await tap('node:' + ids[0]); await step(0.3); await tap('node:' + ids[1]); await step(0.3); check((await sel()) === ids[1] && !(await picks()).length, dev.tag + ' map: another tap moves the choice');
+      await tap('node:' + ids[1]); await step(0.8); check((await picks()).join() === 'pick:' + ids[1], dev.tag + ' map second tap: ' + (await picks()).join(' '));
+      // one place: chosen already; four or five side by side still fit
+      await open('mapOne'); await step(0.8); await shot('map-4-one'); await minTarget('map one'); const one = await places(); check(one.length === 1 && (await sel()) === one[0], dev.tag + ' map: the only place is chosen'); await tap('go'); await step(0.8); check((await picks()).join() === 'pick:' + one[0], dev.tag + ' map one: ' + (await picks()).join(' '));
+      await open('mapMany'); await step(0.8); await shot('map-5-many'); const many = await places(); check(many.length >= 4, dev.tag + ' map many: ' + many.length); await tap('node:' + many[2]); await step(0.4); await shot('map-6-many-chosen'); await minTarget('map many');
+      if (!touch) { // keys: left and right choose, down goes to GO, confirm leaves; confirm alone chooses first
+        const key = async (k) => { await p.keyboard.press(k); await step(0.2); }; await p.mouse.move(2, 2);
+        await open('map'); await step(0.6); await key('ArrowRight'); await key('ArrowRight'); check((await sel()) === ids[1], 'pc map keys choose'); await key('Enter'); await step(0.8); check((await picks()).join() === 'pick:' + ids[1], 'pc map keys leave: ' + (await picks()).join(' '));
+        await open('map'); await step(0.6); await key('Enter'); check((await sel()) === ids[0] && !(await picks()).length, 'pc map: Enter chooses first'); await key('ArrowDown'); await shot('map-7-keys'); await key('Enter'); await step(0.8); check((await picks()).join() === 'pick:' + ids[0], 'pc map: GO by keys ' + (await picks()).join(' '));
+      }
     }
     if (want('event')) {
       for (const [k, n] of [['event', 1], ['event2', 2], ['event3', 3]]) {

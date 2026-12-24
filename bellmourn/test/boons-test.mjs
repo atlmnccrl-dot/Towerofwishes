@@ -154,7 +154,7 @@ function fight({ hero = 'warden', boons = [], rarity = 'legendary', secs = 18, s
     const a = hit(false), b = hit(true); return b.n > 0 && b.lost < a.lost ? b.n : 0;
   };
   const GREAT = new Set(['voice_refuse']); // boons that only play on a great foe
-  const LONG = { rime_still: 40, blight_bloom: 30, dawn_radiance: 40 };
+  const LONG = { voice_call: 40, rime_still: 40, blight_bloom: 30, dawn_radiance: 40 };
   const quiet = [];
   for (const id of BOON_LIST) {
     const heroes = BOONS[id].fits && BOONS[id].fits.attack === 'shoot' ? ['huntress'] : ['warden', 'kestrel', 'bellbreaker'];

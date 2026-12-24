@@ -12,6 +12,7 @@ import { challengeList, boonDef, DATA } from './data.js';
 
 const ROW = 0.26, COUNT = 0.55;
 export class SummaryScreen extends Screen {
+  get covers() { return !this.data.veil; } // every pixel is its own
   onOpen(d) { this.S = d.summary || {}; this.sounded = new Set(); this.plan(); }
   plan() {
     const S = this.S, run = S.run || {}, st = run.stats || S.stats || {};

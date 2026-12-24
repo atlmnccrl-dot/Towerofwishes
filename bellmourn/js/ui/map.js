@@ -1,287 +1,220 @@
-// MapScreen({ run, map }, { pick(nodeId) }): the act's route inked on parchment. Walked roads are solid red
-// ink, the roads you can take now march and glow, the rest are dotted. Nodes are ink seals with their icon
-// (district, event, shrine, merchant, trial, quest, boss); a district shows its condition (fog, flood,
-// fire...) in a corner. Your token stands on the node you are at. Tap a glowing node: a panel slides up
-// with what it is and GO (or tap the node again); the token walks the road, then pick(id).
-// With data.scene (world/mapscene.js, staged by game.stageMap) the route is a place: the 3D diorama under the act's
-// weather, the warden standing at their stop; this screen then draws only the header, the names floating over the
-// stops and the panel, directs the camera (game.mapCam: an opening sweep from the boss's tower back down the road,
-// then close on the choices) and walks the warden down the road on GO.
-import * as THREE from '../../vendor/three.module.min.js';
-import { Screen, hpOf, PAL, ease, clamp, mix, iron, parchment, backdrop, button, line, alpha, ROMAN, fit, hash } from './kit.js';
-import { icon, KIND, conditionOf } from './icons.js';
-import { drawBoonStrip } from './hud.js';
-import { onSeven, unmet, DOORS, DOOR_ORDER, DOORS_TOTAL, authorityBeaten } from '../game/firmament.js';
-const DOOR_ORDER7 = Array.from({ length: DOORS_TOTAL }, (_, i) => DOOR_ORDER[i] || null);
-const alphaCol = (t) => (Math.sin(t * 3) > 0 ? PAL.gold : '#8a6a30');
+// MapScreen({ run, map, meta }, { pick(nodeId) }): the road. It asks one thing, where next?, and shows the places open
+// now as picture cards side by side: what kind of stop it is in plain words, its name, what it gives (for a fight or a
+// boss the element of its boons, roadRes in game/run.js), and the area's condition when it has one. The first tap
+// chooses a card, GO (or a second tap on it) leaves; the only place open is chosen already and gets one wide card.
+// Along the foot runs the act as a single line of stops (behind you, now, still to come, the boss at its end), and under
+// it where the chosen place leads, so nobody walks past a merchant or a hunt without knowing.
+// Only the chosen card's picture moves; the others are still, painted once each.
+import { Screen, hpOf, PAL, ease, clamp, mix, iron, backdrop, button, alpha, ROMAN, fit, lines, canvas, into, resOf, diamond } from './kit.js';
+import { icon, sigil, KIND, conditionOf } from './icons.js';
+import { drawVignette } from './vignettes.js';
+import { boonDef, DATA } from './data.js';
+import { roadRes } from '../game/run.js';
+import { onSeven, unmet } from '../game/firmament.js';
 
 const ACT_NAME = { 1: 'THE CITY', 2: 'BEYOND THE WALLS', 3: 'THE WHEEL', 4: 'THE DROWNED HEAVEN', 5: "THE GOD'S DREAM", 6: 'THE THRONE' }; // as in story.js ACT_NAMES (PROPOSAL)
-// PROPOSAL: one line per node kind for the confirm panel
-const INTRO = 4.6; // the act's opening sweep, seconds
-const KIND_LINE = { area: 'FIGHTS, ITS BOSS, A BOON.', event: 'SOMETHING WAITS ON THE ROAD.', shrine: 'REST. HEAL. SPEND EMBERS.', merchant: 'A TRADER IN THE DARK.', trial: 'AN ELITE ARENA. A GREATER REWARD.', quest: 'THE HINT YOU FOLLOWED LEADS HERE.', boss: 'THE ACT ENDS HERE.',
-  hunt: 'ONE GREAT BEAST. YOU CAN WALK PAST IT.', duel: 'ONE SWORDSMAN. HE WAITS FOR YOU, OR HE DOES NOT.' };
-const UNMET = 'SOMEONE HERE WILL JOIN YOU.'; // a district whose own boss has never fallen holds a warden (firmament.js)
-const lineOf = (n, map) => (n.kind === 'boss' && map.door ? 'BEYOND THIS DOOR, WHOEVER KEEPS IT.' : n.kind === 'boss' && map.seven ? 'THE BELL, AND WHO STANDS IN FRONT OF IT.' : KIND_LINE[n.kind] || '');
+const LEAVE = 0.45; // GO: the other cards fade, then pick()
+// PROPOSAL (every word below): the kind of stop, a shorter word for a narrow card, one line on what it is for, and how
+// the foot calls it when the road leads there next
+const STOP = {
+  area: { word: 'FIGHT', next: 'A FIGHT' }, boss: { word: 'BOSS', next: 'THE BOSS' },
+  shrine: { word: 'RESTING PLACE', short: 'REST', line: 'HEAL, OR GROW YOUR BOONS.', next: 'A RESTING PLACE' },
+  merchant: { word: 'MERCHANT', short: 'SHOP', line: 'SPEND YOUR EMBERS.', next: 'A MERCHANT' },
+  event: { word: 'EVENT', line: 'SOMETHING WAITS ON THE ROAD.', next: 'AN EVENT' },
+  trial: { word: 'HARD FIGHT', short: 'TRIAL', line: 'ELITES ONLY. A STRONGER BOON.', next: 'A HARD FIGHT' },
+  quest: { word: 'QUEST', line: 'A HINT YOU FOUND.', fight: 'A HINT YOU FOUND. A FIGHT FIRST.', next: 'A QUEST' },
+  hunt: { word: 'HUNT', line: 'ONE GREAT BEAST. A STRONGER BOON.', next: 'A HUNT' },
+  duel: { word: 'DUEL', line: 'ONE SWORDSMAN. A STRONGER BOON.', next: 'A DUEL' },
+};
+const UNMET = 'SOMEONE HERE WILL JOIN YOU'; // a district whose own boss has never fallen holds a warden (firmament.js)
+// the picture of each place: an event scene (vignettes.js) and its palette
+const PLACE = {
+  gate: ['gallows', 'night'], market: ['alley', 'gold'], docks: ['docks', 'cold'], nave: ['chapel', 'cold'], undercroft: ['catacomb', 'bone'], foundry: ['forge', 'ember'], heights: ['ballroom', 'gold'], belfry: ['bell', 'night'],
+  frostmarch: ['snow', 'frost'], ashdunes: ['desert', 'sand'], catacombs: ['catacomb', 'sick'], abyss: ['hell', 'blood'], marsh: ['marsh', 'sick'], spire: ['machine', 'gold'], empyrean: ['heaven', 'gold'],
+  choir: ['chapel', 'void'], orchard: ['mirror', 'cold'], echoes: ['door', 'void'], halo: ['heaven', 'dawn'], ribs: ['chapel', 'bone'], unborn: ['docks', 'dawn'], wake: ['roof', 'dawn'], cradle: ['forge', 'gold'], throne: ['heaven', 'void'],
+  tidestair: ['door', 'cold'], bellreef: ['bell', 'cold'], veyr: ['alley', 'cold'], carillon: ['bell', 'void'], counting: ['letter', 'gold'], treasury: ['door', 'gold'], firstname: ['chapel', 'gold'], sunkencoast: ['docks', 'sick'],
+};
+const HUNT_ART = { crab: ['docks', 'sick'], ashmaw: ['desert', 'ember'], ronin: ['roof', 'night'] };
+const EVENT_ART = [['rain', 'night'], ['lamp', 'void'], ['crow', 'night'], ['well', 'night']]; // what waits is not told: two events side by side only look different
+// a condition paints its place in its own light
+const COND_PAL = { flooded: 'cold', burning: 'ember', bloodmoon: 'blood', plague: 'sick', frozen: 'frost', eclipse: 'void', ash: 'bone', sun: 'gold', storm: 'night' };
 
 export class MapScreen extends Screen {
   onOpen(d) {
-    this.map = d.map || (d.run && d.run.map) || { nodes: [] }; this.sel = null; this.go = null; this.panelT = 0; this.byId = new Map((this.map.nodes || []).map((n) => [n.id, n]));
-    this.S3 = d.scene || null; this.camK = 0;
-    // the act's first look at its road: the sweep from the boss's tower (once per act and run)
-    const run = d.run || {}; const k = 'mapIntro' + (this.map.act || run.act || 1); this.intro = this.S3 && !(run.flags && run.flags[k]) ? { t: 0 } : null;
-    if (this.intro && run.flags) run.flags[k] = true;
-    if (this.S3 && !this.intro) { const ids = this.nextIds(); if (ids.length === 1) this.sel = ids[0]; }
+    this.map = d.map || (d.run && d.run.map) || { nodes: [] }; this.byId = new Map((this.map.nodes || []).map((n) => [n.id, n])); this.ids = this.nextIds();
+    this.go = null; this.sel = this.ids.length === 1 ? this.ids[0] : null; this.selT = 0; this.focusId = this.sel ? 'go' : null;
+    this.hot = {}; this.pics = {}; this.far = new Map();
   }
-  onClose() { if (this.game) this.game.mapCam = null; }
   get run() { return this.data.run || {}; }
-  // the heads: an act of the old campaign, or a door on the new road (map.head / map.name, game/run.js)
-  head(act) { return this.map.head || 'ACT ' + (ROMAN[act] || act); }
-  road(act) { return this.map.name || ACT_NAME[act] || ''; }
-  // does someone wait in this district who has never been met? (the first-visit rule, new road only)
-  waits(n) { if (!n || n.kind !== 'area' || !onSeven(this.run) || !n.boss) return false; return !!unmet(this.data.meta || {}, this.run, n.boss); }
-  // the seven doors, small, under the head: lit when what kept it has fallen
-  drawDoors(ui, x, y) {
-    if (!onSeven(this.run)) return; const M = this.data.meta || {}; const here = this.map.door;
-    DOOR_ORDER7.forEach((id, i) => { const won = id && authorityBeaten(M, DOORS[id].authority), at = id && id === here; const c = won ? PAL.goldHi : at ? PAL.text : '#3a3a48'; const X = x + i * 8; ui.rect(X, y, 5, 1, c); ui.rect(X, y, 1, 7, c); ui.rect(X + 4, y, 1, 7, c); if (won || at) ui.rect(X + 2, y + 2, 1, 5, won ? PAL.gold : alphaCol(this.t)); });
-  }
+  get covers() { return !this.data.veil; } // it paints every pixel: the game need not draw what is behind it
+  // the heads: an act of the old campaign, an expedition, or a door on the new road (map.head / map.name, game/run.js)
+  head() { const act = this.map.act || this.run.act || 1; return this.map.head || (this.run.expedition ? '' : 'ACT ' + (ROMAN[act] || act)); }
+  road() { return this.map.name || ACT_NAME[this.map.act || this.run.act || 1] || ''; }
   nextIds() { const at = this.byId.get(this.run.at); if (!at) { const st = this.map.start; return (Array.isArray(st) ? st : st ? [st] : []).filter((id) => this.byId.has(id)); } return (at.next || []).filter((id) => this.byId.has(id)); }
-  // which way the route runs: the screen is landscape, so the axis from the start to the boss is laid out
-  // left to right whichever axis the map uses (A's maps climb in y; the sample runs in x)
-  axis() {
-    if (this._axis) return this._axis; const N = this.map.nodes || []; const st = [].concat(this.map.start || []).map((id) => this.byId.get(id)).filter(Boolean); const boss = N.find((n) => n.kind === 'boss');
-    const a = st[0] || N[0], b = boss || N[N.length - 1]; let ax = { prog: 'x', flip: false };
-    if (a && b && Math.abs(b.y - a.y) > Math.abs(b.x - a.x)) ax = { prog: 'y', flip: b.y < a.y }; else if (a && b) ax = { prog: 'x', flip: b.x < a.x };
-    return (this._axis = ax);
+  // how many steps from a stop to the act's boss (0: it is the boss)
+  steps(id, seen = 0) { if (this.far.has(id)) return this.far.get(id); const n = this.byId.get(id); let d = 0; if (n && n.kind !== 'boss' && seen < 40) { const L = (n.next || []).filter((x) => this.byId.has(x)).map((x) => this.steps(x, seen + 1)); d = L.length ? 1 + Math.min(...L) : 0; } this.far.set(id, d); return d; }
+  // does someone wait in this district who has never been met? (the first-visit rule, new road only)
+  waits(n) { if (n.kind !== 'area' || !onSeven(this.run) || !n.boss) return false; return !!unmet(this.data.meta || {}, this.run, n.boss); }
+  held(res) { return (this.run.boons || []).filter((b) => { const d = boonDef(b.id); return d && (d.res === res || (d.duo || []).includes(res)); }).length; }
+  // what a card says: the kind, the place's own name (not the kind over again), what it gives
+  words(n) {
+    const S = STOP[n.kind] || STOP.event; const own = String(n.label || '').toUpperCase(); const plain = !own || n.kind === 'shrine' || n.kind === 'merchant' || n.kind === 'event' || n.kind === 'trial';
+    const name = plain ? '' : own; const res = n.kind === 'area' || n.kind === 'boss' ? roadRes(this.run, n) : null;
+    let line = res ? '' : (n.kind === 'quest' && n.encounter ? S.fight : S.line || ''); if (n.kind === 'quest' && this.ids.length > 3) line = line.replace(S.line, '').trim(); // four side by side: only what matters
+    return { S, name, res, line, cond: n.condition || n.cond ? { ...conditionOf(n.condition || n.cond), ...(n.condition && n.cond ? { name: conditionOf(n.condition).name } : {}) } : null, waits: this.waits(n) };
   }
-  layout(ui) {
-    const B = this.box(ui); const top = B.T + 21; const x = B.L, w = B.R - B.L, y = top, h = B.B - top; const A = this.axis();
-    const prog = (n) => { const v = A.prog === 'x' ? n.x : n.y; return A.flip ? 1 - v : v; }; const lane = (n) => (A.prog === 'x' ? n.y : n.x);
-    const padX = 18, padY = 16; return { B, x, y, w, h, px: (n) => Math.round(x + padX + prog(n) * (w - padX * 2)), py: (n) => Math.round(y + padY + lane(n) * (h - padY * 2)) };
+  artOf(n, i) {
+    if (n.kind === 'shrine') return { scene: 'shrine', palette: 'gold' }; if (n.kind === 'merchant') return { scene: 'merchant', palette: 'gold' };
+    if (n.kind === 'event') { const k = this.ids.filter((id) => this.byId.get(id).kind === 'event').indexOf(n.id); const [scene, palette] = EVENT_ART[Math.max(0, k) % EVENT_ART.length]; return { scene, palette }; }
+    if (n.kind === 'quest') { const E = DATA.EVENTS, ev = E && n.event && (Array.isArray(E) ? E.find((x) => x.id === n.event) : E[n.event]); return (ev && ev.art) || { scene: 'letter', palette: 'gold' }; }
+    if (HUNT_ART[n.hunt]) { const [scene, palette] = HUNT_ART[n.hunt]; return { scene, palette }; }
+    const [scene, own] = PLACE[n.area] || ['door', 'night']; const c = n.condition || n.cond; const palette = n.kind === 'trial' ? 'blood' : (c && COND_PAL[conditionOf(c).icon]) || own; return { scene, palette };
   }
+
+  // ---- choosing and leaving
+  select(id) { if (this.sel === id) return; this.sel = id; this.selT = 0; this.sound('ui'); }
+  leave(id) { if (this.go || this.t < 0.2) return; this.go = { id, t: 0 }; this.sound('uiOk'); this.sound('toll', { f: 196, vol: 0.6 }); }
   onDir(dir) {
-    if (this.go || this.intro) return true; const ids = this.nextIds(); if (!ids.length) return true; const L = this.layout(this.ui);
-    const ord = ids.slice().sort((a, b) => (this.S3 ? this.byId.get(a).x - this.byId.get(b).x : L.py(this.byId.get(a)) - L.py(this.byId.get(b))));
-    let i = ord.indexOf(this.sel); i = i < 0 ? 0 : (i + (dir[1] || dir[0]) + ord.length) % ord.length; this.select(ord[i]); return true;
+    const ids = this.ids, n = ids.length; if (this.go || !n) return true; this.keyMode = true;
+    if (dir[0]) { const i = ids.indexOf(this.sel); this.select(ids[i < 0 ? (dir[0] > 0 ? 0 : n - 1) : (i + dir[0] + n) % n]); this.focusId = 'node:' + this.sel; } else if (this.sel) this.focusId = dir[1] > 0 ? 'go' : 'node:' + this.sel; else { this.select(ids[0]); this.focusId = 'node:' + this.sel; }
+    return true;
   }
-  select(id) { if (this.sel !== id) { this.sel = id; this.panelT = 0; this.sound('ui'); } }
   onTap(id) {
-    if (this.intro) { this.intro.t = Math.max(this.intro.t, INTRO); return; }
-    if (this.go) return;
-    if (id === 'go' && this.sel) { this.walk(this.sel); return; }
-    if (id === 'cancel') { this.sel = null; this.sound('ui'); return; }
-    if (id.startsWith('node:')) { const nid = id.slice(5); if (!this.nextIds().includes(nid)) { this.deny(this.items.find((x) => x.id === id)); return; } if (this.sel === nid && this.panelT > 0.15) this.walk(nid); else this.select(nid); }
+    if (this.go) return; if (id === 'go') { if (this.sel) this.leave(this.sel); return; }
+    if (id.startsWith('node:')) { const nid = id.slice(5); if (this.sel === nid && (this.selT > 0.15 || this.ids.length === 1)) this.leave(nid); else this.select(nid); }
   }
-  onTapNothing() { if (this.intro) { this.intro.t = Math.max(this.intro.t, INTRO); return; } if (!this.go && this.sel) { this.sel = null; } }
+  onBack() { if (this.sel && !this.go && this.ids.length > 1) { this.sel = null; this.focusId = null; } }
   onUpdate(dt, inp) {
-    this.panelT += dt;
-    if (inp.confirm && this.sel && !this.go && this.panelT > 0.1 && !this.items.some((x) => x.id === this.focusId && x.id !== 'go')) this.walk(this.sel);
-    if (this.S3) { this.update3d(dt, inp); return; }
-    if (this.go) { this.go.t += dt; if (this.go.t >= 0.6 && !this.go.sent) { this.go.sent = true; this.call('pick', this.go.id); } }
+    this.selT += dt; if (inp.confirm && !this.sel && !this.go && this.focusId && this.focusId.startsWith('node:')) this.select(this.focusId.slice(5)); // the first press of a key or a pad chooses
+    for (const id of this.ids) { const want = this.sel === id ? 1 : 0, k = this.hot[id] ?? want; this.hot[id] = k + (want - k) * Math.min(1, dt * 14); }
+    if (this.go) { this.go.t += dt; if (this.go.t >= LEAVE && !this.go.sent) { this.go.sent = true; this.call('pick', this.go.id); } }
   }
-  onBack() { if (this.sel && !this.go) this.sel = null; }
-  walk(id) { if (this.S3) { this.walk3d(id); return; } this.go = { id, t: 0 }; this.sound('uiOk'); this.sound('toll', { f: 196, vol: 0.6 }); const L = this.layout(this.ui); const n = this.byId.get(id); this.ring(L.px(n), L.py(n), PAL.inkRed, 22, 0.6); }
 
+  // ---- drawing
+  layout(ui) {
+    const B = this.box(ui); const n = this.ids.length || 1; const avail = B.R - B.L; const footH = 24, footY = B.B - footH; const y0 = B.T + 25, h = footY - 8 - y0;
+    const gap = n < 4 ? 8 : avail < 280 ? 2 : 4; const most = n === 1 ? 400 : n === 2 ? 190 : 140; const cw = Math.min(most, Math.floor((avail - gap * (n - 1)) / n)); const x0 = Math.round((B.L + B.R) / 2 - (cw * n + gap * (n - 1)) / 2);
+    return { B, n, gap, cw, x0, y0, h, footY, footH, pad: cw < 80 ? 3 : 5 };
+  }
   render(ui) {
-    if (this.S3) { this.render3d(ui); return; }
-    const t = this.t, run = this.run; backdrop(ui, t, { veil: this.data.veil, motes: 10 });
-    const L = this.layout(ui); const { B } = L;
-    // header: the act, then health, tonics, embers and the boons held
-    const act = this.map.act || run.act || 1;
-    ui.text(this.head(act), B.L, B.T + 1, { color: PAL.text, scale: 2 }); const aw = ui.measure(this.head(act), 2);
-    const dw = onSeven(run) ? 60 : 0, rn = dw ? '' : this.road(act); ui.text(rn, B.L + aw + 6, B.T + 7, { color: PAL.dim }); ui.rect(B.L, B.T + 16, Math.min(60, aw), 1, PAL.blood); if (dw) this.drawDoors(ui, B.L + aw + 9, B.T + 6);
-    let rx = B.R;
-    const stat = (name, col, txt, tc) => { const w = ui.measure(txt); ui.text(txt, rx, B.T + 5, { align: 'right', color: tc }); icon(ui, name, rx - w - 10, B.T + 5, col); rx -= w + 18; };
-    stat('ember', PAL.ember, String(run.embers ?? 0), PAL.goldHi); stat('tonic', PAL.tonic, String(run.tonics ?? '-'), PAL.text);
+    const t = this.t; const L = this.layout(ui); const { B } = L; backdrop(ui, t, { veil: this.data.veil, motes: 6 });
+    this.drawHead(ui, B);
+    const cards = this.ids.map((id, i) => ({ n: this.byId.get(id), i, w: this.words(this.byId.get(id)) }));
+    if (!cards.length) { ui.text('THE ROAD ENDS HERE', ui.w / 2, ui.h / 2 - 4, { align: 'center', color: PAL.dim }); return; } // PROPOSAL
+    if (cards.length === 1) this.drawWide(ui, L, cards[0]);
+    else {
+      // the words take what the longest card needs; the pictures get the rest, all the same height
+      const iw = L.cw - L.pad * 2; for (const c of cards) this.setText(ui, c, iw);
+      const textH = Math.max(...cards.map((c) => c.textH)); const ph = Math.max(24, L.h - textH);
+      for (const c of [...cards.filter((q) => q.n.id !== this.sel), ...cards.filter((q) => q.n.id === this.sel)]) this.drawCard(ui, L, c, ph); // the chosen one over its neighbours
+    }
+    this.drawFoot(ui, L, cards);
+  }
+  drawHead(ui, B) {
+    const run = this.run; const title = this.ids.length === 1 ? 'NEXT STOP' : 'WHERE NEXT?'; // PROPOSAL
+    ui.text(title, B.L, B.T + 1, { color: PAL.text, scale: 2 }); const x = B.L + ui.measure(title, 2) + 10;
+    let rx = B.R; const stat = (name, col, txt, tc) => { const w = ui.measure(txt); ui.text(txt, rx, B.T + 5, { align: 'right', color: tc }); icon(ui, name, rx - w - 10, B.T + 5, col); rx -= w + 19; };
+    stat('ember', PAL.ember, String(run.embers ?? 0), PAL.goldHi); stat('tonic', PAL.tonic, String(run.tonics ?? this.data.tonics ?? '-'), PAL.text);
     const H = hpOf(run); stat('hp', PAL.hp, H.hp + '/' + H.max, H.k < 0.3 ? PAL.bad : PAL.text);
-    const stripX = B.L + aw + 12 + ui.measure(rn) + dw; const sw = rx - stripX - 4; if (sw > 30) drawBoonStrip(ui, run, stripX, B.T + 4, { t });
-    // the sheet, in an iron frame
-    iron(ui, L.x - 3, L.y - 3, L.w + 6, L.h + 6, { fill: '#0c0a08', rivets: true });
-    parchment(ui, L.x, L.y, L.w, L.h, 7 + act);
-    this.drawDecor(ui, L);
-    // roads
-    const nodes = this.map.nodes || []; const visited = new Set(run.visited || []); const next = new Set(this.nextIds()); const at = run.at;
-    const order = (run.visited || []);
-    const walked = new Set(); for (let i = 0; i + 1 < order.length; i++) walked.add(order[i] + '>' + order[i + 1]);
-    for (const n of nodes) for (const m of n.next || []) {
-      const b = this.byId.get(m); if (!b) continue; const x0 = L.px(n), y0 = L.py(n), x1 = L.px(b), y1 = L.py(b);
-      if (walked.has(n.id + '>' + m)) { line(ui, x0, y0, x1, y1, PAL.inkRed); line(ui, x0, y0 + 1, x1, y1 + 1, mix(PAL.inkRed, PAL.ink, 0.4)); }
-      else if (n.id === at && next.has(m)) { const on = this.sel === m; line(ui, x0, y0, x1, y1, on ? PAL.inkRed : PAL.ink, 3, 2, -t * 10); if (on) line(ui, x0, y0 + 1, x1, y1 + 1, mix(PAL.inkRed, PAL.ink, 0.5), 3, 2, -t * 10); }
-      else line(ui, x0, y0, x1, y1, visited.has(n.id) && !visited.has(m) ? mix(PAL.inkSoft, PAL.parch, 0.45) : mix(PAL.inkSoft, PAL.parch, 0.25), 1, 2);
-    }
-    // nodes
-    for (const n of nodes) {
-      const x = L.px(n), y = L.py(n); const K = KIND[n.kind] || KIND.event; const big = n.kind === 'boss'; const r = big ? 9 : 7;
-      const isNext = next.has(n.id), isVis = visited.has(n.id), isAt = n.id === at, isSel = this.sel === n.id;
-      if (isNext) { const pulse = 0.5 + 0.5 * Math.sin(t * 4 + x * 0.1); for (let k = 3; k >= 1; k--) alpha(ui, (0.18 + pulse * 0.14) * (4 - k) / 3, () => ui.circle(x, y, r + k * 2 + (isSel ? 2 : 0), isSel ? '#ff6a3a' : '#ffcf70')); }
-      const fill = isVis || isAt ? PAL.ink : (isNext ? '#f0e2c0' : PAL.parch2); const edge = isNext ? PAL.inkRed : (isVis ? PAL.ink : mix(PAL.inkSoft, PAL.parch, 0.2));
-      ui.circle(x, y + 1, r, mix(PAL.parchLo, PAL.ink, 0.3)); ui.circle(x, y, r, edge); ui.circle(x, y, r - 1, fill);
-      if (big) { ui.ring(x, y, r - 2, PAL.inkRed); }
-      const ic = isVis || isAt ? PAL.parch : (isNext ? (n.kind === 'boss' ? PAL.inkRed : PAL.ink) : mix(PAL.inkSoft, PAL.parch, 0.15));
-      icon(ui, K.icon, x, y, ic, { center: true, outline: false });
-      // the district's condition, a small mark at the top right
-      const cond = n.condition || n.cond; if (cond) { const C = conditionOf(cond); ui.circle(x + r - 1, y - r + 1, 4, PAL.ink); icon(ui, C.icon, x + r - 1, y - r + 1, C.col, { center: true, outline: false }); }
-      if (!isVis && this.waits(n)) this.waitMark(ui, x - r, y - r + 1);
-      if (isNext) this.hit('node:' + n.id, x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 12, { tick: true });
-      else this.hit('node:' + n.id, x - r, y - r, r * 2, r * 2, { nav: false, tick: false, small: true });
-      if (isSel) { for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const ox = x + dx * (r + 4), oy = y + dy * (r + 4); ui.rect(ox - (dx > 0 ? 2 : 0), oy, 3, 1, PAL.inkRed); ui.rect(ox, oy - (dy > 0 ? 2 : 0), 1, 3, PAL.inkRed); } }
-    }
-    // the warden's token: a red pennant on a pole, bobbing; it walks the road on GO
-    const atN = this.byId.get(at); if (atN) {
-      let x = L.px(atN), y = L.py(atN);
-      if (this.go) { const b = this.byId.get(this.go.id); const k = ease.inOut(clamp(this.go.t / 0.55)); x = Math.round(x + (L.px(b) - x) * k); y = Math.round(y + (L.py(b) - y) * k - Math.abs(Math.sin(k * Math.PI * 3)) * 3); }
-      const bob = this.go ? 0 : Math.round(Math.sin(t * 3) * 1.5); const ty = y - 10 + bob;
-      ui.rect(x - 2, y + 7, 5, 1, 'rgba(42,28,16,0.5)'); ui.rect(x, ty - 8, 1, 15, PAL.ink); ui.rect(x + 1, ty - 8, 6, 3, PAL.blood); ui.rect(x + 1, ty - 5, 4, 2, PAL.blood); ui.rect(x + 1, ty - 8, 6, 1, '#ff5a50'); ui.rect(x - 1, ty - 9, 3, 1, PAL.gold);
-    }
-    this.drawPanel(ui, L);
+    const room = rx - x; const hd = this.head(), rd = this.road(); const sub = [hd + (hd && rd ? '  ' : '') + rd, hd || rd, rd].find((s) => s && ui.measure(s) <= room); if (sub) ui.text(sub, x, B.T + 7, { color: PAL.dim, shadow: false });
   }
-
-  // ================================================================== the route as a place (world/mapscene.js)
-  hero3() { return this.game && this.game.world && this.game.world.hero; }
-  pos3(id) { const p = this.S3.nodePos(id); return p ? { x: p.x, z: p.z } : null; }
-  // where the warden stands at a stop: just in front of its landmark, on the road onwards (not inside its walls)
-  stand3(id) { const p = this.pos3(id); return p ? { x: p.x + 2.0 * Math.SQRT1_2, z: p.z + 0.6 * Math.SQRT1_2 } : null; }
-  // where the warden stands before the act's first stop: a little back down the road from the first row
-  startPos3() { const ids = this.nextIds(); const ps = ids.map((id) => this.pos3(id)).filter(Boolean); if (!ps.length) return { x: 0, z: 0 }; const cx = ps.reduce((a, p) => a + p.x, 0) / ps.length, cz = ps.reduce((a, p) => a + p.z, 0) / ps.length; return { x: cx - 4.4 * Math.SQRT1_2, z: cz + 4.4 * Math.SQRT1_2 }; }
-  update3d(dt, inp) {
-    const g = this.game; const h = this.hero3(); const t = this.t; const at = this.run.at;
-    const state = { visited: new Set(this.run.visited || []), walked: new Set(), next: new Set(this.nextIds()), at, sel: this.sel, t };
-    const order = this.run.visited || []; for (let i = 0; i + 1 < order.length; i++) state.walked.add(order[i] + '>' + order[i + 1]);
-    if (this.go) state.walked.add((at || '') + '>' + this.go.id);
-    this.S3.update(dt, state);
-    // the warden: idles at their stop, walks the road on GO
-    if (h) {
-      h.animT = (h.animT || 0) + dt;
-      if (this.go) {
-        const W = this.go; W.t += dt; const k = clamp(W.t / W.dur); const e = ease.inOut(k);
-        h.x = W.a.x + (W.b.x - W.a.x) * e; h.z = W.a.z + (W.b.z - W.a.z) * e; h.face = Math.atan2(W.b.x - W.a.x, W.b.z - W.a.z);
-        if (h.anim !== 'walk' && k < 1) { h.anim = 'walk'; h.animT = 0; }
-        if (k >= 1 && h.anim === 'walk') { h.anim = 'idle'; h.animT = 0; if (g.fx) g.fx.shockRing(h.x, h.z, 2.2, [2.6, 1.8, 0.8], 0.5); this.sound('toll', { f: 147, vol: 0.5 }); }
-        if (W.t >= W.dur + 0.45 && !W.sent) { W.sent = true; this.call('pick', W.id); }
-      } else if (!this.placed) { this.placed = true; const p = at ? this.stand3(at) : this.startPos3(); if (p) { h.x = p.x; h.z = p.z; } const ids = this.nextIds(); const q = ids.length ? this.pos3(ids[Math.floor(ids.length / 2)]) : null; if (q) h.face = Math.atan2(q.x - h.x, q.z - h.z); h.anim = 'idle'; }
-    }
-    // the camera
-    if (this.intro) { this.intro.t += dt; if (this.intro.t >= INTRO + 0.6) { this.intro = null; const ids = this.nextIds(); if (ids.length === 1) this.select(ids[0]); } }
-    if (g) g.mapCam = this.camera3();
+  // the kind of stop as wide as there is room for, with its icon if that fits too
+  kindWord(ui, S, w) { for (const [s, ic] of [[S.word, true], [S.short || S.word, true], [S.short || S.word, false]]) if (ui.measure(s) + (ic ? 12 : 0) <= w) return { s, ic }; return { s: fit(ui, S.short || S.word, w), ic: false }; }
+  // the words of a card laid out for its width, and how tall they are
+  setText(ui, c, iw) {
+    const split = (s) => s.split(' ').map((w) => (ui.measure(w) > iw ? w.replace(/-/g, '- ') : w)).join(' '); // a long name may break at its hyphen
+    c.kind = this.kindWord(ui, c.w.S, iw); c.nameL = c.w.name ? lines(ui, split(c.w.name), iw, 4) : []; c.lineL = (c.w.line.match(/[^.]+\./g) || []).flatMap((q) => lines(ui, q.trim(), iw, 4)); // each sentence on a line of its own
+    if (c.w.line.split(' ').some((q) => ui.measure(q) > iw)) c.lineL = []; // five on the smallest phone: the kind and the name are enough
+    c.gift = c.w.res ? this.giftOf(ui, c.w.res, iw) : null;
+    c.textH = 5 + 9 + (c.nameL.length ? 2 + c.nameL.length * 9 : 0) + (c.lineL.length ? 3 + c.lineL.length * 9 : 0) + (c.gift ? 5 + c.gift.h : 0) + 4; return c;
   }
-  camera3() {
-    const h = this.hero3(); const V = THREE.Vector3; const hp = h ? new V(h.x, 0.8, h.z) : new V(0, 0.8, 0);
-    if (this.intro) {
-      // the sweep: low at the boss's tower, its bell burning; then up and back down the whole road to the warden
-      const boss = (this.map.nodes || []).find((n) => n.kind === 'boss'); const bp = boss ? this.pos3(boss.id) : { x: 0, z: 0 }; const top = boss ? this.S3.top(boss.id) : 8;
-      const t = this.intro.t; const a = ease.inOut(clamp((t - 2.0) / (INTRO - 2.0)));
-      const tg = new V(bp.x, top * 0.62, bp.z).lerp(hp, a); tg.y = top * 0.62 * (1 - a) + 0.8 * a;
-      return { target: tg, zoom: 1.35 - 0.3 * a + (t < 2 ? t * 0.04 : 0), view: [20 + 25 * a + (t < 2 ? t * 4 : 0), 12 + 30 * a], snap: t < 0.05 };
-    }
-    if (this.go) return { target: hp, zoom: 1.25, view: [45, 34] };
-    // close on the choices: the warden and where they could go (the one picked weighs more)
-    const ids = this.nextIds(); const ps = ids.map((id) => this.pos3(id)).filter(Boolean); let c = hp.clone();
-    if (ps.length) { const m = ps.reduce((acc, p) => acc.add(new V(p.x, 0.8, p.z)), new V()).multiplyScalar(1 / ps.length); c = hp.clone().lerp(m, 0.5); if (this.sel) { const s = this.pos3(this.sel); if (s) c.lerp(new V(s.x, 0.8, s.z), 0.35); } }
-    return { target: c, zoom: 1.0, view: [45, 40] };
+  // what a fight gives: the element's sigil, its name, and how many of its boons are held already
+  giftOf(ui, res, w) {
+    const R = resOf(res); const held = this.held(res); const big = [R.name + ' BOONS', R.name].find((s) => ui.measure(s) + 22 <= w); // PROPOSAL
+    if (big) return { res, R, scale: 2, s: big, held: held ? ['YOU HOLD ' + held, 'HELD ' + held].find((s) => ui.measure(s) + 22 <= w) || '' : '', h: 16 }; // PROPOSAL
+    return { res, R, scale: 1, s: fit(ui, R.name, w - 11), held: '', h: 9 };
   }
-  walk3d(id) {
-    const h = this.hero3(); const c = this.pos3(id); if (!c) { this.call('pick', id); return; }
-    const a = h ? { x: h.x, z: h.z } : c; const d0 = Math.hypot(c.x - a.x, c.z - a.z) || 1; const stop = Math.min(2.2, d0 * 0.4); // up to its door, not into it
-    const b = { x: c.x - (c.x - a.x) / d0 * stop, z: c.z - (c.z - a.z) / d0 * stop }; const d = d0 - stop;
-    this.go = { id, t: 0, a, b, dur: clamp(d / 4.2, 0.8, 2.2) }; this.sound('uiOk'); this.sound('toll', { f: 196, vol: 0.6 });
+  drawGift(ui, G, x, y) { const s = G.scale; sigil(ui, G.res, x + (s > 1 ? 1 : 0), y + (s > 1 ? 1 : 0), { scale: s }); const tx = x + (s > 1 ? 21 : 11); const ty = s > 1 ? (G.held ? y : y + 5) : y; ui.text(G.s, tx, ty, { color: G.R.hi }); if (G.held) ui.text(G.held, tx, ty + 9, { color: PAL.dim, shadow: false }); }
+  // a card's picture: painted once and kept; only the chosen one goes on moving
+  picture(ui, n, i, x, y, w, h, live) {
+    let p = this.pics[n.id]; if (!p || p.w !== w || p.h !== h) { p = this.pics[n.id] = { ...canvas(w, h), w, h, t: 1.4 + i * 0.9, done: false }; }
+    const still = this.game && this.game.settings && this.game.settings.motion === false; if (live && !still) { p.t += this.dt || 0; p.done = false; }
+    if (!p.done) { p.done = true; into(ui, p.g, () => drawVignette(ui, this.artOf(n, i), 0, 0, w, h, p.t)); }
+    ui.g.drawImage(p.c, Math.round(x), Math.round(y));
   }
-  render3d(ui) {
-    const t = this.t, run = this.run; const W = ui.w, H = ui.h; const g = this.game; const r = g && g.r; if (!r) return;
-    const B = this.box(ui); const act = this.map.act || run.act || 1;
-    if (this.intro) {
-      // the act's name over the boss's tower, the boss's ground under it; letterbox
-      const it = this.intro.t; const a = clamp(Math.min(it * 1.5, (INTRO + 0.4 - it) * 2)); const bh = Math.round(H * 0.11);
-      ui.rect(0, 0, W, bh, '#000'); ui.rect(0, H - bh, W, bh, '#000');
-      alpha(ui, a, () => {
-        if (this.map.door) for (let q = 0; q < 6; q++) ui.rect(0, Math.round(H * 0.3) - 14 + q * 3, W, 68 - q * 6, 'rgba(6,5,10,0.2)');
-        ui.text(this.head(act), W / 2, Math.round(H * 0.3), { align: 'center', scale: 2, color: PAL.goldHi });
-        const nm = this.road(act); const sc = ui.measure(nm, 3) <= W - 30 ? 3 : 2; ui.text(nm, W / 2, Math.round(H * 0.3) + 18, { align: 'center', scale: sc, color: '#ffffff' });
-        const lw = Math.round(ui.measure(nm, sc) * clamp(it * 1.2)); ui.rect(Math.round(W / 2 - lw / 2), Math.round(H * 0.3) + 18 + sc * 7 + 3, lw, 2, PAL.blood);
-        const boss = (this.map.nodes || []).find((n) => n.kind === 'boss'); if (boss && it > 1.0) ui.text('AT ITS END: ' + (boss.label || ''), W / 2, Math.round(H * 0.3) + 18 + sc * 7 + 10, { align: 'center', color: PAL.dim });
-      });
-      if (it > 1.2 && !(globalThis.BM && globalThis.BM.game && globalThis.BM.game.autoFilm)) ui.text(this.touch ? 'TAP TO SKIP' : 'ANY KEY TO SKIP', W - 6, H - bh - 10, { align: 'right', color: PAL.faint, shadow: false });
-      return;
+  // over the picture: the area's condition in the corner, and along its foot the news that someone waits there
+  marks(ui, w, x, y, pw, ph) {
+    const C = w.cond; if (C) { const tw = ui.measure(C.name) + 14, full = tw <= pw - 6; ui.rect(x + 3, y + 3, full ? tw : 11, 11, 'rgba(6,7,10,0.82)'); icon(ui, C.icon, x + 5, y + 5, C.col, { outline: false }); if (full) ui.text(C.name, x + 15, y + 5, { color: C.col, shadow: false }); }
+    if (w.waits) {
+      const L = lines(ui, UNMET, pw - 20, 3); const h = L.length * 9 + 3; ui.rect(x, y + ph - h, pw, h, 'rgba(6,7,10,0.86)'); const cy = y + ph - Math.round(h / 2);
+      ui.rect(x + 7, cy - 4, 3, 3, PAL.goldHi); ui.rect(x + 6, cy, 5, 1, PAL.goldHi); ui.rect(x + 5, cy + 1, 7, 3, PAL.goldHi); L.forEach((l, i) => ui.text(l, x + 17, y + ph - h + 2 + i * 9, { color: PAL.goldHi, shadow: false }));
     }
-    // the header over a dark band: the act, then health, tonics, embers and the boons held
-    ui.rect(0, 0, W, B.T + 19, 'rgba(4,5,8,0.62)'); ui.rect(0, B.T + 19, W, 1, 'rgba(120,90,50,0.35)');
-    ui.text(this.head(act), B.L, B.T + 1, { color: PAL.text, scale: 2 }); const aw = ui.measure(this.head(act), 2);
-    const dw = onSeven(run) ? 60 : 0, rn = dw ? '' : this.road(act); ui.text(rn, B.L + aw + 6, B.T + 7, { color: PAL.dim }); ui.rect(B.L, B.T + 16, Math.min(60, aw), 1, PAL.blood); if (dw) this.drawDoors(ui, B.L + aw + 9, B.T + 6);
-    let rx = B.R;
-    const stat = (name, col, txt, tc) => { const w = ui.measure(txt); ui.text(txt, rx, B.T + 5, { align: 'right', color: tc }); icon(ui, name, rx - w - 10, B.T + 5, col); rx -= w + 18; };
-    stat('ember', PAL.ember, String(run.embers ?? 0), PAL.goldHi); stat('tonic', PAL.tonic, String(run.tonics ?? '-'), PAL.text);
-    const Hh = hpOf(run); stat('hp', PAL.hp, Hh.hp + '/' + Hh.max, Hh.k < 0.3 ? PAL.bad : PAL.text);
-    const stripX = B.L + aw + 12 + ui.measure(rn) + dw; const sw = rx - stripX - 4; if (sw > 30) drawBoonStrip(ui, run, stripX, B.T + 4, { t });
-    // over each stop: its seal; over the ones open now, its name, and a tap area round the whole landmark
-    const next = new Set(this.nextIds()); const vis = new Set(run.visited || []); const V3 = THREE.Vector3; const marks = [];
-    for (const n of this.map.nodes || []) {
-      const p = this.pos3(n.id); if (!p) continue; const top = this.S3.top(n.id);
-      const sTop = r.project(new V3(p.x, top + 0.4, p.z)), sBase = r.project(new V3(p.x, 0, p.z));
-      if (sTop.x < -40 || sTop.x > W + 40 || sBase.y < -20 || sTop.y > H + 40) continue; marks.push({ n, sTop, sBase });
-    }
-    for (const { n, sTop, sBase } of marks) {
-      const isNext = next.has(n.id) && !this.go, isSel = this.sel === n.id, isVis = vis.has(n.id) || n.id === run.at; const K = KIND[n.kind] || KIND.event;
-      const x = Math.round(sTop.x), y = Math.round(Math.max(B.T + 32, sTop.y));
-      const rr = n.kind === 'boss' ? 8 : 6; const bob = isNext ? Math.round(Math.sin(t * 3 + x * 0.05) * 1.5) : 0;
-      if (isNext) { const pulse = 0.5 + 0.5 * Math.sin(t * 4 + x * 0.1); for (let k = 2; k >= 1; k--) alpha(ui, (0.2 + pulse * 0.2) * (3 - k) / 2, () => ui.circle(x, y + bob, rr + k * 2 + (isSel ? 2 : 0), isSel ? '#ff6a3a' : '#ffcf70')); }
-      alpha(ui, isNext || n.kind === 'boss' ? 1 : (isVis ? 0.55 : 0.4), () => {
-        ui.circle(x, y + bob, rr, isNext ? PAL.inkRed : PAL.ink); ui.circle(x, y + bob, rr - 1, isVis ? PAL.ink : '#f0e2c0');
-        icon(ui, K.icon, x, y + bob, isVis ? PAL.parch : (n.kind === 'boss' ? PAL.inkRed : PAL.ink), { center: true, outline: false });
-      });
-      if (isNext) {
-        const name = fit(ui, n.label || K.name, 120); const ty = y + bob - rr - 11; const tw = ui.measure(name);
-        ui.rect(Math.round(x - tw / 2 - 3), ty - 2, tw + 6, 10, 'rgba(6,6,10,0.72)'); ui.text(name, x, ty, { align: 'center', color: isSel ? PAL.goldHi : PAL.text, shadow: false });
-        const cond = n.condition || n.cond; if (cond) { const C = conditionOf(cond); icon(ui, C.icon, Math.round(x + tw / 2 + 8), ty, C.col); }
-        if (this.waits(n)) this.waitMark(ui, x + rr + 3, y + bob - rr + 1);
-        const hx0 = Math.min(x - 18, sBase.x - 22), hx1 = Math.max(x + 18, sBase.x + 22), hy0 = ty - 4, hy1 = Math.max(sBase.y + 10, y + 14);
-        this.hit('node:' + n.id, Math.round(hx0), Math.round(hy0), Math.round(hx1 - hx0), Math.round(hy1 - hy0), { tick: true });
-        if (isSel) { for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const ox = x + dx * (rr + 4), oy = y + bob + dy * (rr + 4); ui.rect(ox - (dx > 0 ? 2 : 0), oy, 3, 1, PAL.inkRed); ui.rect(ox, oy - (dy > 0 ? 2 : 0), 1, 3, PAL.inkRed); } }
-      }
-    }
-    if (!this.go) this.drawPanel3(ui, B);
   }
-  // the confirm panel, along the foot of the screen
-  drawPanel3(ui, B) {
-    const n = this.sel && this.byId.get(this.sel); if (!n) { if (!this.go && this.nextIds().length > 1) ui.text(this.touch ? 'TAP A PLACE TO GO' : 'CHOOSE THE ROAD', ui.w / 2, B.B - 10, { align: 'center', color: PAL.dim, alpha: 0.6 + 0.3 * Math.sin(this.t * 3) }); return; }
-    const k = ease.back(clamp(this.panelT / 0.28)); const K = KIND[n.kind] || KIND.event;
-    const pw = Math.min(B.R - B.L - 20, 300), ph = 38; const px = Math.round(ui.w / 2 - pw / 2); const py = Math.round(B.B - ph - 2 + (1 - k) * (ph + 10));
-    alpha(ui, clamp(this.panelT / 0.12), () => {
-      iron(ui, px, py, pw, ph, { fill: '#101318' });
-      ui.circle(px + 19, py + 19, 12, PAL.ink); ui.circle(px + 19, py + 19, 11, '#f0e2c0'); icon(ui, K.icon, px + 19, py + 19, n.kind === 'boss' ? PAL.inkRed : PAL.ink, { center: true, outline: false, scale: 1 });
-      const tx = px + 37, gw = 56; const tw = pw - (tx - px) - gw - 10;
-      ui.text(fit(ui, n.label || K.name, tw), tx, py + 7, { color: PAL.text });
-      let sub = n.label && String(n.label).toUpperCase() !== K.name ? K.name : ''; const cond = n.condition || n.cond;
-      if (cond) { const C = conditionOf(cond); icon(ui, C.icon, tx, py + 18, C.col); ui.text(fit(ui, C.name, tw - 10), tx + 10, py + 18, { color: C.col }); }
-      else ui.text(fit(ui, sub || '', tw), tx, py + 18, { color: PAL.dim });
-      ui.text(fit(ui, this.waits(n) ? UNMET : lineOf(n, this.map), tw), tx, py + 27, { color: this.waits(n) ? PAL.goldHi : PAL.faint, shadow: false });
-      const st = this.hit('go', px + pw - gw - 6, py + 6, gw, ph - 12, {}); button(ui, { x: px + pw - gw - 6, y: py + 6, w: gw, h: ph - 12 }, 'GO', st, { primary: true }); // PROPOSAL
+  // GO: the chosen card stays, the others fade
+  fade(id) { return this.go && this.go.id !== id ? 1 - clamp(this.go.t / 0.22) : 1; }
+  frame(ui, x, y, w, h, hot, st) {
+    if (hot > 0.02) for (let i = 4; i >= 2; i--) alpha(ui, hot * 0.34 / i, () => ui.outline(x - i, y - i, w + i * 2, h + i * 2, PAL.candle));
+    iron(ui, x, y, w, h, { fill: hot > 0.5 ? '#1b1c22' : PAL.iron0, edge: st.hover ? PAL.iron4 : PAL.iron2 });
+  }
+  rim(ui, x, y, w, h, hot) { if (hot > 0.02) alpha(ui, hot, () => { ui.outline(x, y, w, h, PAL.candle); ui.outline(x - 1, y - 1, w + 2, h + 2, PAL.gold); }); }
+  drawCard(ui, L, c, ph) {
+    const { n, i, w } = c; const hot = this.hot[n.id] || 0; const rise = ease.out(clamp((this.t - 0.06 - i * 0.05) / 0.25)); const cw = L.cw, h = L.h; const x = L.x0 + i * (cw + L.gap);
+    const st = this.go ? { hover: false } : this.hit('node:' + n.id, x, L.y0 - 3, cw, h + 3, { tick: true }); const y = L.y0 - Math.round(3 * hot) + Math.round((1 - rise) * 6); const K = KIND[n.kind] || KIND.event;
+    alpha(ui, rise * this.fade(n.id), () => {
+      this.frame(ui, x, y, cw, h, hot, st); this.picture(ui, n, i, x + 1, y + 1, cw - 2, ph - 1, this.sel === n.id); this.marks(ui, w, x + 1, y + 1, cw - 2, ph - 1); ui.rect(x + 1, y + ph, cw - 2, 1, mix(K.col, '#000000', 0.45));
+      let ty = y + ph + 5; const tx = x + L.pad; ty = this.drawWords(ui, c, tx, ty, K, 1);
+      // one is chosen: the others step back
+      if (this.sel && hot < 0.98) alpha(ui, 1 - hot, () => ui.rect(x, y, cw, h, st.hover ? 'rgba(6,7,10,0.24)' : 'rgba(6,7,10,0.46)'));
+      this.rim(ui, x, y, cw, h, hot);
     });
   }
-  // a small gold figure: head and shoulders, someone standing there
-  waitMark(ui, x, y) { x = Math.round(x); y = Math.round(y); ui.rect(x - 4, y - 5, 9, 10, PAL.ink); const c = Math.sin(this.t * 3.4) > -0.4 ? PAL.goldHi : PAL.gold; ui.rect(x - 1, y - 4, 3, 3, c); ui.rect(x - 2, y, 5, 1, c); ui.rect(x - 3, y + 1, 7, 3, c); }
-  drawDecor(ui, L) {
-    // a compass rose bottom left, cross-hatched hills, and the act's name lettered in ink
-    const cx = L.x + 16, cy = L.y + L.h - 16; const ink = mix(PAL.inkSoft, PAL.parch, 0.35);
-    for (let i = -8; i <= 8; i++) { ui.rect(cx + i, cy, 1, 1, ink); ui.rect(cx, cy + i, 1, 1, ink); } for (let i = -4; i <= 4; i++) { ui.rect(cx + i, cy + i, 1, 1, ink); ui.rect(cx + i, cy - i, 1, 1, ink); }
-    ui.ring(cx, cy, 5, ink); ui.text('N', cx, cy - 17, { align: 'center', color: ink, shadow: false });
-    for (let i = 0; i < 9; i++) { const hx = L.x + 30 + hash(i * 17 + 3) * (L.w - 60), hy = L.y + 10 + hash(i * 29 + 1) * (L.h - 20); for (let k = 0; k < 4; k++) ui.rect(hx + k * 2, hy + (k % 2), 1, 2, mix(PAL.parchLo, PAL.parch, 0.3)); }
-    const nm = this.road(this.map.act || this.run.act || 1); ui.text(nm, L.x + L.w - 10, L.y + L.h - 14, { align: 'right', color: mix(PAL.inkSoft, PAL.parch, 0.45), shadow: false });
+  drawWords(ui, c, tx, ty, K, scale) {
+    if (c.big) { icon(ui, K.icon, tx, ty - 1, K.col, { outline: false, scale: 2 }); ty += 20; for (const l of c.big) { ui.text(l, tx, ty, { color: K.col, scale: 2 }); ty += 17; } }
+    else { if (c.kind.ic) icon(ui, K.icon, tx, ty - 1, K.col, { outline: false }); ui.text(c.kind.s, tx + (c.kind.ic ? 12 : 0), ty, { color: K.col }); ty += 9; }
+    if (c.nameL.length) { ty += scale > 1 ? 5 : 2; for (const l of c.nameL) { ui.text(l, tx, ty, { color: '#ffffff', scale }); ty += scale > 1 ? 17 : 9; } }
+    if (c.lineL.length) { ty += scale > 1 ? 5 : 3; for (const l of c.lineL) { ui.text(l, tx, ty, { color: PAL.soft, shadow: false }); ty += 9; } }
+    if (c.gift) { ty += scale > 1 ? 6 : 5; this.drawGift(ui, c.gift, tx, ty); ty += c.gift.h; }
+    return ty;
   }
-  // the confirm panel: slides up over the sheet's foot
-  drawPanel(ui, L) {
-    const n = this.sel && this.byId.get(this.sel); if (!n) return;
-    const k = ease.back(clamp(this.panelT / 0.28)); const K = KIND[n.kind] || KIND.event;
-    const pw = Math.min(L.w - 20, 300), ph = 38; const nx = L.px(n);
-    const px = Math.round(Math.max(L.x + 8, Math.min(L.x + L.w - pw - 8, nx - pw / 2))); const above = L.py(n) > L.y + L.h * 0.55;
-    const py0 = above ? L.y + 6 : L.y + L.h - ph - 6; const py = Math.round(above ? py0 - (1 - k) * (ph + 10) : py0 + (1 - k) * (ph + 10));
-    alpha(ui, clamp(this.panelT / 0.12), () => {
-      iron(ui, px, py, pw, ph, { fill: '#101318' });
-      ui.circle(px + 19, py + 19, 12, PAL.ink); ui.circle(px + 19, py + 19, 11, '#f0e2c0'); icon(ui, K.icon, px + 19, py + 19, n.kind === 'boss' ? PAL.inkRed : PAL.ink, { center: true, outline: false, scale: 1 });
-      const tx = px + 37, gw = 56; const tw = pw - (tx - px) - gw - 10;
-      ui.text(fit(ui, n.label || K.name, tw), tx, py + 7, { color: PAL.text });
-      let sub = n.label && String(n.label).toUpperCase() !== K.name ? K.name : ''; let col = PAL.dim; const cond = n.condition || n.cond;
-      if (cond) { const C = conditionOf(cond); sub = C.name; col = C.col; icon(ui, C.icon, tx, py + 18, C.col); ui.text(fit(ui, sub, tw - 10), tx + 10, py + 18, { color: col }); }
-      else ui.text(fit(ui, sub || '', tw), tx, py + 18, { color: col });
-      ui.text(fit(ui, this.waits(n) ? UNMET : lineOf(n, this.map), tw), tx, py + 27, { color: this.waits(n) ? PAL.goldHi : PAL.faint, shadow: false });
-      const st = this.hit('go', px + pw - gw - 6, py + 6, gw, ph - 12, {}); button(ui, { x: px + pw - gw - 6, y: py + 6, w: gw, h: ph - 12 }, 'GO', st, { primary: true }); // PROPOSAL
+  // the only place open: one wide card, the picture beside its words, the name large
+  drawWide(ui, L, c) {
+    const { n, w } = c; const { x0: x, cw, h } = L; const rise = ease.out(clamp((this.t - 0.06) / 0.25)); const y = L.y0 + Math.round((1 - rise) * 6); const K = KIND[n.kind] || KIND.event;
+    const pw = Math.round(cw * 0.54), tx = x + pw + 11, iw = x + cw - 9 - tx; this.setText(ui, c, iw); let scale = 1;
+    const st = this.go ? { hover: false } : this.hit('node:' + n.id, x, y, cw, h, { nav: false, tick: false });
+    let th = c.textH - 9;
+    if (!w.name) { const big = lines(ui, w.S.word, iw / 2, 3); if (big.every((l) => ui.measure(l, 2) <= iw)) { c.big = big; th = 20 + big.length * 17 + (c.lineL.length ? 5 + c.lineL.length * 9 : 0); scale = 2; } } // a stop with no name of its own: its kind is the name
+    if (w.name) { const big = ui.wrap(w.name, iw / 2); const H = 9 + 5 + big.length * 17 + (c.gift ? 6 + c.gift.h : 0) + (c.lineL.length ? 5 + c.lineL.length * 9 : 0); if (big.every((l) => ui.measure(l, 2) <= iw) && H <= h - 10) { c.nameL = big; scale = 2; th = H; } }
+    alpha(ui, rise, () => {
+      this.frame(ui, x, y, cw, h, 0, st); this.picture(ui, n, 0, x + 1, y + 1, pw, h - 2, true); this.marks(ui, w, x + 1, y + 1, pw, h - 2); ui.rect(x + pw + 1, y + 1, 1, h - 2, mix(K.col, '#000000', 0.45));
+      this.drawWords(ui, c, tx, Math.round(y + (h - th) / 2) + 1, K, scale); this.rim(ui, x, y, cw, h, 0.55);
     });
+  }
+  // ---- the foot: the act as one line of stops, where the chosen place leads, GO
+  drawFoot(ui, L, cards) {
+    const { B, footY, footH } = L; const gw = Math.min(92, Math.round((B.R - B.L) * 0.24)), gx = B.R - gw; const w = gx - 10 - B.L;
+    const st = this.go ? { press: true } : this.hit('go', gx, footY, gw, footH, { disabled: !this.sel }); button(ui, { x: gx, y: footY, w: gw, h: footH }, 'GO', st, { primary: !!this.sel }); // PROPOSAL
+    this.drawRoad(ui, B.L, footY + 2, w);
+    const s = this.sel ? this.leads(ui, this.byId.get(this.sel), w) : (this.touch ? 'TAP A PLACE TO CHOOSE IT.' : 'CHOOSE A PLACE.'); ui.text(fit(ui, s, w), B.L, footY + 16, { color: this.sel ? PAL.soft : PAL.dim, shadow: false }); // PROPOSAL
+  }
+  drawRoad(ui, x, y, w) {
+    const here = new Set((this.run.visited || []).filter((id) => this.byId.has(id))); const done = here.size; const left = Math.min(...this.ids.map((id) => this.steps(id))); const total = done + left + 1;
+    const say = [left === 0 ? 'THE BOSS IS NEXT' : left + (left === 1 ? ' STOP, THEN THE BOSS' : ' STOPS, THEN THE BOSS'), left === 0 ? 'THE BOSS' : left + (left === 1 ? ' STOP LEFT' : ' STOPS LEFT')]; // PROPOSAL
+    const need = (s) => ui.measure(s) + 20 + 12 * (total - 1); const s = say.find((q) => need(q) <= w) || say[1]; const sp = clamp(Math.floor((w - ui.measure(s) - 20) / Math.max(1, total - 1)), 6, 16); const cy = y + 4, X = (i) => x + 4 + i * sp;
+    for (let i = 0; i + 1 < total; i++) ui.rect(X(i), cy, sp, 1, i < done ? PAL.bronze3 : PAL.iron2);
+    for (let i = 0; i < total; i++) {
+      const px = X(i), now = i === done;
+      if (now) diamond(ui, px, cy, 6, 'rgba(255,210,122,' + (0.16 + 0.08 * Math.sin(this.t * 2.4)).toFixed(3) + ')');
+      if (i === total - 1) { ui.rect(px - 6, cy - 5, 12, 11, PAL.bg0); icon(ui, 'boss', px, cy, now ? KIND.boss.col : mix(KIND.boss.col, '#000000', 0.3), { center: true, outline: false }); continue; }
+      if (i < done) ui.rect(px - 1, cy - 1, 3, 3, PAL.bronze3); else if (now) diamond(ui, px, cy, 4, PAL.candle, PAL.candleHi); else { ui.rect(px - 2, cy - 2, 5, 5, PAL.iron3); ui.rect(px - 1, cy - 1, 3, 3, PAL.bg0); }
+    }
+    ui.text(s, X(total - 1) + 11, cy - 3, { color: PAL.dim, shadow: false });
+  }
+  // where a place leads: the stops after it, named if there is room, each kind once
+  leads(ui, n, w) {
+    const after = (n.next || []).map((id) => this.byId.get(id)).filter(Boolean); if (!after.length) return n.kind !== 'boss' ? '' : this.head().startsWith('ACT') ? 'THE LAST FIGHT OF THE ACT.' : 'THE LAST FIGHT HERE.'; // PROPOSAL
+    const say = (f) => { const L = [...new Set(after.map(f))]; return 'LEADS TO ' + (L.length > 1 ? L.slice(0, -1).join(', ') + ' OR ' : '') + L[L.length - 1] + '.'; };
+    const next = (m) => (STOP[m.kind] || STOP.event).next, own = (m) => String(m.label || '').toUpperCase();
+    const tries = [say((m) => (m.kind === 'area' && own(m) ? own(m) : m.kind === 'boss' && own(m) ? 'THE BOSS: ' + own(m) : next(m))), say(next), say((m) => next(m).replace(/^(A|AN) /, '').replace('RESTING PLACE', 'REST'))];
+    return tries.find((s) => ui.measure(s) <= w) || tries[2];
   }
 }

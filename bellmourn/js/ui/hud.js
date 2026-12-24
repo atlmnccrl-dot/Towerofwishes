@@ -1,38 +1,31 @@
-// The in-run HUD strip: the boons you hold as small Resonance pips, grouped by Resonance, unobtrusive.
-// A pip is the Resonance colour with a rarity cap; a duo pip is split between its two colours; a crown
-// pip wears a gold dot. A boon just taken pops in (pass o.fresh = boon id). A calls this from the HUD:
+// The boons you hold, at a glance: one mark for each element, with how many boons of it (a duo counts for both of its
+// elements, as it does in the rules). Small and quiet: no plate behind it, no mark for each boon. The element just
+// gained gives one short lift (pass o.fresh = the id that was taken). The HUD and the map draw it:
 //   drawBoonStrip(ui, run, x, y, { alpha, fresh, t }) -> width
-import { PAL, resOf, rarityOf, RES_ORDER, mix, alpha as withAlpha } from './kit.js';
+import { PAL, RES_ORDER, alpha as withAlpha } from './kit.js';
+import { sigil, sigilName, iconSize } from './icons.js';
+import { mini, miniW } from './combat.js';
 import { boonDef } from './data.js';
 
-export function boonGroups(run) {
-  const groups = new Map();
-  for (const b of (run && run.boons) || []) { const d = boonDef(b.id) || { res: 'ember', kind: 'boon' }; const r = d.res || 'ember'; if (!groups.has(r)) groups.set(r, []); groups.get(r).push({ ...b, def: d }); }
-  const order = [...RES_ORDER, ...[...groups.keys()].filter((k) => !RES_ORDER.includes(k))];
-  return order.filter((r) => groups.has(r)).map((r) => ({ res: r, boons: groups.get(r) }));
+// [{ res, n }] in the elements' own order
+export function boonCounts(run) {
+  const c = new Map(); const add = (r) => c.set(r, (c.get(r) || 0) + 1);
+  for (const b of (run && run.boons) || []) { const d = boonDef(b.id); if (!d) continue; if (d.duo) d.duo.forEach(add); else add(d.res || 'ember'); }
+  return [...RES_ORDER, ...[...c.keys()].filter((k) => !RES_ORDER.includes(k))].filter((r) => c.has(r)).map((res) => ({ res, n: c.get(res) }));
 }
+const LIFT = 0.7; let seen = { key: '', t0: -9 }; // the last thing taken, and when the strip first saw it
 export function drawBoonStrip(ui, run, x, y, o = {}) {
-  const G = boonGroups(run); if (!G.length) return 0;
-  const pw = o.pw || 3, ph = o.ph || 5, gap = 1, ggap = 3; let w = 4;
-  for (const g of G) w += g.boons.length * (pw + gap) - gap + ggap; w += 1 - ggap;
-  const t = o.t ?? ui.t ?? 0;
+  const C = boonCounts(run); if (!C.length) return 0; const t = o.t ?? ui.t ?? 0; let up = null;
+  if (o.fresh) {
+    const key = o.fresh + '|' + run.boons.map((b) => b.rarity).join(); if (seen.key !== key) seen = { key, t0: t };
+    const k = (t - seen.t0) / LIFT; if (k >= 0 && k < 1) { const d = boonDef(o.fresh); up = { of: String(o.fresh).startsWith('grow:') ? [String(o.fresh).slice(5)] : d ? d.duo || [d.res] : [], dy: Math.round(Math.sin(k * Math.PI) * 3) }; }
+  }
+  let px = x + 1;
   withAlpha(ui, o.alpha ?? 0.9, () => {
-    ui.rect(x, y, w, ph + 4, 'rgba(6,7,10,0.62)'); ui.rect(x, y + ph + 4, w, 1, 'rgba(0,0,0,0.5)');
-    let px = x + 2;
-    for (const g of G) {
-      const R = resOf(g.res);
-      for (const b of g.boons) {
-        const d = b.def; const RA = rarityOf(b.rarity); const fresh = o.fresh && o.fresh === b.id; const lift = fresh ? Math.round(Math.max(0, Math.sin(t * 10)) * 2) : 0;
-        const py = y + 2 - lift;
-        ui.rect(px, py, pw, ph, R.col);
-        if (d.kind === 'duo' && d.duo) { const other = resOf(d.duo.find((r) => r !== g.res) || d.duo[1]); ui.rect(px + Math.ceil(pw / 2), py, Math.floor(pw / 2), ph, other.col); }
-        ui.rect(px, py, pw, 1, RA.n > 0 ? RA.col : mix(R.col, '#ffffff', 0.4)); ui.rect(px, py + ph - 1, pw, 1, mix(R.col, '#000000', 0.45));
-        if (d.kind === 'crown') ui.rect(px + Math.floor(pw / 2), py - 2, 1, 1, PAL.gold);
-        if (fresh) ui.outline(px - 1, py - 1, pw + 2, ph + 2, '#ffffff');
-        px += pw + gap;
-      }
-      px += ggap - gap;
+    for (const g of C) {
+      const s = iconSize(sigilName(g.res)); const dy = up && up.of.includes(g.res) ? up.dy : 0; const n = String(g.n);
+      sigil(ui, g.res, px, y + Math.round((7 - s.h) / 2) - dy); px += s.w + 2; mini(ui, n, px, y + 2 - dy, dy ? PAL.candleHi : PAL.text); px += miniW(n) + 5;
     }
   });
-  return w;
+  return px - 5 - x;
 }

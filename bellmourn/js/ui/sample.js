@@ -4,8 +4,8 @@
 // renders with it. Every text here is a placeholder PROPOSAL, not canon.
 
 export const RES = {
-  ember: { name: 'EMBER', color: '#ff7a30' }, rime: { name: 'RIME', color: '#8fe2ff' }, blight: { name: 'BLIGHT', color: '#9ad43a' },
-  thunder: { name: 'THUNDER', color: '#ffe04a' }, crimson: { name: 'CRIMSON', color: '#e8283e' }, dawn: { name: 'DAWN', color: '#fff0c4' }, silence: { name: 'SILENCE', color: '#a464ff' },
+  ember: { name: 'FIRE', color: '#ff7a30' }, rime: { name: 'FROST', color: '#8fe2ff' }, blight: { name: 'POISON', color: '#9ad43a' },
+  thunder: { name: 'LIGHTNING', color: '#ffe04a' }, crimson: { name: 'BLOOD', color: '#e8283e' }, dawn: { name: 'LIGHT', color: '#fff0c4' }, silence: { name: 'VOID', color: '#a464ff' },
 };
 const V = (c, r, e, l) => ({ common: c, rare: r, epic: e, legendary: l });
 // PROPOSAL (sample boons)
@@ -58,12 +58,14 @@ export const RUN = {
   quest: { active: ['vesper_bell'] },
 };
 
-// an offer item: { id, rarity, def, chain: { res, tier, held, nextUnlocks } }
-export function offers(run = RUN) {
+// an offer item: { id, rarity, def, chain: { res, tier, held, nextUnlocks } }, or a GROW card { id: 'grow:<element>',
+// grow, by, list: [{ id, name, from, to }], def }: here two boons and FIRE growing, as a run that holds a few is offered
+export function offers() {
   return [
     { id: 'pyreHeart', rarity: 'rare', def: BOONS.pyreHeart, chain: { res: 'ember', tier: 2, held: 2, nextUnlocks: ['SUNFALL'] } },
-    { id: 'stormcall', rarity: 'epic', def: BOONS.stormcall, chain: { res: 'thunder', tier: 1, held: 0, nextUnlocks: ['STORMFIRE'] } },
-    { id: 'bloodPrice', rarity: 'legendary', def: BOONS.bloodPrice, chain: { res: 'crimson', tier: 1, held: 0, nextUnlocks: ['RED TITHE', 'RED ICE'] } },
+    { id: 'stormcall', rarity: 'common', def: BOONS.stormcall, chain: { res: 'thunder', tier: 1, held: 0, nextUnlocks: ['STORMFIRE'] } },
+    { id: 'grow:ember', grow: 'ember', by: 1, rarity: 'common', chain: { res: 'ember', duo: null, tier: 1, held: 3, nextUnlocks: [] }, def: { id: 'grow:ember', name: 'FIRE GROWS', res: 'ember', slot: 'passive', tier: 1, kind: 'grow', desc: 'ALL 2 OF YOUR FIRE BOONS GET STRONGER.', stat: '', values: {} },
+      list: [{ id: 'cinderStep', name: 'CINDER STEP', from: 'rare', to: 'epic' }, { id: 'kindling', name: 'KINDLING EDGE', from: 'common', to: 'rare' }] },
   ];
 }
 

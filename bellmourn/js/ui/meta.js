@@ -26,6 +26,7 @@ const NODE_ICON = { vigor: 'heart', flask: 'tonic', heart: 'hp', draught: 'tonic
   blessing: 'boon', choice: 'boon', mercy: 'bell', anoint: 'crown', vow: 'tonic' };
 const BRANCH_COL = { vigour: '#e05060', arms: '#e8b860', grace: '#9adcf0', fortune: '#ff9a40', faith: '#f0e8c8' };
 export class TowerScreen extends Screen {
+  get covers() { return !this.data.veil; } // every pixel is its own
   onOpen() { this.sel = (towerTree().find((u) => !u.req) || {}).id || null; this.selT = 0; this.bought = {}; this.focusId = this.sel ? 'up:' + this.sel : null; }
   get meta() { return this.data.meta || {}; }
   level(u) { return Math.max(0, Math.min(u.max || 1, ((this.meta.tower || {})[u.id] || 0))); }
@@ -125,6 +126,7 @@ export function rewardName(r) {
   return '';
 }
 export class ChallengesScreen extends Screen {
+  get covers() { return !this.data.veil; } // every pixel is its own
   onOpen() { this.tab = 'all'; this.scroll = 0; this.tabT = 0; }
   get meta() { return this.data.meta || {}; }
   onTap(id) { if (id === 'back') { this.sound('ui'); this.call('back'); } else if (id.startsWith('tab:')) { this.tab = id.slice(4); this.scroll = 0; this.tabT = 0; this.sound('ui'); } }

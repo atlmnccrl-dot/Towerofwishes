@@ -5,7 +5,7 @@
 import { Screen, PAL, ease, clamp, iron, backdrop, button, lines, alpha, fit, header, resOf } from './kit.js';
 import { icon, sigil, SLOT } from './icons.js';
 import { boonList, loreList, endingList } from './data.js';
-import { boonText } from './cards.js';
+import { boonText, boonMore, boonNumber, numbered, pips, pipsW } from './cards.js';
 import { ECHOES, ECHO_ORDER } from '../game/heroes.js';
 import { FOES, BOSSES } from '../game/defs.js';
 import { UNITS } from '../game/units.js';
@@ -51,6 +51,7 @@ const TIER_NAME = ['GALLOWS GATE', 'LANTERN ROW', 'MIREWATER DOCKS', 'THE DROWNE
 const TABS = [['foes', 'FOES'], ['bosses', 'BOSSES'], ['boons', 'BOONS'], ['echoes', 'ECHOES'], ['lore', 'LORE'], ['clues', 'CLUES'], ['endings', 'ENDINGS']]; // PROPOSAL
 
 export class CodexScreen extends Screen {
+  get covers() { return !this.data.veil; } // every pixel is its own
   onOpen(d) { this.tab = d.tab || 'foes'; this.sel = 0; this.scroll = 0; this.tabT = 0; this.selT = 0; this.page = 0; this.cache = {}; }
   get meta() { return this.data.meta || {}; }
   entries(tab) {
@@ -67,8 +68,9 @@ export class CodexScreen extends Screen {
           return { id: k, known, name: won ? A.name : A.title, sub: won ? A.title : 'NAME NOT GIVEN', desc: won ? 'IT KEPT ' + A.keeps + '.\nBELIEVED: ' + A.believed + '\nLEARNED: ' + A.learned + '\n' + A.origin : BOSS_LORE[k] || '', count: n ? 'FELLED ' + n : 'FACED', photo: known ? k : null, draw: (ui, x, y, sc) => silhouette(ui, 'sheep', x, y, known ? '#e8dcc4' : '#1c1a20', known ? '#ffe2a0' : '#1c1a20', sc) }; }
         return { id: k, known, name: String(D.name || k).toUpperCase(), sub: String(D.title || '').toUpperCase(), desc: BOSS_LORE[k] || String(D.title || '').toUpperCase(), count: n ? 'FELLED ' + n : 'FACED', draw: (ui, x, y, sc) => silhouette(ui, 'crown', x, y, known ? hex(mix2(bodyColour(D.look), 0.35)) : '#2c2822', known ? hex((D.look && D.look.eyes) || 0xffd060) : '#2c2822', sc) }; });
     } else if (tab === 'boons') {
-      E = boonList().map((d) => { const known = !!(C.boons || {})[d.id]; const R = resOf(d.res);
-        return { id: d.id, known, name: String(d.name).toUpperCase(), sub: R.name + '  ' + (SLOT[d.slot] || '') + (d.kind === 'duo' ? '  DUO' : d.kind === 'crown' ? '  CROWN' : ''), subCol: R.col, desc: boonText(d, 'common'), count: 'TIER ' + (d.tier || 1), res: d.res, draw: (ui, x, y, sc) => sigil(ui, known ? d.res : 'ember', x + 1 + (sc > 1 ? 3 : 0), y + 1 + (sc > 1 ? 3 : 0), { scale: sc, col: known ? undefined : '#2c2822' }) }; });
+      E = boonList().map((d) => { const known = !!(C.boons || {})[d.id]; const R = resOf(d.res), D = d.kind === 'duo' && d.duo ? resOf(d.duo.find((r) => r !== d.res) || d.duo[1]) : null; const need = (d.needs || {})[d.res] || 0;
+        return { id: d.id, known, name: String(d.name).toUpperCase(), sub: D ? R.name + ' + ' + D.name : R.name + '  ' + (SLOT[d.slot] || SLOT.passive), subCol: R.col, desc: boonText(d, 'common') + (boonMore(d) ? '\n' + boonMore(d) : ''), count: D ? 'NEEDS ONE OF EACH' : need ? 'NEEDS ' + need + ' ' + R.name : '', res: d.res, res2: D && D.id, foot: (ui, x, y, w) => this.levels(ui, d, x, y, w), footH: 21, // PROPOSAL
+          draw: (ui, x, y, sc) => sigil(ui, known ? d.res : 'ember', x + 1 + (sc > 1 ? 3 : 0), y + 1 + (sc > 1 ? 3 : 0), { scale: sc, col: known ? undefined : '#2c2822' }) }; });
     } else if (tab === 'echoes') {
       E = ECHO_ORDER.map((k) => { const D = ECHOES[k]; const known = !!(C.echoes || {})[k];
         return { id: k, known, name: D.name, sub: 'FROM ' + D.from, desc: D.desc + ' ' + D.up, count: known ? 'OWNED' : '', draw: (ui, x, y, sc) => icon(ui, 'bell', x + 2 * sc, y + 2 * sc, known ? PAL.gold : '#2c2822', { scale: sc }) }; });
@@ -89,6 +91,8 @@ export class CodexScreen extends Screen {
     if (id === 'page') { this.page++; this.selT = 0; this.sound('ui'); } // a long entry: its next part
   }
   onBack() { this.call('back'); }
+  // a boon's number at each of its four levels, over that many pips
+  levels(ui, d, x, y, w) { const cw = Math.floor(w / 4); ['common', 'rare', 'epic', 'legendary'].forEach((r, i) => { const cx = x + cw * i + Math.floor(cw / 2); numbered(ui, boonNumber(d, r), cx, y, { align: 'center' }); pips(ui, cx - Math.floor(pipsW(1) / 2), y + 11, i + 1, { r: 1 }); }); }
   onUpdate(dt, inp) { this.tabT += dt; this.selT += dt; this.scroll = (this.scroll || 0) - (inp.dragY || 0) + (inp.wheel || 0) * 0.3; }
   render(ui) {
     const t = this.t; const B = this.box(ui); backdrop(ui, t, { veil: this.data.veil, tint: '#1a2030' });
@@ -108,7 +112,7 @@ export class CodexScreen extends Screen {
       const st = this.hit('entry:' + i, x, y, ts, ts, { tick: false, small: true });
       alpha(ui, k, () => {
         ui.rect(x, y, ts, ts, on ? '#24303e' : (st.hover ? '#1a1f28' : (e.known ? '#12151c' : '#0b0c0f'))); ui.outline(x, y, ts, ts, on ? '#8fd0ff' : (e.known ? PAL.iron2 : PAL.iron1));
-        if (e.res && e.known) ui.rect(x + 1, y + ts - 2, ts - 2, 1, resOf(e.res).col);
+        if (e.res && e.known) { ui.rect(x + 1, y + ts - 2, ts - 2, 1, resOf(e.res).col); if (e.res2) ui.rect(x + ts / 2, y + ts - 2, ts / 2 - 1, 1, resOf(e.res2).col); }
         if (e.known || this.tab === 'foes' || this.tab === 'bosses') e.draw(ui, x + 3, y + 3, 1); else ui.text('?', x + ts / 2, y + 6, { align: 'center', color: PAL.faint, shadow: false });
       });
     });
@@ -122,10 +126,11 @@ export class CodexScreen extends Screen {
       const tx2 = ix + 36, tw = pw - 50;
       const nm = lines(ui, e.known ? e.name : '? ? ?', tw, 2); let y = iy + 2; for (const l of nm) { ui.text(l, tx2, y, { color: e.known ? PAL.goldHi : PAL.dim }); y += 9; }
       for (const l of lines(ui, e.known ? e.sub : 'NOT YET FOUND', tw, Math.max(1, 3 - nm.length))) { ui.text(l, tx2, y + 1, { color: e.known ? (e.subCol || PAL.soft) : PAL.faint, shadow: false }); y += 9; } // PROPOSAL
-      let dy = iy + 38; const maxL = Math.floor((gy + gh - dy - 14) / 9);
+      let dy = iy + 38; const maxL = Math.floor((gy + gh - dy - 14 - (e.foot ? e.footH : 0)) / 9);
       if (e.known) {
         const L = String(e.desc || '').split('\n').flatMap((s) => lines(ui, s, pw - 14)); const pages = Math.max(1, Math.ceil(L.length / maxL)); const pg = (this.page || 0) % pages; // a text longer than the box turns over at a tap
-        for (const l of L.slice(pg * maxL, pg * maxL + maxL)) { ui.text(l, ix, dy, { color: PAL.soft, shadow: false }); dy += 9; }
+        for (const l of L.slice(pg * maxL, pg * maxL + maxL)) { if (e.foot) numbered(ui, l, ix, dy, { color: PAL.text }); else ui.text(l, ix, dy, { color: PAL.soft, shadow: false }); dy += 9; }
+        if (e.foot) e.foot(ui, ix, dy + 5, pw - 14);
         if (pages > 1) { this.hit('page', px, gy, pw, gh); ui.text((pg + 1) + '/' + pages + '  MORE >', ix, gy + gh - 12, { color: PAL.goldHi, shadow: false }); }
       }
       if (e.known && e.count) ui.text(e.count, px + pw - 7, gy + gh - 12, { align: 'right', color: PAL.dim, shadow: false });

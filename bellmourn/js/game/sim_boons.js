@@ -146,6 +146,7 @@ export function installBoons(World) {
     if (v.thunder_charge && s.shock) k += v.thunder_charge;
     if (v.blight_necro && s.poison) k += v.blight_necro * (s.poison.stacks || 1);
     const frac = dst.hp / Math.max(1, dst.maxHp);
+    if (s.mark) k += 0.1; // a mark is worth something by itself: the marked take a tenth more (it did nothing without another boon)
     if (v.silence_quiet && s.mark && frac < 0.5) k += v.silence_quiet;
     if (v.silence_exec && s.mark && frac < 0.33) k += v.silence_exec;
     if (v.crimson_price && src.hp < src.maxHp * 0.5) k += v.crimson_price;

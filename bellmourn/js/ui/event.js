@@ -10,6 +10,7 @@ import { drawVignette } from './vignettes.js';
 
 const CPS = 55; // letters per second
 export class EventScreen extends Screen {
+  get covers() { return !this.data.veil; } // every pixel is its own
   onOpen(d) { this.ev = d.event || { title: '', text: '', choices: [] }; this.reveal = 0; this.mode = 'read'; this.chosen = -1; this.modeT = 0; this.result = null; this.focusId = null; }
   get run() { return this.data.run || {}; }
   showResult(ls, onDone, changes) {
