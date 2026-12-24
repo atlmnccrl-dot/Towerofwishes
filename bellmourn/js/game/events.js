@@ -179,7 +179,7 @@ const DECK = [
   { id: 'warm_forge', title: 'THE FORGE STILL WARM', acts: [1], near: ['foundry'], tags: ['boon'], art: art('forge', 'forge'),
     text: 'AN ANVIL STILL GLOWS IN AN ABANDONED SMITHY. A HAMMER WAITS ON IT, AS IF FOR YOU.',
     choices: [
-      { label: 'TEMPER YOUR GIFTS', cost: { hp: 20 }, do: O('THE HEAT GOES INTO YOUR BONES. SOMETHING IN YOU RINGS TRUER.', { boon: 'upgrade' }) },
+      { label: 'LET THE HEAT IN', cost: { hp: 20 }, do: O('THE HEAT GOES INTO YOUR BONES. SOMETHING IN YOU RINGS TRUER.', { boon: 'upgrade' }) },
       { label: 'QUENCH THE FORGE', do: O('STEAM, AND IN THE ASH, EMBERS.', { embers: 60 }) },
       { label: 'STRIKE THE ANVIL ONCE', do: O('IT RINGS LIKE A SMALL BELL. THE STREET GOES QUIET TO LISTEN.', { lore: 'lore.founder' }) },
     ] },

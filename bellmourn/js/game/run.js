@@ -8,6 +8,7 @@
 // file runs (and its test passes) without them. setProviders() can also hand them in.
 import { HEROES, HERO_ORDER, START_HEROES, WEAPONS, RELICS, START_WEAPON, weaponsOfType, ECHOES, MAX_LEVEL, MAX_ARMOR, armorName, ARMOR_DESC } from './heroes.js';
 import { BOSS_PAGES } from './lore.js';
+import { RES_ORDER, isGift } from './boons.js';
 import { SEVEN, onSeven, DOORS, nextDoor, isDoorBoss, sideNodes, huntNode, huntOpen, HUNTS, CLUES, giftsOf } from './firmament.js';
 
 const P = {}; // optional providers: { quests, variants, challenges }
@@ -172,6 +173,16 @@ export function buildMap(seed, act, meta = null, run = null) {
   if (onSeven(run)) { const r2 = rngOf(hashSeed(seed, 'side', act)); sideNodes(meta, act, r2, areaPlayable).forEach((H, k) => insertSide(r2, map, byRow, rows.map((R) => R.kind), huntNode(H), 'h' + k)); }
   return map;
 }
+// The element a place on the road promises (the road's cards show it; two of the three boons won there are of it): dealt
+// per row from the run's seed, so it is never stored, two places side by side never promise the same one, and an old
+// save's road has it too. A run that carries a gift finds it at its first place.
+export function roadRes(run, node) {
+  if (!run || !node || !node.area || (node.kind !== 'area' && node.kind !== 'boss')) return null;
+  const gift = (run.gifts || [])[0]; const act = node.act || run.act || 1; const row = ((run.map && run.map.nodes) || []).filter((n) => n.row === node.row && (n.kind === 'area' || n.kind === 'boss'));
+  const at = Math.max(0, row.findIndex((n) => n.id === node.id)); if (gift && act === 1 && !(node.row | 0) && !at) return gift;
+  const order = shuffle(rngOf(hashSeed(run.seed, 'element', act, node.row | 0)), RES_ORDER.filter((r) => !isGift(r) || (run.gifts || []).includes(r)));
+  return order[at % order.length];
+}
 function linkRows(rng, A, B) {
   const a = A.length, b = B.length;
   if (a === 1) { for (const n of B) A[0].next.push(n.id); return; }
@@ -279,7 +290,7 @@ export function masteryOf(meta, heroId) { const m = (meta && meta.mastery && met
 // PROPOSAL: every name and line.
 const TRAIT_LIST = {
   warden: [
-    { id: 'riposte', name: 'RIPOSTE', desc: 'A PERFECT DODGE READIES A RIPOSTE: YOUR NEXT BLOW HITS 3X AND STAGGERS.', level: 1 },
+    { id: 'riposte', name: 'RIPOSTE', desc: 'DASH OUT OF A BLOW AND YOUR NEXT ONE HITS 3X AND STAGGERS.', level: 1 },
     { id: 'thirdbell', name: 'THE THIRD BELL', desc: 'THE LAST CUT OF YOUR COMBO SENDS A CRESCENT OF STEEL FLYING ON.', level: 2 },
     { id: 'laststand', name: 'THE REFUSED OATH', desc: 'ONCE AN AREA, A BLOW THAT WOULD FELL YOU LEAVES YOU STANDING, UNTOUCHABLE.', level: 4 },
     { id: 'rushsteel', name: 'RUSH OF STEEL', desc: 'YOUR DASH CUTS EVERY FOE YOU PASS THROUGH, AND THEY BLEED.', level: 6 },
@@ -290,7 +301,7 @@ const TRAIT_LIST = {
     { id: 'ricochet', name: 'RICOCHET', desc: 'A BOLT THAT KILLS FLIES ON TO THE NEXT FOE.', level: 2 },
     { id: 'caltrops', name: 'CALTROPS', desc: 'DASHING SCATTERS CALTROPS: FOES WHO CROSS THEM ARE PINNED AND BLEED.', level: 4 },
     { id: 'markedprey', name: 'MARKED PREY', desc: 'EVERY FIFTH BOLT IN THE SAME FOE BURSTS FOR HEAVY DAMAGE.', level: 6 },
-    { id: 'rooftop', name: 'ROOFTOP VOLLEY', desc: 'A PERFECT DODGE LOOSES A FAN OF FIVE BOLTS.', level: 9 },
+    { id: 'rooftop', name: 'ROOFTOP VOLLEY', desc: 'DASH OUT OF A BLOW TO LOOSE A FAN OF FIVE BOLTS.', level: 9 },
   ],
   bellbreaker: [
     { id: 'aftershock', name: 'AFTERSHOCK', desc: 'YOUR QUAKING BLOW CRACKS THE GROUND, AND IT ERUPTS AGAIN A MOMENT LATER.', level: 1 },
@@ -309,7 +320,7 @@ const TRAIT_LIST = {
   kestrel: [
     { id: 'backstab', name: 'OPEN VEINS', desc: 'STRIKING A BLEEDING FOE FROM BEHIND DEALS DOUBLE DAMAGE.', level: 1 },
     { id: 'hemorrhage', name: 'HEMORRHAGE', desc: 'A FOE BLEEDING ITS WORST, STRUCK THREE TIMES MORE, BURSTS.', level: 2 },
-    { id: 'shadowstep', name: 'SHADOWSTEP', desc: 'A PERFECT DODGE PUTS YOU BEHIND YOUR ATTACKER. YOUR NEXT BLOW LANDS HARD.', level: 4 },
+    { id: 'shadowstep', name: 'SHADOWSTEP', desc: 'DASH OUT OF A BLOW AND YOU STAND BEHIND YOUR ATTACKER. YOUR NEXT BLOW LANDS HARD.', level: 4 },
     { id: 'keys', name: 'THE GAOLER\'S KEYS', desc: 'KILLING A BLEEDING FOE TAKES TIME OFF YOUR ABILITIES.', level: 6 },
     { id: 'gallowsdance', name: 'GALLOWS DANCE', desc: 'YOUR DASHING STAB THROWS A KNIFE TO EITHER SIDE.', level: 9 },
   ],
@@ -323,7 +334,7 @@ const TRAIT_LIST = {
   wren: [
     { id: 'chorus', name: 'CHORUS', desc: 'A BLOW ON A RESONATING FOE RINGS THROUGH THE OTHERS NEAR IT.', level: 1 },
     { id: 'crescendo', name: 'CRESCENDO', desc: 'A FOE AT FULL RESONANCE, STRUCK AGAIN, SHATTERS IN A BURST OF SONG.', level: 2 },
-    { id: 'lullgrace', name: 'LULLABY\'S GRACE', desc: 'A PERFECT DODGE SINGS THE FOES AROUND YOU TO SLEEP.', level: 4 },
+    { id: 'lullgrace', name: 'LULLABY\'S GRACE', desc: 'DASH OUT OF A BLOW TO SING THE FOES AROUND YOU TO SLEEP.', level: 4 },
     { id: 'sanctus', name: 'SANCTUS', desc: 'STRIKING A FOE AT FULL RESONANCE HEALS YOU.', level: 6 },
     { id: 'amen', name: 'AMEN', desc: 'WHEN YOUR ULTIMATE ENDS, EVERY RESONATING FOE TAKES A BLOW PER NOTE.', level: 9 },
   ],
@@ -338,7 +349,7 @@ const TRAIT_LIST = {
   bellchoir: [
     { id: 'choirround', name: 'ROUND', desc: 'A NOTE THAT KILLS FLIES ON TO THE NEXT FOE.', level: 1 },
     { id: 'fifthbell', name: 'THE FIFTH BELL', desc: 'EVERY FIFTH NOTE IN THE SAME FOE BURSTS FOR HEAVY DAMAGE.', level: 2 },
-    { id: 'evensong', name: 'EVENSONG', desc: 'A PERFECT DODGE SINGS THE FOES AROUND YOU TO SLEEP.', level: 4 },
+    { id: 'evensong', name: 'EVENSONG', desc: 'DASH OUT OF A BLOW TO SING THE FOES AROUND YOU TO SLEEP.', level: 4 },
     { id: 'brightnote', name: 'THE BRIGHT NOTE', desc: 'EVERY SIXTH NOTE BURSTS WHERE IT STRIKES.', level: 6 },
     { id: 'fullpeal', name: 'FULL PEAL', desc: 'AFTER YOUR ULTIMATE, FOR FIVE SECONDS EVERY NOTE SPLITS IN THREE.', level: 9 },
   ],
@@ -395,14 +406,14 @@ export const TOWER = [
   TN('purse', 'fortune', 0, 0, 'THE EMBER PURSE', 'START EACH RUN WITH 30 MORE EMBERS.', [15, 45, 90]),
   TN('reroll', 'fortune', 1, -1, "THE RINGER'S DICE", 'ONE MORE BOON REROLL EACH RUN.', [35, 80, 150], ['purse', 1]),
   TN('greed', 'fortune', 1, 1, 'EMBER GREED', 'FOES DROP 10% MORE EMBERS.', [40, 90, 160], ['purse', 2]),
-  TN('luck', 'fortune', 2, -1, 'GILDED OFFERS', 'BOONS COME RARER MORE OFTEN.', [60, 130, 240], ['reroll', 1]),
+  TN('luck', 'fortune', 2, -1, 'GILDED OFFERS', 'NEW BOONS START AT A HIGHER LEVEL MORE OFTEN.', [60, 130, 240], ['reroll', 1]),
   TN('haggle', 'fortune', 2, 1, 'THE HAGGLER', 'SHRINE AND MERCHANT PRICES -8%.', [70, 150], ['greed', 1]),
   TN('shardk', 'fortune', 3, 0, 'SHARD SENSE', '+10% BELL SHARDS FROM EACH RUN.', [90, 180, 300], ['luck', 1]),
   // FAITH
   TN('blessing', 'faith', 0, 0, 'A BLESSING', 'BEGIN EACH RUN WITH A BOON OF THREE.', [120]),
   TN('choice', 'faith', 1, -1, 'A WIDER CHOICE', 'BOON PICKS OFFER ONE MORE.', [260], ['blessing', 1]),
   TN('mercy', 'faith', 1, 1, 'THE SECOND TOLL', 'ONCE A RUN, RISE AGAIN AT 40% HEALTH.', [400], ['blessing', 1]),
-  TN('anoint', 'faith', 2, -1, 'ANOINTED', 'THE STARTING BOON IS RARE OR BETTER.', [200], ['choice', 1]),
+  TN('anoint', 'faith', 2, -1, 'ANOINTED', 'THE STARTING BOON IS LEVEL II OR BETTER.', [200], ['choice', 1]),
   TN('vow', 'faith', 2, 1, 'THE WARDEN\'S VOW', 'EACH NEW ACT REFILLS YOUR FLASK.', [240], ['mercy', 1]),
 ];
 export const towerUpgrades = TOWER;
@@ -696,10 +707,11 @@ export function merchantStock(run, seed) {
   items.push({ id: 'tonic', kind: 'tonic', name: 'TONIC', desc: 'ONE MORE TONIC IN YOUR FLASK.', price: Math.round(45 * k) });
   items.push({ id: 'heal', kind: 'heal', name: 'BINDINGS', desc: 'HEAL 40% OF YOUR HEALTH.', price: Math.round(40 * k) });
   items.push({ id: 'boon', kind: 'boon', name: 'A BOTTLED VOICE', desc: 'CHOOSE ONE OF THREE BOONS.', price: Math.round(110 * k) });
-  if ((run.boons || []).some((b) => b.rarity !== 'legendary')) items.push({ id: 'upgrade', kind: 'upgrade', name: 'WHETSTONE OF ECHOES', desc: 'RAISE A BOON\'S RARITY.', price: Math.round(90 * k) });
+  if ((run.boons || []).some((b) => b.rarity !== 'legendary')) items.push({ id: 'upgrade', kind: 'upgrade', name: 'WHETSTONE OF ECHOES', desc: 'THE ELEMENT YOU HOLD MOST OF GROWS ONE LEVEL.', price: Math.round(90 * k) });
   const relics = shuffle(rng, Object.keys(RELICS).filter((id) => !(run.relics || []).includes(id)));
   for (const id of relics.slice(0, 2)) items.push({ id: 'relic:' + id, kind: 'relic', relic: id, name: RELICS[id].name, desc: RELICS[id].desc, price: Math.round((RELICS[id].price * 0.45) * k) });
   const H = HEROES[run.hero]; const ws = weaponsOfType(H.weapon); const cur = statSave(run).heroes[run.hero].weapon; const next = ws.find((w) => WEAPONS[w].tier === WEAPONS[cur].tier + 1);
+  items.push({ id: 'reroll', kind: 'reroll', name: 'A SECOND ANSWER', desc: 'ONE REROLL FOR A LATER CHOICE OF BOONS.', price: rerollCost(run) }); // PROPOSAL (it was sold at the shrine)
   if (next) items.push({ id: 'weapon:' + next, kind: 'weapon', weapon: next, name: WEAPONS[next].name, desc: WEAPONS[next].desc, price: Math.round(150 * (1 + WEAPONS[next].tier * 0.4) * k) });
   const at = statSave(run).heroes[run.hero].armor | 0;
   if (at < MAX_ARMOR) items.push({ id: 'armor:' + (at + 1), kind: 'armor', armor: at + 1, name: armorName(run.hero, at + 1), desc: ARMOR_DESC[at + 1] + ' LESS DAMAGE TAKEN.', price: Math.round(130 * (1 + at * 0.45) * k) });
@@ -726,6 +738,7 @@ export function buyItem(run, item, maxTonics = 99) {
   if (item.kind === 'tonic' && run.tonics !== null && run.tonics >= maxTonics) return { ok: false, msg: 'YOUR FLASK IS FULL' };
   run.embers -= item.price; run.bought = run.bought || []; run.bought.push(item.id);
   if (item.kind === 'tonic') { run.tonics = (run.tonics ?? maxTonics - 1) + 1; return { ok: true, msg: 'A TONIC' }; }
+  if (item.kind === 'reroll') { run.rerolls = (run.rerolls | 0) + 1; return { ok: true, msg: 'ONE MORE REROLL' }; }
   if (item.kind === 'relic') { run.relics.push(item.relic); return { ok: true, msg: 'RELIC: ' + item.name }; }
   if (item.kind === 'weapon') { run.weapon = item.weapon; return { ok: true, msg: 'WEAPON: ' + item.name }; }
   if (item.kind === 'armor') { run.armorTier = Math.max(run.armorTier | 0, item.armor); return { ok: true, msg: 'ARMOR: ' + item.name }; }

@@ -91,7 +91,7 @@ export const KIND = {
   trial: { icon: 'trial', col: '#e05048', name: 'TRIAL' }, quest: { icon: 'quest', col: '#8fd0ff', name: 'QUEST' }, hunt: { icon: 'hunt', col: '#ff9a50', name: 'HUNT' }, duel: { icon: 'duel', col: '#d8e0f0', name: 'DUEL' },
   boss: { icon: 'boss', col: '#ff4a40', name: 'BOSS' }, start: { icon: 'start', col: '#e8dfcc', name: 'START' },
 };
-export const SLOT = { attack: 'ATTACK', dash: 'DASH', skill: 'SKILL', ult: 'ULTIMATE', passive: 'PASSIVE' };
+export const SLOT = { attack: 'ATTACK', dash: 'DASH', skill: 'SKILL', ult: 'ULTIMATE', passive: 'ALWAYS' };
 
 const cache = new Map();
 export const iconSize = (name) => { const b = B[name] || B.star; return { w: b[0].length, h: b.length }; };

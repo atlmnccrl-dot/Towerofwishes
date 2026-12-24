@@ -6,7 +6,9 @@
 // - Chains: tier I is open; tier II needs 2 boons of its Resonance held; tier III needs 4 and a tier II;
 //   the CROWN needs 6 and a tier III. A DUO needs one boon of each of its two Resonances.
 // - offerBoons(run, rng, n, ctx): n weighted offers the warden can use, favouring a chain, still varied.
-// - addBoon / upgradeBoon edit run.boons ([{ id, rarity }]); boonMods(run) -> the mods the sim reads.
+// - One card of an offer may be GROW (kind 'grow', id 'grow:<element>'): every boon of that element held gains a level.
+//   It takes the place of tempering: a build gets stronger by the choices made in it, not by paying embers.
+// - addBoon / upgradeBoon / growRes edit run.boons ([{ id, rarity }]); boonMods(run) -> the mods the sim reads.
 //
 // PROPOSAL: every name, line and number below (RES names, boon names, desc, stat texts, the numbers).
 import { HEROES, ABILITIES } from './heroes.js';
@@ -17,21 +19,21 @@ import { HEROES, ABILITIES } from './heroes.js';
 // col: the UI colour; rgb: the renderer's bright-additive colour; el: the element the sim works with;
 // status: what it leaves on a foe; pix: a 7x7 glyph for the screens (E draws it in its own style)
 export const RES = {
-  ember: { id: 'ember', name: 'EMBER', el: 'fire', status: 'burn', col: '#ff7a2a', dark: '#5a1a06', rgb: [3.0, 1.2, 0.25], fantasy: 'FIRE THAT SPREADS AND BURSTS.',
+  ember: { id: 'ember', name: 'FIRE', title: 'EMBER', el: 'fire', status: 'burn', col: '#ff7a2a', dark: '#5a1a06', rgb: [3.0, 1.2, 0.25], fantasy: 'FIRE THAT SPREADS AND BURSTS.',
     pix: ['...#...', '..##...', '..###..', '.#####.', '.##.##.', '.#...#.', '..###..'] },
-  rime: { id: 'rime', name: 'RIME', el: 'frost', status: 'chill', col: '#8fdcff', dark: '#103a50', rgb: [1.1, 2.1, 3.0], fantasy: 'CHILL, FREEZE, SHATTER.',
+  rime: { id: 'rime', name: 'FROST', title: 'RIME', el: 'frost', status: 'chill', col: '#8fdcff', dark: '#103a50', rgb: [1.1, 2.1, 3.0], fantasy: 'CHILL, FREEZE, SHATTER.',
     pix: ['...#...', '.#.#.#.', '..###..', '#######', '..###..', '.#.#.#.', '...#...'] },
-  blight: { id: 'blight', name: 'BLIGHT', el: 'poison', status: 'poison', col: '#9ee04a', dark: '#22400a', rgb: [0.9, 2.4, 0.35], fantasy: 'ROT THAT STACKS AND SPREADS.',
+  blight: { id: 'blight', name: 'POISON', title: 'BLIGHT', el: 'poison', status: 'poison', col: '#9ee04a', dark: '#22400a', rgb: [0.9, 2.4, 0.35], fantasy: 'ROT THAT STACKS AND SPREADS.',
     pix: ['..###..', '.#####.', '##.#.##', '#######', '.##.##.', '..#.#..', '.#.#.#.'] },
-  thunder: { id: 'thunder', name: 'THUNDER', el: 'storm', status: 'shock', col: '#ffe066', dark: '#4a3a08', rgb: [2.6, 2.4, 1.0], fantasy: 'LIGHTNING THAT LEAPS FROM FOE TO FOE.',
+  thunder: { id: 'thunder', name: 'LIGHTNING', title: 'THUNDER', el: 'storm', status: 'shock', col: '#ffe066', dark: '#4a3a08', rgb: [2.6, 2.4, 1.0], fantasy: 'LIGHTNING THAT LEAPS FROM FOE TO FOE.',
     pix: ['....##.', '...##..', '..##...', '.#####.', '...##..', '..##...', '.##....'] },
-  crimson: { id: 'crimson', name: 'CRIMSON', el: 'blood', status: 'bleed', col: '#ff3048', dark: '#4a0610', rgb: [2.8, 0.25, 0.35], fantasy: 'BLEED THEM, DRINK, ENDURE.',
+  crimson: { id: 'crimson', name: 'BLOOD', title: 'CRIMSON', el: 'blood', status: 'bleed', col: '#ff3048', dark: '#4a0610', rgb: [2.8, 0.25, 0.35], fantasy: 'BLEED THEM, DRINK, ENDURE.',
     pix: ['...#...', '...#...', '..###..', '.#####.', '.#####.', '.##.##.', '..###..'] },
-  dawn: { id: 'dawn', name: 'DAWN', el: 'holy', status: 'smite', col: '#ffe8a8', dark: '#4a3a18', rgb: [3.0, 2.6, 1.5], fantasy: 'SHIELDS OF LIGHT, SMITING FROM ABOVE.',
+  dawn: { id: 'dawn', name: 'LIGHT', title: 'DAWN', el: 'holy', status: 'smite', col: '#ffe8a8', dark: '#4a3a18', rgb: [3.0, 2.6, 1.5], fantasy: 'SHIELDS OF LIGHT, SMITING FROM ABOVE.',
     pix: ['#..#..#', '.#.#.#.', '..###..', '###.###', '..###..', '.#.#.#.', '#..#..#'] },
-  silence: { id: 'silence', name: 'SILENCE', el: 'void', status: 'mark', col: '#b070ff', dark: '#24083a', rgb: [1.5, 0.45, 2.6], fantasy: 'MARK THE WEAK, UNMAKE THEM.',
+  silence: { id: 'silence', name: 'VOID', title: 'SILENCE', el: 'void', status: 'mark', col: '#b070ff', dark: '#24083a', rgb: [1.5, 0.45, 2.6], fantasy: 'MARK THE WEAK, UNMAKE THEM.',
     pix: ['..###..', '.#...#.', '#..#..#', '#.###.#', '#..#..#', '.#...#.', '..###..'] },
-  voice: { id: 'voice', name: 'FIRST VOICE', el: 'voice', status: 'named', col: '#f2dcb4', dark: '#3a2c18', rgb: [2.7, 2.3, 1.7], fantasy: 'CALL FOES BY NAME. FREE THE VOICE INSIDE THEM.', gift: true,
+  voice: { id: 'voice', name: 'VOICE', title: 'FIRST VOICE', el: 'voice', status: 'named', col: '#f2dcb4', dark: '#3a2c18', rgb: [2.7, 2.3, 1.7], fantasy: 'CALL FOES BY NAME. FREE THE VOICE INSIDE THEM.', gift: true,
     pix: ['.#####.', '#.....#', '#.###.#', '#.....#', '#.##..#', '.#####.', '..#....'] },
 };
 export const RES_ORDER = ['ember', 'rime', 'blight', 'thunder', 'crimson', 'dawn', 'silence', 'voice'];
@@ -40,14 +42,16 @@ export const isGift = (res) => !!(RES[res] && RES[res].gift);
 export const EL_RES = { fire: 'ember', frost: 'rime', poison: 'blight', storm: 'thunder', blood: 'crimson', holy: 'dawn', void: 'silence', voice: 'voice' };
 export const ELEMENTS = Object.keys(EL_RES).filter((e) => e !== 'voice'); // no foe is made of voice
 
+// A boon's strength is its LEVEL, I to IV (kept in the save under its old names: common, rare, epic, legendary). A new
+// boon starts low; its element growing raises it (growRes). w: how often a new one starts there.
 export const RARITY = {
-  common: { name: 'COMMON', w: 62, col: '#c8c4bc' },
-  rare: { name: 'RARE', w: 27, col: '#5ab0ff' },
-  epic: { name: 'EPIC', w: 9, col: '#c070ff' },
-  legendary: { name: 'LEGENDARY', w: 2, col: '#ffb030' },
+  common: { name: 'LEVEL I', w: 78, col: '#c8c4bc' },
+  rare: { name: 'LEVEL II', w: 18, col: '#5ab0ff' },
+  epic: { name: 'LEVEL III', w: 4, col: '#c070ff' },
+  legendary: { name: 'LEVEL IV', w: 0, col: '#ffb030' },
 };
 export const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary'];
-export const SLOTS = { attack: { name: 'ATTACK' }, dash: { name: 'DASH' }, skill: { name: 'SKILL' }, ult: { name: 'ULTIMATE' }, passive: { name: 'PASSIVE' } };
+export const SLOTS = { attack: { name: 'ATTACK' }, dash: { name: 'DASH' }, skill: { name: 'SKILL' }, ult: { name: 'ULTIMATE' }, passive: { name: 'ALWAYS' } };
 export const SLOT_ORDER = ['attack', 'dash', 'skill', 'ult', 'passive'];
 // how many boons of a Resonance a tier asks for (and the tier below it it needs held)
 export const CHAIN = { 2: { held: 2 }, 3: { held: 4, tier: 2 }, crown: { held: 6, tier: 3 } };
@@ -77,7 +81,7 @@ const DEFS = {
     ['rime_shatter', 'attack', 2, 'SHATTER', 'STRIKE A FROZEN FOE TO SHATTER THE ICE OVER EVERYTHING NEAR.', '{v} FROST DAMAGE', V(24, 32, 42, 56)],
     ['rime_mail', 'passive', 2, 'RIME MAIL', 'YOU TAKE LESS HURT, AND WHAT STRIKES YOU IS CHILLED.', '-{p} DAMAGE TAKEN', V(0.08, 0.11, 0.14, 0.18)],
     ['rime_tomb', 'skill', 3, 'ICE TOMB', 'YOUR SKILLS FREEZE WHAT THEY STRIKE OUTRIGHT.', '{v}S FREEZE', V(1.4, 1.8, 2.2, 2.8)],
-    ['rime_still', 'dash', 3, 'STILL WATER', 'A PERFECT DODGE FREEZES EVERYTHING AROUND YOU.', '{v} M OF ICE', V(3, 3.5, 4, 4.8)],
+    ['rime_still', 'dash', 3, 'STILL WATER', 'DASH OUT OF A BLOW TO FREEZE EVERYTHING AROUND YOU.', '{v} M OF ICE', V(3, 3.5, 4, 4.8)],
     ['rime_crown', 'passive', 'crown', 'CROWN OF WINTER', 'TWO CHILLS FREEZE. THE FROZEN DEAD SHATTER INTO SHARDS. THE COLD SLOWS ALL NEAR YOU.', '{v} SHARD DAMAGE', V(14, 18, 24, 32)],
   ],
   blight: [
@@ -187,10 +191,11 @@ export const boonsOf = (res) => BOON_LIST.filter((id) => BOONS[id].res === res &
 // ------------------------------------------------------------------ helpers
 const rarOf = (r) => (RARITY[r] ? r : 'common');
 export function boonValue(id, rarity = 'common') { const d = BOONS[id]; return d ? d.values[rarOf(rarity)] : 0; }
+// the number as the screens write it: 0.3 -> 30% where the line prints a percentage, else 7 or 1.5
+export function boonNum(id, rarity = 'common') { const d = BOONS[id]; if (!d) return ''; const v = boonValue(id, rarity); return d.stat.includes('{p}') ? (v < 0.1 ? Math.round(v * 1000) / 10 : Math.round(v * 100)) + '%' : Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10); }
 // the boon's lines with its number filled in: { name, desc, stat }
 export function boonText(id, rarity = 'common') {
-  const d = BOONS[id]; if (!d) return null; const v = boonValue(id, rarity);
-  const p = Math.round(v * 100) + '%'; const n = Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10);
+  const d = BOONS[id]; if (!d) return null; const n = boonNum(id, rarity), p = n;
   return { name: d.name, desc: d.desc, stat: d.stat.replace('{v}', n).replace('{p}', p), res: d.res, slot: d.slot, tier: d.tier, kind: d.kind };
 }
 const held = (run) => (run && Array.isArray(run.boons) ? run.boons.filter((b) => b && BOONS[b.id]) : []);
@@ -242,12 +247,36 @@ function rollRarity(rng, boost = 0, min = 'common') {
   return RARITY_ORDER.indexOf(r) < RARITY_ORDER.indexOf(min) ? min : r;
 }
 
+// ------------------------------------------------------------------ an element grows
+const levelOf = (r) => RARITY_ORDER.indexOf(rarOf(r));
+const ofRes = (b, res) => { const d = BOONS[b.id]; return d.duo ? d.duo.includes(res) : d.res === res; };
+// what growing an element would do: [{ id, name, from, to }] for every boon of it below the last level. by: levels each
+// gains (a lone boon gains one more, so growing it is never a poor choice)
+export function growPlan(run, res, by = 1) {
+  const L = held(run).filter((b) => ofRes(b, res) && levelOf(b.rarity) < RARITY_ORDER.length - 1); const up = by + (L.length === 1 ? 1 : 0);
+  return L.map((b) => ({ id: b.id, name: BOONS[b.id].name, from: rarOf(b.rarity), to: RARITY_ORDER[Math.min(RARITY_ORDER.length - 1, levelOf(b.rarity) + up)] }));
+}
+// the elements that could grow, the fullest first: [{ res, n }]
+export function growable(run) { return RES_ORDER.map((res) => ({ res, n: growPlan(run, res).length })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n); }
+export function growRes(run, res, by = 1) { const P = growPlan(run, res, by); for (const x of P) { const b = run.boons.find((q) => q.id === x.id); if (b) b.rarity = x.to; } return P.length; }
+// the GROW card (PROPOSAL: its words)
+export function growOffer(run, res, by = 1) {
+  const list = growPlan(run, res, by); const R = RES[res];
+  return { id: 'grow:' + res, grow: res, by, rarity: 'common', list, chain: { res, duo: null, tier: 1, held: resCounts(run)[res], nextUnlocks: [] },
+    def: { id: 'grow:' + res, name: R.name + ' GROWS', res, slot: 'passive', tier: 1, kind: 'grow', desc: list.length === 1 ? 'YOUR ' + R.name + ' BOON GETS STRONGER.' : 'ALL ' + list.length + ' OF YOUR ' + R.name + ' BOONS GET STRONGER.', stat: '', values: {} } };
+}
+
 // ------------------------------------------------------------------ the offer
-// ctx: { heroId?, abilities?, exclude?: [ids], res?: resId (only this Resonance), rarityBoost?: 0..1, minRarity?, noDuo?, gifts?: [resId], show?: resId }
+// ctx: { heroId?, abilities?, exclude?: [ids], res?: resId (only this Resonance), rarityBoost?: 0..1, minRarity?, noDuo?, gifts?: [resId], show?: resId, showN?: how many of them (1), grow?: false for none }
 // Weighting: deeper tiers of a Resonance you already hold are favoured (the chain), a boon that opens the next
 // tier more so; Resonances you have none of keep a fair share (variety); at most one offer per Resonance when
-// enough are open; when you hold any, at least one offer continues a chain, and one opens something new.
+// enough are open; when you hold any, at least one offer continues a chain, and one opens something new. From two
+// boons held, one card is GROW: the element shown (or the one you hold most of) gains a level.
 export function offerBoons(run, rng = Math.random, n = 3, ctx = {}) {
+  let grow = null;
+  if (n >= 3 && ctx.grow !== false && !ctx.res && held(run).length >= 2) {
+    const G = growable(run); if (G.length) { const best = G.filter((g) => g.n === G[0].n); const g = G.find((x) => x.res === ctx.show && x.n >= 2) || best[Math.floor(rng() * best.length)]; grow = growOffer(run, g.res, ctx.minRarity && ctx.minRarity !== 'common' ? 2 : 1); n -= 1; }
+  }
   const c = useCtx(run, ctx); const counts = resCounts(run); const excl = new Set([...(ctx.exclude || []), ...(ctx.locked || [])]); // ctx.locked: challenges.lockedBoons(meta) (boons and crowns no challenge has opened yet; game.js passes it)
   const heldAny = held(run).length > 0;
   const gifts = ctx.gifts || (run && run.gifts) || [];
@@ -274,23 +303,27 @@ export function offerBoons(run, rng = Math.random, n = 3, ctx = {}) {
   // at least one offer continues a chain you hold, and (with three or more) one is something you hold none of
   const inChain = (id) => { const d = BOONS[id]; return d.duo ? counts[d.duo[0]] > 0 && counts[d.duo[1]] > 0 : counts[d.res] > 0; };
   if (heldAny && out.length && !out.some(inChain)) { const alt = pool.filter((id) => inChain(id) && !out.includes(id)); if (alt.length) out[out.length - 1] = pickFrom(alt); }
-  if (n >= 3 && out.length >= 3 && out.every(inChain)) { const alt = pool.filter((id) => !inChain(id) && !out.includes(id)); if (alt.length) out[0] = pickFrom(alt); }
-  // ctx.show: a gift that must be among them (the first choice of a run that carries one)
-  if (ctx.show && out.length && !out.some((id) => BOONS[id].res === ctx.show)) { const alt = pool.filter((id) => BOONS[id].res === ctx.show); if (alt.length) out[out.length - 1] = pickFrom(alt); }
-  return out.map((id) => {
+  if (n + (grow ? 1 : 0) >= 3 && out.length >= 2 && out.every(inChain)) { const alt = pool.filter((id) => !inChain(id) && !out.includes(id)); if (alt.length) out[0] = pickFrom(alt); }
+  // ctx.show: an element that must be among them (what the road promised, or a gift the run carries), showN of them
+  if (ctx.show) for (let need = Math.min(ctx.showN || 1, out.length), k = out.length - 1; k >= 0 && out.filter((id) => BOONS[id].res === ctx.show).length < need; k--) {
+    if (BOONS[out[k]].res === ctx.show) continue; const alt = pool.filter((id) => BOONS[id].res === ctx.show && !out.includes(id)); if (!alt.length) break; out[k] = pickFrom(alt);
+  }
+  const cards = out.map((id) => {
     const d = BOONS[id]; const min = ctx.minRarity || (d.kind === 'crown' ? 'rare' : 'common');
     return { id, rarity: rollRarity(rng, ctx.rarityBoost || 0, min), def: d, chain: chainOf(run, id, c) };
   });
+  if (grow) cards.push(grow); return cards;
 }
 
 // ------------------------------------------------------------------ changing the build
-export function addBoon(run, id, rarity = 'common') {
+export function addBoon(run, id, rarity = 'common', by = 1) {
+  if (String(id).startsWith('grow:')) return growRes(run, String(id).slice(5), by) > 0;
   if (!BOONS[id]) return false; run.boons = run.boons || [];
   const cur = run.boons.find((b) => b.id === id);
   if (cur) { if (RARITY_ORDER.indexOf(rarOf(rarity)) > RARITY_ORDER.indexOf(rarOf(cur.rarity))) cur.rarity = rarOf(rarity); else upgradeBoon(run, id); return true; }
   run.boons.push({ id, rarity: rarOf(rarity) }); return true;
 }
-// one step up the rarities; false when it cannot go higher (or is not held)
+// one level up; false when it cannot go higher (or is not held)
 export function upgradeBoon(run, id) {
   const b = (run.boons || []).find((x) => x.id === id); if (!b) return false;
   const i = RARITY_ORDER.indexOf(rarOf(b.rarity)); if (i >= RARITY_ORDER.length - 1) return false;

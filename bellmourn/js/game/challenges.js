@@ -32,7 +32,7 @@ export const CHALLENGES = [
   C('hollis_crab', 'THE KING IN THE MUD', 'DEFEAT THE DROWNED KING-CRAB. (HOLLIS, 1 OF 2)', 1, { hero: 'hollis' }),
   C('hollis_vesper', 'BEYOND THE WALLS', 'REACH ACT II WITH VESPER. (HOLLIS, 2 OF 2)', 1, { hero: 'hollis' }),
   C('wren_noheal', 'THE UNMENDED', 'REACH ACT II WITHOUT HEALING. (MOTHER WREN, 1 OF 2)', 1, { hero: 'wren' }),
-  C('wren_three', 'ONE VOICE', 'HOLD 3 BOONS OF ONE RESONANCE. (MOTHER WREN, 2 OF 2)', 1, { hero: 'wren' }),
+  C('wren_three', 'ONE VOICE', 'HOLD 3 BOONS OF ONE ELEMENT. (MOTHER WREN, 2 OF 2)', 1, { hero: 'wren' }),
   C('ash_shrines', 'THE PILGRIM', 'REST AT 10 SHRINES. (SISTER ASH, 1 OF 2)', 10, { hero: 'lamplighter' }),
   C('ash_tallow', 'SNUFFED', 'DEFEAT MOTHER TALLOW. (SISTER ASH, 2 OF 2)', 1, { hero: 'lamplighter' }),
   C('odran_silence', 'THE SILENT BELL', 'DEFEAT SAINT SILENCE IN THE BELFRY. (ODRAN, 1 OF 2)', 1, { hero: 'penitent' }), // PROPOSAL
@@ -77,12 +77,12 @@ export const CHALLENGES = [
   // ---------------------------------------------------------------- the build
   C('res_crown', 'CROWNED', 'TAKE A CROWN BOON.', 1, { res: { res: 'crimson', tier: 'crown' } }),
   C('res_duo', 'TWO VOICES', 'TAKE A DUO BOON.', 1, { boon: 'duo_plasma' }),
-  C('res_five', 'CHOIR OF ONE', 'HOLD 5 BOONS OF ONE RESONANCE.', 1, { boon: 'duo_nullstorm' }),
-  C('res_all', 'THE SEVEN', 'TAKE A BOON OF EVERY RESONANCE (ACROSS RUNS).', 7, { colour: { hero: 'lamplighter', id: 'seven' } }),
-  C('legendary', 'GOLDEN', 'HOLD A LEGENDARY BOON.', 1, { echo: 'tallow+' }),
+  C('res_five', 'CHOIR OF ONE', 'HOLD 5 BOONS OF ONE ELEMENT.', 1, { boon: 'duo_nullstorm' }),
+  C('res_all', 'THE SEVEN', 'TAKE A BOON OF EVERY ELEMENT (ACROSS RUNS).', 7, { colour: { hero: 'lamplighter', id: 'seven' } }),
+  C('legendary', 'GOLDEN', 'HOLD A BOON AT LEVEL IV.', 1, { echo: 'tallow+' }),
   C('echo_three', 'ECHOES', 'CARRY 3 ECHOES IN ONE RUN.', 1, { echo: 'regent+' }),
   // ---------------------------------------------------------------- the hand
-  C('perfect_hundred', 'BETWEEN THE BLOWS', 'MAKE 100 PERFECT DODGES.', 100, { colour: { hero: 'kestrel', id: 'night' } }),
+  C('perfect_hundred', 'BETWEEN THE BLOWS', 'DASH OUT OF 100 BLOWS.', 100, { colour: { hero: 'kestrel', id: 'night' } }),
   C('notonic_act', 'DRY FLASK', 'FINISH AN ACT WITHOUT DRINKING A TONIC.', 1, { echo: 'ossuary+' }),
   C('events_twenty', 'STRANGER AT THE DOOR', 'MEET 20 EVENTS.', 20, { event: 'masked_ball' }),
   C('allies', 'NOT ALONE', 'FIGHT BESIDE AN ALLY.', 1, { colour: { hero: 'hollis', id: 'storm' } }),

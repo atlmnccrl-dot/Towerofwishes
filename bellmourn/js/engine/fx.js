@@ -2,6 +2,7 @@
 // ground telegraphs for foe attacks and hazards, projectiles, dash afterimages, shock rings, and the
 // tonic's healing motes, rings and glow.
 import { CALM } from './calm.js';
+import { fine } from './renderer.js';
 import * as THREE from '../../vendor/three.module.min.js';
 import { freeze } from '../actors/bake.js';
 import { softShaft } from './atmos.js';
@@ -112,7 +113,7 @@ export class FX {
     g.setAttribute('position', new THREE.BufferAttribute(this.pPos, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.pCol, 4)); g.setAttribute('size', new THREE.BufferAttribute(this.pSize, 1));
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.NormalBlending,
-      vertexShader: `attribute float size; attribute vec4 color; varying vec4 vC; void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mv; gl_PointSize = size; }`,
+      uniforms: { fine }, vertexShader: `uniform float fine; attribute float size; attribute vec4 color; varying vec4 vC; void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mv; gl_PointSize = size * fine; }`,
       fragmentShader: `varying vec4 vC; void main(){ if (vC.a < 0.01) discard; gl_FragColor = vC; }`,
     });
     this.points = new THREE.Points(g, m); this.points.frustumCulled = false; this.group.add(this.points); this.pI = 0;
@@ -574,8 +575,8 @@ export class FX {
     g.setAttribute('size', new THREE.BufferAttribute(this.mSize, 1)); g.setAttribute('shape', new THREE.BufferAttribute(this.mShape, 1));
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute float size; attribute float shape; attribute vec4 color; varying vec4 vC; varying float vS; varying float vZ;
-        void main(){ vC = color; vS = shape; vZ = size; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = size; }`,
+      uniforms: { fine }, vertexShader: `uniform float fine; attribute float size; attribute float shape; attribute vec4 color; varying vec4 vC; varying float vS; varying float vZ;
+        void main(){ vC = color; vS = shape; vZ = size; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * fine; }`,
       // shape 1: a plus sign in the point's square (a 3 px point gives a 3x3 cross)
       fragmentShader: `varying vec4 vC; varying float vS; varying float vZ;
         void main(){ if (vC.a < 0.01) discard; if (vS > 0.5) { vec2 q = floor(gl_PointCoord * vZ); float c = floor(vZ * 0.5); if (q.x != c && q.y != c) discard; } gl_FragColor = vC; }`,

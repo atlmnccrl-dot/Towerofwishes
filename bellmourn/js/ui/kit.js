@@ -34,24 +34,24 @@ export function bellGlyph(ui, x, y, col = PAL.bronze3, lo = PAL.bronze1) {
 
 export const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary'];
 export const RARITY = {
-  common: { name: 'COMMON', col: '#b8af9c', glow: '#8a8478', n: 0 },
-  rare: { name: 'RARE', col: '#5ab4ff', glow: '#2f78d0', n: 1 },
-  epic: { name: 'EPIC', col: '#c47cff', glow: '#8a3ad8', n: 2 },
-  legendary: { name: 'LEGENDARY', col: '#ffbc40', glow: '#e07a10', n: 3 },
+  common: { name: 'LEVEL I', col: '#b8af9c', glow: '#8a8478', n: 0 },
+  rare: { name: 'LEVEL II', col: '#5ab4ff', glow: '#2f78d0', n: 1 },
+  epic: { name: 'LEVEL III', col: '#c47cff', glow: '#8a3ad8', n: 2 },
+  legendary: { name: 'LEVEL IV', col: '#ffbc40', glow: '#e07a10', n: 3 },
 };
 export const rarityOf = (r) => { const R = RARITY[r] || RARITY.common; const b = DATA.RARITY && DATA.RARITY[r]; return b && b.col && b.col !== R.col ? (RARITY[r] = { ...R, col: b.col }) : R; };
 
 // The Resonances: B's RES wins (colour, name, icon); this is the fallback until it lands.
 export const RES_ORDER = ['ember', 'rime', 'blight', 'thunder', 'crimson', 'dawn', 'silence', 'voice'];
 const RES_FALLBACK = {
-  ember: { name: 'EMBER', col: '#ff7a30', el: 'FIRE' },
-  rime: { name: 'RIME', col: '#8fe2ff', el: 'FROST' },
-  blight: { name: 'BLIGHT', col: '#9ad43a', el: 'POISON' },
-  thunder: { name: 'THUNDER', col: '#ffe04a', el: 'STORM' },
-  crimson: { name: 'CRIMSON', col: '#e8283e', el: 'BLOOD' },
-  dawn: { name: 'DAWN', col: '#fff0c4', el: 'HOLY' },
-  silence: { name: 'SILENCE', col: '#a464ff', el: 'VOID' },
-  voice: { name: 'FIRST VOICE', col: '#f2dcb4', el: 'VOICE' },
+  ember: { name: 'FIRE', col: '#ff7a30', el: 'FIRE' },
+  rime: { name: 'FROST', col: '#8fe2ff', el: 'FROST' },
+  blight: { name: 'POISON', col: '#9ad43a', el: 'POISON' },
+  thunder: { name: 'LIGHTNING', col: '#ffe04a', el: 'STORM' },
+  crimson: { name: 'BLOOD', col: '#e8283e', el: 'BLOOD' },
+  dawn: { name: 'LIGHT', col: '#fff0c4', el: 'HOLY' },
+  silence: { name: 'VOID', col: '#a464ff', el: 'VOID' },
+  voice: { name: 'VOICE', col: '#f2dcb4', el: 'VOICE' },
 };
 const ELEMENT_RES = { fire: 'ember', frost: 'rime', poison: 'blight', storm: 'thunder', blood: 'crimson', holy: 'dawn', void: 'silence', voice: 'voice' };
 export const resOfElement = (el) => ELEMENT_RES[el] || el;

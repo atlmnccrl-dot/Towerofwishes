@@ -9,7 +9,13 @@ import { Sky } from './sky.js';
 
 export const PPU = 16;              // buffer pixels per world unit
 let TARGET_H = 200;
-export function setTargetHeight(h) { TARGET_H = h; }               // aim for a buffer this tall
+export function setTargetHeight(h) { TARGET_H = h; }               // aim for a picture this tall (the UI's pixels; the world is drawn finer, below)
+// how many world pixels stand in one UI pixel (each way): 2 draws the world twice as fine as the lettering, 1 is the
+// old coarse picture. The view of the world (metres on screen) never changes with it. The points of sparks
+// and dust are sized in buffer pixels, so their shaders read `fine` (fx.js).
+let DETAIL = 2;
+export function setDetail(d) { DETAIL = d; }
+export const fine = { value: 2 };
 export const PITCH = THREE.MathUtils.degToRad(40);
 export const YAW = THREE.MathUtils.degToRad(45);
 const DIST = 80;
@@ -164,21 +170,22 @@ export class PixelRenderer {
     const pw = Math.round(innerWidth * dpr), ph = Math.round(innerHeight * dpr);
     const s = Math.max(1, Math.round(ph / TARGET_H));
     const bw = Math.ceil(pw / s), bh = Math.ceil(ph / s);
+    const px = Math.max(1, Math.round(s / DETAIL)); this.px = px; this.k = s / px; fine.value = Math.max(1, Math.round(this.k)); // px: screen pixels a world pixel; k: world pixels a UI pixel
     this.scale = s; this.bw = bw; this.bh = bh; this.dpr = dpr;
-    this.gl.setSize(bw * s, bh * s, false);
+    this.gl.setPixelRatio(fine.value); this.gl.setSize(bw * s / fine.value + 1e-4, bh * s / fine.value + 1e-4, false); // (the ratio only sizes three's own points: a mote stays a UI pixel wide)
     this.canvas.style.width = (bw * s / dpr) + 'px'; this.canvas.style.height = (bh * s / dpr) + 'px';
-    const rw = bw + 2, rh = bh + 2;
+    const rw = Math.ceil(bw * this.k) + 2, rh = Math.ceil(bh * this.k) + 2; this.rw = rw; this.rh = rh;
     if (this.rt) { this.rt.dispose(); this.bA.dispose(); this.bB.dispose(); }
     this.rt = this._rt(rw, rh, true, false);
-    const qw = Math.max(1, Math.ceil(rw / 3)), qh = Math.max(1, Math.ceil(rh / 3));
+    const qw = Math.max(1, Math.ceil(rw / (3 * this.k))), qh = Math.max(1, Math.ceil(rh / (3 * this.k)));
     this.bA = this._rt(qw, qh, false, true); this.bB = this._rt(qw, qh, false, true);
     this._updateFrustum();
     if (this.onResize) this.onResize(bw, bh, s);
   }
 
   _updateFrustum() {
-    const ppu = this.ppu * this.zoom;
-    const hw = (this.bw + 2) / 2 / ppu, hh = (this.bh + 2) / 2 / ppu;
+    const ppu = this.ppu * this.zoom * this.k;
+    const hw = this.rw / 2 / ppu, hh = this.rh / 2 / ppu;
     const c = this.ortho; c.left = -hw; c.right = hw; c.top = hh; c.bottom = -hh; c.updateProjectionMatrix();
   }
 
@@ -190,15 +197,15 @@ export class PixelRenderer {
   // World point -> buffer pixel position on screen (top-left origin), for HUD anchoring.
   project(v, out = { x: 0, y: 0 }) {
     const p = v.clone().project(this.camera);
-    out.x = (p.x * 0.5 + 0.5) * (this.bw + 2) - 1 - this.sub.x;
-    out.y = this.bh - ((p.y * 0.5 + 0.5) * (this.bh + 2) - 1 - this.sub.y);
+    out.x = ((p.x * 0.5 + 0.5) * this.rw - 1 - this.sub.x) / this.k;
+    out.y = this.bh - ((p.y * 0.5 + 0.5) * this.rh - 1 - this.sub.y) / this.k;
     return out;
   }
 
   // Buffer pixel (top-left origin) -> world point on the plane at height y.
   unproject(bx, by, y = 0) {
-    const nx = (bx + 1 + this.sub.x) / (this.bw + 2) * 2 - 1;
-    const ny = ((this.bh - by) + 1 + this.sub.y) / (this.bh + 2) * 2 - 1;
+    const nx = (bx * this.k + 1 + this.sub.x) / this.rw * 2 - 1;
+    const ny = ((this.bh - by) * this.k + 1 + this.sub.y) / this.rh * 2 - 1;
     const o = new THREE.Vector3(nx, ny, -1).unproject(this.camera); const d = this.lens ? o.clone().sub(this.camera.position).normalize() : this.fwd;
     const t = (y - o.y) / d.y; return o.addScaledVector(d, t);
   }
@@ -219,7 +226,7 @@ export class PixelRenderer {
     if (this.kickV.lengthSq() > 1e-6) { f.add(this.kickV); this.kickV.multiplyScalar(Math.exp(-dt * 16)); }
     let sx = 0, sy = 0;
     if (!this.lens) {
-    const ppu = this.ppu * this.zoom;
+    const ppu = this.ppu * this.zoom * this.k;
     const fx = f.dot(this.right), fy = f.dot(this.up), fz = f.dot(this.fwd);
     sx = Math.round(fx * ppu) / ppu; sy = Math.round(fy * ppu) / ppu;
     this.sub.set((fx - sx) * ppu, (fy - sy) * ppu);
@@ -246,8 +253,8 @@ export class PixelRenderer {
     this.blurMat.uniforms.tex.value = this.bB.texture; this.blurMat.uniforms.dir.value.set(0, 1 / this.bA.height); gl.setRenderTarget(this.bA); gl.render(this.quadScene, this.quadCam);
     // final
     const u = this.finalMat.uniforms; this.quad.material = this.finalMat;
-    u.tex.value = this.rt.texture; u.bloomTex.value = this.bA.texture; u.rtSize.value.set(this.rt.width, this.rt.height); u.scale.value = this.scale;
-    u.sub.value.set(this.sub.x, this.sub.y); u.view.value.set(this.bw, this.bh);
+    u.tex.value = this.rt.texture; u.bloomTex.value = this.bA.texture; u.rtSize.value.set(this.rt.width, this.rt.height); u.scale.value = this.px;
+    u.sub.value.set(this.sub.x, this.sub.y); u.view.value.set(this.bw * this.k, this.bh * this.k);
     u.flash.value = CALM.on ? P.flash * 0.2 : P.flash; u.fade.value = Math.max(P.fade, P.veil || 0); u.hurt.value = P.hurt; u.vignette.value = P.vignette; u.saturation.value = P.saturation * (1 - P.desat);
     u.exposure.value = P.exposure; u.bloom.value = P.bloom; u.dawn.value = P.dawn; u.time.value = P.time;
     gl.setRenderTarget(null); gl.render(this.quadScene, this.quadCam);
