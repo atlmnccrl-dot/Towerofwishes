@@ -21,7 +21,7 @@ import { SPEAKERS, WARDENS } from './scenes/cast.js';
 import * as B4 from './bosses4.js'; // bossEntrance(type): the bosses' entrances
 import { shared } from '../engine/materials.js';
 import { COL } from '../engine/ui.js';
-import { setTargetHeight } from '../engine/renderer.js';
+import { setTargetHeight, setDetail } from '../engine/renderer.js';
 import LEVELS from '../world/levels/index.js';
 import { makeAutoplay } from './autoplay.js';
 import { BOSS_AI } from './ai.js';
@@ -62,7 +62,8 @@ import { heroColour as heroColourOf } from '../ui/portraits.js';
 const COOP_LEVEL = 'market'; // the co-op expedition's area (Lantern Row and Mother Tallow): PROPOSAL
 import { buildHaven } from '../world/haven.js';
 
-const QUALITY = [{ label: 'SHARP', h: 200, shadow: 1 }, { label: 'BALANCED', h: 175, shadow: 2 }, { label: 'FAST', h: 150, shadow: 0 }];
+// PIXELS: how fine the place is drawn (detail 2: twice as fine as the menus), how tall the picture is, how often the moon's shadows are redrawn
+const QUALITY = [{ label: 'SHARP', h: 200, detail: 2, shadow: 1 }, { label: 'BALANCED', h: 200, detail: 1, shadow: 2 }, { label: 'FAST', h: 150, detail: 1, shadow: 0 }];
 const BUTTONS = [1.15, 1.3, 1.5]; // touch button sizes (ui.touchScale)
 const BUTTON_LABEL = { 1.15: 'SMALL', 1.3: 'MEDIUM', 1.5: 'LARGE' };
 const ABILITY_MODES = [{ id: 'attack', label: 'ON ATTACK' }, { id: 'auto', label: 'AUTO' }];
@@ -1392,7 +1393,7 @@ export class Game {
   leaveHaven() { if (!this.inHaven) return; this.inHaven = false; this.haven = null; this.groundAt = null; this.atmos.heroLight.intensity = 5; this.atmos.heroLight.color.setHex(0xb8c8ec); }
 
   controls(dt, inp) { if (this.stateT > 0.2 && (inp.back || inp.confirm || inp.taps.length)) { this.sound.play('ui'); this.go(this.back || 'title'); } }
-  applyQuality() { const q = QUALITY[this.settings.quality || 0] || QUALITY[0]; setTargetHeight(q.h); this.r.shadowEvery = q.shadow || 1; if (this.atmos) this.atmos.moon.castShadow = q.shadow > 0; this.r.resize(); }
+  applyQuality() { const q = QUALITY[this.settings.quality || 0] || QUALITY[0]; setTargetHeight(q.h); setDetail(this.settings.coarse ? 1 : q.detail); this.r.shadowEvery = q.shadow || 1; if (this.atmos) this.atmos.moon.castShadow = q.shadow > 0; this.r.resize(); }
   settingsMenu(dt, inp) {
     const s = this.settings;
     this.setItems = [{ label: 'SOUND', value: s.sound ? 'ON' : 'OFF' }, { label: 'MUSIC', value: String(Math.round(s.music * 10)) }, { label: 'SCREEN SHAKE', value: s.shake ? 'ON' : 'OFF' }, { label: 'PIXELS', value: QUALITY[s.quality || 0].label },
@@ -1427,7 +1428,7 @@ export class Game {
     if (pick === 0) { s.sound = !s.sound; this.sound.setEnabled(s.sound); }
     if (pick === 1) { const was = s.music; s.music = side ? Math.max(0, Math.min(1, was + d * 0.1)) : (was >= 0.95 ? 0 : was + 0.1); s.music = Math.round(s.music * 10) / 10; this.sound.setMusicVol(s.music); }
     if (pick === 2) s.shake = !s.shake;
-    if (pick === 3) { s.quality = ((s.quality || 0) + d + QUALITY.length) % QUALITY.length; this.applyQuality(); }
+    if (pick === 3) { s.quality = ((s.quality || 0) + d + QUALITY.length) % QUALITY.length; s.coarse = false; this.applyQuality(); }
     // touch button size: small / medium / large (the stick grows with them)
     if (pick === 4) { const i = Math.max(0, BUTTONS.indexOf(s.touchScale)); s.touchScale = BUTTONS[(i + d + BUTTONS.length) % BUTTONS.length]; this.ui.touchScale = s.touchScale; }
     // abilities: fired by the attack when ready (default), or cast on their own during a fight
@@ -1817,14 +1818,14 @@ export class Game {
           if (ev.hero && d === hero) { snd.play('heroHurt'); r.post.hurt = 0.7; if (this.run && d === hero) { this.run.stats.damageTaken += ev.dmg || 0; this.track({ type: 'hit', hero: true, dst: d, dmg: ev.dmg }); } }
           else snd.play(ev.heavy || ev.crit ? 'hitHeavy' : 'hit', { vol: ev.kind === 'bolt' ? 0.5 : 1 });
           if (ev.special) fx.slashLine(d.x, 1.1, d.z, 2.6);
-          // the numbers (NUMBERS setting): a warden's blows in bone white, a crit twice the size in gold with a pop,
+          // the numbers (NUMBERS setting): a warden's blows in bone white, a crit in gold with a pop (twice the size, two of those at a time),
           // a companion's dimmer, a blow taken in red; quick blows on one foe add up into one number
           const byHeroTeam = ev.src && ev.src.team === 'hero';
           if (this.settings.numbers !== false && ev.dmg >= 1 && this.ui.floatText && (byHeroTeam || (d && d.team === 'hero' && d.heroId))) {
             const p = r.project(new THREE.Vector3(d.x, 1.35 * (d.def?.scale || 1) + 0.2, d.z)); const taken = d.team === 'hero';
             const col = taken ? '#ff5a4a' : ev.crit ? '#ffd040' : (ev.src === hero ? (ev.heavy ? '#fff0c8' : '#e8dcc0') : '#9a9284');
             const side = Math.sin(ev.ang || 0) >= 0 ? 1 : -1;
-            this.ui.floatText(String(Math.round(ev.dmg)) + (ev.crit ? '!' : ''), p.x + side * 3, p.y, col, { scale: ev.crit ? 2 : 1, pop: ev.crit || ev.heavy ? 1 : 0, drift: side * (ev.crit ? 10 : 6), key: ev.crit || taken ? null : d.id, add: Math.round(ev.dmg), life: ev.crit ? 1.2 : 0.95 });
+            this.ui.floatText(String(Math.round(ev.dmg)) + (ev.crit ? '!' : ''), p.x + side * 3, p.y, col, { scale: ev.crit && this.ui.floats.filter((q) => q.scale > 1).length < 2 ? 2 : 1, pop: ev.crit || ev.heavy ? 1 : 0, drift: side * (ev.crit ? 10 : 6), key: ev.crit || taken ? null : d.id, add: Math.round(ev.dmg), life: ev.crit ? 1.2 : 0.95 });
           }
           // the camera jolts along a heavy blow or a crit of the warden's own; the phone buzzes
           if (ev.src === hero && (ev.heavy || ev.crit) && this.settings.shake !== false) r.kick(Math.sin(ev.ang || 0), Math.cos(ev.ang || 0), ev.crit ? 0.12 : 0.09);
@@ -1965,6 +1966,7 @@ export class Game {
       for (const e of w.ents) e.animT += dt; this.view.update(w, dt);
     } else if (w && w.hero) {
       const h = w.hero; target = new THREE.Vector3(h.x + h.vx * 0.18, 0, h.z + h.vz * 0.18);
+      if (h.state === 'special' && h.stormAt && h.ultDef && h.ultDef.kind === 'cutstorm') target.set(h.stormAt.x, 0, h.stormAt.z); // the Storm of Cuts leaps about: the camera holds still on its middle (chasing every leap made the picture flash)
       // co-op: the camera frames every standing warden, drawing back as they part
       if (this.coop && w.humans) { const L = [...new Set(w.humans())].filter((o) => o && !o.dead); if (L.length > 1) { const mx = L.reduce((a, o) => a + o.x, 0) / L.length, mz = L.reduce((a, o) => a + o.z, 0) / L.length; const sp = Math.max(...L.map((o) => Math.hypot(o.x - mx, o.z - mz))); target.set(mx, 0, mz); zt = Math.min(zt, Math.max(0.74, 1 - Math.max(0, sp - 3) * 0.035)); } }
       const E = this.state === 'bossIntro' && this.entranceOf(this.boss); let entCam = null, entSnap = false;

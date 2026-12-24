@@ -15,6 +15,7 @@ export function setTargetHeight(h) { TARGET_H = h; }               // aim for a 
 // and dust are sized in buffer pixels, so their shaders read `fine` (fx.js).
 let DETAIL = 2;
 export function setDetail(d) { DETAIL = d; }
+export const picture = () => ({ h: TARGET_H, detail: DETAIL }); // what is asked for now (main.js steps it down on a slow device)
 export const fine = { value: 2 };
 export const PITCH = THREE.MathUtils.degToRad(40);
 export const YAW = THREE.MathUtils.degToRad(45);
@@ -106,10 +107,11 @@ export class PixelRenderer {
     this.quadScene = new THREE.Scene(); this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quad = new THREE.Mesh(quad, null); this.quadScene.add(this.quad); this.quad.frustumCulled = false;
     this.brightMat = new THREE.ShaderMaterial({
-      uniforms: { tex: { value: null }, texel: { value: new THREE.Vector2() } }, vertexShader: QUAD_VS, depthTest: false, depthWrite: false,
-      fragmentShader: `uniform sampler2D tex; uniform vec2 texel; varying vec2 vUv;
-        vec3 b(vec2 o){ vec3 c = texture2D(tex, vUv + o*texel).rgb; float l = max(c.r, max(c.g, c.b)); return c * smoothstep(0.72, 1.6, l); }
-        void main(){ vec3 c = b(vec2(-1.,-1.))+b(vec2(1.,-1.))+b(vec2(-1.,1.))+b(vec2(1.,1.)); gl_FragColor = vec4(c*0.25, 1.0); }`,
+      // every world pixel under the cell is read (N x N, set in resize), so a candle's glow does not flicker as the camera slides
+      defines: { N: 3 }, uniforms: { tex: { value: null }, cell: { value: new THREE.Vector2() } }, vertexShader: QUAD_VS, depthTest: false, depthWrite: false,
+      fragmentShader: `uniform sampler2D tex; uniform vec2 cell; varying vec2 vUv;
+        vec3 b(vec2 o){ vec3 c = texture2D(tex, vUv + o*cell).rgb; float l = max(c.r, max(c.g, c.b)); return c * smoothstep(0.72, 1.6, l); }
+        void main(){ vec3 c = vec3(0.0); for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) c += b((vec2(float(x), float(y)) + 0.5) / float(N) - 0.5); gl_FragColor = vec4(c / float(N * N), 1.0); }`,
     });
     this.blurMat = new THREE.ShaderMaterial({
       uniforms: { tex: { value: null }, dir: { value: new THREE.Vector2() } }, vertexShader: QUAD_VS, depthTest: false, depthWrite: false,
@@ -179,6 +181,7 @@ export class PixelRenderer {
     this.rt = this._rt(rw, rh, true, false);
     const qw = Math.max(1, Math.ceil(rw / (3 * this.k))), qh = Math.max(1, Math.ceil(rh / (3 * this.k)));
     this.bA = this._rt(qw, qh, false, true); this.bB = this._rt(qw, qh, false, true);
+    const taps = Math.max(2, Math.round(3 * this.k)); if (this.brightMat.defines.N !== taps) { this.brightMat.defines.N = taps; this.brightMat.needsUpdate = true; }
     this._updateFrustum();
     if (this.onResize) this.onResize(bw, bh, s);
   }
@@ -246,7 +249,7 @@ export class PixelRenderer {
     const ps = gl.info.programs;
     if (ps && ps.length !== this._pinN) { for (const p of ps) if (!p._pinned) { p._pinned = true; p.usedTimes++; } this._pinN = ps.length; }
     // bloom
-    this.quad.material = this.brightMat; this.brightMat.uniforms.tex.value = this.rt.texture; this.brightMat.uniforms.texel.value.set(1 / this.rt.width, 1 / this.rt.height);
+    this.quad.material = this.brightMat; this.brightMat.uniforms.tex.value = this.rt.texture; this.brightMat.uniforms.cell.value.set(1 / this.bA.width, 1 / this.bA.height);
     gl.setRenderTarget(this.bA); gl.render(this.quadScene, this.quadCam);
     this.quad.material = this.blurMat;
     this.blurMat.uniforms.tex.value = this.bA.texture; this.blurMat.uniforms.dir.value.set(1 / this.bA.width, 0); gl.setRenderTarget(this.bB); gl.render(this.quadScene, this.quadCam);

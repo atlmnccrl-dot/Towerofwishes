@@ -9,20 +9,39 @@
 // no thinner than a pixel; colours in the renderer's bright-additive range so they bloom.
 import * as THREE from '../../vendor/three.module.min.js';
 import * as T from './textures.js';
+import { YAW, PITCH } from './renderer.js';
 import { installInterlude } from './fx_interlude.js';
 
 const TAU = Math.PI * 2;
 export const EL_COL = {
-  fire: [3.0, 1.15, 0.22], frost: [1.2, 2.2, 3.1], poison: [0.85, 2.5, 0.3], storm: [2.8, 2.6, 1.2], blood: [2.8, 0.22, 0.3],
+  fire: [3.0, 1.15, 0.22], frost: [0.62, 1.3, 2.0], poison: [0.85, 2.5, 0.3], storm: [2.8, 2.6, 1.2], blood: [2.8, 0.22, 0.3],
   holy: [3.1, 2.7, 1.5], void: [1.6, 0.45, 2.8], steam: [1.9, 2.0, 2.1], voice: [2.7, 2.3, 1.7],
 };
-const HOT = { fire: [3.4, 2.4, 0.9], frost: [2.8, 3.0, 3.2], poison: [1.8, 3.0, 1.0], storm: [3.2, 3.2, 3.4], blood: [3.2, 1.0, 1.0], holy: [3.4, 3.2, 2.6], void: [2.6, 1.6, 3.2], steam: [2.6, 2.6, 2.6], voice: [3.3, 3.1, 2.8] };
+// (frost is ice, not light: a clear blue that holds its colour on snow, and only its brightest motes glow)
+const HOT = { fire: [3.4, 2.4, 0.9], frost: [1.3, 1.95, 2.5], poison: [1.8, 3.0, 1.0], storm: [3.2, 3.2, 3.4], blood: [3.2, 1.0, 1.0], holy: [3.4, 3.2, 2.6], void: [2.6, 1.6, 3.2], steam: [2.6, 2.6, 2.6], voice: [3.3, 3.1, 2.8] };
 const add = (c, o = 0.9) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
 const dark = (c, o = 0.8) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), transparent: true, opacity: o, depthWrite: false, fog: false, side: THREE.DoubleSide });
 const flat = (m, y = 0.05) => { m.rotation.x = -Math.PI / 2; m.position.y = y; return m; };
 const G = {}; const geo = (k, f) => { if (!G[k]) { G[k] = f(); G[k].userData.keep = true; } return G[k]; };
 function drop(o) { if (!o) return; o.parent && o.parent.remove(o); o.traverse((c) => { if (c.geometry && !c.isSprite && !c.geometry.userData.keep) c.geometry.dispose(); if (c.material) { const ms = Array.isArray(c.material) ? c.material : [c.material]; for (const m of ms) if (!m.userData.keep) m.dispose(); } }); }
 const rnd = Math.random;
+
+// the way the play camera looks (renderer.js), for flat strokes that must face it
+export const FWD = new THREE.Vector3(-Math.sin(YAW) * Math.cos(PITCH), -Math.sin(PITCH), -Math.cos(YAW) * Math.cos(PITCH));
+// a band of world width w along a line of points [x, y, z, ...], turned to the camera: a stroke keeps its weight however
+// fine the picture is drawn (WebGL's own lines are always one world pixel). band() makes the geometry, bandSet() moves it.
+const _bd = new THREE.Vector3();
+export function bandSet(g, pts, w) {
+  const n = pts.length / 3, P = g.attributes.position; for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - 1) * 3, b = Math.min(n - 1, i + 1) * 3; _bd.set(pts[b] - pts[a], pts[b + 1] - pts[a + 1], pts[b + 2] - pts[a + 2]).cross(FWD); _bd.multiplyScalar(w / 2 / (_bd.length() || 1));
+    P.setXYZ(i * 2, pts[i * 3] - _bd.x, pts[i * 3 + 1] - _bd.y, pts[i * 3 + 2] - _bd.z); P.setXYZ(i * 2 + 1, pts[i * 3] + _bd.x, pts[i * 3 + 1] + _bd.y, pts[i * 3 + 2] + _bd.z);
+  }
+  P.needsUpdate = true; return g;
+}
+export function band(pts, w) {
+  const n = pts.length / 3, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
+  const ix = []; for (let i = 0; i < n - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix); return bandSet(g, pts, w);
+}
 
 // a jagged polyline from a to b (lightning), or a lazy wave (fire leaping)
 function zig(x0, y0, z0, x1, y1, z1, n, amp, wave) {
@@ -32,6 +51,16 @@ function zig(x0, y0, z0, x1, y1, z1, n, amp, wave) {
     pts.push(x0 + dx * k + px * o, y0 + (y1 - y0) * k + (end ? 0 : (wave ? Math.sin(k * Math.PI) * amp * 0.8 : (rnd() - 0.5) * amp)), z0 + dz * k + pz * o);
   }
   return pts;
+}
+
+// one strand of a bolt: a band of n pieces whose points are set as it crackles
+function bolt(group, n, w, c, op) { const m = new THREE.Mesh(band(new Array((n + 1) * 3).fill(0), w), add(c, op)); m.frustumCulled = false; m.renderOrder = 6; group.add(m); return m; }
+// the rim of a block of ice w wide, h high, turned by ry: its twelve edges as bands a UI pixel wide that face the camera
+function iceRim(w, h, ry) {
+  const F = FWD.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -ry), a = w / 2, p = [], ix = [], d = new THREE.Vector3();
+  const e = (x0, y0, z0, x1, y1, z1) => { d.set(x1 - x0, y1 - y0, z1 - z0).cross(F); d.multiplyScalar(0.032 / (d.length() || 1)); const n = p.length / 3; p.push(x0 - d.x, y0 - d.y, z0 - d.z, x0 + d.x, y0 + d.y, z0 + d.z, x1 - d.x, y1 - d.y, z1 - d.z, x1 + d.x, y1 + d.y, z1 + d.z); ix.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); };
+  const C = [[-a, -a], [a, -a], [a, a], [-a, a]]; for (let i = 0; i < 4; i++) { const [x, z] = C[i], [u, v] = C[(i + 1) % 4]; e(x, 0, z, x, h, z); e(x, 0, z, u, 0, v); e(x, h, z, u, h, v); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g;
 }
 
 const M = {
@@ -73,21 +102,18 @@ const M = {
   elArc(x0, z0, x1, z1, el = 'storm', o = {}) {
     const E = this._E; const y = o.ground ? 0.25 : 1.05; const fire = el === 'fire';
     const n = Math.max(4, Math.min(14, Math.round(Math.hypot(x1 - x0, z1 - z0) * 2.2)));
-    const mk = (c, op) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((n + 1) * 3), 3)); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: new THREE.Color(...c), transparent: true, opacity: op, fog: false, blending: THREE.AdditiveBlending, depthWrite: false })); l.frustumCulled = false; l.renderOrder = 6; this.group.add(l); return l; };
-    const core = mk(fire ? HOT.fire : HOT.storm, 1), glow = mk(fire ? EL_COL.fire : EL_COL[el] || EL_COL.storm, 0.9), glow2 = mk(fire ? EL_COL.fire : EL_COL[el] || EL_COL.storm, o.big ? 0.9 : 0.7); // three strands: a 2-3 px bolt in the buffer
-    const life = o.ground ? 0.38 : (fire ? 0.3 : 0.24);
-    E.arcs.push({ core, glow, glow2, x0, z0, x1, z1, y, n, t: 0, life, re: 0, fire, side: rnd() < 0.5 ? 1 : -1, big: !!o.big });
+    const W = o.big ? 0.24 : 0.19; const core = bolt(this.group, n, 0.075, fire ? HOT.fire : HOT.storm, 1), glow = bolt(this.group, n, W, fire ? EL_COL.fire : EL_COL[el] || EL_COL.storm, 0.7); // a bright pixel in a three pixel sheath
+    const life = o.ground ? 0.38 : (fire ? 0.3 : 0.26);
+    E.arcs.push({ core, glow, W, x0, z0, x1, z1, y, n, t: 0, life, re: 0, fire, side: rnd() < 0.5 ? 1 : -1, big: !!o.big });
     const c = fire ? EL_COL.fire : HOT.storm;
     this.emit(x1, y, z1, { n: fire ? 6 : 8, speed: 2.4, up: 0.8, life: 0.25, grav: 6, color: c, size: 1 });
     if (o.ground) for (let i = 0; i < 8; i++) { const k = rnd(); this.emit(x0 + (x1 - x0) * k, 0.15, z0 + (z1 - z0) * k, { n: 1, speed: 1.6, up: 1.2, life: 0.3, grav: 6, color: HOT.storm, size: 1 }); }
   },
   elSky(x, z, el = 'storm', small = false) {
     const E = this._E; const n = small ? 7 : 10; const top = small ? 6 : 13;
-    const mk = (c, op, dx) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((n + 1) * 3), 3)); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: new THREE.Color(...c), transparent: true, opacity: op, fog: false, blending: THREE.AdditiveBlending, depthWrite: false })); l.frustumCulled = false; l.renderOrder = 6; l.userData.dx = dx; this.group.add(l); return l; };
-    // two strands a pixel apart: a 2 px bolt in the buffer, white in the middle, yellow at the edge
-    const core = mk(HOT.storm, 1, 0), glow = mk(EL_COL.storm, 0.9, 0.07);
+    const core = bolt(this.group, n, 0.075, HOT.storm, 1), glow = bolt(this.group, n, 0.19, EL_COL.storm, 0.7); // white in the middle, yellow at the edge
     const flash = flat(new THREE.Mesh(geo('elDisc', () => new THREE.CircleGeometry(1, 16)), add(EL_COL.storm, 0.35)), 0.04); flash.position.set(x, 0.04, z); flash.scale.setScalar(small ? 0.6 : 1.0); this.group.add(flash);
-    E.arcs.push({ core, glow, sky: true, x0: x + (rnd() - 0.5) * 2, z0: z + (rnd() - 0.5) * 2, x1: x, z1: z, top, n, t: 0, life: 0.22, re: 0, flash });
+    E.arcs.push({ core, glow, W: 0.19, sky: true, x0: x + (rnd() - 0.5) * 2, z0: z + (rnd() - 0.5) * 2, x1: x, z1: z, top, n, t: 0, life: 0.22, re: 0, flash });
     this.emit(x, 0.1, z, { n: small ? 10 : 22, speed: 3.2, up: 1.4, life: 0.4, grav: 8, color: HOT.storm, size: 1 });
     if (!small && this.shockRing) this.shockRing(x, z, 1.2, [1.4, 1.3, 0.6], 0.2);
   },
@@ -114,7 +140,8 @@ const M = {
   // ---------------------------------------------------------------- bursts
   elBurst(x, z, el = 'fire', r = 2, big = false) {
     const c = EL_COL[el] || EL_COL.fire, h = HOT[el] || HOT.fire; const n = big ? 2 : 1;
-    if (this.shockRing) this.shockRing(x, z, r, c, big ? 0.5 : 0.32);
+    if (el === 'frost' && !this._frostRoom(x, z, r)) return;
+    if (this.shockRing) this.shockRing(x, z, r, c, el === 'frost' ? 0.6 : big ? 0.5 : 0.32);
     if (el === 'fire') {
       const E = this._E; const nf = Math.min(7, Math.round(2 + r * 1.5) * n);
       for (let i = 0; i < nf; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * r * 0.8; const f = this._flame(x + Math.sin(a) * d, z + Math.cos(a) * d, 0.9 + rnd() * 0.8 * n); this.group.add(f); E.flames.push({ f, t: -rnd() * 0.08, life: 0.45 + rnd() * 0.3 }); }
@@ -122,8 +149,8 @@ const M = {
       this.emit(x, 0.3, z, { n: 14 * n, speed: 3.6 * Math.sqrt(r / 2), up: 0.8, life: 0.4, grav: 6, color: h, size: 1, jit: 0.3 });
       this.emit(x, 0.8, z, { n: 8 * n, speed: 0.6, up: 1, vy: 1.6, life: 1.0, grav: -1, color: [0.35, 0.3, 0.3], size: 2, alpha: 0.5, jit: r * 0.5 });
     } else if (el === 'frost') {
-      this.emit(x, 0.2, z, { n: 22 * n, speed: 3 * Math.sqrt(r / 2), up: 1.6, vy: 1.5, life: 0.55, grav: 10, color: h, colorVar: 0.2, size: 2, jit: 0.4 });
-      this.emit(x, 0.2, z, { n: 16 * n, speed: 0.8, up: 0.4, life: 0.9, grav: -0.2, color: c, size: 1, alpha: 0.8, jit: r });
+      this.emit(x, 0.2, z, { n: 10 * n, speed: 3 * Math.sqrt(r / 2), up: 1.6, vy: 1.5, life: 0.6, grav: 10, color: h, colorVar: 0.3, size: 2, jit: 0.4 });
+      this.emit(x, 0.2, z, { n: 10 * n, speed: 0.8, up: 0.4, life: 1.1, grav: -0.2, color: c, size: 1, alpha: 0.8, jit: r });
     } else if (el === 'poison') {
       this.emit(x, 0.3, z, { n: 14 * n, speed: 1.2, up: 0.8, vy: 0.6, life: 1.1, grav: -0.3, color: [0.4, 1.2, 0.15], size: 2, alpha: 0.6, jit: r * 0.8 });
       this.emit(x, 0.2, z, { n: 18 * n, speed: 2.4, up: 1.6, vy: 1, life: 0.5, grav: 9, color: c, size: 1, jit: 0.3 });
@@ -142,11 +169,20 @@ const M = {
       this.emit(x, 0.3, z, { n: 12, speed: 3, up: 0.6, life: 0.3, grav: 3, color: HOT.steam, size: 1 });
     }
   },
+  // ice breaks: solid chunks that fly and lie, a little powder, one slow ring. A freeze that ends, a boon that breaks it
+  // and the crown that answers it all call this for the same body in the same instant: they are drawn as one.
   elShatter(x, z) {
-    this.emit(x, 0.9, z, { n: 34, speed: 3.6, up: 1.3, vy: 1.5, life: 0.6, grav: 12, color: HOT.frost, colorVar: 0.25, size: 2, jit: 0.4 });
-    this.emit(x, 0.6, z, { n: 20, speed: 1, up: 0.4, life: 0.9, grav: -0.2, color: EL_COL.frost, size: 1, alpha: 0.8, jit: 0.8 });
-    if (this.debris) this.debris(x, 1, z, 10, [0.75, 0.95, 1.1], { size: 0.12 });
-    if (this.shockRing) this.shockRing(x, z, 2.2, EL_COL.frost, 0.3);
+    if (!this._frostRoom(x, z, 2.2)) return;
+    this.emit(x, 0.9, z, { n: 12, speed: 3.6, up: 1.3, vy: 1.5, life: 0.6, grav: 12, color: HOT.frost, colorVar: 0.35, size: 2, jit: 0.4 });
+    this.emit(x, 0.6, z, { n: 8, speed: 1, up: 0.4, life: 1.1, grav: -0.2, color: EL_COL.frost, size: 1, alpha: 0.8, jit: 0.8 });
+    if (this.debris) this.debris(x, 1, z, 8, [0.55, 0.78, 0.98], { size: 0.13 });
+    if (this.shockRing) this.shockRing(x, z, 2.2, EL_COL.frost, 0.55);
+  },
+  // cold bursts answer one another (a chill freezes, the ice breaks, the shards chill): near one place there is room for
+  // one every third of a second, and for a wider one over a small one
+  _frostRoom(x, z, r) {
+    const E = this._E, L = E.cold || (E.cold = []); for (let i = L.length - 1; i >= 0; i--) if (E.t - L[i].t > 0.34) L.splice(i, 1);
+    for (const q of L) if (Math.hypot(q.x - x, q.z - z) < 1.3 && r < q.r + 0.8) return false; L.push({ x, z, r, t: E.t }); return true;
   },
   // the void folds in on a point, then lets go
   elImplode(x, z, r = 2, big = false) {
@@ -190,7 +226,7 @@ const M = {
         this._iceMat.userData.keep = true;
         m.position.set(Math.sin(a) * d, 0, Math.cos(a) * d); m.rotation.set((rnd() - 0.5) * 0.7, rnd() * 3, (rnd() - 0.5) * 0.7); m.userData.h = (i ? 0.5 : 0.9) + rnd() * 0.35; m.scale.set(1, 0.01, 1); g.add(m); v.spikes.push(m);
       }
-      v.ring = flat(new THREE.Mesh(geo('elRing', () => new THREE.RingGeometry(0.86, 1, 28)), add(c, 0.5))); v.ring.scale.setScalar(r); g.add(v.ring);
+      v.ring = flat(new THREE.Mesh(geo('elRing', () => new THREE.RingGeometry(0.86, 1, 28)), dark(c, 0.5))); v.ring.scale.setScalar(r); g.add(v.ring);
     } else if (k === 'miasma' || k === 'plague') {
       v.puffs = []; const n = k === 'plague' ? 9 : 5; const tex = T.glow('#ffffff', 32, 1.6);
       for (let i = 0; i < n; i++) {
@@ -204,8 +240,8 @@ const M = {
       v.shade = flat(new THREE.Mesh(geo('elDisc', () => new THREE.CircleGeometry(1, 16)), dark([0.02, 0.02, 0.05], 0.35)), 0.03); v.shade.scale.setScalar(r); g.add(v.shade);
       v.ring = flat(new THREE.Mesh(geo('elRing', () => new THREE.RingGeometry(0.86, 1, 28)), add(EL_COL.storm, 0.3))); v.ring.scale.setScalar(r); g.add(v.ring);
     } else if (k === 'blizzard') {
-      v.ring = flat(new THREE.Mesh(geo('elRing', () => new THREE.RingGeometry(0.86, 1, 28)), add(EL_COL.frost, 0.45))); v.ring.scale.setScalar(r); g.add(v.ring);
-      v.fill = flat(new THREE.Mesh(geo('elDisc', () => new THREE.CircleGeometry(1, 16)), add([0.3, 0.55, 0.8], 0.15)), 0.03); v.fill.scale.setScalar(r); g.add(v.fill);
+      v.ring = flat(new THREE.Mesh(geo('elRingWide', () => new THREE.RingGeometry(0.965, 1, 44)), dark([0.42, 0.82, 1.25], 0.45))); v.ring.scale.setScalar(r); g.add(v.ring);
+      v.fill = flat(new THREE.Mesh(geo('elDiscWide', () => new THREE.CircleGeometry(1, 40)), dark([0.1, 0.24, 0.44], 0.15)), 0.03); v.fill.scale.setScalar(r); g.add(v.fill);
     } else if (k === 'sanct') {
       v.sig = flat(new THREE.Mesh(geo('elPlane', () => new THREE.PlaneGeometry(2, 2)), new THREE.MeshBasicMaterial({ map: T.sigil('circle', 96, 47), color: new THREE.Color(...EL_COL.holy).multiplyScalar(0.7), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })), 0.04); v.sig.scale.setScalar(r); g.add(v.sig);
       v.ring = flat(new THREE.Mesh(geo('elRing', () => new THREE.RingGeometry(0.86, 1, 28)), add(EL_COL.holy, 0.6))); v.ring.scale.setScalar(r); g.add(v.ring);
@@ -215,14 +251,19 @@ const M = {
       v.sig = flat(new THREE.Mesh(geo('elPlane', () => new THREE.PlaneGeometry(2, 2)), new THREE.MeshBasicMaterial({ map: T.sigil('seal', 64, 53), color: new THREE.Color(...EL_COL.void).multiplyScalar(0.8), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })), 0.045); g.add(v.sig);
     } else {
       // one-shot blasts (fire, tbolt, smite, shards, steam, voidburst): a thin ring in the element colour shrinks in while it waits
-      v.ring = flat(new THREE.Mesh(geo('elRing', () => new THREE.RingGeometry(0.86, 1, 28)), add(c, z.warn ? 0.35 : 0))); v.ring.scale.setScalar(r); g.add(v.ring);
+      v.ring = flat(new THREE.Mesh(geo('elRing', () => new THREE.RingGeometry(0.86, 1, 28)), el === 'frost' ? dark(c, z.warn ? 0.35 : 0) : add(c, z.warn ? 0.35 : 0))); v.ring.scale.setScalar(r); g.add(v.ring);
     }
     return v;
   },
   _elZoneStep(z, v, dt, time) {
-    const g = v.g; g.position.set(z.x, 0, z.z); const el = z.el || 'fire'; const c = EL_COL[el] || EL_COL.fire; const r = z.r || 1;
+    const g = v.g; let X = z.x, Z = z.z;
+    if (z.follow) { // a wide zone that walks with the warden: drawn, it glides after them; while an ultimate throws them from foe to foe it stays over the storm's middle (what it strikes is the sim's own circle)
+      const f = z.follow, m = f.state === 'special' && f.stormAt && f.ultDef && f.ultDef.kind === 'cutstorm' ? f.stormAt : z; if (v.px === undefined) { v.px = m.x; v.pz = m.z; }
+      const q = Math.min(1, dt * (Math.hypot(m.x - v.px, m.z - v.pz) > 1 ? 4 : 14)); v.px += (m.x - v.px) * q; v.pz += (m.z - v.pz) * q; X = v.px; Z = v.pz;
+    }
+    g.position.set(X, 0, Z); const el = z.el || 'fire'; const c = EL_COL[el] || EL_COL.fire; const r = z.r || 1;
     const warn = z.t < z.warn; const kw = warn ? z.t / Math.max(0.01, z.warn) : 1; const left = z.warn + z.life - z.t; const fade = Math.min(1, left / 0.4);
-    const k = z.kind; const R = (p) => { const a = rnd() * TAU, d = Math.sqrt(rnd()) * r * p; return [z.x + Math.sin(a) * d, z.z + Math.cos(a) * d]; };
+    const k = z.kind; const R = (p) => { const a = rnd() * TAU, d = Math.sqrt(rnd()) * r * p; return [X + Math.sin(a) * d, Z + Math.cos(a) * d]; };
     if (k === 'emberwake') {
       v.scorch.material.opacity = 0.5 * Math.min(1, left / 0.8); const grow = Math.min(1, z.t / 0.15);
       for (const f of v.flames) this._flameStep(f, time, grow * fade);
@@ -244,8 +285,8 @@ const M = {
       v.shade.material.opacity = 0.35 * op; v.ring.material.opacity = (0.08 + 0.04 * Math.sin(time * 9)) * op;
       if (rnd() < dt * 6 * op) { const [x, zz] = R(0.7); this.emit(x, 4.0, zz, { n: 1, speed: 0.1, vy: -6, life: 0.6, grav: 4, color: [0.9, 1.0, 1.3], size: 1, alpha: 0.7 }); }
     } else if (k === 'blizzard') {
-      const op = Math.min(1, z.t / 0.3) * fade; v.ring.material.opacity = 0.4 * op; v.fill.material.opacity = 0.12 * op; v.ring.scale.setScalar(r * (1 + 0.03 * Math.sin(time * 6)));
-      for (let i = 0; i < Math.round(dt * 140 * op); i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * r; this.emit(z.x + Math.sin(a) * d, 0.2 + rnd() * 2.2, z.z + Math.cos(a) * d, { n: 1, ang: a + Math.PI / 2, spread: 0.3, speed: 4 + rnd() * 3, up: 0, vy: -0.4, life: 0.45, grav: 0.4, color: rnd() < 0.5 ? HOT.frost : [1.6, 1.9, 2.2], size: rnd() < 0.25 ? 2 : 1, drag: 0.3 }); }
+      const op = Math.min(1, z.t / 0.3) * fade; v.ring.material.opacity = 0.6 * op; v.fill.material.opacity = 0.2 * op; // the cold stands still, only the snow in it turns
+      for (v.sn = (v.sn || 0) + dt * 42 * op; v.sn >= 1; v.sn--) { const a = rnd() * TAU, d = Math.sqrt(0.25 + 0.75 * rnd()) * r; this.emit(X + Math.sin(a) * d, 0.2 + rnd() * 1.6, Z + Math.cos(a) * d, { n: 1, ang: a + Math.PI / 2, spread: 0.3, speed: 2.4 + rnd() * 1.4, up: 0, vy: -0.2, life: 1.0, grav: 0.2, color: [0.75, 1.0, 1.25], size: rnd() < 0.3 ? 2 : 1, alpha: 0.85, drag: 0.3 }); }
     } else if (k === 'sanct') {
       const op = Math.min(1, z.t / 0.3) * fade; v.sig.material.opacity = 0.28 * op; v.sig.rotation.z = time * 0.4; v.ring.material.opacity = (0.35 + 0.15 * Math.sin(time * 5)) * op;
       if (rnd() < dt * 12 * op) { const [x, zz] = R(0.9); this.emit(x, 0.1, zz, { n: 1, speed: 0.1, vy: 1.6, up: 0.2, life: 0.9, grav: -0.4, color: rnd() < 0.5 ? HOT.holy : EL_COL.holy, size: 1 }); }
@@ -282,8 +323,7 @@ const M = {
           s.ice = new THREE.Group(); const w = (e.r || 0.5) * 2.3, h = H * 1.05;
           const box = new THREE.Mesh(geo('iceBox', () => new THREE.BoxGeometry(1, 1, 1)), this._iceBlock || (this._iceBlock = (() => { const m = new THREE.MeshLambertMaterial({ color: 0x7cc4f0, emissive: 0x0a2a48, transparent: true, opacity: 0.38, depthWrite: false }); m.userData.keep = true; return m; })()));
           box.scale.set(w, h, w); box.position.y = h / 2; s.ice.add(box);
-          const edges = new THREE.LineSegments(geo('iceEdge', () => new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1))), new THREE.LineBasicMaterial({ color: new THREE.Color(...EL_COL.frost), transparent: true, opacity: 0.8, fog: false })); edges.scale.copy(box.scale); edges.position.copy(box.position); s.ice.add(edges);
-          s.ice.rotation.y = rnd() * 3; this.group.add(s.ice);
+          s.ice.rotation.y = rnd() * 3; const edges = new THREE.Mesh(iceRim(w, h, s.ice.rotation.y), dark([0.75, 1.15, 1.5], 0.8)); s.ice.add(edges); this.group.add(s.ice);
         }
         s.ice.position.set(e.x, y0, e.z);
         if (rnd() < dt * 6) this.emit(e.x + (rnd() - 0.5) * e.r * 2, rnd() * H, e.z + (rnd() - 0.5) * e.r * 2, { n: 1, speed: 0.1, life: 0.4, grav: 0, color: HOT.frost, size: 1 });
@@ -306,8 +346,8 @@ const M = {
       } else if (s.name) { drop(s.name); s.name = null; }
       // shocked: little arcs crackle over the body
       if (st.shock && vis && (s.crk = (s.crk || 0) - dt) <= 0) { s.crk = 0.1 + rnd() * 0.12; const a = rnd() * TAU, y = 0.4 + rnd() * H * 0.8; this.elArcSmall(e.x + Math.sin(a) * e.r, y0 + y, e.z + Math.cos(a) * e.r, a); }
-      if (st.chill && vis && rnd() < dt * 5 * st.chill.stacks) { const a = rnd() * TAU; this.emit(e.x + Math.sin(a) * (e.r + 0.15), y0 + 0.2 + rnd() * H, e.z + Math.cos(a) * (e.r + 0.15), { n: 1, speed: 0.1, life: 0.5, grav: 0.6, color: rnd() < 0.5 ? HOT.frost : EL_COL.frost, size: st.chill.stacks > 1 ? 2 : 1 }); }
-      if (st.brittle && vis && rnd() < dt * 18) { const a = rnd() * TAU; this.emit(e.x + Math.sin(a) * e.r * 0.8, y0 + 0.3 + rnd() * H, e.z + Math.cos(a) * e.r * 0.8, { n: 1, speed: 0.8, up: 0.4, life: 0.35, grav: 5, color: HOT.frost, size: 1 }); }
+      if (st.chill && vis && rnd() < dt * 2.5 * st.chill.stacks) { const a = rnd() * TAU; this.emit(e.x + Math.sin(a) * (e.r + 0.15), y0 + 0.2 + rnd() * H, e.z + Math.cos(a) * (e.r + 0.15), { n: 1, speed: 0.1, life: 0.5, grav: 0.6, color: rnd() < 0.5 ? HOT.frost : EL_COL.frost, size: st.chill.stacks > 1 ? 2 : 1 }); }
+      if (st.brittle && vis && rnd() < dt * 8) { const a = rnd() * TAU; this.emit(e.x + Math.sin(a) * e.r * 0.8, y0 + 0.3 + rnd() * H, e.z + Math.cos(a) * e.r * 0.8, { n: 1, speed: 0.8, up: 0.4, life: 0.35, grav: 5, color: HOT.frost, size: 1 }); }
       if (st.blind && vis && rnd() < dt * 8) this.emit(e.x, y0 + H + 0.1, e.z, { n: 1, speed: 0.3, up: 0.4, vy: 0.5, life: 0.7, grav: -0.4, color: [1.2, 1.25, 1.3], size: 2, alpha: 0.5 });
       if (st.sear && vis && rnd() < dt * 10) this.emit(e.x + (rnd() - 0.5) * 0.5, y0 + 0.3 + rnd() * H, e.z + (rnd() - 0.5) * 0.5, { n: 1, speed: 0.2, vy: 1.4, life: 0.5, grav: -1, color: HOT.holy, size: 1 });
       // an elemental foe: its element streams off it
@@ -345,7 +385,7 @@ const M = {
     if (!B || !vis) return;
     const ring = (rad, rate, col, o = {}) => { for (let i = 0; i < Math.round(dt * rate); i++) { const a = rnd() * TAU; this.emit(e.x + Math.sin(a) * rad, (o.y ?? 0.1) + rnd() * (o.h ?? 0.3), e.z + Math.cos(a) * rad, { n: 1, ang: a + Math.PI / 2, spread: 0.2, speed: o.sp ?? 0.6, up: 0.2, vy: o.vy ?? 1, life: o.life ?? 0.5, grav: o.grav ?? -1, color: typeof col === 'function' ? col() : col, size: o.size ?? 1, alpha: o.alpha ?? 1 }); } };
     if (v.ember_crown) { ring(2.6, 50, () => (rnd() < 0.3 ? HOT.fire : EL_COL.fire), { vy: 1.6, grav: -2 }); ring(0.4, 20, EL_COL.fire, { y: 0.5, h: 1.2, vy: 1.8, sp: 0.2, grav: -2 }); }
-    if (v.rime_crown) ring(3.2, 45, () => (rnd() < 0.5 ? HOT.frost : EL_COL.frost), { sp: 3, vy: 0.2, y: 0.2, h: 1.6, grav: 0.2, life: 0.5 });
+    if (v.rime_crown && (s.rcr = (s.rcr || 0) + dt * 16) >= 1) { s.rcr %= 1; const a = rnd() * TAU; this.emit(e.x + Math.sin(a) * 3.2, 0.2 + rnd() * 1.4, e.z + Math.cos(a) * 3.2, { n: 1, ang: a + Math.PI / 2, spread: 0.2, speed: 1.8, up: 0.2, vy: 0.1, life: 0.9, grav: 0.1, color: EL_COL.frost, size: 1 }); }
     if (v.blight_crown) ring(2.8, 10, [0.3, 0.65, 0.12], { sp: 0.3, vy: 0.4, size: 2, alpha: 0.5, life: 1.1, grav: -0.2 });
     if (v.thunder_crown && (s.tcr = (s.tcr || 0) - dt) <= 0) { s.tcr = 0.15 + rnd() * 0.15; const a = rnd() * TAU; this.elArcSmall(e.x + Math.sin(a) * 0.5, y0 + 0.6 + rnd() * 1.2, e.z + Math.cos(a) * 0.5, a); }
     if (v.crimson_crown) ring(0.8, 16, [2.6, 0.2, 0.3], { sp: 2.2, vy: 0.2, y: 0.6, h: 1, grav: 0, life: 0.4 });
@@ -356,9 +396,8 @@ const M = {
   // a short crackle (shocked bodies, storm foes, the crown of storms)
   elArcSmall(x, y, z, a) {
     const E = this._E; const n = 3; const L = 0.35 + rnd() * 0.3; const x1 = x + Math.cos(a) * L, z1 = z - Math.sin(a) * L;
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(zig(x, y, z, x1, y + (rnd() - 0.5) * 0.5, z1, n, 0.12)), 3));
-    const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: new THREE.Color(...HOT.storm), transparent: true, opacity: 1, fog: false, blending: THREE.AdditiveBlending, depthWrite: false })); l.frustumCulled = false; this.group.add(l);
-    E.arcs.push({ core: l, still: true, t: 0, life: 0.07 + rnd() * 0.05 });
+    const l = bolt(this.group, n, 0.07, HOT.storm, 1); bandSet(l.geometry, zig(x, y, z, x1, y + (rnd() - 0.5) * 0.5, z1, n, 0.12), 0.07);
+    E.arcs.push({ core: l, still: true, t: 0, life: 0.14 + rnd() * 0.06 });
   },
 
   // lingering hazards of elemental foes: a touch of their element on top of fx.js's ground marks
@@ -391,17 +430,15 @@ const M = {
     for (const a of E.arcs) {
       a.t += dt; const k = a.t / a.life;
       if (a.still) { a.core.material.opacity = 1 - k; continue; }
-      if ((a.re -= dt) <= 0) { // re-jag a few times a second: the bolt crackles
-        a.re = 0.04;
-        if (a.sky) { const p = zig(a.x0, a.top, a.z0, a.x1, 0, a.z1, a.n, 0.5); a.core.geometry.attributes.position.array.set(p); a.glow.geometry.attributes.position.array.set(p.map((v, i) => (i % 3 === 0 ? v + a.glow.userData.dx : v))); }
-        else { const p = zig(a.x0, a.y, a.z0, a.x1, a.y, a.z1, a.n, a.fire ? 0.5 : 0.22, a.fire ? a.side : 0); a.core.geometry.attributes.position.array.set(p); a.glow.geometry.attributes.position.array.set(p.map((v, i) => (i % 3 === 1 ? v + 0.07 : v))); if (a.glow2) a.glow2.geometry.attributes.position.array.set(p.map((v, i) => (i % 3 === 0 ? v + 0.07 : v))); }
-        a.core.geometry.attributes.position.needsUpdate = true; a.glow.geometry.attributes.position.needsUpdate = true; if (a.glow2) a.glow2.geometry.attributes.position.needsUpdate = true;
+      if ((a.re -= dt) <= 0) { // the bolt takes a new way once or twice in its life: it crackles, it does not strobe
+        a.re = 0.1;
+        const p = a.sky ? zig(a.x0, a.top, a.z0, a.x1, 0, a.z1, a.n, 0.5) : zig(a.x0, a.y, a.z0, a.x1, a.y, a.z1, a.n, a.fire ? 0.5 : 0.22, a.fire ? a.side : 0);
+        bandSet(a.core.geometry, p, 0.075); bandSet(a.glow.geometry, p, a.W);
       }
-      const on = k < 0.5 || Math.floor(a.t * 40) % 2 === 0; a.core.visible = on; a.glow.visible = on;
-      a.core.material.opacity = 1 - k * 0.6; a.glow.material.opacity = 0.85 * (1 - k); if (a.glow2) { a.glow2.visible = on; a.glow2.material.opacity = 0.75 * (1 - k); }
+      a.core.material.opacity = 1 - k * k; a.glow.material.opacity = 0.7 * (1 - k);
       if (a.flash) a.flash.material.opacity = 0.35 * (1 - k);
     }
-    E.arcs = E.arcs.filter((a) => { if (a.t < a.life) return true; drop(a.core); drop(a.glow); if (a.glow2) drop(a.glow2); if (a.flash) drop(a.flash); return false; });
+    E.arcs = E.arcs.filter((a) => { if (a.t < a.life) return true; drop(a.core); drop(a.glow); if (a.flash) drop(a.flash); return false; });
     for (const c of E.cols) {
       c.t += dt;
       if (c.implode) { const k = c.t / c.life; c.g.scale.setScalar(Math.max(0.01, c.r * 0.7 * (k < 0.4 ? k / 0.4 : 1 - (k - 0.4) / 0.6))); c.g.material.opacity = 0.9 * (1 - k * 0.5); continue; }
@@ -436,7 +473,7 @@ const M = {
 
   _elClear() {
     const E = this._E; if (!E) return;
-    for (const a of E.arcs) { drop(a.core); drop(a.glow); if (a.glow2) drop(a.glow2); if (a.flash) drop(a.flash); }
+    for (const a of E.arcs) { drop(a.core); drop(a.glow); if (a.flash) drop(a.flash); }
     for (const c of E.cols) drop(c.g); for (const m of E.meteors) { drop(m.m); drop(m.ring); } for (const fl of E.flames) fl.f.parent && fl.f.parent.remove(fl.f);
     for (const [, v] of E.zv) drop(v.g); for (const [, s] of E.ents) { if (s.ice) drop(s.ice); if (s.marks) s.marks.forEach(drop); if (s.ring) drop(s.ring); }
     this._E = null;

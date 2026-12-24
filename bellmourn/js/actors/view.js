@@ -42,6 +42,20 @@ export function windupK(e) {
 }
 const hexRgb = (h) => [((h >> 16) & 255) / 255 * 2.6, ((h >> 8) & 255) / 255 * 2.6, (h & 255) / 255 * 2.6];
 
+// A blow is felt as light thrown on the body from the side it came from, never as a white body: what a foe is doing must
+// stay readable while it is struck. HIT_GAP: the least time between two such lights on one body (a flurry does not
+// flicker; the squash, the sparks and the numbers tell every blow). While an attack winds up its own colour has the body.
+const HIT_LEN = 0.17, HIT_GAP = 0.36, HIT_GAP_BOSS = 0.5;
+const HIT_COL = { foe: [0.3, 0.25, 0.19], boss: [0.2, 0.17, 0.13], hero: [0.5, 0.12, 0.09] };
+// the lit side of a baked body (bake.js): `hitC` the light's colour, `hitD` where it comes from (world); `selfK` how
+// much of its own colour it keeps in the dark, `selfC` a faint light from above: bodies stand off the ground, the warden
+// most of all. Two sums in the shader, no pass and no draw call.
+function litBody(m) {
+  const u = { hitC: { value: new THREE.Color(0, 0, 0) }, hitD: { value: new THREE.Vector3(0, 1, 0) }, selfC: { value: new THREE.Color(0.012, 0.013, 0.017) }, selfK: { value: 0.25 } }; const base = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => { base(s, r); Object.assign(s.uniforms, u); s.fragmentShader = 'uniform vec3 hitC, hitD, selfC; uniform float selfK;\n' + s.fragmentShader.replace('#include <lights_lambert_fragment>', '  totalEmissiveRadiance += hitC * (0.1 + 0.9 * max(0.0, dot(normal, normalize((viewMatrix * vec4(hitD, 0.0)).xyz)))) + (selfC + diffuseColor.rgb * selfK) * (0.35 + 0.65 * max(0.0, normal.y));\n#include <lights_lambert_fragment>'); };
+  m.customProgramCacheKey = () => 'bake1hit'; return u;
+}
+
 const STRIKE = /^(slash|thrust|heavy|hsmash|whirl|kslash|kstab|kcross|asweep|aslam|fslash|fthrust|pounce|slam|sweep|bash|spin|leap)/;
 export class ActorView {
   constructor(scene, fx) {
@@ -73,7 +87,8 @@ export class ActorView {
     if ((e.team === 'hero' || e.heroId) && rig.weapon && !rig.animate) rig.weapon.scale.setScalar(1.15);
     bake(rig); // its parts poured into one mesh: one draw call instead of thirty (bake.js)
     this.scene.add(rig.root);
-    v = { rig, e, key, pose: null, from: null, blend: 1, anim: null, lastX: e.x, lastZ: e.z };
+    const lit = rig.baked ? litBody(rig.baked.mesh.material) : null; if (lit && e.team === 'hero') { lit.selfK.value = 0.6; lit.selfC.value.setRGB(0.012, 0.012, 0.016); }
+    v = { rig, e, key, lit, hitT: 9, hitF: 0, pose: null, from: null, blend: 1, anim: null, lastX: e.x, lastZ: e.z };
     if (e.team === 'hero' && look.aura) { this._aura(v, look.aura); v.look = { trail: look.trail || null, motes: look.motes ? hexRgb(look.motes) : null }; } // a regalia's glow at the feet
     if (e.elite) this._aura(v, AFFIXES[e.elite].color);
     if (e.element && EL_HEX[e.element]) this._aura(v, EL_HEX[e.element], true);
@@ -139,8 +154,7 @@ export class ActorView {
       // cloak follows motion
       const sp = Math.hypot(e.x - v.lastX, e.z - v.lastZ) / Math.max(dt, 1e-4); v.lastX = e.x; v.lastZ = e.z;
       rig.updateCloak(dt, Math.min(sp, 14), df, e.wind || 0);
-      // struck: a white blink (a boss, struck all the time, only pales); a paler glint the instant before its blow
-      rig.flash(e.flash > 0 ? (e.boss ? 0.25 : 0.75) * (CALM.on ? 0.3 : 1) : wu > 0.86 ? 0.5 : 0);
+      this._struck(e, v, wu, dt);
       // statuses show as particles (burning, poisoned, bleeding) and a tint (chilled)
       if (!e.dead && e.status) {
         const s = e.status;
@@ -155,8 +169,7 @@ export class ActorView {
       }
       // visibility: hidden foes, the Requiem blur, corpses sinking away
       let vis = !e.hidden;
-      if (e.anim === 'special' && e.ultDef && e.ultDef.kind === 'requiem' && e.animT > 0.3 && e.animT < 1.35) vis = Math.floor(e.animT * 20) % 3 === 0;
-      if (e.anim === 'kstorm' && e.state === 'special' && e.t > 0.2 && e.t < 1.5) vis = Math.floor(e.t * 24) % 3 !== 1;
+      if (e.state === 'special' && e.ultDef && !e.dead) this._ult(e, v, dt); else v.ultT = 0;
       if (e.dead && e.deadT > 14) { rig.root.position.y = -(e.deadT - 14) * 0.25; if (e.deadT > 20) vis = false; }
       if (e.dead && v.auraParts) this._dropAura(v);
       rig.root.visible = vis;
@@ -167,11 +180,11 @@ export class ActorView {
       const WF0 = e.heroId && e.stats ? WEAPON_FX[e.stats.weapon] : null; const WF = v.look && v.look.trail ? { ...(WF0 || {}), trail: v.look.trail } : WF0; // a regalia's own trail
       if (v.look && v.look.motes && vis && !e.dead && Math.random() < dt * 7) this.fx.emit(e.x + (Math.random() - 0.5) * 0.7, 0.08, e.z + (Math.random() - 0.5) * 0.7, { n: 1, speed: 0.15, up: 0.2, vy: 1.1, life: 1.0, grav: -0.6, color: v.look.motes, size: 1 });
       if (swL && e.team === 'hero' && rig.tipL && e.animT >= swL[0] && e.animT <= swL[1] && vis) {
-        rig.j.haL.getWorldPosition(this.tmpA); rig.tipL.getWorldPosition(this.tmpB); this.fx.trail(e.id + 0.5, this.tmpA, this.tmpB, WF ? WF.trail : [2.8, 0.5, 0.5]);
+        rig.j.haL.getWorldPosition(this.tmpA); rig.tipL.getWorldPosition(this.tmpB); this.fx.trail(e.id + 0.5, this.tmpA, this.tmpB, WF ? WF.trail : [2.8, 0.5, 0.5], e.anim === 'kstorm' ? 0.4 : 1);
       }
       if (sw && e.team === 'hero' && e.animT >= sw[0] && e.animT <= sw[1] && rig.tip && vis && !(e.anim === 'kslash2')) {
         rig.handWorld(this.tmpA); rig.tipWorld(this.tmpB);
-        this.fx.trail(e.id, this.tmpA, this.tmpB, WF ? WF.trail : (TRAIL_COL[e.heroId] || [2.4, 2.3, 2.5]));
+        this.fx.trail(e.id, this.tmpA, this.tmpB, WF ? WF.trail : (TRAIL_COL[e.heroId] || [2.4, 2.3, 2.5]), e.anim === 'kstorm' ? 0.4 : 1);
         if (WF && WF.swing && Math.random() < dt * 40) { const k = Math.random(); this.fx.emit(this.tmpA.x + (this.tmpB.x - this.tmpA.x) * k, this.tmpA.y + (this.tmpB.y - this.tmpA.y) * k, this.tmpA.z + (this.tmpB.z - this.tmpA.z) * k, { n: 2, speed: 1.6, life: 0.35, grav: 2, color: WF.swing, size: 1 }); }
       }
       // what drifts off the weapon while it is held: embers off a burning blade, frost off a cold one
@@ -184,11 +197,30 @@ export class ActorView {
         rig.handWorld(this.tmpA); rig.tipWorld(this.tmpB); this.fx.trail(e.id, this.tmpA, this.tmpB, [1.8, 0.35, 0.3]);
       }
     }
-    this._heroBuffs(world.hero, dt);
+    this._heroBuffs(world.hero, dt); this._foot(world, dt);
     this._dress(world);
     if (this.fx.elemFrame && world.fxq) this.fx.elemFrame(world, dt);
     for (const [id, g] of this.glows) if (!alive.has(id) && (g.t += dt) >= g.dur) this._endGlow(id, this.map.get(id)?.rig);
     for (const [id, v] of this.map) if (!alive.has(id)) { this._endGlow(id, v.rig); this.scene.remove(v.rig.root); this._dropAura(v); if (v.rig.baked) v.rig.baked.dispose(); this.map.delete(id); this.fx.dropTrail(id); }
+  }
+
+  // a thin pale ring at the warden's feet while foes are near: in a crowd, or standing in a red warning, it says which
+  // body is yours (several wardens are as dark as what they fight). It goes when the fight does. PROPOSAL
+  _foot(world, dt) {
+    const h = world.hero; let m = this.foot; const on = h && !h.dead && !h.hidden && world.zones && world.ents.includes(h) && world.ents.some((f) => f.team === 'foe' && !f.dead && !f.hidden && Math.abs(f.x - h.x) < 9 && Math.abs(f.z - h.z) < 9);
+    if (!m) { if (!on) return; m = this.foot = new THREE.Mesh(new THREE.RingGeometry(0.52, 0.62, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 0.9, 0.8), transparent: true, opacity: 0, depthWrite: false, fog: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 5; this.scene.add(m); }
+    m.material.opacity += ((on ? 0.5 : 0) - m.material.opacity) * Math.min(1, dt * 6); m.visible = m.material.opacity > 0.02; if (h) m.position.set(h.x, 0.045, h.z);
+  }
+
+  // struck: the side the blow came from lights up and fades; the instant before its own blow a foe burns hot all over
+  _struck(e, v, wu, dt) {
+    v.hitT += dt; const fresh = e.flash > (v.hitF || 0) + 1e-4; v.hitF = Math.max(0, e.flash || 0);
+    if (fresh && wu < 0 && v.hitT >= (e.boss ? HIT_GAP_BOSS : HIT_GAP) * (CALM.on ? 2 : 1)) { v.hitT = 0; const l = Math.hypot(e.kbx || 0, e.kbz || 0); if (v.lit) { if (l > 0.05) v.lit.hitD.value.set(-e.kbx / l, 0.7, -e.kbz / l); else v.lit.hitD.value.set(0.4, 0.9, 0.6); } }
+    const u = v.hitT / HIT_LEN; const k = u < 1 && wu < 0 ? (1 - u) * (1 - u) * (CALM.on ? 0.35 : 1) : 0; const hot = wu > 0.8 ? Math.min(1, (wu - 0.8) / 0.12) : 0;
+    if (!v.lit) { v.rig.flash(hot > 0 ? 0.25 : k > 0.4 ? 0.13 : 0); return; } // (a body with too few parts to bake)
+    const c = v.lit.hitC.value;
+    if (hot > 0) { c.setRGB(0.85 * hot, 0.2 * hot, 0.05 * hot); v.lit.hitD.value.set(0.5, 0.6, 0.6); }
+    else { const h = HIT_COL[e.team === 'hero' ? 'hero' : e.boss ? 'boss' : 'foe']; c.setRGB(h[0] * k, h[1] * k, h[2] * k); }
   }
 
   // what the warden carries for a while: Barnacle Guard's shells, the two Echo Choir voices, the Stilled
@@ -199,6 +231,20 @@ export class ActorView {
     if (h.buffs.echo > 0) for (const sd of [-1, 1]) { const a = h.face + sd * 1.6 + Math.sin(performance.now() * 0.003) * 0.2; if (r() < dt * 30) fx.emit(h.x + Math.sin(a) * 0.9, 1.7 + Math.sin(performance.now() * 0.004 + sd) * 0.12, h.z + Math.cos(a) * 0.9, { n: 1, speed: 0.12, life: 0.35, grav: -0.5, color: [1.8, 0.9, 2.8], size: 2 }); }
     if (h.buffs.hush > 0 && r() < dt * 20) fx.emit(h.x + (r() - 0.5) * 0.6, 0.2 + r() * 1.8, h.z + (r() - 0.5) * 0.6, { n: 1, speed: 0.05, life: 0.6, grav: -0.4, color: [2.2, 2.3, 2.6], size: 1, alpha: 0.8 });
     for (let i = 0; i < (h.boneWard || 0); i++) if (r() < dt * 12) { const a = performance.now() * 0.004 + i * Math.PI; fx.emit(h.x + Math.sin(a) * 0.7, 1.1 + i * 0.3, h.z + Math.cos(a) * 0.7, { n: 1, speed: 0.05, life: 0.3, grav: 0, color: [2.4, 2.3, 2.0], size: 2 }); }
+  }
+
+  // The ultimates that strike all around: the warden never blinks out. Where he moves too fast for the eye still copies of
+  // him stand and fade, and a cut from one place to the next stays drawn for half a second. The ground he strikes over is
+  // one steady dark disc with a pale rim (never red: red ground is a foe's blow).
+  _ult(e, v, dt) {
+    const fx = this.fx, k = e.ultDef.kind; if (!fx.ultGround || (k !== 'requiem' && k !== 'cutstorm')) return; const T = e.state === 'special' ? e.t : 0;
+    if (!v.ultT) { v.ultX = e.x; v.ultZ = e.z; v.gho = 0.12; v.ghi = 0; } v.ultT = (v.ultT || 0) + dt; const G = [0.5, 0.05, 0.06], cut = [1.9, 0.24, 0.2];
+    if (T < (e.ultDef.dur || 1.6)) fx.ultGround(e, e.stormAt || e, e.ultDef.radius || 6.5);
+    if (k === 'cutstorm') { if (Math.hypot(e.x - v.ultX, e.z - v.ultZ) > 0.7) { fx.cutLine(v.ultX, v.ultZ, e.x, e.z, cut); fx.ghost(v.rig, G, 0.5); } v.ultX = e.x; v.ultZ = e.z; }
+    else if (T > 0.2 && T < 1.35 && (v.gho -= dt) <= 0) { // he stands; his copies strike round him, one after another
+      v.gho += 0.15; const a = v.ghi * 2.4 + e.face, d = 2.1 + v.ghi % 3 * 1.2, x = e.x + Math.sin(a) * d, z = e.z + Math.cos(a) * d; v.ghi++;
+      fx.ghost(v.rig, G, 0.55, { x0: e.x, z0: e.z, x, z, ry: a + 2.2 }); fx.cutLine(v.ultX, v.ultZ, x, z, cut, 0.5); v.ultX = x; v.ultZ = z;
+    }
   }
 
   // the wardens' own projectiles and areas, dressed once fx.js has made them (it draws kinds it does not know
@@ -212,8 +258,8 @@ export class ActorView {
     }
     if (fx.zv) for (const z of world.zones) {
       const c = ZONE_TINT[z.kind]; if (!c) continue; const v = fx.zv.get(z); if (!v || v.userData.dressed) continue;
-      v.userData.dressed = true; v.material.color.setRGB(c[0], c[1], c[2]);
-      if (z.shape !== 'ring' && z.kind !== 'sandtrail') { const f = new THREE.Mesh(new THREE.CircleGeometry(z.r, 24), v.material.clone()); f.material.opacity = 0.16; v.add(f); }
+      v.userData.dressed = true; { const m = Math.max(1, Math.max(...c) / 1.5); v.material.color.setRGB(c[0] / m, c[1] / m, c[2] / m); }
+      if (z.shape !== 'ring' && z.kind !== 'sandtrail') { const f = new THREE.Mesh(new THREE.CircleGeometry(z.r, 24), v.material.clone()); f.material.opacity = 0.16; v.add(f); v.userData.fill = f; }
       if (!z.warn) this._burst(z, c);
       else z._dressBurst = true;
     }
@@ -256,7 +302,7 @@ export class ActorView {
   }
 
   get(e) { return this.map.get(e.id)?.rig; }
-  clear() { for (const id of [...this.glows.keys()]) this._endGlow(id, this.map.get(id)?.rig); for (const [id, v] of this.map) { this.scene.remove(v.rig.root); this._dropAura(v); this.fx.dropTrail(id); } this.map.clear(); }
+  clear() { if (this.foot) { this.foot.material.opacity = 0; this.foot.visible = false; } for (const id of [...this.glows.keys()]) this._endGlow(id, this.map.get(id)?.rig); for (const [id, v] of this.map) { this.scene.remove(v.rig.root); this._dropAura(v); this.fx.dropTrail(id); } this.map.clear(); }
 }
 
 // ------------------------------------------------------------------ the wardens' projectiles, dressed

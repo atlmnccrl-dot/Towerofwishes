@@ -1,5 +1,5 @@
 // Boot: renderer, weather, effects, actors, UI, input, sound, then the game loop.
-import { PixelRenderer, setTargetHeight } from './engine/renderer.js';
+import { PixelRenderer, setTargetHeight, setDetail, picture } from './engine/renderer.js';
 import { Atmos } from './engine/atmos.js';
 import { FX } from './engine/fx.js';
 import { UI } from './engine/ui.js';
@@ -24,21 +24,23 @@ await game.start();
 try { Platform.init(game); Platform.subscribe(() => game.onPlatformChange()); } catch (e) { console.error('bellmourn: platform', e); }
 BM.platform = Platform;
 BM.ready = true;
-let last = performance.now(); let slowT = 0, targetH = [200, 175, 150][game.settings.quality || 0];
+let last = performance.now(); let slowT = 0;
 function loop(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
   if (Platform.ads && Platform.ads.open) { requestAnimationFrame(loop); return; } // an ad is up: the game holds still
   try { game.update(dt); } catch (e) { console.error(e); }
   BM.frames++; BM.fps = BM.fps ? BM.fps * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05 : 60;
-  // a struggling device: first the moon's shadows (half the draw calls) go to every other frame, then off; then
-  // bigger pixels (fewer to shade). For this session only: the PIXELS setting puts it back.
+  // a struggling device: first the fine picture goes (a quarter of the pixels to shade, and nothing moves on screen),
+  // then the moon's shadows (half the draw calls) come every other frame, then not at all; then bigger pixels, the UI's
+  // too. All but the first are for this session only; the PIXELS setting puts everything back.
   if (!/HeadlessChrome/.test(navigator.userAgent) && game.state === 'play') {
     slowT = BM.fps < 42 ? slowT + dt : Math.max(0, slowT - dt * 0.5);
     if (slowT > 3) {
       slowT = 0;
-      if (atmos.moon.castShadow && (r.shadowEvery || 1) < 2) r.shadowEvery = 2;
+      const now = picture(); if (now.detail > 1) { setDetail(1); r.resize(); game.settings.coarse = true; game.saveSettings(); } // remembered: the next session starts smooth
+      else if (atmos.moon.castShadow && (r.shadowEvery || 1) < 2) r.shadowEvery = 2;
       else if (atmos.moon.castShadow) atmos.moon.castShadow = false;
-      else if (targetH > 150) { targetH -= 25; setTargetHeight(targetH); r.resize(); }
+      else if (now.h > 150) { setTargetHeight(Math.max(150, now.h - 25)); r.resize(); }
     }
   }
   requestAnimationFrame(loop);

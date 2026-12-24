@@ -147,7 +147,7 @@ export class UI {
       if (!this.floats.some((q) => { const [L, T, R, B] = box(q); return l < R && r > L && t < B && b > T; })) break;
     }
     this.floats.push(f);
-    if (this.floats.length > 18) this.floats.shift();
+    if (this.floats.length > 10) this.floats.shift(); // enough to feel a crowd being struck, few enough to see it
   }
   // drawn once per frame (hud() calls it; a screen without the HUD may call it itself)
   drawFloats(dt) {

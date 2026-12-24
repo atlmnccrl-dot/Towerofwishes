@@ -98,7 +98,7 @@ export class Atmos {
     const cols = []; const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) { const t = (pos.getY(i) / len + 0.5); const s0 = Math.min(1, t / 0.3); const a = s0 * s0 * (3 - 2 * s0) * Math.pow(1 - t, 1.2) * 1.4; cols.push(a, a, a); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(0.07), vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(0.04), vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false });
     const shaft = new THREE.Mesh(g, softShaft(m));
     const mid = new THREE.Vector3(x + from[0] / 2, h / 2, z + from[2] / 2); shaft.position.copy(mid);
     shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(from[0], h, from[2]).normalize());

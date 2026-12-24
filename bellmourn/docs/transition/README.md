@@ -133,4 +133,21 @@ tempering, and the resting place kept but simple. It holds for both roads. PROPO
 Measured (400 simulated runs of each, a player who follows a chain): about 30% fewer boons after Act I and 45% fewer after Act V, and the sum of
 their levels within about 10% of the old rules in every act. Old saves keep working: boon ids and stored rarities are the same.
 
+**The picture.** The place is drawn twice as fine as the menus (`setDetail(2)`), on the SHARP setting only.
+
+| What | Before | Now |
+|---|---|---|
+| A foe struck | the whole body turned white | light on the side the blow came from, 0.17 s, at most once per 0.36 s (a boss 0.5 s) |
+| Warnings on the ground | glowing: pink on snow, white under effects | painted red with a clear edge, above every glow; no other ring is red |
+| Frost | white, many particles, bursts on bursts | blue, few particles, bursts at one spot merge |
+| Requiem, Storm of Cuts, Long Penance | the hero blinked, the camera chased each leap | still copies; the camera holds on the middle |
+| Damage numbers | up to 18, every crit twice the size | up to 10, two big ones at a time |
+| The hero in a crowd | lost in dark places | a thin pale ring at the feet while foes are near (PROPOSAL) |
+| PIXELS setting | 200 / 175 / 150 tall | SHARP 200 fine, BALANCED 200, FAST 150 without shadows |
+| A slow device | shadows, then picture height | the fine picture goes first (and is remembered, `settings.coarse`), then shadows, then height |
+
+Flashing, as the share of the picture that flashes more than three times in a second during an ultimate with eight foes
+near: Kestrel 6.3% to 0.1%, Penitent 7.4% to 0%, Warden 5.7% to 0.8%, Bellbreaker 8.1% to 1.5%, the others under 1%.
+The fine picture costs about 1.45 times the coarse one per frame in software rendering; not timed on a phone.
+
 A full-screen menu with its own background sets `covers`, and the place behind it is then not drawn (`game.covered`).
