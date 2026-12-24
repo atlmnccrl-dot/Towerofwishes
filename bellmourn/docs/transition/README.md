@@ -113,3 +113,24 @@ none in the first room. The old campaign plays these areas exactly as before.
 there: the title says TEST, STRAIGHT TO THE FIRST DOOR sets a warden down as they would stand after the city (its depth,
 seven boons, 400 embers; no boss is marked as beaten), and the saves use their own keys, so the real game's save is never
 touched. In the repository `TEST_BUILD` stays false (`test/platform-test.mjs` checks it).
+
+## The clean pass: road, boons, resting place, picture
+
+Asked for by the author after playing the test page: cleaner and clearer to look at, a new road map, simpler boons, no
+tempering, and the resting place kept but simple. It holds for both roads. PROPOSAL: all new words and numbers.
+
+| What | Before | Now |
+|---|---|---|
+| The road | a 3D diorama under a web of lines | WHERE NEXT?: one to five picture cards, what each gives, one line of progress (`ui/map.js`) |
+| Elements | seven invented names | FIRE, FROST, POISON, LIGHTNING, BLOOD, LIGHT, VOID (and VOICE); the ids are unchanged |
+| What a place gives | three boons of anything | the road names an element (`roadRes`); two of the three cards are of it |
+| Strength | rarity, raised one boon at a time for embers | LEVEL I to IV; an element GROWS as a whole: a card from two boons held, a resting place, some events, the merchant's whetstone (`growRes`) |
+| How many | a boon after every fight | the same in areas of up to four fights; every other fight, and always the last, in longer ones (`boonFight`) |
+| Resting place | four priced rows | one free choice: REST or GROW, kept with the run (`run.rested`) |
+| Rerolls | sold at the shrine | sold by the merchant |
+| A VOID mark | nothing without a second boon | the marked take 10% more |
+
+Measured (400 simulated runs of each, a player who follows a chain): about 30% fewer boons after Act I and 45% fewer after Act V, and the sum of
+their levels within about 10% of the old rules in every act. Old saves keep working: boon ids and stored rarities are the same.
+
+A full-screen menu with its own background sets `covers`, and the place behind it is then not drawn (`game.covered`).

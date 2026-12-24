@@ -69,7 +69,7 @@ Cutscenes play in full the first time, then shortened or skippable.
 - **Run currency:** embers (freed voices), spent at SHRINE and MERCHANT nodes during the run:
   - heal;
   - reroll boons;
-  - upgrade a boon's rarity;
+  - upgrade a boon's rarity (replaced: one free choice, REST or GROW; see `transition/README.md`, The clean pass);
   - buy a tonic;
   - buy a relic or weapon for this run.
 - **Echoes:** each boss defeated in the run grants its Echo for that run. Owning an Echo permanently (meta) only makes it
@@ -135,7 +135,7 @@ A solitary place, lit by the bell's forge-flame. No other wardens sit around it.
   - smooth slide and flip animations.
 - Screens:
   - **Route map:** nodes with icons, the path so far, the choices ahead.
-  - **Boon pick:** three tall cards with Resonance colour, rarity glow, slot icon and a chain preview.
+  - **Boon pick:** three plain cards: element, name, move, one sentence, level pips (see `transition/README.md`, The clean pass).
   - **Event:** a Mewgenics-style card. A pixel vignette, a short text, 2-3 choices, each with its cost or risk shown.
   - **Shrine.**
   - **Merchant.**
