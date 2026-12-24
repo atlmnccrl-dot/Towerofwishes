@@ -136,13 +136,24 @@ export const LORE = [
 ];
 export const ENDINGS = [{ id: 'dawn', title: 'THE DAWN' }, { id: 'silence', title: 'SILENCE' }, { id: 'song', title: 'THE NEW SONG' }];
 
-// the merchant's stock: { id, kind, name, desc, price, rarity?, res?, sold? }
+// the resting place: what REST gives now, and the elements that can grow (fullest first, as growPlan in boons.js)
+export const REST = { heal: 33, tonic: true, grow: [
+  { res: 'ember', n: 2, list: [{ id: 'cinderStep', name: 'CINDER STEP', from: 'rare', to: 'epic' }, { id: 'kindling', name: 'KINDLING EDGE', from: 'common', to: 'rare' }] },
+  { res: 'rime', n: 1, list: [{ id: 'frostbite', name: 'FROSTBITE', from: 'epic', to: 'legendary' }] },
+  { res: 'dawn', n: 1, list: [{ id: 'matins', name: 'MATINS', from: 'common', to: 'epic' }] },
+] };
+
+// the merchant's stock: { id, kind, name, desc, price, res?, sold? }; one of every kind he sells (run.js merchantStock)
 export const STOCK = [
-  { id: 'tonic', kind: 'tonic', name: 'TONIC', desc: 'ONE MORE DRAUGHT FOR THE ROAD.', price: 45 },
-  { id: 'relic_lamp', kind: 'relic', name: 'WARDEN\'S LAMP', desc: 'FOES NEAR YOU ARE SLOWER.', price: 120, rarity: 'rare' },
-  { id: 'boon_matins', kind: 'boon', name: 'MATINS', desc: 'A SHIELD OF LIGHT EVERY 10 S.', price: 90, rarity: 'rare', res: 'dawn', boon: 'matins' },
-  { id: 'wpn_saber', kind: 'weapon', name: 'GALLOWS SABER', desc: 'HITS MAY CAUSE BLEEDING.', price: 160, rarity: 'epic' },
-  { id: 'heal', kind: 'heal', name: 'POULTICE', desc: 'HEAL 30 HEALTH.', price: 30 },
+  { id: 'tonic', kind: 'tonic', name: 'TONIC', desc: 'ONE MORE TONIC IN YOUR FLASK.', price: 45 },
+  { id: 'heal', kind: 'heal', name: 'BINDINGS', desc: 'HEAL 40% OF YOUR HEALTH.', price: 40 },
+  { id: 'boon', kind: 'boon', name: 'A BOTTLED VOICE', desc: 'CHOOSE ONE OF THREE BOONS.', price: 110 },
+  { id: 'upgrade', kind: 'upgrade', name: 'WHETSTONE OF ECHOES', desc: 'THE ELEMENT YOU HOLD MOST OF GROWS ONE LEVEL.', price: 90 },
+  { id: 'relic:lamp', kind: 'relic', name: 'WARDEN\'S LAMP', desc: 'FOES NEAR YOU ARE SLOWER.', price: 63 },
+  { id: 'relic:tooth', kind: 'relic', name: 'HOUND\'S TOOTH', desc: 'HITS MAY CAUSE BLEEDING.', price: 72 },
+  { id: 'reroll', kind: 'reroll', name: 'A SECOND ANSWER', desc: 'ONE REROLL FOR A LATER CHOICE OF BOONS.', price: 35 },
+  { id: 'weapon:saber', kind: 'weapon', name: 'GALLOWS SABER', desc: 'HOOKED BLADES THAT FIND THE GAPS. MORE CRITS.', price: 210 },
+  { id: 'armor:1', kind: 'armor', name: 'ROOFRUNNER LEATHERS', desc: 'SHOULDER GUARDS AND BRACERS. LESS DAMAGE TAKEN.', price: 130 },
 ];
 
 // endRun's summary { shards, masteryXp, challengesDone, unlocks, lines } plus the run it closes

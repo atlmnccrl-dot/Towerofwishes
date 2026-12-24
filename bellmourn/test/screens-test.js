@@ -33,10 +33,12 @@ if (REAL) {
   const evs = Object.values(ev.EVENTS); const pickE = (i) => evs[i % evs.length];
   const metaEnd = JSON.parse(JSON.stringify(meta)); const r2 = JSON.parse(JSON.stringify(r)); r2.stats.areas = ['gate', 'market']; r2.stats.bosses = ['gaoler']; r2.stats.kills = 140; r2.act = 1;
   let summary = null; try { summary = run.endRun(metaEnd, r2, 'death'); } catch (e) { console.warn('endRun', e.message); }
+  // the resting place's choice, from the real rules (as the game deals it)
+  const max = r.maxHp || 110, rest = { heal: Math.min(Math.round(max * run.shrineHeal(meta, r)), max - r.hp), tonic: true, grow: bo.growable(r).map((g) => ({ ...g, list: bo.growPlan(r, g.res) })), done: null };
   // the road map: a run's first stop (one place open), and the widest choice a run of a save full of hints meets
   const roads = { one: run.newRun(meta, 'warden', 4242), many: null }; { const full = JSON.parse(JSON.stringify(meta)); for (const q of Object.values((await import('./js/game/quests.js')).QUESTS)) for (const s of q.steps) full.hints[s.hint] = true;
     for (let sd = 1; sd < 200 && !(roads.many && run.nextNodes(roads.many).length >= 4); sd++) { roads.many = run.newRun(full, 'warden', sd * 31); run.enterNode(roads.many, run.nextNodes(roads.many)[0].id); run.completeNode(roads.many); } }
-  R = { roads, run: r, meta, offers: bo.offerBoons(r, rng, 3), events: [pickE(0), pickE(7), pickE(19)], stock: run.merchantStock ? run.merchantStock(r) : SAMPLE.STOCK, summary, metaEnd };
+  R = { rest, roads, run: r, meta, offers: bo.offerBoons(r, rng, 3), events: [pickE(0), pickE(7), pickE(19)], stock: run.merchantStock ? run.merchantStock(r) : SAMPLE.STOCK, summary, metaEnd };
 }
 const cv = document.getElementById('ui');
 const r = { onResize: null, unproject: () => ({ x: 0, y: 0, z: 0 }) };
@@ -56,15 +58,15 @@ const DATA_FOR = REAL ? {
   event: () => [SCR.EventScreen, { run: R.run, event: R.events[0] }, H(['choose'])],
   event2: () => [SCR.EventScreen, { run: R.run, event: R.events[1] }, H(['choose'])],
   event3: () => [SCR.EventScreen, { run: R.run, event: R.events[2] }, H(['choose'])],
-  shrine: () => [SCR.ShrineScreen, { run: R.run, meta: R.meta }, H(['heal', 'upgrade', 'reroll', 'tonic', 'leave'])],
-  merchant: () => [SCR.MerchantScreen, { run: R.run, stock: clone(R.stock) }, H(['buy', 'leave'])],
+  shrine: () => [SCR.ShrineScreen, { run: clone(R.run), meta: R.meta, ...clone(R.rest) }, H(['rest', 'grow', 'leave'])],
+  merchant: () => [SCR.MerchantScreen, { run: clone(R.run), stock: clone(R.stock) }, H(['buy', 'leave'])],
   summary: () => [SCR.SummaryScreen, { summary: R.summary || clone(SAMPLE.SUMMARY), meta: R.metaEnd }, H(['done'])],
   select: () => [SCR.SelectScreen, { meta: R.meta }, H(['choose', 'preview', 'challenges', 'codex', 'back'])],
   tower: () => [SCR.TowerScreen, { meta: R.meta }, H(['buy', 'back'])],
   challenges: () => [SCR.ChallengesScreen, { meta: R.meta }, H(['back'])],
   codex: () => [SCR.CodexScreen, { meta: R.meta }, H(['back'])],
   talents: () => [SCR.TalentScreen, { meta: R.meta, hero: 'warden' }, H(['pick', 'start', 'back'])],
-  shrineScene: () => [SCR.ShrineScreen, { run: R.run, meta: R.meta, inScene: true, veil: 0.42, prices: { heal: 0, upgrade: 60, reroll: 35, tonic: 45 } }, H(['heal', 'upgrade', 'reroll', 'tonic', 'leave'])],
+  shrineScene: () => [SCR.ShrineScreen, { run: clone(R.run), meta: R.meta, inScene: true, veil: 0.42, ...clone(R.rest) }, H(['rest', 'grow', 'leave'])],
 } : {
   map: () => [SCR.MapScreen, { run: clone(SAMPLE.RUN), map: SAMPLE.MAP }, H(['pick'])],
   mapOne: () => [SCR.MapScreen, { run: { ...clone(SAMPLE.RUN), at: 'n13', visited: ['n0', 'n2', 'n4', 'n7', 'n9', 'n11', 'n13'] }, map: SAMPLE.MAP }, H(['pick'])],
@@ -73,7 +75,7 @@ const DATA_FOR = REAL ? {
   event: () => [SCR.EventScreen, { run: clone(SAMPLE.RUN), event: SAMPLE.EVENTS[0] }, H(['choose'])],
   event2: () => [SCR.EventScreen, { run: clone(SAMPLE.RUN), event: SAMPLE.EVENTS[1] }, H(['choose'])],
   event3: () => [SCR.EventScreen, { run: clone(SAMPLE.RUN), event: SAMPLE.EVENTS[2] }, H(['choose'])],
-  shrine: () => [SCR.ShrineScreen, { run: clone(SAMPLE.RUN), meta: clone(SAMPLE.META) }, H(['heal', 'upgrade', 'reroll', 'tonic', 'leave'])],
+  shrine: () => [SCR.ShrineScreen, { run: clone(SAMPLE.RUN), meta: clone(SAMPLE.META), ...clone(SAMPLE.REST) }, H(['rest', 'grow', 'leave'])],
   merchant: () => [SCR.MerchantScreen, { run: clone(SAMPLE.RUN), stock: clone(SAMPLE.STOCK) }, H(['buy', 'leave'])],
   summary: () => [SCR.SummaryScreen, { summary: clone(SAMPLE.SUMMARY) }, H(['done'])],
   select: () => [SCR.SelectScreen, { meta: clone(SAMPLE.META) }, H(['choose', 'preview', 'challenges', 'codex', 'back'])],
@@ -81,7 +83,7 @@ const DATA_FOR = REAL ? {
   challenges: () => [SCR.ChallengesScreen, { meta: clone(SAMPLE.META) }, H(['back'])],
   codex: () => [SCR.CodexScreen, { meta: clone(SAMPLE.META) }, H(['back'])],
   talents: () => [SCR.TalentScreen, { meta: clone(SAMPLE.META), hero: 'warden' }, H(['pick', 'start', 'back'])],
-  shrineScene: () => [SCR.ShrineScreen, { run: clone(SAMPLE.RUN), meta: clone(SAMPLE.META), inScene: true, veil: 0.42, prices: { heal: 0, upgrade: 60, reroll: 35, tonic: 45 } }, H(['heal', 'upgrade', 'reroll', 'tonic', 'leave'])],
+  shrineScene: () => [SCR.ShrineScreen, { run: clone(SAMPLE.RUN), meta: clone(SAMPLE.META), inScene: true, veil: 0.42, ...clone(SAMPLE.REST) }, H(['rest', 'grow', 'leave'])],
 };
 // a stand-in for the 3D Haven behind the in-scene shrine: a dark room and a fire on the left
 function fakeScene() { const g = ui.g; for (let y = 0; y < ui.h; y++) { g.fillStyle = 'rgb(' + (20 + y / 8 | 0) + ',' + (14 + y / 12 | 0) + ',12)'; g.fillRect(0, y, ui.w, 1); } g.fillStyle = '#ff9a40'; g.fillRect(ui.w * 0.22, ui.h * 0.55, 10, 14); g.fillStyle = '#ffe0a0'; g.fillRect(ui.w * 0.22 + 3, ui.h * 0.58, 4, 9); g.fillStyle = '#0a0806'; g.fillRect(ui.w * 0.3, ui.h * 0.5, 8, 26); }
@@ -179,16 +181,26 @@ window.SH_READY = true;
       }
     }
     if (want('shrine')) {
-      await open('shrine'); await step(1); if (!touch) await hover('opt:heal'); await step(0.1); await shot('shrine-1'); await minTarget('shrine');
-      await tap('opt:heal'); await step(0.3); check((await calls()).includes('heal'), dev.tag + ' shrine heal');
-      await tap('opt:upgrade'); await step(0.4); await shot('shrine-2-upgrade');
-      const pickId = (await p.evaluate(() => SH.ids())).find((i) => String(i).startsWith('up:'));
-      if (pickId) { await tap(pickId); await step(0.3); await shot('shrine-3-upgrade-picked'); check((await calls()).some((c) => c.startsWith('upgrade:')), dev.tag + ' shrine upgrade'); } else check(false, dev.tag + ' no upgrade rows');
+      // the resting place: REST; GROW (which element, then that one); leaving with nothing asks once
+      const fits = async (n) => { await minTarget(n); const h = await p.evaluate(() => Math.min(...SH.scr.items.map((x) => x.h))); check(h >= 24, `${dev.tag} ${n}: a target only ${h} UI pixels tall`); };
+      await open('shrine'); await step(1); await shot('shrine-1');
+      await open('shrineScene'); await step(1); if (!touch) await hover('opt:rest'); await step(0.1); await shot('shrine-2-in-haven'); await fits('shrine');
+      const fr = await p.evaluate(() => SH.scr.layout(SH.scr.ui)); check(fr.freeX1 > fr.freeX0, dev.tag + ' shrine leaves the scene free: ' + JSON.stringify(fr));
+      await tap('opt:rest'); await step(0.6); await shot('shrine-3-resting'); check((await calls()).join(' ') === 'rest', dev.tag + ' shrine rest: ' + (await calls()).join(' '));
+      await step(2.4); await shot('shrine-4-rested'); check((await p.evaluate(() => SH.ids())).join(' ') === 'leave', dev.tag + ' shrine: only LEAVE is left: ' + (await p.evaluate(() => SH.ids())).join(' '));
+      await tap('leave'); check((await calls()).join(' ') === 'rest leave', dev.tag + ' shrine leave: ' + (await calls()).join(' '));
+      await open('shrineScene'); await step(1); await tap('opt:grow'); await step(0.5); await shot('shrine-5-grow-which'); await fits('shrine grow'); check(!(await calls()).length, dev.tag + ' shrine: nothing grows before it is chosen');
+      const want2 = await p.evaluate(() => SH.scr.grows[1].res); await tap('res:1'); await step(0.3); await shot('shrine-6-another'); await tap('grow'); await step(0.8); await shot('shrine-7-growing'); check((await calls()).join(' ') === 'grow:' + want2, dev.tag + ' shrine grow: ' + (await calls()).join(' '));
+      await step(2.2); await shot('shrine-8-grown');
+      await open('shrineScene'); await step(1); await tap('leave'); await step(0.1); await shot('shrine-9-leave-asks'); check(!(await calls()).length, dev.tag + ' shrine: LEAVE asks first');
+      await step(0.5); await tap('stay'); check(!(await calls()).length && (await p.evaluate(() => SH.ids())).includes('opt:rest'), dev.tag + ' shrine: STAY goes back to the choice');
+      await tap('leave'); await step(0.5); await tap('anyway'); check((await calls()).join(' ') === 'leave', dev.tag + ' shrine: LEAVE ANYWAY leaves');
     }
-    if (want('shrine')) { await open('shrineScene'); await step(1); await shot('shrine-4-in-haven'); const fr = await p.evaluate(() => SH.scr.layout(SH.scr.ui)); check(fr.freeX1 > fr.freeX0, dev.tag + ' shrine leaves the scene free: ' + JSON.stringify(fr)); }
     if (want('merchant')) {
-      await open('merchant'); await step(1); await shot('merchant-1'); await tap('item:1'); await step(0.2); await shot('merchant-2-selected'); await minTarget('merchant');
+      await open('merchant'); await step(1); await shot('merchant-1'); await tap('item:1'); await step(0.3); await shot('merchant-2-selected'); await minTarget('merchant');
       await tap('buy'); await step(0.4); await shot('merchant-3-bought'); check((await calls()).some((c) => c.startsWith('buy:')), dev.tag + ' merchant buy');
+      // what costs more than you have: dim, and BUY refuses without asking the game
+      const dear = await p.evaluate(() => { const S = SH.scr; S.run.embers = 50; return S.stock.findIndex((x) => x.price > 50); }); const n0 = (await calls()).length; await tap('item:' + dear); await step(0.5); await shot('merchant-4-too-dear'); await tap('buy'); await step(0.1); check((await calls()).length === n0, dev.tag + ' merchant: what is too dear cannot be bought');
     }
     if (want('summary')) {
       await open('summary'); await step(1.4); await shot('summary-1-counting'); await step(6); await shot('summary-2-unlocks');

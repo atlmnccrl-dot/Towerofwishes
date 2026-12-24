@@ -3,8 +3,10 @@
 // result, a shrine (the Haven: walking in, the panel), the merchant, death and the run summary, back to the title.
 // The fights are played by the autoplay bot; the screens are answered through their handlers, as taps would.
 // NODE_PATH=$(npm root -g) node bellmourn/test/run-flow.js <outdir> [width=844] [height=390]
+// PART=start only the title and the tutorial; PART=road only from the road on (two parts to run at the same time).
 const { chromium } = require('playwright');
 const fs = require('fs');
+const PART = process.env.PART || '';
 (async () => {
   const out = process.argv[2] || '/tmp/bm-flow'; const W = +(process.argv[3] || 844), H = +(process.argv[4] || 390);
   fs.mkdirSync(out, { recursive: true }); const port = process.env.PORT || 8790;
@@ -12,7 +14,7 @@ const fs = require('fs');
   const p = await b.newPage({ viewport: { width: W, height: H } });
   const errs = []; p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); p.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message));
   await p.goto(`http://127.0.0.1:${port}/bellmourn/index.html`); await p.evaluate(() => localStorage.clear());
-  await p.goto(`http://127.0.0.1:${port}/bellmourn/index.html`);
+  await p.goto(`http://127.0.0.1:${port}/bellmourn/index.html${PART === 'road' ? '?level=map' : ''}`);
   await p.waitForFunction(() => window.BM && BM.ready, null, { timeout: 120000 });
   let n = 0; const shot = async (name) => { await p.screenshot({ path: `${out}/${String(n++).padStart(2, '0')}-${name}.png` }); console.log('shot', name, await p.evaluate(() => BM.game.state + (BM.game.screenName ? ':' + BM.game.screenName : '') + (BM.game.tutorial ? ':' + BM.game.tutorial.beat : ''))); };
   const until = async (fn, ms = 90000, arg) => { try { await p.waitForFunction(fn, arg, { timeout: ms, polling: 250 }); return true; } catch (e) { console.log('TIMEOUT waiting for', fn.toString().slice(0, 120)); return false; } };
@@ -22,6 +24,8 @@ const fs = require('fs');
   const botOn = () => p.evaluate(() => { BM.game.auto = BM.game.autoMake(); });
   const botOff = () => p.evaluate(() => { BM.game.auto = null; });
 
+  const finish = async () => { console.log('errors:', errs.length ? [...new Set(errs.map((e) => e.split('\n')[0]))].slice(0, 10) : 'none'); console.log(fail.length ? fail.length + ' checks FAILED' : 'all flow checks pass'); await b.close(); process.exit(fail.length ? 1 : 0); };
+  if (PART !== 'road') {
   await p.waitForTimeout(1500); await shot('title');
   await p.evaluate(() => BM.game.newRunFlow()); await p.waitForTimeout(1200); await shot('select');
   check(await p.evaluate(() => BM.game.screenName === 'SelectScreen'), 'the select screen opens');
@@ -37,6 +41,8 @@ const fs = require('fs');
   await until(() => BM.game.tutorial && BM.game.tutorial.beat === 'title' && BM.game.tutorial.bt > 3.4, 30000); await shot('tut-title');
   await until(() => BM.game.screenName === 'MapScreen', 30000); await botOff(); await p.waitForTimeout(1200); await shot('map');
   check(await p.evaluate(() => BM.game.meta.story.seen.tutorial === true && BM.game.run.boons.length === 1), 'the tutorial is remembered and gave a boon');
+  if (PART === 'start') await finish();
+  } else { await until(() => BM.game.screenName === 'MapScreen', 30000); await p.waitForTimeout(1200); await shot('map'); }
   // an area: Gallows Gate, its first fight, a boon
   await p.evaluate(() => { const g = BM.game; g.screenH.pick(g.screenData.run.map.start[0]); });
   await until(() => BM.game.state === 'play' && BM.game.levelId === 'gate'); await p.waitForTimeout(1800); await shot('area-gate'); await botOn();
@@ -62,8 +68,8 @@ const fs = require('fs');
   await until(() => BM.game.state === 'haven' || BM.game.state === 'cutscene'); await p.waitForTimeout(2600); await shot('shrine-arrive');
   if (await p.evaluate(() => !!BM.game.cut)) { await shot('shrine-ash'); await p.evaluate(() => BM.game.cut.skip()); await until(() => BM.game.state === 'haven'); } // Sister Ash at the first Haven
   await until(() => BM.game.haven && BM.game.haven.ready(), 30000); await p.waitForTimeout(800); await shot('shrine-panel');
-  const hp0 = await p.evaluate(() => BM.game.run.hp); await p.evaluate(() => BM.game.screenH.heal()); await p.waitForTimeout(600);
-  check(await p.evaluate((h) => BM.game.run.hp > h, hp0), 'the shrine heals'); await shot('shrine-healed');
+  const hp0 = await p.evaluate(() => BM.game.run.hp); check(await p.evaluate(() => { const d = BM.game.screenData; return d.heal > 0 && Array.isArray(d.grow) && d.done === null; }), 'the resting place offers its choice'); await p.evaluate(() => BM.game.screenH.rest()); await p.waitForTimeout(600);
+  check(await p.evaluate((h) => BM.game.run.hp > h, hp0), 'resting heals'); check(await p.evaluate(() => { const g = BM.game, h = g.run.hp = 20, r = g.screenH.rest(), G = (g.screenData.grow[0] || {}).res; const q = G ? g.screenH.grow(G) : false; return r === false && q === false && g.run.hp === h && g.shrineData().done === 'rest'; }), 'one choice at each fire, also after the app is opened again'); await shot('shrine-healed');
   await p.evaluate(() => BM.game.screenH.leave()); await p.waitForTimeout(1200); await shot('shrine-leave');
   await until(() => BM.game.screenName === 'MapScreen', 20000);
   // the merchant
@@ -83,7 +89,5 @@ const fs = require('fs');
   // shards to spend: the run's end opens the Bell Tower first
   if (await p.evaluate(() => BM.game.screenName === 'TowerScreen')) { await shot('tower-after'); await p.evaluate(() => BM.game.screenH.back()); }
   await until(() => BM.game.state === 'title', 30000); await p.waitForTimeout(1000); await shot('title-after');
-  console.log('errors:', errs.length ? [...new Set(errs.map((e) => e.split('\n')[0]))].slice(0, 10) : 'none');
-  console.log(fail.length ? fail.length + ' checks FAILED' : 'all flow checks pass');
-  await b.close(); process.exit(fail.length ? 1 : 0);
+  await finish();
 })();

@@ -1,7 +1,8 @@
 // A shrine on the route: the solitary Haven. The warden walks in out of the rain, alone, to the bell's
-// forge-flame (world/haven.js builds the place), kneels, and the ShrineScreen opens beside them (rest, raise a
-// boon, buy a reroll, leave); every choice is answered by the flame, the sound and the warden; LEAVE and they
-// rise and walk out into the rain, back to the route map. No other wardens are here: the Haven is a lonely place.
+// forge-flame (world/haven.js builds the place), kneels, and the ShrineScreen opens beside them: one free choice,
+// REST (health and a tonic) or GROW (one element gains a level). The flame, the sound and the warden answer it;
+// LEAVE and they rise and walk out into the rain, back to the route map. No other wardens are here: the Haven is a
+// lonely place, and a still one: its light swells and sinks slowly, nothing in it flashes.
 // It changes as the seven doors open: once Athoth has fallen, a few of the people the register had filed sit by the
 // fire, and each can be read by name.
 import * as THREE from '../../vendor/three.module.min.js';
@@ -9,6 +10,7 @@ import { COL } from '../engine/ui.js';
 import { puppet } from './cutscene.js';
 import { FILED } from './athoth.js';
 import { authorityBeaten } from './firmament.js';
+import { RES } from './boons.js';
 
 const WALK = 1.75;             // m/s, walking in and out
 const KNEEL = 0.6, RISE = 0.7; // the clips' lengths (anims.js)
@@ -32,6 +34,8 @@ export class Haven {
     this.g = game; this.L = L; this.D = L.def; this.fire = L.fire; this.onLeave = opts.onLeave; this.act = opts.act || 1;
     this.t = 0; this.phaseT = 0; this.menuK = 0; this.closeT = 0; this.emberT = 0; this.handFx = 0; this.cardT = opts.resume ? 9 : 0;
     this.fireSrc = game.atmos.sources.find((s) => s.tag === 'havenFire'); this.fireBase = this.fireSrc ? this.fireSrc.intensity : 0;
+    if (this.fireSrc) this.fireSrc.flicker = 0.05; game.atmos.lightning = false; // a quiet flame, and no lightning over the one place of rest
+    this.sw = null; this.driftT = 0; this.driftN = 0; this.driftCol = null;
     const D = this.D; const w = game.world;
     if (opts.resume) {
       const h = w.spawnHero(D.kneel.x, D.kneel.z, { ...game.heroStats(), face: angTo(D.kneel, D.fire) });
@@ -66,19 +70,22 @@ export class Haven {
   onward() {
     if (this.phase !== 'rest') return;
     const h = this.hero; this.pose(h, 'rise'); this.setPhase('rise');
-    this.fire.flare(0.5); this.g.sound.play('lamp');
+    this.swell(0.5); this.g.sound.play('lamp');
     if (this.panel && this.panel.close) { try { this.panel.close(); } catch (e) { /* */ } }
     this.panel = null; this.g.screenName = null;
   }
 
-  // The flame answers a choice: it leaps, sparks fly, the warden's weapon catches the light.
-  react(kind, ok) {
-    if (!ok) return;
-    const g = this.g, fx = g.fx, h = this.hero, F = this.fire;
-    F.flare(kind === 'temper' ? 1.3 : 1); g.sound.play(kind === 'temper' ? 'upgrade' : 'lamp');
-    fx.embers(F.x, F.y + 0.6, F.z, 46, [3, 1.5, 0.4]); fx.embers(h.x, 0.7, h.z, 16, [3, 2.2, 0.8]);
-    if (kind === 'temper') this.handFx = 2;
-    if (kind === 'skill') { fx.shockRing(h.x, h.z, 1.8, [3, 1.8, 0.6], 0.5); }
+  // the flame rises over half a second and then sinks by itself (a jump in its light would be a flash)
+  swell(k) { this.sw = { k, t: 0 }; }
+
+  // The flame answers a choice: it swells, embers drift up from it and round the warden, and a bell rings.
+  // kind: 'rest' or 'grow' ('skill' and 'temper' are their old names); res: the element that grew: its colour is in
+  // the embers, and the warden's weapon catches it.
+  react(kind, ok, res) {
+    if (!ok) return; const grow = kind === 'grow' || kind === 'temper';
+    this.swell(grow ? 1.2 : 1); this.g.sound.play(grow ? 'upgrade' : 'lamp');
+    this.driftT = 1.8; this.driftCol = grow && RES[res] ? RES[res].rgb : [3, 2, 0.7];
+    if (grow) this.handFx = 0.4; // a moment later: the warden may be rebuilt first (game.refreshHero)
   }
 
   // game.refreshHero() rebuilt the warden (a boon changed): keep them kneeling where they are
@@ -92,9 +99,14 @@ export class Haven {
     for (const tp of inp.taps) if (this.pauseRect && tp.x >= this.pauseRect.x && tp.x <= this.pauseRect.x + this.pauseRect.w && tp.y >= this.pauseRect.y && tp.y <= this.pauseRect.y + this.pauseRect.h) { g.sound.play('ui'); g.go('pause'); return; }
     // the flame: sparks drift up and away on the wind, now and then a curl of smoke; its light breathes
     if ((this.emberT -= dt) <= 0) { this.emberT = 0.05 + Math.random() * 0.08; g.fx.embers(this.fire.x + (Math.random() - 0.5) * 0.5, this.fire.y + 0.5, this.fire.z + (Math.random() - 0.5) * 0.5, 1, [3, 1.3 + Math.random() * 0.6, 0.35]); if (Math.random() < 0.1) g.fx.mist(this.fire.x, this.fire.y + 1.8, this.fire.z, 1, [0.16, 0.15, 0.15]); }
-    if (this.fireSrc) this.fireSrc.intensity = this.fireBase * (1 + this.fire.boost * 0.9);
-    const hl = g.atmos.heroLight; hl.color.setHex(0xffa060); hl.intensity = 3.2 * (1 + this.fire.boost * 0.7) * (1 + Math.sin(this.t * 9.3) * 0.06 + Math.sin(this.t * 23.1) * 0.05);
-    if (this.handFx > 0 && --this.handFx === 0) { const rig = g.view.get(h); if (rig && rig.handWorld) { const v = new THREE.Vector3(); rig.handWorld(v); g.fx.embers(v.x, v.y, v.z, 22, [3, 2.6, 1.2]); g.fx.sparks(v.x, v.y, v.z, h.face, 12, [3, 2.6, 1.6]); } }
+    if (this.sw) { this.sw.t += dt; this.fire.flare(this.sw.k * ease(this.sw.t / 0.5)); if (this.sw.t >= 0.5) this.sw = null; }
+    if (this.driftT > 0) { // after a choice: embers well up from the fire and round the warden, thinning out
+      this.driftN += dt * 30 * Math.min(1, this.driftT); this.driftT -= dt;
+      for (; this.driftN >= 1; this.driftN--) { g.fx.embers(this.fire.x, this.fire.y + 0.6, this.fire.z, 1, [3, 1.5, 0.4]); g.fx.embers(h.x, 0.5, h.z, 1, this.driftCol); }
+    }
+    if (this.fireSrc) this.fireSrc.intensity = this.fireBase * (1 + this.fire.boost * 0.7);
+    const hl = g.atmos.heroLight; hl.color.setHex(0xffa060); hl.intensity = 3.2 * (1 + this.fire.boost * 0.5) * (1 + Math.sin(this.t * 2.6) * 0.05 + Math.sin(this.t * 6.1) * 0.03);
+    if (this.handFx > 0 && (this.handFx -= dt) <= 0) { const rig = g.view.get(h); if (rig && rig.handWorld) { const v = new THREE.Vector3(); rig.handWorld(v); g.fx.embers(v.x, v.y, v.z, 14, this.driftCol || [3, 2.6, 1.2]); } }
     if (h.anim === 'kneel' && h.animT >= KNEEL) { h.anim = 'rest'; h.animT = 0; }
     this.cardT += dt;
     switch (this.phase) {
@@ -114,7 +126,7 @@ export class Haven {
       }
       case 'turn': {
         const want = angTo(h, D.fire); h.face = turnTo(h.face, want, dt * 5);
-        if (Math.abs(want - h.face) % TAU < 0.05 || this.phaseT > 0.6) { h.face = want; this.pose(h, 'kneel'); this.setPhase('kneel'); this.fire.flare(0.9); g.sound.play('lamp'); g.fx.embers(this.fire.x, this.fire.y + 0.5, this.fire.z, 30, [3, 1.5, 0.4]); }
+        if (Math.abs(want - h.face) % TAU < 0.05 || this.phaseT > 0.6) { h.face = want; this.pose(h, 'kneel'); this.setPhase('kneel'); this.swell(0.8); g.sound.play('lamp'); this.driftT = 1.2; this.driftCol = [3, 1.5, 0.4]; }
         break;
       }
       case 'kneel': if (this.phaseT >= KNEEL + 0.25) this.setPhase('rest'); break;

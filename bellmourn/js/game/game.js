@@ -1137,7 +1137,10 @@ export class Game {
   }
   // ---- the merchant
   doMerchant(n) {
-    const run = this.run; const stock = merchantStock(run, n.id);
+    // his shelf is laid out once and kept with the run: the same wares after a boon is chosen or the app reopened; what
+    // was bought from the last merchant is not sold out at this one
+    const run = this.run; if (!run.shop || run.shop.at !== n.id) { run.shop = { at: n.id, stock: merchantStock(run, n.id) }; run.bought = []; }
+    const stock = run.shop.stock; const G = OPT.boons && OPT.boons.growable ? OPT.boons.growable(run)[0] : null; for (const it of stock) if (it.kind === 'upgrade') it.res = G ? G.res : null;
     const handlers = {
       buy: (item) => {
         const r = buyItem(run, item, this.maxTonics());
@@ -1150,7 +1153,7 @@ export class Game {
       },
       leave: () => this.nodeDone(),
     };
-    this.openScreen('MerchantScreen', { run, stock }, handlers);
+    this.openScreen('MerchantScreen', { run, stock, maxTonics: this.maxTonics() }, handlers);
   }
   healTo(frac) { const run = this.run; const got = healRun(run, frac); if (got > 0) this.track({ type: 'heal', amt: got, source: this.node && this.node.kind }); const h = this.world && this.world.hero; if (h && !h.cut && run.hp !== null && this.levelId !== 'haven') h.hp = Math.min(h.maxHp, run.hp); return got; }
 
@@ -1378,8 +1381,8 @@ export class Game {
     const run = this.run, meta = this.meta; const no = (m) => { this.sound.play('ui'); if (m) this.ui.toast(m, { color: COL.dim, life: 1.4 }); return false; };
     const spent = () => !!run.rested && run.rested === this.restKey(); const take = (kind) => { run.rested = this.restKey(); run.restKind = kind; };
     return {
-      rest: () => { if (spent()) return no('ONE CHOICE AT EACH FIRE'); take('rest'); const got = this.healTo(shrineHeal(meta, run)); const t = (run.tonics ?? 0) < this.maxTonics(); if (t) run.tonics = (run.tonics ?? 0) + 1; if (this.haven) this.haven.react('skill', true); this.syncSave(); this.persist(); return [got > 0 ? '+' + got + ' HEALTH' : '', t ? '+1 TONIC' : ''].filter(Boolean).join('  ') || 'RESTED'; }, // PROPOSAL
-      grow: (res) => { if (spent()) return no('ONE CHOICE AT EACH FIRE'); const gr = opt('boons', 'growRes'); if (!gr || !gr(run, res)) return no('IT IS FULLY GROWN'); take('grow'); if (this.haven) this.haven.react('grow', true); this.refreshHero(); this.persist(); this.track({ type: 'grow', res }); return elName(res) + ' GROWS'; }, // PROPOSAL
+      rest: () => { if (spent()) return no('ONE CHOICE AT EACH FIRE'); take('rest'); const got = this.healTo(shrineHeal(meta, run)); const t = (run.tonics ?? 0) < this.maxTonics(); if (t) run.tonics = (run.tonics ?? 0) + 1; if (this.haven) this.haven.react('rest', true); this.syncSave(); this.persist(); return [got > 0 ? '+' + got + ' HEALTH' : '', t ? '+1 TONIC' : ''].filter(Boolean).join('  ') || 'RESTED'; }, // PROPOSAL
+      grow: (res) => { if (spent()) return no('ONE CHOICE AT EACH FIRE'); const gr = opt('boons', 'growRes'); if (!gr || !gr(run, res)) return no('IT IS FULLY GROWN'); take('grow'); if (this.haven) this.haven.react('grow', true, res); this.refreshHero(); this.persist(); this.track({ type: 'grow', res }); return elName(res) + ' GROWS'; }, // PROPOSAL
       leave: () => { if (this.haven) this.haven.onward(); },
     };
   }
