@@ -121,24 +121,16 @@ export function into(ui, g, fn) { const g0 = ui.g; ui.g = g; try { fn(); } final
 export function alpha(ui, a, fn) { const g = ui.g, a0 = g.globalAlpha; g.globalAlpha = a0 * clamp(a); try { fn(); } finally { g.globalAlpha = a0; } }
 
 // ------------------------------------------------------------------ frames and panels
-// The iron frame: a black outer line with cut corners, a bevel (light top-left, dark bottom-right), a dark
-// inner line, a fill with a faint top sheen, and rivets in the corners. o: fill, accent (a coloured inner
-// line), rivets (default on for frames bigger than 30x24), edge (outer colour), notch (cut corners).
+// A panel: one flat dark fill, one thin line around it, cut corners, and nothing else, so what is written on it is what
+// the eye finds. o: fill, accent (the line's colour), edge (the line's colour when nothing accents it), sheen: false for
+// no lit top edge, rivets: true for the old cast corners (nothing asks for them now).
 export function iron(ui, x, y, w, h, o = {}) {
   x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h); if (w < 4 || h < 4) return;
-  const k = o.edge || PAL.ironK; const fill = o.fill || PAL.iron0;
+  const fill = o.fill || PAL.iron0, k = o.accent || o.edge || PAL.iron2;
   ui.rect(x + 1, y, w - 2, 1, k); ui.rect(x + 1, y + h - 1, w - 2, 1, k); ui.rect(x, y + 1, 1, h - 2, k); ui.rect(x + w - 1, y + 1, 1, h - 2, k);
-  ui.rect(x + 1, y + 1, w - 2, h - 2, o.bevelLo || PAL.iron1);
-  ui.rect(x + 1, y + 1, w - 2, 1, o.bevelHi || PAL.iron3); ui.rect(x + 1, y + 1, 1, h - 2, o.bevelHi || PAL.iron3);
-  ui.rect(x + 2, y + h - 2, w - 3, 1, PAL.ironK); ui.rect(x + w - 2, y + 2, 1, h - 3, PAL.ironK);
-  ui.rect(x + 2, y + 2, w - 4, h - 4, PAL.ironK);
-  ui.rect(x + 3, y + 3, w - 6, h - 6, fill);
-  if (o.sheen !== false && h > 10) ui.rect(x + 3, y + 3, w - 6, 1, mix(fill, '#ffffff', 0.08));
-  if (o.accent) { const a = o.accent; ui.outline(x + 3, y + 3, w - 6, h - 6, a); }
-  const riv = o.rivets ?? (w > 30 && h > 24);
-  if (riv) for (const [rx, ry] of [[x + 1, y + 1], [x + w - 2, y + 1], [x + 1, y + h - 2], [x + w - 2, y + h - 2]]) boss(ui, rx, ry);
-  // the cast seam: a short run of bronze along the top bevel of a big frame, brighter at its middle
-  if (riv && w > 60 && o.seam !== false) { const sw = Math.round(w * 0.34), sx = x + Math.round((w - sw) / 2); ui.rect(sx, y + 1, sw, 1, PAL.bronze1); ui.rect(sx + Math.round(sw * 0.3), y + 1, Math.round(sw * 0.4), 1, PAL.bronze2); }
+  ui.rect(x + 1, y + 1, w - 2, h - 2, fill);
+  if (o.sheen !== false && h > 10) ui.rect(x + 1, y + 1, w - 2, 1, mix(fill, '#ffffff', 0.07));
+  if (o.rivets) for (const [rx, ry] of [[x + 1, y + 1], [x + w - 2, y + 1], [x + 1, y + h - 2], [x + w - 2, y + h - 2]]) boss(ui, rx, ry);
 }
 // gold corner brackets around a rect (focus, the selected card); they breathe out by `pulse` px
 export function brackets(ui, x, y, w, h, col = PAL.gold, len = 5, pulse = 0) {
@@ -218,11 +210,11 @@ export function backdrop(ui, t, o = {}) {
     g.globalAlpha = 0.05; g.fillStyle = PAL.candle; g.fillRect(-W2 * 1.0, bh * 0.74, W2 * 2, 2); g.fillRect(-W2 * 0.3, bh * 0.12, 2, bh * 0.5);
     g.restore(); g.globalAlpha = 1;
   }
-  // dithered corners
-  g.fillStyle = '#000000';
-  for (let yy = 0; yy < h; yy += 2) { const dy = Math.abs(yy - h / 2) / (h / 2); for (let xx = (yy >> 1) & 1; xx < w; xx += 2) { const dx = Math.abs(xx - w / 2) / (w / 2); const d = dx * dx * 0.7 + dy * dy * 0.6; if (d > 0.55 + hash(xx * 7 + yy * 131) * 0.4) g.fillRect(xx, yy, 1, 1); } }
+  // the edges fall away softly (no dither: it read as noise behind the words)
+  for (let i = 0; i < 6; i++) { g.globalAlpha = 0.07; g.fillStyle = '#000000'; const q = i * 5; g.fillRect(0, 0, w, 6 + q); g.fillRect(0, h - 6 - q, w, 6 + q); }
+  g.globalAlpha = 1;
   // motes
-  const n = o.motes ?? 26; const mc = o.moteCol || '#ffb070';
+  const n = o.motes ?? 12; const mc = o.moteCol || '#ffb070';
   for (let i = 0; i < n; i++) { const sp = 4 + hash(i * 3) * 8; const x = (hash(i) * w + Math.sin(t * 0.5 + i) * 6) % w; const y = h - ((t * sp + hash(i * 7) * h) % (h + 10)); g.globalAlpha = 0.25 + 0.35 * hash(i * 11) * (0.6 + 0.4 * Math.sin(t * 2 + i)); g.fillStyle = mc; g.fillRect(Math.round(x), Math.round(y), 1, 1); }
   g.globalAlpha = 1;
 }
@@ -235,17 +227,10 @@ export function button(ui, r, label, st = {}, o = {}) {
   const dis = st.disabled || o.disabled; const hot = !dis && (st.hover || st.focus); const down = !dis && st.press;
   if (down) y += 1; else if (hot) y -= 1;
   const prim = o.primary, dang = o.danger;
-  const fill = dis ? '#101114' : prim ? (hot ? '#4a3018' : '#33210f') : dang ? (hot ? '#3a1416' : '#260d10') : (hot ? '#232833' : PAL.iron0);
-  const hi = dis ? '#25272c' : prim ? (hot ? PAL.goldHi : PAL.gold) : dang ? (hot ? '#ff7a70' : '#a8403a') : (hot ? PAL.verd : PAL.iron3);
-  const lo = prim ? PAL.goldLo : dang ? '#5a1a1a' : PAL.iron1;
-  ui.rect(x + 1, y, w - 2, h, PAL.ironK); ui.rect(x, y + 1, w, h - 2, PAL.ironK); // cut corners
-  ui.rect(x + 1, y + 1, w - 2, h - 2, lo); ui.rect(x + 1, y + 1, w - 2, 1, hi); ui.rect(x + 1, y + 1, 1, h - 2, hi);
-  ui.rect(x + 2, y + 2, w - 4, h - 4, fill);
-  if (!dis && !down) ui.rect(x + 2, y + h - 1, w - 4, 1, '#000');
-  if (hot && !dis) { ui.rect(x + 2, y + 2, w - 4, 1, mix(fill, '#ffffff', 0.12)); }
-  // a hot primary catches the light: a glint runs across its face now and then
-  if (hot && prim && !dis && w > 20) { const T = (now() * 0.9) % 1.6; if (T < 1) { const gx = x + 2 + Math.round((w - 4 + h) * T) - h; alpha(ui, 0.22, () => { for (let i = 0; i < h - 4; i++) { const px = gx + i; if (px >= x + 2 && px < x + w - 3) ui.rect(px, y + h - 3 - i, 2, 1, PAL.candleHi); } }); } }
-  if (!prim && !dang && !dis && w > 24 && h > 12) { boss(ui, x + 1, y + 1); boss(ui, x + w - 2, y + 1); }
+  const fill = dis ? '#0e0f12' : prim ? (hot ? '#5a3a1a' : '#3c2712') : dang ? (hot ? '#3a1416' : '#220c0f') : (hot ? '#262c38' : '#15181f');
+  const rim = dis ? '#23252a' : prim ? (hot ? PAL.goldHi : PAL.gold) : dang ? (hot ? '#ff7a70' : '#8a3832') : (hot ? PAL.text : PAL.iron3);
+  ui.rect(x + 1, y, w - 2, 1, rim); ui.rect(x + 1, y + h - 1, w - 2, 1, rim); ui.rect(x, y + 1, 1, h - 2, rim); ui.rect(x + w - 1, y + 1, 1, h - 2, rim);
+  ui.rect(x + 1, y + 1, w - 2, h - 2, fill);
   if (st.focus && !st.hover && !dis) brackets(ui, x - 2, y - 2, w + 4, h + 4, PAL.candle, 3, Math.sin(now() * 6) > 0.6 ? 1 : 0);
   const col = o.col || (dis ? '#55524c' : prim ? (hot ? '#fff2cc' : PAL.goldHi) : dang ? '#ffb0a8' : (hot ? '#ffffff' : PAL.text));
   let tx = x + 6; const ty = o.sub ? y + Math.round((h - 16) / 2) : y + Math.round((h - 7) / 2);
