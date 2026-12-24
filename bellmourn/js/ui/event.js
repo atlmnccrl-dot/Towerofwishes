@@ -109,7 +109,7 @@ function costList(cost) {
 function chipsOf(ch) {
   const out = []; const num = (v, lbl, iconName, col, good) => { if (!v) return; out.push({ label: (v > 0 ? '+' : '') + v + ' ' + lbl, col: v > 0 === good ? '#8ad890' : '#e8786a', icon: (u, x, y) => icon(u, iconName, x, y, col), good: v > 0 === good }); };
   num(ch.hp, 'HEALTH', 'hp', PAL.hp, true); num(ch.maxHp, 'MAX HEALTH', 'heart', PAL.hp, true); num(ch.embers, 'EMBERS', 'ember', PAL.ember, true); num(ch.tonics ?? ch.tonic, 'TONIC', 'tonic', PAL.tonic, true);
-  if (ch.boon) out.push({ label: ch.boon === 'offer' ? 'A BOON' : 'BOON: ' + String(ch.boon).toUpperCase(), col: PAL.gold, icon: (u, x, y) => icon(u, 'boon', x, y, PAL.gold), good: true });
+  if (ch.boon) out.push({ label: ch.boon === 'upgrade' ? 'YOUR BEST ELEMENT GROWS' : 'A BOON', col: PAL.gold, icon: (u, x, y) => icon(u, 'boon', x, y, PAL.gold), good: true });
   if (ch.relic) out.push({ label: 'A RELIC', col: '#8fd0ff', icon: (u, x, y) => icon(u, 'relic', x, y, '#8fd0ff'), good: true });
   if (ch.curse) out.push({ label: 'CURSED', col: '#c070ff', icon: (u, x, y) => icon(u, 'curse', x, y, '#c070ff'), good: false });
   if (ch.quest) out.push({ label: 'A QUEST', col: '#8fd0ff', icon: (u, x, y) => icon(u, 'quest', x, y, '#8fd0ff'), good: true });

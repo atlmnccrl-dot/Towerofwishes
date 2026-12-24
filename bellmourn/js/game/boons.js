@@ -275,7 +275,7 @@ export function growOffer(run, res, by = 1) {
 export function offerBoons(run, rng = Math.random, n = 3, ctx = {}) {
   let grow = null;
   if (n >= 3 && ctx.grow !== false && !ctx.res && held(run).length >= 2) {
-    const G = growable(run); if (G.length) { const best = G.filter((g) => g.n === G[0].n); const g = G.find((x) => x.res === ctx.show && x.n >= 2) || best[Math.floor(rng() * best.length)]; grow = growOffer(run, g.res, ctx.minRarity && ctx.minRarity !== 'common' ? 2 : 1); n -= 1; }
+    const G = growable(run); if (G.length) { const best = G.filter((g) => g.n === G[0].n); const g = G.find((x) => x.res === ctx.show && x.n >= 2) || best[Math.floor(rng() * best.length)]; grow = growOffer(run, g.res, ctx.minRarity === 'epic' || ctx.minRarity === 'legendary' ? 2 : 1); n -= 1; }
   }
   const c = useCtx(run, ctx); const counts = resCounts(run); const excl = new Set([...(ctx.exclude || []), ...(ctx.locked || [])]); // ctx.locked: challenges.lockedBoons(meta) (boons and crowns no challenge has opened yet; game.js passes it)
   const heldAny = held(run).length > 0;

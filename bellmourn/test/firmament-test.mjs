@@ -7,11 +7,12 @@ import { fileURLToPath, pathToFileURL } from 'url';
 const JS = process.argv[2] === 'digest' && process.argv[3] ? path.resolve(process.argv[3]) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../js');
 const J = (p) => import(pathToFileURL(path.join(JS, p)).href);
 await J('game/content.js');
-const RU = await J('game/run.js'), BO = await J('game/boons.js'), H = await J('game/heroes.js'); const { mulberry } = await J('game/sim.js'); const LEVELS = (await J('world/levels/index.js')).default;
+const RU = await J('game/run.js'), BO = await J('game/boons.js'), H = await J('game/heroes.js'); const LEVELS = (await J('world/levels/index.js')).default;
 RU.setPlayable((id) => !!LEVELS[id]);
 let fails = 0, checks = 0; const ok = (c, m) => { checks++; if (!c) { fails++; if (fails < 20) console.log('FAIL', m); } };
 
-// ---- the old campaign: every map of every act for 60 seeds, and 14 boon offers each, as one digest
+// ---- the old campaign: every map of every act for 60 seeds, as one digest (the boon offers changed on purpose with the
+// new boon rules, for both roads: test/boons-test.mjs)
 const NOW = 1.76e12; const realNow = Date.now; Date.now = () => NOW; // (anything dated must not move the digest)
 function oldRoad() {
   const h = createHash('sha256');
@@ -19,14 +20,12 @@ function oldRoad() {
     const meta = RU.freshMeta(); if (seed % 3) { meta.best = { act: 6, depth: 17 }; meta.allActs = true; for (const b of ['silence', 'archon', 'wheel', 'hollowmother', 'regent']) meta.codex.bosses[b] = 1; } if (seed % 4 === 0) meta.unlocked = [...H.HERO_ORDER];
     const run = RU.newRun(meta, H.HERO_ORDER[seed % H.HERO_ORDER.length], seed * 7919);
     for (let a = 0; a < 6; a++) { h.update(JSON.stringify([run.act, run.map])); if (!RU.advanceAct(run, meta)) break; }
-    const R = { hero: run.hero, boons: [] }; const rng = mulberry(seed);
-    for (let i = 0; i < 14; i++) { const o = BO.offerBoons(R, rng, 3); h.update(o.map((x) => x.id + x.rarity).join()); if (o[0]) BO.addBoon(R, o[i % o.length].id, o[i % o.length].rarity); }
   }
   return h.digest('hex').slice(0, 24);
 }
-const V25 = '85b7b304ead8b80c2437bfca';
+const V25 = '1890ce914e711e129853e673';
 const got = oldRoad(); if (process.argv[2] === 'digest') { console.log(got); process.exit(0); }
-ok(got === V25, `the old campaign's maps and offers are not version 25's (${got})`);
+ok(got === V25, `the old campaign's maps are not version 25's (${got})`);
 Date.now = realNow;
 
 const F = await J('game/firmament.js'); const { SEVEN } = F;

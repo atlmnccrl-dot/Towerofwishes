@@ -3,7 +3,7 @@
 import { World } from '../js/game/sim.js';
 import { makeBot } from '../js/game/bot.js';
 import { heroStats, newHeroSave, HERO_ORDER, HEROES, weaponsOfType, MAX_LEVEL } from '../js/game/heroes.js';
-import { BOONS, BOON_LIST, RES, RES_ORDER, RARITY_ORDER, CHAIN, offerBoons, addBoon, upgradeBoon, boonMods, canUse, useCtx, isOpen, resCounts, boonText, chainOf, boonsOf } from '../js/game/boons.js';
+import { BOONS, BOON_LIST, RES, RES_ORDER, RARITY_ORDER, CHAIN, offerBoons, addBoon, upgradeBoon, boonMods, canUse, useCtx, isOpen, resCounts, boonText, chainOf, boonsOf, growPlan, growRes, growable, growOffer } from '../js/game/boons.js';
 import { mulberry } from '../js/game/sim.js';
 
 let fail = 0; const bad = (m) => { fail++; console.log('  FAIL', m); };
@@ -40,8 +40,10 @@ const t0 = Date.now();
   for (let run = 0; run < 240; run++) {
     const hero = HERO_ORDER[run % HERO_ORDER.length]; const R = { hero, boons: [] }; const ctx = useCtx(R);
     for (let pick = 0; pick < 14; pick++) {
-      const offers = offerBoons(R, rng, 3); n++;
-      check(offers.length === 3 || BOON_LIST.filter((id) => isOpen(R, id) && canUse(id, ctx)).length < 3, 'three offers while three are open');
+      const all = offerBoons(R, rng, 3); const offers = all.filter((o) => !o.grow); const G = all.filter((o) => o.grow); n++;
+      check(G.length === (R.boons.length >= 2 && growable(R).length ? 1 : 0), `one GROW card from two boons held while something can grow, none before (${G.length} with ${R.boons.length})`);
+      for (const g of G) check(RES[g.grow] && g.list.length > 0 && g.def.kind === 'grow' && g.list.every((x) => R.boons.some((b) => b.id === x.id && b.rarity === x.from) && RARITY_ORDER.indexOf(x.to) > RARITY_ORDER.indexOf(x.from)), 'a GROW card lists held boons that rise');
+      check(all.length === 3 || BOON_LIST.filter((id) => isOpen(R, id) && canUse(id, ctx)).length < 3, 'three offers while three are open');
       check(new Set(offers.map((o) => o.id)).size === offers.length, 'no boon offered twice at once');
       const counts = resCounts(R);
       for (const o of offers) {
@@ -57,7 +59,7 @@ const t0 = Date.now();
       if (R.boons.length) { withHeld++; if (offers.some((o) => counts[BOONS[o.id].res] > 0)) heldOffers++; if (offers.some((o) => !counts[BOONS[o.id].res])) freshOffers++; }
       // a player who builds: mostly the chain they hold, sometimes something new
       const pickO = offers.slice().sort((a, b) => (counts[BOONS[b.id].res] || 0) - (counts[BOONS[a.id].res] || 0))[rng() < 0.75 ? 0 : offers.length - 1];
-      if (pickO) addBoon(R, pickO.id, pickO.rarity);
+      if (G[0] && rng() < 0.3) { const plan = G[0].list; addBoon(R, G[0].id, G[0].rarity, G[0].by); check(plan.every((x) => R.boons.find((b) => b.id === x.id).rarity === x.to), 'a GROW card does what it shows'); } else if (pickO) addBoon(R, pickO.id, pickO.rarity);
     }
   }
   check(heldOffers / withHeld > 0.95, `offers continue a held chain (${(heldOffers / withHeld * 100).toFixed(0)}%)`);
@@ -76,6 +78,14 @@ const t0 = Date.now();
   // the chain preview names what a pick would open
   const R2 = { hero: 'warden', boons: [{ id: 'ember_edge', rarity: 'common' }] }; const c = chainOf(R2, 'ember_wake');
   check(c.nextUnlocks.includes(BOONS.ember_fall.name) && c.held === 1, 'chainOf: the second EMBER boon opens tier II');
+  // the element the road promised: two of the cards are of it (while two are open); the third is GROW
+  { let two = 0, m = 0; for (let i = 0; i < 300; i++) { const show = RES_ORDER[i % 7]; const R = { hero: 'warden', boons: i % 2 ? [{ id: 'ember_edge', rarity: 'common' }, { id: 'rime_edge', rarity: 'common' }] : [] }; const o = offerBoons(R, mulberry(i + 9), 3, { show, showN: 2 }); m++; if (o.filter((x) => x.grow ? x.grow === show : BOONS[x.id].res === show || (BOONS[x.id].duo || []).includes(show)).length >= 2) two++; }
+    check(two / m > 0.97, `the road's element fills two of three cards (${two} of ${m})`); }
+  // growing an element: every boon of it one level up, a lone one two; nothing past the last level; duos belong to both
+  { const R = { hero: 'warden', boons: [{ id: 'ember_edge', rarity: 'common' }, { id: 'ember_wake', rarity: 'epic' }, { id: 'rime_edge', rarity: 'common' }, { id: 'dawn_edge', rarity: 'legendary' }] };
+    check(growPlan(R, 'ember').length === 2 && growPlan(R, 'dawn').length === 0, 'growPlan: the boons below the last level'); check(growable(R).map((g) => g.res).join() === 'ember,rime', 'growable: the fullest first');
+    check(growRes(R, 'ember') === 2 && R.boons[0].rarity === 'rare' && R.boons[1].rarity === 'legendary', 'growRes: one level each'); growRes(R, 'rime'); check(R.boons[2].rarity === 'epic', 'a lone boon grows two levels');
+    check(growOffer(R, 'ember').list.length === 1 && !growRes(R, 'dawn'), 'nothing grows past the last level'); }
   // add / upgrade
   const R3 = { hero: 'warden', boons: [] }; addBoon(R3, 'rime_edge', 'common'); check(upgradeBoon(R3, 'rime_edge') && R3.boons[0].rarity === 'rare', 'upgradeBoon: common to rare');
   addBoon(R3, 'rime_edge', 'common'); check(R3.boons.length === 1 && R3.boons[0].rarity === 'epic', 'addBoon on a held boon upgrades it');
@@ -244,9 +254,9 @@ function draft(hero, seed, focus) {
   const rng = mulberry(seed); const R = { hero, boons: [] };
   for (let i = 0; i < 12; i++) {
     const offers = offerBoons(R, rng, 3); if (!offers.length) break; const c = resCounts(R);
-    const score = (o) => { const d = BOONS[o.id]; let s = (d.tier || 1) + RARITY_ORDER.indexOf(o.rarity) * 0.5 + (c[d.res] || 0) * 0.6; if (focus && (d.res === focus[0] || d.res === focus[1] || (d.duo && d.duo.some((x) => focus.includes(x))))) s += 4; return s + rng() * 0.5; };
-    const o = offers.sort((a, b) => score(b) - score(a))[0]; addBoon(R, o.id, o.rarity);
-    if (rng() < 0.25) { const b = R.boons[(rng() * R.boons.length) | 0]; upgradeBoon(R, b.id); } // a shrine's upgrade now and then
+    const score = (o) => { if (o.grow) return 1 + o.list.length * 0.9 + (focus && focus.includes(o.grow) ? 3 : 0); const d = BOONS[o.id]; let s = (d.tier || 1) + RARITY_ORDER.indexOf(o.rarity) * 0.5 + (c[d.res] || 0) * 0.6; if (focus && (d.res === focus[0] || d.res === focus[1] || (d.duo && d.duo.some((x) => focus.includes(x))))) s += 4; return s + rng() * 0.5; };
+    const o = offers.sort((a, b) => score(b) - score(a))[0]; addBoon(R, o.id, o.rarity, o.by);
+    if (rng() < 0.12 && growable(R)[0]) growRes(R, growable(R)[0].res); // a resting place's choice now and then
   }
   return R.boons;
 }

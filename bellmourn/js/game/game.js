@@ -34,14 +34,13 @@ import { HEROES, HERO_ORDER, heroStats, AFFIX_LIST, RELICS, ECHOES, WEAPONS, arm
 import { noteKill, noteSeen, trueEndingReady } from './progress.js';
 import {
   freshMeta, upgradeMeta, migrateSave, newRun, nextNodes, enterNode, completeNode, advanceAct, actOver, currentNode, endRun, statSave, applyRunStats,
-  merchantStock, buyItem, healRun, upgradeCost, rerollCost, shrineHeal, priceK, towerLevel, buyTower, toggleTalent, availableTalents, masteryOf, matchXp, talentsOf, towerAffordable,
+  merchantStock, buyItem, healRun, roadRes, shrineHeal, priceK, towerLevel, buyTower, toggleTalent, availableTalents, masteryOf, matchXp, talentsOf, towerAffordable,
   rngOf, hashSeed, AREA_NAMES, AREA_BOSS, AREA_TIER, RUN_VERSION, TOWER, curseMod,
   ACTS, actRoman, setPlayable, roadEnd, actUnlocked, actPlayable, foeScale, bossScale, crowdChance, bossHealFrac, lampHealFrac, arrivalFloor, emberMul, eliteChance, notePace, paceMul,
   boonChoices, tollMods, runToll, DIFF, TOLLS, miniPlan, miniScale, buildMap, EXPEDITION_ACT, EXPEDITIONS, expeditionOf, placeName, isActBoss, openHunt,
 } from './run.js';
 import { SEVEN, onSeven, roadBoss, HUNTS, isSide, huntDef, findClues, CLUES, CLUE_KIND, AUTHORITIES, authorityBeaten, bankFall, bossName, firmament, ROAD_PAGES, thinned } from './firmament.js'; // the new road: THE SEVENFOLD PRISON
 import { Duel } from './tutorial.js';
-import { buildMapScene } from '../world/mapscene.js';
 import { WEAPON_FX } from '../actors/arms.js';
 import { Haven } from './haven.js';
 import { Platform } from '../platform/index.js';
@@ -79,6 +78,7 @@ const hit = (r, p) => r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <
 const inZone = (e, z) => e && e.x >= z[0] && e.x <= z[2] && e.z >= z[1] && e.z <= z[3];
 const NO_INPUT = { mx: 0, mz: 0 };
 const RAR = ['common', 'rare', 'epic', 'legendary']; const rarN = (r) => Math.max(0, RAR.indexOf(r));
+const elName = (res) => { const R = OPT.boons && OPT.boons.RES && OPT.boons.RES[res]; return R ? R.name : String(res || '').toUpperCase(); };
 function fit(ui, s, w) { s = String(s); if (ui.measure(s) <= w) return s; while (s.length > 1 && ui.measure(s + '.') > w) s = s.slice(0, -1); return s + '.'; }
 // a foe or boss type the simulation knows (a region may name units still being built: those are skipped,
 // with a warning, rather than stopping the game)
@@ -125,10 +125,10 @@ const SPECS = {
   CodexScreen: (g, d, h) => ({ title: 'THE CODEX', lines: ['FOES MET: ' + Object.keys(d.meta.codex.foes || {}).length, 'BOSSES FELLED: ' + Object.keys(d.meta.codex.bosses || {}).length, 'BOONS FOUND: ' + Object.keys(d.meta.codex.boons || {}).length, 'ECHOES HEARD: ' + Object.keys(d.meta.codex.echoes || {}).length, 'ENDINGS: ' + ((d.meta.codex.endings || []).join(', ') || 'NONE').toUpperCase()], items: [{ label: '< BACK', on: () => h.back() }] }),
   MapScreen: (g, d, h) => { const run = d.run; const nx = nextNodes(run); return { title: (d.map.head || 'ACT ' + actRoman(run.act)) + ': ' + (d.map.name || ''), lines: ['HEALTH ' + (run.hp ?? '-') + '/' + (run.maxHp ?? '-') + '   EMBERS ' + run.embers + '   TONICS ' + (run.tonics ?? '-') + '   BOONS ' + run.boons.length, 'WHERE NEXT?'],
     items: nx.map((n) => ({ label: n.label + (n.cond ? ' (' + n.cond + ')' : ''), sub: n.kind === 'area' || n.kind === 'boss' ? (n.kind === 'boss' ? 'THE ACT\'S END' : 'AN AREA') : n.kind.toUpperCase(), on: () => h.pick(n.id) })) }; },
-  BoonScreen: (g, d, h) => ({ title: 'A VOICE OFFERS ITS STRENGTH', lines: ['CHOOSE ONE.'], items: [...(d.offers || []).map((o) => ({ label: ((o.def && o.def.name) || o.id) + ' (' + String(o.rarity || 'common').toUpperCase() + ')', sub: (o.def && o.def.desc) || '', on: () => h.pick(o.id) })), (d.run.rerolls | 0) > 0 ? { label: 'REROLL (' + d.run.rerolls + ')', on: () => h.reroll() } : null].filter(Boolean) }),
+  BoonScreen: (g, d, h) => ({ title: 'CHOOSE A BOON', lines: ['TAKE ONE.'], items: [...(d.offers || []).map((o) => ({ label: ((o.def && o.def.name) || o.id) + (o.grow ? '' : ' (LEVEL ' + (rarN(o.rarity) + 1) + ')'), sub: (o.def && o.def.desc) || '', on: () => h.pick(o.id) })), (d.run.rerolls | 0) > 0 ? { label: 'REROLL (' + d.run.rerolls + ')', on: () => h.reroll() } : null].filter(Boolean) }),
   EventScreen: (g, d, h) => ({ title: String(d.event.title || 'AN EVENT').toUpperCase(), lines: [String(d.event.text || '').toUpperCase()], items: (d.event.choices || []).map((c, i) => ({ label: String(c.label).toUpperCase(), sub: [c.cost && Object.entries(c.cost).map(([k, v]) => '-' + v + ' ' + k.toUpperCase()).join(' '), c.risk ? String(c.risk).toUpperCase() : ''].filter(Boolean).join('  '), disabled: !!c.disabled, on: () => h.choose(i) })) }),
-  ShrineScreen: (g, d, h) => { const run = d.run; const used = h.used && h.used(); return { title: 'THE SHRINE', lines: ['A FIRE LIT FROM THE BELL\'S FORGE. EMBERS: ' + run.embers, 'HEALTH ' + run.hp + '/' + run.maxHp], items: [{ label: used ? 'RESTED' : 'REST', sub: 'HEAL ' + Math.round(h.healFrac() * 100) + '% AND A TONIC', disabled: used, on: () => h.heal() },
-    ...run.boons.filter((b) => b.rarity !== 'legendary').slice(0, 4).map((b) => ({ label: 'RAISE ' + String(b.id).toUpperCase(), sub: String(b.rarity).toUpperCase() + ' -> ' + h.upgradeCost(b.rarity) + ' EMBERS', on: () => h.upgrade(b.id) })), { label: 'BUY A REROLL', sub: h.rerollCost() + ' EMBERS', on: () => h.reroll() }, { label: 'LEAVE', on: () => h.leave() }] }; },
+  ShrineScreen: (g, d, h) => { const run = d.run; const done = !!d.done; return { title: 'A PLACE TO REST', lines: ['CHOOSE ONE.', 'HEALTH ' + run.hp + '/' + run.maxHp], items: [{ label: 'REST', sub: '+' + (d.heal | 0) + ' HEALTH AND A TONIC', disabled: done, on: () => h.rest() },
+    ...(d.grow || []).slice(0, 4).map((x) => ({ label: 'GROW ' + elName(x.res), sub: x.n + (x.n === 1 ? ' BOON GETS' : ' BOONS GET') + ' STRONGER', disabled: done, on: () => h.grow(x.res) })), { label: 'LEAVE', on: () => h.leave() }] }; },
   MerchantScreen: (g, d, h) => ({ title: 'THE MERCHANT', lines: ['EMBERS: ' + d.run.embers], items: [...d.stock.map((it) => ({ label: it.name, sub: it.price + ' EMBERS  ' + it.desc, disabled: (d.run.bought || []).includes(it.id) && it.kind !== 'tonic', on: () => h.buy(it) })), { label: 'LEAVE', on: () => h.leave() }] }),
   SummaryScreen: (g, d, h) => ({ title: 'THE RUN IS OVER', lines: (d.summary.lines || []), items: [{ label: 'BACK TO THE TITLE', on: () => h.done() }] }),
 };
@@ -558,7 +558,7 @@ export class Game {
     if (n === 'SelectScreen') { const ids = (this.meta.unlocked || []).filter((id) => HEROES[id]); h.choose(this.autoHero && ids.includes(this.autoHero) ? this.autoHero : ids[(this.meta.runs | 0) % ids.length]); }
     else if (n === 'TalentScreen') { const av = availableTalents(this.meta, d.hero).filter((t) => !t.locked); if (av.length && !masteryOf(this.meta, d.hero).talents.length) h.pick(av[0].id); h.start(); }
     else if (n === 'MapScreen') { const nx = nextNodes(run); if (!nx.length) return; const want = (k) => nx.find((x) => x.kind === k); const low = run.hp !== null && run.maxHp && run.hp < run.maxHp * 0.5; const pick = (low && (want('shrine') || want('merchant'))) || want('quest') || want('area') || want('boss') || want('event') || want('shrine') || want('merchant') || nx[0]; h.pick(pick.id); }
-    else if (n === 'BoonScreen') { const o = (d.offers || []).slice().sort((a, b) => rarN(b.rarity) - rarN(a.rarity))[0]; const scr = this.screen;
+    else if (n === 'BoonScreen') { const worth = (o) => (o.grow ? (o.list || []).length * (o.by || 1) * 0.6 : rarN(o.rarity) + 1); const o = (d.offers || []).slice().sort((a, b) => worth(b) - worth(a))[0]; const scr = this.screen;
       if (o && this.autoFilm && scr && scr.take && scr.offers && scr.phase) { if (scr.phase === 'idle') scr.take(Math.max(0, scr.offers.findIndex((x) => x.id === o.id))); } // footage: taken as a player takes it, so its light is seen landing
       else if (o) h.pick(o.id); else if (h.skip) h.skip(); }
     else if (n === 'EventScreen') { const ch = (d.event && d.event.choices) || []; let best = 0, bs = -1e9; ch.forEach((c, i) => { if (c.disabled) return; const cost = c.cost || {}; const hpLeft = run && run.hp !== null ? run.hp - (cost.hp || 0) : 99; const ok = (!cost.embers || run.embers >= cost.embers) && (!cost.tonic || run.tonics >= cost.tonic) && hpLeft > (run ? run.maxHp * 0.3 : 0); const s = (ok ? 10 : -10) - i * 0.1 + (c.risk ? -1 : 0); if (s > bs) { bs = s; best = i; } }); h.choose(best); }
@@ -569,10 +569,8 @@ export class Game {
   }
   autoShrine() {
     const h = this.screenH || {}; if (this.screenName !== 'ShrineScreen') return;
-    const run = this.run; this.shrineAuto = (this.shrineAuto | 0) + 1;
-    if (!this.shrineUsed && h.heal) { h.heal(); return; }
-    const up = (run.boons || []).find((b) => b.rarity !== 'legendary' && upgradeCost(run, b.rarity) !== null && upgradeCost(run, b.rarity) <= run.embers - 60);
-    if (up && this.shrineAuto < 4 && h.upgrade) { h.upgrade(up.id); return; }
+    const run = this.run; const D = this.screenData || {}; const G = (D.grow || [])[0]; const low = run.hp !== null && run.maxHp && run.hp < run.maxHp * 0.7;
+    if (run.rested !== this.restKey() && (this.shrineAuto = (this.shrineAuto | 0) + 1) < 3) { if (!low && G && h.grow) { h.grow(G.res); return; } if (h.rest) { h.rest(); return; } }
     this.shrineAuto = 0; h.leave();
   }
   // what the autoplay (and a scene played with cutAuto) picks: at the end SING if the New Song can be sung, else RING
@@ -627,6 +625,8 @@ export class Game {
   }
   // a screen object without changing the state (the shrine's panel inside the Haven)
   makeScreen(name, data, handlers) { const Cls = screenClass(name); let s; try { s = new Cls(this, name); s.open(data, handlers); } catch (err) { console.error('bellmourn: screen ' + name, err); s = new MiniScreen(this, name); s.open(data, handlers); } return s; }
+  // a full-screen menu with its own background (screen.covers) once it has settled: there is nothing to see behind it
+  covered() { const s = this.screen; return this.state === 'screen' && !!s && s.covers === true && (s.t || 0) > 0.5; }
   closeScreen() { const s = this.screen; this.screen = null; this.screenName = null; this.screenH = null; this.screenData = null; if (s && s.close) { try { s.close(); } catch (e) { /* */ } } }
   screenUpdate(dt, inp) {
     if (!this.screen) { this.go(this.world && this.world.hero && this.level && this.level.def && !this.inHaven ? 'play' : 'title'); return; }
@@ -907,26 +907,20 @@ export class Game {
     // A BLESSING (the Bell Tower's FAITH): the run begins with a boon of three
     if (run.blessing && !run.blessed && run.act === 1 && !run.at) { run.blessed = true; this.offerBoon('start', () => this.openMap(), { minRarity: run.blessing === 'rare' ? 'rare' : undefined }); return; }
     if (run.rush) { const nx = nextNodes(run); const pick = nx.find((x) => x.kind === 'boss') || nx.find((x) => x.kind === 'area') || nx[0]; if (pick) { this.goNode(pick.id); return; } }
-    const show = () => { if (this.run !== run) return; this.openScreen('MapScreen', { run, map: run.map, meta: this.meta, scene: this.levelId === 'map' ? this.level : null }, { pick: (id) => this.goNode(id) }); };
-    if (this.mapFlat) { show(); return; }
-    // the route as a place: the act's road built as a diorama, the warden standing at their stop (world/mapscene.js)
-    // while it builds (a few frames) nothing else runs: not the Haven that was just left, not the area just won
-    this.closeScreen(); this.go('loading');
-    this.stageMap().then(show).catch((err) => { console.error('bellmourn: the map scene failed, the sheet instead', err); this.mapFlat = true; show(); });
+    this.closeScreen(); this.toRoad();
+    this.openScreen('MapScreen', { run, map: run.map, meta: this.meta }, { pick: (id) => this.goNode(id) });
   }
-  async stageMap() {
-    const run = this.run; const key = run.seed + ':' + run.act + ':' + (run.map && run.map.nodes ? run.map.nodes.length : 0);
-    if (!this.mapSet || this.mapSet.key !== key) { this.mapSet = await buildMapScene(run.map, run); this.mapSet.key = key; }
-    const L = this.mapSet;
-    this.leaveHaven(); this.haven = null; this.token++; this.timers = []; if (this.level && this.level !== L) this.r.scene.remove(this.level.group);
-    this.view.clear(); this.fx.clear(); this.clearNotes();
-    if (!L.group.parent) this.r.scene.add(L.group); this.level = L; this.levelId = 'map';
-    this.atmos.setLevel(L.def.ambience, L.lights); L.bind(this.atmos); this.groundAt = () => 0; this.atmos.heroLight.intensity = 1.0;
-    this.sound.setRain(L.def.ambience.rain ? 0.45 : 0); this.r.post.dawn = 0; this.sound.setMusic('haven');
-    this.world = new World({ solids: [], bounds: L.def.bounds, seed: 5 }); this.boss = null; this.encs = []; this.hints = []; this.tutorial = null; this.card = null; this.bossState = 'idle'; this.miniLive = [];
-    const at = run.at && L.nodePos(run.at); const p = at || { x: -L.len / 2 * Math.SQRT1_2 - 4, z: L.len / 2 * Math.SQRT1_2 };
-    const h = this.world.spawnHero(p.x, p.z, { ...this.heroStats(), face: Math.PI * 0.75 }); h.anim = 'idle'; h.state = 'idle';
-    this.camFocus.set(p.x, 0.8, p.z); this.r.focus.copy(this.camFocus); this.mapCam = null;
+  // Between places the warden is on the road: nothing of the last place is kept, drawn or updated behind the road's own
+  // screens (the choice of the next stop, a merchant, a meeting), so they are quiet, quick and easy on the phone.
+  toRoad() {
+    const run = this.run; this.token++; this.timers = []; if (this.level) this.r.scene.remove(this.level.group);
+    this.view.clear(); this.fx.clear(); this.clearNotes(); this.groundAt = () => 0;
+    const def = { id: 'map', name: 'The Road', bounds: [-10, -10, 10, 10], ambience: { fog: 0x0a0c12, rain: 0.45 }, start: { x: 0, z: 0, face: Math.PI } };
+    const L = this.road || (this.road = { group: new THREE.Group(), def, solids: [], lights: [], anims: [], marks: {}, lamps: [], chests: [] });
+    this.r.scene.add(L.group); this.level = L; this.levelId = 'map'; this.atmos.setLevel(def.ambience, L.lights); this.sound.setRain(0.45); this.r.post.dawn = 0; this.sound.setMusic('haven');
+    this.world = new World({ solids: [], bounds: def.bounds, seed: 5 }); this.boss = null; this.encs = []; this.hints = []; this.tutorial = null; this.card = null; this.bossState = 'idle'; this.miniLive = [];
+    const h = this.world.spawnHero(0, 0, { ...this.heroStats(), face: Math.PI * 0.75 }); h.anim = 'idle'; h.state = 'idle'; if (run && run.hp !== null) h.hp = Math.min(h.maxHp, run.hp);
+    this.camFocus.set(0, 0.8, 0); this.r.focus.copy(this.camFocus);
   }
   // the run stops at the last act this save has opened (or that is built): a card, then a victorious summary
   roadGoesOn() {
@@ -1045,16 +1039,18 @@ export class Game {
     if (this.run && this.run.coop) { then(); return; } // co-op: no boon screens yet (they would stop both players)
     const run = this.run; const ob = opt('boons', 'offerBoons');
     let offers = [];
-    const roll = () => { const rng = rngOf(hashSeed(run.seed, run.at || 'road', source, (run.stats.boons | 0), this.rerollN | 0)); try { offers = ob ? (ob(run, rng, Math.max(2, Math.round(curseMod(run, 'boonChoicesAdd', boonChoices(run, this.meta)))), { source, luck: towerLevel(this.meta, 'luck'), minRarity: o.minRarity, res: o.res, rarityBoost: 0.15 * towerLevel(this.meta, 'luck'), locked: lockedOf(this.meta), show: !(run.stats.boons | 0) && (run.gifts || [])[0], act: run.act, hero: run.hero, heroId: run.hero, abilities: (HEROES[run.hero].abilities || []).slice(0, 2) }) || []) : []; } catch (err) { console.error('bellmourn: offerBoons', err); offers = []; } };
+    // the element this place promised on the road (two of the three are of it); else a gift the run carries shows itself once
+    const show = o.res ? undefined : (source !== 'merchant' && source !== 'start' && roadRes(run, currentNode(run))) || (!(run.stats.boons | 0) && (run.gifts || [])[0]) || undefined;
+    const roll = () => { const rng = rngOf(hashSeed(run.seed, run.at || 'road', source, (run.stats.boons | 0), this.rerollN | 0)); try { offers = ob ? (ob(run, rng, Math.max(2, Math.round(curseMod(run, 'boonChoicesAdd', boonChoices(run, this.meta)))), { source, luck: towerLevel(this.meta, 'luck'), minRarity: o.minRarity, res: o.res, rarityBoost: 0.15 * towerLevel(this.meta, 'luck'), locked: lockedOf(this.meta), show, showN: 2, act: run.act, hero: run.hero, heroId: run.hero, abilities: (HEROES[run.hero].abilities || []).slice(0, 2) }) || []) : []; } catch (err) { console.error('bellmourn: offerBoons', err); offers = []; } };
     this.rerollN = 0; roll();
     if (!offers.length) { if (!ob) this.ui.toast('A VOICE ANSWERS, BUT FINDS NO SHAPE YET', { color: COL.dim, life: 2 }); then(); return; } // PROPOSAL
     const back = this.state === 'play' ? 'play' : null;
     const handlers = {
       pick: (id) => {
         const it = offers.find((x) => x.id === id) || offers[0]; const ab = opt('boons', 'addBoon');
-        try { if (ab) ab(run, it.id, it.rarity); else run.boons.push({ id: it.id, rarity: it.rarity }); } catch (err) { console.error('bellmourn: addBoon', err); }
-        run.stats.boons = (run.stats.boons | 0) + 1; this.sound.play('upgrade'); this.freshBoon = it.id;
-        this.track({ type: 'boon', id: it.id, rarity: it.rarity, res: it.def && it.def.res });
+        try { if (ab) ab(run, it.id, it.rarity, it.by); else run.boons.push({ id: it.id, rarity: it.rarity }); } catch (err) { console.error('bellmourn: addBoon', err); }
+        run.stats.boons = (run.stats.boons | 0) + 1; this.sound.play('upgrade');
+        this.track(it.grow ? { type: 'grow', res: it.grow } : { type: 'boon', id: it.id, rarity: it.rarity, res: it.def && it.def.res });
         this.closeScreen(); if (back) this.go('play'); this.refreshHero(); this.persist(); then(it);
       },
       reroll: () => {
@@ -1064,7 +1060,7 @@ export class Game {
       // a rewarded ad for one more reroll (once an offer): true when it was earned (the screen then rerolls)
       adReroll: async () => { const r = await Platform.ads.showRewarded('boonReroll'); if (!r.ok) { this.ui.toast(r.reason === 'not-ready' ? 'THE AD IS STILL ON ITS WAY' : 'NO AD COULD BE SHOWN', { color: COL.dim, life: 1.6 }); return false; } adUsed++; run.rerolls = (run.rerolls | 0) + 1; return true; }, // PROPOSAL
     };
-    let adUsed = 0; const data = () => ({ run, offers, source, adReroll: () => !this.auto && rewardedOffer('boonReroll', adUsed) && Platform.ads.offerable() }); // asked each frame (consent may answer late)
+    let adUsed = 0; const data = () => ({ run, offers, source, show, rerolls: run.rerolls | 0, adReroll: () => !this.auto && rewardedOffer('boonReroll', adUsed) && Platform.ads.offerable() }); // asked each frame (consent may answer late)
     if (Platform.ads.offerable()) Platform.ads.preload('rewarded');
     this.openScreen('BoonScreen', data(), handlers);
   }
@@ -1119,10 +1115,15 @@ export class Game {
     for (const f of meta.friends || []) if (!friends0.includes(f) && HEROES[f]) { this.ui.toast(HEROES[f].name + ' WILL STAND WITH YOU', { color: COL.gold, big: true, life: 3 }); this.track({ type: 'friend', hero: f }); } // PROPOSAL
     this.syncSave(); this.persistMeta(); return out;
   }
-  // a boon an event asked for: an offer (of one Resonance), or a rise in rarity of the weakest one held
+  // the element held most of gains a level (a gift of an event, the merchant's whetstone); returns its key, or null
+  growBest(by = 1) {
+    const run = this.run, G = opt('boons', 'growable'), gr = opt('boons', 'growRes'); if (!G || !gr) return null; const g = G(run)[0]; if (!g) return null;
+    gr(run, g.res, by); this.track({ type: 'grow', res: g.res }); this.ui.toast(elName(g.res) + ' GROWS', { color: COL.gold, big: true, life: 2 }); this.refreshHero(); return g.res; // PROPOSAL
+  }
+  // a boon an event asked for: an offer (of one element), or the fullest element growing
   eventBoon(b, then) {
     const run = this.run;
-    if (b === 'upgrade') { const ub = opt('boons', 'upgradeBoon'); const x = (run.boons || []).filter((q) => q.rarity !== 'legendary').sort((a, c) => rarN(a.rarity) - rarN(c.rarity))[0]; if (ub && x) { try { ub(run, x.id); } catch (e) { /* */ } } then(); return; }
+    if (b === 'upgrade') { this.growBest(); then(); return; }
     this.offerBoon('event', then, { res: b && typeof b === 'object' ? b.res : undefined, minRarity: b === 'rare' ? 'rare' : undefined });
   }
   // ---- the merchant
@@ -1133,7 +1134,7 @@ export class Game {
         const r = buyItem(run, item, this.maxTonics());
         this.sound.play(r.ok ? 'upgrade' : 'ui'); this.ui.toast(r.msg, { color: r.ok ? COL.gold : COL.dim, life: 1.6 });
         if (r.ok && r.then === 'heal') this.healTo(0.4);
-        if (r.ok && r.then === 'upgrade') { const ub = opt('boons', 'upgradeBoon'); const b = (run.boons || []).filter((x) => x.rarity !== 'legendary').sort((a, c) => rarN(a.rarity) - rarN(c.rarity))[0]; if (ub && b) { try { ub(run, b.id); } catch (e) { /* */ } } }
+        if (r.ok && r.then === 'upgrade') this.growBest();
         this.syncSave(); this.persist(); this.track({ type: 'buy', item: item.kind, id: item.id, ok: r.ok });
         if (r.ok && r.then === 'boon') { this.offerBoon('merchant', () => this.doMerchant(n)); return r; }
         return r;
@@ -1328,7 +1329,7 @@ export class Game {
   // ------------------------------------------------------------------ the Haven
   // ------------------------------------------------------------------ the shrine (a small Haven)
   // A SHRINE node: the warden walks out of the rain to the bell's forge-flame, alone, and kneels; the
-  // ShrineScreen sits beside them (heal, raise a boon's rarity, buy a reroll, leave). An act's first node
+  // ShrineScreen sits beside them: one free choice, REST or let an element GROW, then leave. An act's first node
   // is a shrine too, where the act's opening scene plays the first time.
   async enterShrine(n, opts = {}) {
     this.closeScreen(); this.node = n;
@@ -1343,7 +1344,7 @@ export class Game {
     const open = onSeven(this.run) ? 'seven.' + ((this.run.doors || [])[act - 2] || 'none') : 'act' + act + '.open'; const sid = opts.noScene ? null : (n.start && act >= 2 && SCENES[open] && !this.seen(open) ? open : (SCENES['haven.ash'] && !this.seen('haven.ash') && !(this.run && (this.run.rush || this.run.coop)) ? 'haven.ash' : null)); // Sister Ash at the first Haven
     const w = this.world = new World({ solids: L.solids, bounds: L.def.bounds, seed: 5, abilityMode: this.settings.abilityMode }); w.abilityMode = this.settings.abilityMode;
     this.encs = []; this.boss = null; this.bossState = 'idle'; this.hints = []; this.qhints = []; this.tutorial = null; this.prompt = null; this.leaving = false; this.card = null; this.flares = [];
-    this.inHaven = true; this.shrineUsed = false; this.shrineAuto = 0;
+    this.inHaven = true; this.shrineAuto = 0;
     this.haven = new Haven(this, L, { resume: !!opts.resume || !!sid, act, onLeave: () => this.nodeDone() });
     this.camFocus.set(w.hero.x, 0, w.hero.z); this.r.focus.copy(this.camFocus);
     this.loading = false; this.go('haven'); this.fadeIn = 0;
@@ -1356,22 +1357,21 @@ export class Game {
       this.go('haven'); this.fadeIn = 1;
     });
   }
-  // the ShrineScreen's data and handlers (the Haven opens it once the warden kneels). A handler returns false
-  // when it refuses (E's screens shake the row), else a short line of what happened.
+  // The resting place: one choice, and it is free. REST heals and fills a tonic; GROW gives every boon of one element a
+  // level. The choice is kept with the run (run.rested), so closing the app does not give it twice. A handler returns
+  // false when it refuses (the screen shakes the row), else a short line of what happened.
+  restKey() { return (this.node && this.node.id) || (this.run && this.run.at) || 'fire'; }
   shrineData() {
-    const run = this.run, meta = this.meta; const k = priceK(run);
-    const cheapest = Math.min(...(run.boons || []).filter((b) => b.rarity !== 'legendary').map((b) => upgradeCost(run, b.rarity) || 999), 999);
-    return { run, meta, prices: { heal: 0, upgrade: cheapest < 999 ? cheapest : upgradeCost(run, 'common'), reroll: rerollCost(run), tonic: Math.round(45 * k) }, limits: { heal: 1, upgrade: 3, reroll: 3, tonic: 2 }, healAmount: Math.round((run.maxHp || 100) * shrineHeal(meta, run)), veil: 0.42, inScene: true };
+    const run = this.run, meta = this.meta; const B = OPT.boons || {}; const max = run.maxHp || 100, hp = run.hp ?? max;
+    return { run, meta, heal: Math.min(max - hp, Math.round(max * shrineHeal(meta, run))), tonic: (run.tonics ?? 0) < this.maxTonics(), grow: B.growable ? B.growable(run).map((g) => ({ ...g, list: B.growPlan(run, g.res) })) : [], done: run.rested && run.rested === this.restKey() ? run.restKind || 'rest' : null, veil: 0.42, inScene: true };
   }
   shrineHandlers() {
     const run = this.run, meta = this.meta; const no = (m) => { this.sound.play('ui'); if (m) this.ui.toast(m, { color: COL.dim, life: 1.4 }); return false; };
+    const spent = () => !!run.rested && run.rested === this.restKey(); const take = (kind) => { run.rested = this.restKey(); run.restKind = kind; };
     return {
-      heal: () => { if (this.shrineUsed) return no('YOU HAVE RESTED'); this.shrineUsed = true; const got = this.healTo(shrineHeal(meta, run)); if (this.haven) this.haven.react('skill', true); this.syncSave(); this.persist(); return got > 0 ? '+' + got + ' HEALTH' : 'RESTED'; }, // PROPOSAL
-      tonic: () => { const c = Math.round(45 * priceK(run)); if (run.embers < c) return no('NOT ENOUGH EMBERS'); if ((run.tonics ?? 0) >= this.maxTonics()) return no('YOUR FLASK IS FULL'); run.embers -= c; run.tonics = (run.tonics ?? 0) + 1; if (this.haven) this.haven.react('buy', true); this.persist(); return 'A TONIC'; }, // PROPOSAL
-      upgrade: (id) => { const b = (run.boons || []).find((x) => x.id === id); const c = b ? upgradeCost(run, b.rarity) : null; if (!b || c === null) return no('IT CANNOT RISE FURTHER'); if (run.embers < c) return no('NOT ENOUGH EMBERS'); const ub = opt('boons', 'upgradeBoon'); let ok = false; try { ok = ub ? ub(run, id) !== false : false; } catch (e) { ok = false; } if (!ok) return no('THE BOON WILL NOT CHANGE'); run.embers -= c; if (this.haven) this.haven.react('temper', true); this.refreshHero(); this.persist(); this.track({ type: 'upgrade', id }); return 'THE BOON GROWS'; }, // PROPOSAL
-      reroll: () => { const c = rerollCost(run); if (run.embers < c) return no('NOT ENOUGH EMBERS'); run.embers -= c; run.rerolls = (run.rerolls | 0) + 1; if (this.haven) this.haven.react('buy', true); this.persist(); return 'A REROLL FOR LATER'; }, // PROPOSAL
+      rest: () => { if (spent()) return no('ONE CHOICE AT EACH FIRE'); take('rest'); const got = this.healTo(shrineHeal(meta, run)); const t = (run.tonics ?? 0) < this.maxTonics(); if (t) run.tonics = (run.tonics ?? 0) + 1; if (this.haven) this.haven.react('skill', true); this.syncSave(); this.persist(); return [got > 0 ? '+' + got + ' HEALTH' : '', t ? '+1 TONIC' : ''].filter(Boolean).join('  ') || 'RESTED'; }, // PROPOSAL
+      grow: (res) => { if (spent()) return no('ONE CHOICE AT EACH FIRE'); const gr = opt('boons', 'growRes'); if (!gr || !gr(run, res)) return no('IT IS FULLY GROWN'); take('grow'); if (this.haven) this.haven.react('grow', true); this.refreshHero(); this.persist(); this.track({ type: 'grow', res }); return elName(res) + ' GROWS'; }, // PROPOSAL
       leave: () => { if (this.haven) this.haven.onward(); },
-      upgradeCost: (rarity) => upgradeCost(run, rarity), rerollCost: () => rerollCost(run), healFrac: () => shrineHeal(meta, run), used: () => this.shrineUsed,
     };
   }
   // toasts and floating numbers age only while the HUD is drawn: drop them when the place changes, or a
@@ -1587,10 +1587,13 @@ export class Game {
         this.keepHero(); this.persist(); this.track({ type: 'fightClear', area: this.levelId, trial: !!e.trial });
         // a cleared fight: one boon of three (a trial gives its own, rarer, when it is won)
         if (e.trial) this.trialWon();
-        else if (this.run && this.levelId !== 'prologue') this.after(1.0, () => { if (this.state === 'play') this.offerBoon('fight', () => {}); else this.after(1.0, () => { if (this.state === 'play') this.offerBoon('fight', () => {}); }); });
+        else if (this.run && this.levelId !== 'prologue' && this.boonFight(e)) this.after(1.0, () => { if (this.state === 'play') this.offerBoon('fight', () => {}); else this.after(1.0, () => { if (this.state === 'play') this.offerBoon('fight', () => {}); }); });
       }
     }
   }
+  // which cleared fights bring a boon: all of them in a short area; every other one (and always the last) in a long one,
+  // so a build is a few choices that matter and not a card after every room
+  boonFight(e) { const L = this.encs.filter((x) => !x.trial); return L.length < 5 || (L.length - 1 - L.indexOf(e)) % 2 === 0; }
   spawnWave(e, i) {
     e.wave = i; const tier = this.level.def.tier || 0; const W = e.waves[i];
     // the crowd (run.js crowdChance): a wave may bring one more of its own foes (two, deep in), beside one of them
@@ -1944,11 +1947,6 @@ export class Game {
         wantLens = { pos: [h.x + s * d + c * 0.75, 1.3, h.z + c * d - s * 0.75], look: [h.x + c * 0.78, 1.3 * tall + Math.sin(this.titleCam * 0.5) * 0.02, h.z - s * 0.78], fov: 27, fog: [5, 34], sky: { moon: { yaw: (a * 180 / Math.PI + 196) % 360, pitch: 13, r: 8, color: [1.2, 1.28, 1.5] } } };
       }
       if (w) { this.view.update(w, dt); for (const e of w.ents) e.animT += dt; }
-    } else if (this.levelId === 'map' && this.mapCam && w) {
-      // the route (world/mapscene.js): the map screen directs the camera; the warden's walk is its own
-      const c = this.mapCam; target = c.target; zt = c.zoom; tView = c.view || null; if (c.snap) { this.camFocus.copy(target); this.zoom = zt; }
-      this.view.update(w, dt);
-      if (this.level && this.level.update && !(this.screen && this.screen.S3)) this.level.update(dt, { visited: new Set(), walked: new Set(), next: new Set(), at: null, sel: null, t: this.stateT });
     } else if (this.inHaven && this.haven && w && w.hero) {
       // the Haven runs its own camera (and the warden breathes on while the game is paused there)
       const c = this.haven.camera(dt); target = c.target; zt = c.zoom;
@@ -1991,7 +1989,7 @@ export class Game {
       const sc = this.state === 'screen' && this.screen && this.screen.worldCam ? this.screen.worldCam(dt) : null; if (sc && !tc) { target = sc.target; zt = sc.zoom; h.animT += dt; }
       this.view.update(w, dt);
     }
-    if (target && !this.debugCamHold && this.state !== 'cutscene') this.camFocus.lerp(target, Math.min(1, dt * (this.state === 'play' || this.state === 'coopc' ? 6 : (this.inHaven ? 2 : (this.levelId === 'map' ? 3.2 : (this.state === 'bossIntro' ? 5 : 2.5))))));
+    if (target && !this.debugCamHold && this.state !== 'cutscene') this.camFocus.lerp(target, Math.min(1, dt * (this.state === 'play' || this.state === 'coopc' ? 6 : (this.inHaven ? 2 : (this.state === 'bossIntro' ? 5 : 2.5)))));
     if (this.zoomPunch) { zt = Math.max(zt, this.zoomPunch); this.zoomPunch = Math.max(1, this.zoomPunch - dt * 0.6); if (this.zoomPunch <= 1.001) this.zoomPunch = 0; }
     if (this.debugZoom) zt = this.debugZoom;
     if (this.state !== 'cutscene') this.zoom += (zt - this.zoom) * Math.min(1, dt * (this.inHaven ? 1.6 : 5)); r.setZoom(Math.abs(this.zoom - 1) < 0.004 ? 1 : this.zoom);
@@ -2028,6 +2026,7 @@ export class Game {
     this.fx.update(dt, this.t);
     this.embersShown += ((this.run ? this.run.embers : 0) - this.embersShown) * Math.min(1, dt * 6);
     if (this.skipDraw) return;
+    if (this.covered()) return; // a full-screen menu hides the place entirely: it is not drawn behind it
     r.render(dt);
     this.ui.clear();
     this.drawUI(dt);
