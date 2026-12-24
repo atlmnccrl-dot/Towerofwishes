@@ -1,0 +1,10 @@
+const S = {}; module.exports = S; const V = -900;
+const mk = (pos, look, fov) => ({ query: '', dur: 0.2, warm: 4, setup: (T) => {}, lens: new Function('T', 't', `const g = T.G(); g.r.post.flash = 0; return { ...(T.L0 || {}), pos: [${pos}], look: [${look}], fov: ${fov}, roll: 0, near: 0.4 };`) });
+S.p1 = mk([16, 9, V + 20], [17, 34, V - 52], 52);
+S.p2 = mk([4, 9, V + 12], [16, 38, V - 52], 56);
+S.p3 = mk([19.4, 12, V - 5], [19.4, 42, V - 52], 60);
+S.p4 = mk([30, 8, V + 14], [18, 36, V - 52], 54);
+S.p5 = mk([4, 9, V + 22], [17, 56, V - 52], 58);
+S.p6 = mk([7, 9, V + 34], [18, 62, V - 52], 56);
+S.p7 = mk([2, 9, V + 34], [17, 66, V - 52], 60);
+S.dawnp = { query: '', dur: 3.2, warm: 4, setup: (T) => {}, lens: (T, t) => { const g = T.G(); g.r.post.flash = 0; return { ...(T.L0 || {}), pos: [2, 9 + t * 0.5, -866 - t * 0.9], look: [17, 66 + t * 0.5, -952 - t * 0.9], fov: 60, roll: 0, near: 0.4 }; } };
